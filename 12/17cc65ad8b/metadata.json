@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "1217cc65ad8b",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2808-codeql-test-alerts",
+  "checkpoints_count": 11,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/12/17cc65ad8b/0/metadata.json",
+      "transcript": "/12/17cc65ad8b/0/full.jsonl",
+      "compact_transcript": "/12/17cc65ad8b/0/transcript.jsonl",
+      "content_hash": "/12/17cc65ad8b/0/content_hash.txt",
+      "prompt": "/12/17cc65ad8b/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 144,
+    "cache_creation_tokens": 180859,
+    "cache_read_tokens": 8862607,
+    "output_tokens": 33329,
+    "api_call_count": 72,
+    "subagent_tokens": {
+      "input_tokens": 4,
+      "cache_creation_tokens": 67112,
+      "cache_read_tokens": 57726,
+      "output_tokens": 177,
+      "api_call_count": 2
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 23,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 12,
+      "key_context": 11,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

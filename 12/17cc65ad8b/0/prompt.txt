@@ -1,0 +1,38 @@
+great, now 1 pending item from long time (you can check historical memories), to retire the email id ties to our already retired cloud envs, should we proceed with it?
+
+---
+
+snowflake and databricks are closed. 
+I belived the azure and aws shold not be reachable by now, can you check? [try to reach the public endpoint of all 4]
+
+---
+
+so, what do you suggest?
+
+---
+
+Actually, I already close the AWS and Azure account. For both the final bill came and I deleted the subscription from Azure and the AWS account is also closed.
+
+---
+
+Can you do it yourself? Just check what all services are still active and go ahead and deactivate, delete. Drop as necessary. I'm just trying to close everything. That particular email ID is not used anywhere else. Just for this project only. And it is no longer needed in this project also. So delete it.
+
+---
+
+try Claude in Chrome now.
+
+---
+
+It is logged in.
+
+---
+
+great, any thing else we need to do for this?
+
+---
+
+Let's set as a reminder for December 28th. To check everything is gone for good.
+
+---
+
+yeah
