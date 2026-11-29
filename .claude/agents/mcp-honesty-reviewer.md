@@ -117,7 +117,7 @@ Be concrete about the wrong answer, not abstract about the principle. "`get_noti
 
 - `docs/site/guides/mcp-setup.md`, `docs/site/reference/changelog.md` — the published tool catalog and count (must match `GATES`)
 - `backend/tests/support/mcp_gates.py` — the declared gate per tool; also the model for "declare as data, not prose"
-- CLAUDE.md's MCP honesty-pass section (2026-08-17) — the full worked list of found defects and the summary → returns → caveats ordering rule
+- `docs/site/architecture/mcp-honesty.md` — the published honesty principles and the summary → returns → caveats ordering rule
 - `.claude/skills/live-verify/SKILL.md` — for any finding that needs a live protocol call (in-memory FastMCP client) to confirm, not just the decorated function
 - The Model Context Protocol specification's tool-annotation fields (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) — the source for the Part B safety-annotation check; verify current field names against the spec rather than assuming these are exact, since the spec can revise them
 - Other MCP servers connected in this environment (e.g. GitHub's tool-selection disambiguation guidance, context7's recency-framing instructions) — cite only patterns you can read directly in this session's own MCP server instructions text, never claims about a server's docstrings you have not actually read

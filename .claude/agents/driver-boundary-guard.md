@@ -18,7 +18,7 @@ This is the single most expensive recurring defect class in this repo. Five inst
 3. **#823 — same shape**, different call site.
 4. **#937 / #934 — the dialect and format variants.** Identifier case folding differs per warehouse (Snowflake folds unquoted, Unity Catalog quotes with backticks), and pandas' `read_csv` defaults to a comma, so a `;`-delimited file parsed as one column named after the whole header. Both are "the thing on the other side of the boundary does not behave the way the code assumes."
 
-The recorded lesson, from CLAUDE.md §13:
+The recorded lesson (CLAUDE.md §13, CONTRIBUTING rule 4a):
 
 > **For anything whose type or value crosses a driver boundary, only a live run is evidence.**
 
@@ -66,7 +66,7 @@ For each flagged site, find the covering test (`rg` the function name under `bac
 
 ### 3. Is there a live-run record?
 
-Grep the PR body, `docs/progress.md`, and CLAUDE.md §13 for a live-verification note covering this datasource **and this code path**. "Three suites are green" is not evidence — in #953 three suites were green while the feature had never once worked. What counts: a run against the real datasource where the *specific reading* was observed and its value sanity-checked.
+Grep the PR body, `docs/progress.md` and the linked issue for a live-verification note covering this datasource **and this code path**. "Three suites are green" is not evidence — in #953 three suites were green while the feature had never once worked. What counts: a run against the real datasource where the *specific reading* was observed and its value sanity-checked.
 
 ## False positives to avoid
 
@@ -93,7 +93,7 @@ Be concrete about the failing input. "The Databricks connector returns `'2026-07
 
 ## Source documents (your authority)
 
-- `CLAUDE.md` §13 — the recorded lesson and the five instances of this shape
+- `CLAUDE.md` §13 and `CONTRIBUTING.md` rule 4a — the recorded lesson; the instances are the issues listed above
 - `docs/site/reference/feature-matrix.md` — which datasources claim to support what (a ✅ with no live run is a claim, not a fact)
 - `backend/tests/support/adversarial.py` — where adversarial input batteries belong
 - `.claude/skills/live-verify/SKILL.md` — how to get the evidence when a unit test cannot
