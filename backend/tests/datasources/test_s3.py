@@ -33,7 +33,7 @@ def test_validate_config_defaults_auth_type_to_access_key() -> None:
 
 
 def test_validate_config_rejects_iam_role_as_deferred() -> None:
-    with pytest.raises(ValidationError, match="deferred to Week 7"):
+    with pytest.raises(ValidationError, match="iam_role auth is not supported yet"):
         S3ConnectionAdapter().validate_config(
             {"bucket": "b", "region": "us-east-1", "auth_type": "iam_role"}
         )

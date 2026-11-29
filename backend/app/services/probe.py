@@ -66,7 +66,7 @@ def ensure_probe_fixtures(
     if suite is None:
         suite = Suite(
             name=PROBE_SUITE_NAME,
-            description="Week 1 exit-gate probe suite",
+            description="Snowflake probe suite (seeded by POST /api/v1/_probe/snowflake-suite)",
             connection_id=connection.id,
             created_by=user.id,
             target=target,
