@@ -9,6 +9,8 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 from typing_extensions import Self
 
+from ..types import UNSET, Unset
+
 if TYPE_CHECKING:
     from ..models.incident_narrative_read_narrative_type_0 import (
         IncidentNarrativeReadNarrativeType0,
@@ -25,19 +27,22 @@ class IncidentNarrativeRead:
     `narrative` is null both when none was ever generated (the common case — RCA
     is on demand) and when one exists but is withheld from this caller; the two
     are told apart by `withheld_reason`, so a client never renders "no narrative"
-    over one it simply may not read.
+    over one it simply may not read. `content_cleared` is true when one was generated
+    but its text has since been cleared by the retention sweep (#2824).
 
         Attributes:
             generated_at (datetime.datetime | None):
             invocation_id (None | UUID):
             narrative (IncidentNarrativeReadNarrativeType0 | None):
             withheld_reason (None | str):
+            content_cleared (bool | Unset):  Default: False.
     """
 
     generated_at: datetime.datetime | None
     invocation_id: None | UUID
     narrative: IncidentNarrativeReadNarrativeType0 | None
     withheld_reason: None | str
+    content_cleared: bool | Unset = False
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -66,6 +71,8 @@ class IncidentNarrativeRead:
         withheld_reason: None | str
         withheld_reason = self.withheld_reason
 
+        content_cleared = self.content_cleared
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -76,6 +83,8 @@ class IncidentNarrativeRead:
                 "withheld_reason": withheld_reason,
             }
         )
+        if content_cleared is not UNSET:
+            field_dict["content_cleared"] = content_cleared
 
         return field_dict
 
@@ -139,11 +148,14 @@ class IncidentNarrativeRead:
 
         withheld_reason = _parse_withheld_reason(d.pop("withheld_reason"))
 
+        content_cleared = d.pop("content_cleared", UNSET)
+
         incident_narrative_read = cls(
             generated_at=generated_at,
             invocation_id=invocation_id,
             narrative=narrative,
             withheld_reason=withheld_reason,
+            content_cleared=content_cleared,
         )
 
         incident_narrative_read.additional_properties = d

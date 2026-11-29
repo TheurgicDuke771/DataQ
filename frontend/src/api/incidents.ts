@@ -212,6 +212,8 @@ export interface IncidentNarrativeRead {
   invocation_id: string | null;
   generated_at: string | null;
   withheld_reason: string | null;
+  /** One was generated, but the retention sweep has since cleared its text. */
+  content_cleared: boolean;
 }
 
 export async function getIncidentNarrative(incidentId: string): Promise<IncidentNarrativeRead> {

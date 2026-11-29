@@ -7418,8 +7418,13 @@
         "type": "object"
       },
       "IncidentNarrativeRead": {
-        "description": "The latest root-cause narrative for an incident (#1633), as the UI reads it.\n\n`narrative` is null both when none was ever generated (the common case \u2014 RCA\nis on demand) and when one exists but is withheld from this caller; the two\nare told apart by `withheld_reason`, so a client never renders \"no narrative\"\nover one it simply may not read.",
+        "description": "The latest root-cause narrative for an incident (#1633), as the UI reads it.\n\n`narrative` is null both when none was ever generated (the common case \u2014 RCA\nis on demand) and when one exists but is withheld from this caller; the two\nare told apart by `withheld_reason`, so a client never renders \"no narrative\"\nover one it simply may not read. `content_cleared` is true when one was generated\nbut its text has since been cleared by the retention sweep (#2824).",
         "properties": {
+          "content_cleared": {
+            "default": false,
+            "title": "Content Cleared",
+            "type": "boolean"
+          },
           "generated_at": {
             "anyOf": [
               {

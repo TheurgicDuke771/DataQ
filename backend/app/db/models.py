@@ -1881,7 +1881,8 @@ class LlmInvocation(Base):
     """One outbound LLM round-trip (ADR 0042): the polling target for the UI AND
     the audit/cost record the G4 posture disclosure rests on. Prompts carry the
     schema and masked profile statistics — including the most frequent values of
-    columns not classified as sensitive — and never sample rows; retention is #2824.
+    columns not classified as sensitive — and never sample rows. Retention (#2824):
+    `llm_retention` clears the content, then deletes the row after the audit window.
     """
 
     __tablename__ = "llm_invocations"
@@ -1890,7 +1891,7 @@ class LlmInvocation(Base):
         _in_check("status", LLM_INVOCATION_STATUSES, "llm_invocation_status_valid"),
         Index("ix_llm_invocations_requested_by", "requested_by_user_id"),
         # #1717: the #1644 reaper's per-status equality sweeps. Partial, so it stays a few rows wide
-        # while the table (retained forever, G4 audit record) grows.
+        # while the table (kept for the audit window, G4 audit record) grows.
         Index(
             "ix_llm_invocations_status_open",
             "status",

@@ -238,13 +238,15 @@ class IncidentNarrativeRead(ApiModel):
     `narrative` is null both when none was ever generated (the common case — RCA
     is on demand) and when one exists but is withheld from this caller; the two
     are told apart by `withheld_reason`, so a client never renders "no narrative"
-    over one it simply may not read.
+    over one it simply may not read. `content_cleared` is true when one was generated
+    but its text has since been cleared by the retention sweep (#2824).
     """
 
     narrative: dict[str, Any] | None
     invocation_id: uuid.UUID | None
     generated_at: datetime | None
     withheld_reason: str | None
+    content_cleared: bool = False
 
 
 @router.get(
@@ -272,6 +274,7 @@ def get_incident_narrative(
         invocation_id=invocation.id,
         generated_at=invocation.finished_at or invocation.created_at,
         withheld_reason=withheld,
+        content_cleared=invocation.response is None,
     )
 
 
