@@ -155,7 +155,8 @@ A check has three independent axes:
 **Unity Catalog runs SQL pushdown by default** (user direction 2026-08-28). A new check type
 joins `SQL_PUSHDOWN_EXPECTATION_TYPES` after live Databricks SQL vetting; the pandas frame
 batch is the exception (no GX SQL provider, dtype semantics, sampling) and needs a recorded
-reason.
+reason. Custom SQL (`UnexpectedRowsExpectation`) is SQL-only on every engine: GX has no
+pandas provider for its metrics.
 
 **GX, pandas and numpy are pinned** in `backend/requirements.txt`. GX's v1 API drifts between
 point releases; never track latest.
@@ -169,7 +170,8 @@ The 45 rules are in [CONTRIBUTING.md](CONTRIBUTING.md). The ones that shape ever
 - One functionality per commit and PR, with tests (rules 1, 1a); docs in the same PR (1b).
 - `/code-review` on every PR, findings posted inline, then fixed or filed (1c, 3). A finding
   is never waved off as pre-existing (3a).
-- Branch off fresh `main`; stack dependent PRs (9a); squash-merge; conventional commits.
+- Branch off fresh `main`; stack dependent PRs (9a); merge `origin/main` in before merging;
+  squash-merge; conventional commits.
 - CI blocks on lint, format, types, tests with an 80 % coverage gate, secret and identifier
   scans, SAST, dependency CVEs and licences (13–17, 40).
 - Python dependencies have one source: `backend/requirements.txt` (rule 21). Conda for the
@@ -196,14 +198,15 @@ The 45 rules are in [CONTRIBUTING.md](CONTRIBUTING.md). The ones that shape ever
 ./scripts/setup.sh      # asks for your sign-in email (OTP via the bundled Mailpit, http://localhost:8025);
                         # writes the gitignored .env/.env.app, installs hooks, migrates, seeds
 conda activate dataq
-docker compose up       # contributor stack; Swagger at http://localhost:8000/docs
-curl -X POST http://localhost:8000/api/v1/_probe/snowflake-suite   # smoke run
-curl http://localhost:8000/api/v1/runs/<run_id>
+docker compose up       # contributor stack: UI http://localhost:3000, Swagger http://localhost:8000/docs
 ```
+
+Sign in, open a seeded suite and **Run now**; read the run back through
+`GET /api/v1/runs/<run_id>`.
 
 The production-like stack is `docker-compose.ghcr.yml` (prebuilt images, HTTPS, TLS on every
 hop, persistent `DATAQ_DATA_DIR`); `scripts/local-ca.sh` trusts its CA and
-`scripts/local-smoke.sh` smokes it.
+`scripts/local-smoke.sh` smokes it (TLS, the public surface, auth gates, a real sign-in).
 
 ---
 
