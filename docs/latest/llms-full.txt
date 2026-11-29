@@ -14618,7 +14618,7 @@ with two of four tiers unused.
   **rides the same Week-3 migration** as the threshold/status columns.
 - [The original v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/DataQ_platform_roadmap.md) — Week 3 severity tiers; post-v1 Theme A
   (auto-monitors emit the same tiers over `metric_value`).
-- CLAUDE.md §9 (decision table), §5 (monitor-kind seam).
+- The [ADR index](../adr/README.md); CLAUDE.md §5 (monitor-kind seam).
 
 
 ---
@@ -15612,7 +15612,7 @@ The architecture is already partly portable by intent — [ADR 0010](0010-provid
 - [ADR 0010](0010-provider-agnostic-infrastructure-seams.md) — provider-agnostic infra seams (the per-seam discipline this distribution decision depends on).
 - [ADR 0011](0011-extensibility-seams-for-deferred-integrations.md) — feature-side extensibility seams (connectors, `ResultPublisher`, dbt-as-provider).
 - [ADR 0031](0031-oss-byol-distribution-licensing.md) — **supersedes the §5 "licensing model + entitlement/license-key" line**: distribution licensing decided as free open-source (MIT) + BYOL, no entitlement machinery; the rest of this ADR stands.
-- CLAUDE.md §1 (single-tenant scope), §9 (decision table), §11 (anti-patterns — "don't bypass the abstraction").
+- The [ADR index](../adr/README.md); CLAUDE.md §1 (single-tenant scope), §11 (anti-patterns — "don't bypass the abstraction").
 
 
 ---
@@ -15866,7 +15866,7 @@ So A is the low-risk default that keeps B cheaply reachable — the same "keep t
 - [ADR 0005](0005-severity-tier-weights.md) — tiers, weights, health score, binary fallback (this ADR is its derivation algorithm).
 - [ADR 0012](0012-monitor-kind-seam.md) — `metric_value` / `duration_ms`; the scalar this bands.
 - `services/severity.py` (`extract_metric`, `derive_status`), `services/run_service.py` (wiring).
-- CLAUDE.md §9 (decision table).
+- The [ADR index](../adr/README.md).
 
 
 ---

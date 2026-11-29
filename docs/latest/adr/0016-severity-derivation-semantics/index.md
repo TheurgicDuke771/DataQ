@@ -63,4 +63,4 @@ So A is the low-risk default that keeps B cheaply reachable — the same "keep t
 - [ADR 0005](0005-severity-tier-weights.md) — tiers, weights, health score, binary fallback (this ADR is its derivation algorithm).
 - [ADR 0012](0012-monitor-kind-seam.md) — `metric_value` / `duration_ms`; the scalar this bands.
 - `services/severity.py` (`extract_metric`, `derive_status`), `services/run_service.py` (wiring).
-- CLAUDE.md §9 (decision table).
+- The [ADR index](../adr/README.md).
