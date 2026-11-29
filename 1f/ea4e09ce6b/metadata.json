@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "1fea4e09ce6b",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2824-llm-invocation-retention",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "backend/app/services/llm_retention.py",
+    "backend/tests/services/test_llm_retention.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/1f/ea4e09ce6b/0/metadata.json",
+      "transcript": "/1f/ea4e09ce6b/0/full.jsonl",
+      "compact_transcript": "/1f/ea4e09ce6b/0/transcript.jsonl",
+      "content_hash": "/1f/ea4e09ce6b/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 11275,
+    "cache_read_tokens": 1882767,
+    "output_tokens": 7216,
+    "api_call_count": 11,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 67583,
+      "cache_read_tokens": 171216,
+      "output_tokens": 1172,
+      "api_call_count": 4
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 30,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 7,
+      "entropy": 11,
+      "key_context": 12,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
