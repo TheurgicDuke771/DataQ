@@ -11,8 +11,8 @@
 - **Export** is vendor-neutral OTLP from one place (`core/otel.py`):
   - Azure: Application Insights (`APPLICATIONINSIGHTS_CONNECTION_STRING`);
   - AWS: the ADOT sidecar → X-Ray traces and CloudWatch logs with matching trace ids;
-  - anywhere else: `OTEL_EXPORTER_OTLP_ENDPOINT`. Locally, `docker compose --profile telemetry
-    up` starts Jaeger on `:16686`. With neither set, telemetry is off, which is supported.
+  - anywhere else: `OTEL_EXPORTER_OTLP_ENDPOINT`. In the contributor stack,
+    `docker compose --profile telemetry up` starts Jaeger on `:16686`. With neither set, telemetry is off, which is supported.
 
 ## In the product
 

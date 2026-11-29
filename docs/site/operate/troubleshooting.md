@@ -65,7 +65,9 @@ fragments), so check the server logs.
 
 **A check type is missing from the editor.** Freshness and volume run on every datasource; on a
 flat file without a timestamp column, freshness measures the file's arrival time. Custom SQL
-and anomaly monitors need a SQL datasource (not flat files or Iceberg). The DMF engine is
+and anomaly monitors need a SQL datasource: Snowflake, Unity Catalog or one of the generic SQL
+engines, not flat files or Iceberg. The [feature matrix](../reference/feature-matrix.md) has
+the full grid. The DMF engine is
 Snowflake-only and DQX is Unity Catalog-only.
 
 **The worker crash-loops with `A rediss:// URL must have parameter ssl_cert_reqs`.** An older

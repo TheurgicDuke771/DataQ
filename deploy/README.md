@@ -379,6 +379,8 @@ the tagged SHA), every release:
   the release, creating a **draft** if none exists: publish that draft rather than a second
   release.
 - [ ] **The GitHub Release body is the changelog's release section**, rollback line included.
+  Every minor or major release gets a section; a patch release only when the change is
+  user-visible or security-relevant.
 - [ ] **The docs are published:** `/docs/<tag>/` and `/docs/latest/` both load after the tag.
   A Docs run stuck in *pending* waits behind an older run (cancel that one); a cancelled tag
   run did not publish (re-run it). If the tag's Pages deployment stalls,

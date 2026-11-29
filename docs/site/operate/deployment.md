@@ -85,11 +85,16 @@ deploy. After a deploy, at minimum:
 - A user can sign in, the main pages render, and one suite run completes. That exercises the
   worker, the secret store and a datasource together.
 - A forced failure sends an alert, and a repeat is deduplicated.
+- A pipeline with a trigger binding succeeds, its suite runs, and the run correlates on
+  **Results → Pipelines**.
+- An MCP client on `https://<frontend-host>/mcp/` answers the four canonical questions: what
+  failed today, run suite X, why did pipeline Y fail, add a null check.
 
 Two opt-in smoke suites exercise a live deployment (never run in CI):
 `DATAQ_API=https://<frontend-host> DATAQ_BEARER=<token> python -m backend.scripts.e2e_smoke`
 for the API, and `E2E_LIVE_BASE_URL=https://<frontend-host> pnpm e2e` in `frontend/` for the
-browser (read-only specs after a one-time sign-in).
+browser (read-only specs after a one-time sign-in; see the repository's `frontend/e2e/README.md`).
+Scale limits per datasource are in [Performance baseline](../architecture/perf-baseline.md).
 
 ## Azure and AWS compared
 
@@ -102,7 +107,7 @@ browser (read-only specs after a one-time sign-in).
 | Secret store | Key Vault via a managed identity | Secrets Manager via the task role | OpenBao (or `env` for host-only dev) |
 | Human sign-in | Entra ID through the generic OIDC contract | Cognito through the same contract | email OTP (bundled Mailpit) |
 | Machine sign-in | personal access tokens (`dq_live_`) | same | same |
-| Telemetry | Application Insights via OTel | ADOT sidecar → X-Ray + CloudWatch | off; Jaeger with `--profile telemetry` |
+| Telemetry | Application Insights via OTel | ADOT sidecar → X-Ray + CloudWatch | off; the contributor stack starts Jaeger with `--profile telemetry` |
 | Email | any SMTP relay | SES (a sandboxed account mails only verified addresses) | Mailpit |
 | Edge rate limit | none: the in-app limiter is the only layer | CloudFront WAF per-IP ceiling (`waf_enabled`) | n/a |
 
@@ -172,7 +177,7 @@ cloud configuration:
 |---|---|---|
 | Secrets | Key Vault · Secrets Manager | OpenBao in compose (the default; any KV v2 server such as Vault or HCP works the same), or `env` for host-only dev (ADR 0039) |
 | Sign-in | any OIDC issuer | email OTP with an allowlist (ADR 0032); PATs for REST and MCP. Under OTP, `/mcp` accepts PATs only |
-| Telemetry | Application Insights · OTLP | `OTEL_EXPORTER_OTLP_ENDPOINT` to any OTLP consumer; `--profile telemetry` starts Jaeger (`:16686`). Unset means off, a supported posture |
+| Telemetry | Application Insights · OTLP | `OTEL_EXPORTER_OTLP_ENDPOINT` to any OTLP consumer; in the contributor stack (`docker-compose.yml`), `--profile telemetry` starts Jaeger (`:16686`). Unset means off, a supported posture |
 | Queue, database | managed services | Redis and Postgres containers |
 | Lineage catalog | your catalog | `--profile lineage` starts Marquez (ADR 0034) |
 
