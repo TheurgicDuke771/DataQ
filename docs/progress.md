@@ -22,7 +22,28 @@ history before 2026-11-29.
 |---|---|
 | **Cycle** | v1.4 — not yet planned. Inputs: the open backlog and [context/roadmap-v1.2-v1.3.md](../context/roadmap-v1.2-v1.3.md). |
 | **Environment** | No live cloud environment (the test estate was retired 2026-10-03). Work is verified on the local stacks; live verification against Snowflake, Unity Catalog, Azure or AWS waits on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 32, all in `v1.3 Backlog` (2026-11-28). |
+| **Open issues** | 49, all in `v1.3 Backlog` (2026-11-29): the 32 open at the v1.3 close plus 17 filed since, 15 of them findings from the Week 0 tidy-up. |
+
+## Week 0 — repo tidy-up (2026-11-29)
+
+Milestone `v1.4 Week 0 — repo tidy-up`, done before v1.4 planning.
+
+| | Item | PR |
+|---|---|---|
+| ✅ | Internal history docs removed (ledgers, retros, status history, stories, estate ops log, old roadmaps) | [#2811](https://github.com/TheurgicDuke771/DataQ/pull/2811) |
+| ✅ | CLAUDE.md and CONTRIBUTING.md rewritten, section and rule numbers unchanged | [#2812](https://github.com/TheurgicDuke771/DataQ/pull/2812) |
+| ✅ | Operate docs 8 → 5 pages; release checklist into deploy/README.md; root CHANGELOG.md a pointer | [#2813](https://github.com/TheurgicDuke771/DataQ/pull/2813) |
+| ✅ | Recommended usage merged into Best practices | [#2814](https://github.com/TheurgicDuke771/DataQ/pull/2814) |
+| ✅ | Agents, skills and configs aligned with the rewritten docs | [#2815](https://github.com/TheurgicDuke771/DataQ/pull/2815) |
+| ✅ | Performance baseline reorganised by topic | [#2823](https://github.com/TheurgicDuke771/DataQ/pull/2823) |
+| ✅ | Security and architecture overviews rewritten against the code | [#2828](https://github.com/TheurgicDuke771/DataQ/pull/2828) |
+| ✅ | Datasources guide, features tour and feature matrix rewritten | [#2831](https://github.com/TheurgicDuke771/DataQ/pull/2831) |
+| ✅ | AGENTS.md points at CLAUDE.md; ADF webhook auth corrected | [#2832](https://github.com/TheurgicDuke771/DataQ/pull/2832) |
+| ✅ | Deploy runbook and settings template rewritten | [#2835](https://github.com/TheurgicDuke771/DataQ/pull/2835) |
+
+Findings filed rather than fixed in these PRs: #2816–#2822 (performance limitations),
+#2824–#2827 (retention, LLM disclosure, Azure plaintext hops), #2829–#2830 (stale error text,
+reserved-word targets), #2833–#2834 (image owner, Azure provider registrations).
 
 ## Carried over from v1.3
 
