@@ -202,3 +202,47 @@ def test_revoke_all_for_user_takes_every_live_session_and_nothing_else(db_sessio
     assert svc.resolve_token(db_session, theirs).id == bystander.id
     with pytest.raises(svc.SessionAuthError):
         svc.resolve_token(db_session, a)
+
+
+def _session_row(
+    db: Any, user: User, *, expires_in: timedelta, revoked_ago: timedelta | None
+) -> UserSession:
+    now = datetime.now(UTC)
+    row = UserSession(
+        user_id=user.id,
+        token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
+        expires_at=now + expires_in,
+        revoked_at=None if revoked_ago is None else now - revoked_ago,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def test_purge_deletes_sessions_ended_past_the_window_and_keeps_the_rest(db_session: Any) -> None:
+    user = _user(db_session)
+    long_expired = _session_row(db_session, user, expires_in=-timedelta(days=10), revoked_ago=None)
+    long_revoked = _session_row(
+        db_session, user, expires_in=timedelta(hours=12), revoked_ago=timedelta(days=9)
+    )
+    just_expired = _session_row(db_session, user, expires_in=-timedelta(days=1), revoked_ago=None)
+    just_revoked = _session_row(
+        db_session, user, expires_in=timedelta(hours=12), revoked_ago=timedelta(hours=2)
+    )
+    live = _session_row(db_session, user, expires_in=timedelta(hours=12), revoked_ago=None)
+
+    kept = {just_expired.id, just_revoked.id, live.id}
+    gone = {long_expired.id, long_revoked.id}
+
+    assert svc.purge_ended_sessions(db_session, older_than_days=7) == 2
+
+    left = {row.id for row in db_session.query(UserSession).filter_by(user_id=user.id)}
+    assert left == kept and not left & gone
+
+
+@pytest.mark.parametrize("days", [0, -1])
+def test_a_non_positive_window_disables_the_purge(db_session: Any, days: int) -> None:
+    user = _user(db_session)
+    _session_row(db_session, user, expires_in=-timedelta(days=30), revoked_ago=None)
+    assert svc.purge_ended_sessions(db_session, older_than_days=days) == 0
+    assert db_session.query(UserSession).filter_by(user_id=user.id).count() == 1

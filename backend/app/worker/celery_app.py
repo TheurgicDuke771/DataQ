@@ -241,6 +241,12 @@ def create_celery_app() -> Celery:
                 "task": "purge_otp_codes",
                 "schedule": crontab(hour="3", minute="37"),  # daily, 03:37 UTC
             },
+            # Sign-in session retention (#2825): one row per sign-in, kept a week after it
+            # ends; nothing else deletes them.
+            "purge-sessions": {
+                "task": "purge_sessions",
+                "schedule": crontab(hour="4", minute="47"),  # daily, 04:47 UTC
+            },
             # In-app notification feed retention (#1687): one row per recipient per
             # alerted run; nothing else bounds the table.
             "purge-notifications": {

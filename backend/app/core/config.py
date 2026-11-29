@@ -178,6 +178,9 @@ class Settings(BaseSettings):
 
     # OTP-code retention sweep (#1136) — hygiene.
     otp_codes_retention_hours: int = 24
+    # Days a sign-in session row is kept after it expired or was revoked (#2825); the daily
+    # sweep then deletes it. ``<= 0`` disables the sweep.
+    auth_sessions_retention_days: int = 7
 
     # In-app notification feed retention (#1687): one row per recipient per alerted run, read
     # or not; the run and incident rows stay the record. Non-positive = never purge.
