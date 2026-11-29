@@ -126,7 +126,7 @@ jobs:
         run: python scripts/generate-dataq-client.py --check
 
       - name: Types (hand-written layer)
-        run: mypy --config-file packages/dataq-client/pyproject.toml packages/dataq-client/src/dataq_client/client.py packages/dataq-client/src/dataq_client/cli.py
+        run: mypy --config-file packages/dataq-client/pyproject.toml packages/dataq-client/src/dataq_client/client.py packages/dataq-client/src/dataq_client/cli.py packages/dataq-client/tests/
 
       - name: Tests
         run: pytest -c packages/dataq-client/pyproject.toml -q -p no:cacheprovider packages/dataq-client/tests

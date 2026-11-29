@@ -192,6 +192,10 @@ def test_posture_llm_row_flips_with_config(client: TestClient) -> None:
     after = _llm_row(client.get("/api/v1/admin/deployment").json())
     assert after["enabled"] is True
     assert "qwen2.5:3b" in after["detail"]
+    # Check suggestions send real values from non-sensitive columns; the disclosure must
+    # say so rather than call them aggregates (#2826).
+    assert "five most frequent values" in after["detail"]
+    assert "masked aggregate" not in after["detail"]
 
 
 def test_cortex_round_trip_reports_its_connection_and_in_warehouse_posture(

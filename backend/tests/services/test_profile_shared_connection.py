@@ -500,3 +500,21 @@ def test_a_dead_session_the_dialect_never_flags_is_discarded_without_a_reset_rol
     assert columns == ["id", "email", "qty"]
     assert len(logins) == 2
     assert not [r for r in caplog.records if r.name.startswith("sqlalchemy.pool")]
+
+
+@_needs_pg
+def test_refresh_from_profile_lists_and_profiles_on_one_login(
+    db_session: Any, warehouse_table: str, logins: list[object]
+) -> None:
+    """The automatic-coverage refresh lists the columns, profiles them and classifies the
+    target: one warehouse login for all of it (#2674)."""
+    from backend.app.services import suggestion_service
+
+    owner = admin_user(db_session, prefix="shared")
+    suite = _sql_suite(db_session, owner, warehouse_table)
+
+    suggestion_service.refresh_from_profile(
+        db_session, suite, secret_store=FakeSecretStore({"ref": "pw"})
+    )
+
+    assert len(logins) == 1

@@ -370,3 +370,52 @@ def test_importing_an_export_with_withheld_values_is_refused(
     db_session.expire_all()
     spec = db_session.get(Contract, uuid.UUID(contract_id)).spec
     assert "tier-gold" in str(spec) and "<redacted>" not in str(spec)
+
+
+def _legacy_doc(rule: str, extra: str) -> str:
+    return f"""
+apiVersion: v3.0.2
+kind: DataContract
+id: legacy-{rule.lower()}
+version: 1.0.0
+status: active
+schema:
+  - name: orders
+    physicalName: public.orders
+    properties:
+      - name: tier
+        logicalType: string
+        quality:
+          - rule: {rule}
+{extra}"""
+
+
+@pytest.mark.parametrize(
+    ("rule", "extra"),
+    [
+        ("validValues", "            validValues: [gold, silver]\n            mustBe: 0\n"),
+        ("duplicateCount", "            mustBe: 0\n"),
+        ("nullCount", "            mustBe: 0\n"),
+        ("rowCount", "            mustBeGreaterThan: 0\n"),
+    ],
+)
+@pytest.mark.parametrize("fmt", ["json", "yaml"])
+def test_a_v3_0_contract_with_a_legacy_rule_spelling_exports_as_valid_odcs(
+    client: TestClient, db_session: Any, as_role: AsRole, rule: str, extra: str, fmt: str
+) -> None:
+    member, headers = as_role("member")
+    conn = _connection(db_session, member)
+    imported = _import(client, headers, conn, document_yaml=_legacy_doc(rule, extra))
+    assert imported.status_code == 201, imported.text
+
+    exported = client.get(
+        f"/api/v1/contracts/{imported.json()['contract']['id']}/export?format={fmt}",
+        headers=headers,
+    )
+
+    assert exported.status_code == 200, exported.text
+    document = exported.json() if fmt == "json" else yaml.safe_load(exported.text)
+    assert document["apiVersion"] == "v3.2.0"
+    (rule_out,) = document["schema"][0]["properties"][0]["quality"]
+    assert "rule" not in rule_out and "validValues" not in rule_out
+    assert rule_out["metric"]

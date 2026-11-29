@@ -458,10 +458,12 @@ def _normalize_rule(rule: dict[str, Any]) -> None:
     if "metric" not in rule and isinstance(rule.get("rule"), str):
         legacy = rule["rule"]
         if legacy in _LEGACY_RULES:
+            # Moved, not copied: v3.1+ rejects the v3.0 keys beside `metric` (#2672).
             rule["metric"] = _LEGACY_RULES[legacy]
+            del rule["rule"]
             if legacy == "validValues":
                 arguments = dict(rule.get("arguments") or {})
-                arguments.setdefault("validValues", rule.get("validValues"))
+                arguments.setdefault("validValues", rule.pop("validValues", None))
                 rule["arguments"] = arguments
     query = rule.get("query")
     if isinstance(query, str):
