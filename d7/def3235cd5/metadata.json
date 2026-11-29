@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "d7def3235cd5",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2825-purge-sessions",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "changelog.d/2825.fixed.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/d7/def3235cd5/0/metadata.json",
+      "transcript": "/d7/def3235cd5/0/full.jsonl",
+      "compact_transcript": "/d7/def3235cd5/0/transcript.jsonl",
+      "content_hash": "/d7/def3235cd5/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 21,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
