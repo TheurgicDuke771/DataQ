@@ -369,6 +369,22 @@ the tagged SHA), every release:
   upgrading across several releases finds them in one place.
 - [ ] **Operators have a backup to roll back to** — the runbook
   (`docs/site/operate/backup-restore-upgrade.md`) is what the release notes point at.
+- [ ] **The changelog fragments are assembled before the tag.** On a branch off `main`:
+  `python scripts/changelog.py assemble --version X.Y.Z --date YYYY-MM-DD` moves every
+  `changelog.d/` file into a dated section of `docs/site/reference/changelog.md` and deletes
+  the fragments. Read the section as a whole, open the PR with the `no-changelog` label and
+  merge it before tagging, so the tag's docs build publishes the release section.
+- [ ] **The Python client version equals the tag** (`packages/dataq-client/pyproject.toml`;
+  the publish workflow refuses a mismatch). The tag's workflow attaches the wheel and sdist to
+  the release, creating a **draft** if none exists: publish that draft rather than a second
+  release.
+- [ ] **The GitHub Release body is the changelog's release section**, rollback line included.
+  Every minor or major release gets a section; a patch release only when the change is
+  user-visible or security-relevant.
+- [ ] **The docs are published:** `/docs/<tag>/` and `/docs/latest/` both load after the tag.
+  A Docs run stuck in *pending* waits behind an older run (cancel that one); a cancelled tag
+  run did not publish (re-run it). If the tag's Pages deployment stalls,
+  `gh workflow run docs.yml --ref main -f demo_only=true` redeploys the current `gh-pages`.
 
 ## Pre-deploy checklist
 
@@ -383,10 +399,6 @@ Confirm the change is *ready and green* before you push it to prod:
 - [ ] **Docs are up to date** for what's shipping — `CLAUDE.md` §13 headline + `docs/progress.md`
   ticked; an **ADR** for any significant decision; the **env-var reference** + this deploy
   guide for any new config; and **user docs** for any new user-facing feature.
-- [ ] **For a release tag: the changelog fragments are assembled** —
-  `python scripts/changelog.py assemble --version X.Y.Z --date YYYY-MM-DD` merged to `main`
-  before the tag is pushed (the release checklist in `docs/site/operate/runbook-faq.md`), so
-  `changelog.d/` is empty at the tag and the docs build publishes the dated section.
 - [ ] **DB migrations are safe** — additive/backward-compatible (nullable `ADD COLUMN` / new
   table; no `DROP`/rename/`NOT NULL`-without-default in the same PR as the code that needs
   it), `upgrade` **and** `downgrade` tested locally. The workflow runs `alembic upgrade head`

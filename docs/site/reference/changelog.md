@@ -189,7 +189,7 @@ Rollback: previous images on this schema — yes · DB restore needed — no · 
   the settings page, and the deployment-posture endpoint reports the setting whether it is on or
   off. Nothing is ever sent to DataQ's authors.
 - **Backup, restore, upgrade and rollback runbook.** The docs site now has a
-  [Backup, restore & rollback](../operate/backup-restore-upgrade.md) page: what to back up
+  [Upgrade, back up & roll back](../operate/backup-restore-upgrade.md) page: what to back up
   for each secret-store mode (the database, the OpenBao data and the CA for the prebuilt-image
   stack, only the secret names for a managed vault), a `pg_dump` / `pg_restore` procedure with
   a verification step, what a restore loses, and the rollback doctrine — a release whose
@@ -597,7 +597,7 @@ Rollback: previous images on this schema — yes · DB restore needed — no · 
 
 ### Added
 
-- **An upgrade guide and a support policy.** [Upgrading](../operate/upgrading.md) covers what to
+- **An upgrade guide and a support policy.** [Upgrade, back up & roll back](../operate/backup-restore-upgrade.md) covers what to
   back up, the steps for the prebuilt-image stack and a cloud deployment, and rolling back.
   `SUPPORT.md` says where to ask for help. The security page now states outright that DataQ
   sends nothing to its authors.

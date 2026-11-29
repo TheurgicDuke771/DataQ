@@ -127,13 +127,13 @@ Client setup for Claude, VS Code / Copilot and Cursor: [MCP setup →](https://t
 - **Backend:** FastAPI · Celery · Redis · PostgreSQL + Alembic · Great Expectations
 - **Frontend:** React · Vite · Ant Design
 - **Secrets:** Azure Key Vault, AWS Secrets Manager or OpenBao
-- **Reference deployments:** Azure Container Apps and AWS ECS Fargate (IaC in [`deploy/terraform/`](deploy/terraform/)), behind provider-neutral seams — see [deployment parity](https://theurgicduke771.github.io/DataQ/docs/latest/operate/deployment-parity/) and the [deploy runbook](deploy/README.md).
+- **Reference deployments:** Azure Container Apps and AWS ECS Fargate (IaC in [`deploy/terraform/`](deploy/terraform/)), behind provider-neutral seams — see [Deployment](https://theurgicduke771.github.io/DataQ/docs/latest/operate/deployment/) and the [deploy runbook](deploy/README.md).
 
 ## Support, privacy & upgrading
 
 - **Support:** community, best effort — see [SUPPORT.md](.github/SUPPORT.md).
 - **Privacy:** DataQ is self-hosted and sends nothing to its authors — no licence check, no update check, and its optional usage telemetry (off by default) goes only to a sink you run ([what can leave a deployment](https://theurgicduke771.github.io/DataQ/docs/latest/security/overview/#what-can-move-data-out)).
-- **Upgrading:** see the [upgrade guide](https://theurgicduke771.github.io/DataQ/docs/latest/operate/upgrading/).
+- **Upgrading:** see [Upgrade, back up & roll back](https://theurgicduke771.github.io/DataQ/docs/latest/operate/backup-restore-upgrade/).
 
 ## Contributing & reference
 

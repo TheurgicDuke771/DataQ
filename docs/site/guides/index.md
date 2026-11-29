@@ -78,8 +78,9 @@ Task-shaped pages: each answers one "how do I…" question. If you are new, star
 
     ---
 
-    [Recommended usage](recommended-usage.md) and [best practices](best-practices.md)
-    from running DataQ in production.
+    Set up a workspace so its alerts mean something, step by step.
+
+    [:octicons-arrow-right-24: Best practices](best-practices.md)
 
 </div>
 

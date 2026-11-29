@@ -1,103 +1,144 @@
 # Best practices
 
-Field-tested guidance for getting signal (not noise) out of DataQ. Everything here is
-convention, not enforcement — the platform works without it.
+How to set up a workspace so its alerts mean something, in the order you set it up. Each
+step says what to do and the way that pays off later. None of it is enforced; DataQ works
+without it.
 
-## Start with freshness and volume
+## 1. Connect a datasource
 
-Most real data incidents are *"the load didn't happen"* or *"half the rows are
-missing"* — not a bad value in row 40,312. On every SQL-backed table that matters, add
-a **freshness** monitor (on the load/updated timestamp) and a **volume** monitor
-(expected row-count range) before writing any value-level checks. They're cheap, they
-catch the incidents that page people, and their `metric_value` history builds the trend
-baseline.
+**Do:** Connections → **Add connection** → pick the type → fill in the form → **Test**.
 
-## Aim for dimension coverage, not check count
+- Use a **least-privilege, read-only** credential scoped to what the checks read. On
+  Snowflake prefer key-pair auth and a dedicated role and warehouse.
+- Make **one connection per environment** (`snowflake-dev`, `snowflake-prod`), so a suite's
+  environment is unambiguous and promoting a suite is a re-point, not a rewrite.
+- ADF, Airflow and dbt connect here too, but they are orchestration providers: you trigger
+  from them, you never write checks against them (step 5).
 
-"47 checks" tells you nothing. **"No Timeliness checks on this table"** tells you what to
-do next. Every check carries a DQ dimension (filled in from the check type), and the asset
-page scores each one and lists the dimensions with **no checks at all**.
+## 2. Organise suites around one target
 
-Use the uncovered list as the backlog. In practice the gaps cluster where they hurt most —
-Timeliness and Uniqueness — because those are the checks nobody thinks to write until an
-incident makes them obvious.
+**Do:** Suites → **New suite** → choose a connection and a **target** (a table, or a file or
+batch pattern) → add checks.
 
-Two things the scorecard deliberately will not do, and you should read them the same way:
+- **One suite = one target = one environment.** Name it for what it watches:
+  `orders — snowflake prod`, not `all my checks`.
+- Promote between environments with suite **export / import** (author on dev, import
+  against the prod connection). The file is YAML you can keep in a repository; see
+  [Suite document](../reference/suite-document.md).
+- **Tag by domain and criticality, not by state.** Decide the two or three questions tags
+  answer before anyone types one: the owning domain or team (`finance`, `team:core-data`), the
+  criticality (`tier-1`), perhaps the consumer (`exec-dashboard`). Use `key:value` for
+  anything with more than a handful of values. Never tag what the app already tracks
+  (environment, health, whether it is scheduled): the tag goes stale and the lists already
+  filter on the real thing. Names are normalised to lower case; `GET /tags` lists the
+  vocabulary with usage counts when it is time to prune.
 
-- An asset with no checks shows **"not covered"**, never a green 100. Nobody watching is
-  not the same as nothing wrong.
-- A dimension whose checks all skipped or errored shows **"no signal"**, not 0%. "We
-  measured nothing" and "everything failed" are opposite facts.
+## 3. Start with freshness and volume
 
-## Organize suites around a target, scoped to an environment
+Most incidents are "the load did not run" or "half the rows are missing", not a bad value in
+row 40,312. On every table that matters, add a **freshness** monitor on the load or update
+timestamp and a **volume** monitor (an expected row-count range) before any value-level
+check. They are cheap, they catch what pages people, and their history becomes the trend and
+anomaly baseline.
 
-- **One suite = one target** (a table or a file batch) on **one connection/env**. A
-  suite named `orders — snowflake prod` beats a grab-bag `all my checks`.
-- Use suite **export / import** to promote a suite between environments (author on DEV,
-  import against the UAT/PROD connection) instead of re-clicking checks. The file can be
-  YAML kept in a repository; see [Suite document](../reference/suite-document.md).
-- Share suites with **view** by default; reserve **edit** for the owning team
-  (suite-level sharing is the access model **for suites**; connection management is gated separately by workspace role — Admin-only, ADR 0033. There are no folder scopes).
+Then add value checks, and set them against reality: run the **column profiler** and a
+**dry-run** to see today's numbers first.
 
-## Tag by domain and criticality, not by state
+**Custom SQL is the escape hatch, not the default.** Use it when a rule spans columns or
+needs a join (`SELECT * FROM {batch} WHERE returns > orders`). It is single-statement and
+read-only (enforced). Prefer a catalog expectation when one exists: it gets per-column
+samples, profiler support and cheaper evaluation.
 
-Tags are cheap and shared, so decide the two or three axes they answer before anyone types
-one: the owning domain or team (`finance`, `team:core-data`), the criticality (`tier-1`) and
-perhaps the consumer (`exec-dashboard`). Keep a `key:value` shape for anything that will have
-more than a handful of values. Do not encode state that the app already tracks — a suite's
-environment, its health, whether it is scheduled — a tag goes stale the moment the fact
-changes, and the lists already filter by the real thing. Names are normalised (lower-case,
-trimmed), so agree spellings once; `GET /tags` shows the vocabulary with usage counts when it
-is time to prune.
+## 4. Aim for dimension coverage, not check count
 
-## Severity: make the tiers mean something
+"47 checks" says nothing; **"no Timeliness checks on this table"** says what to do next. Each
+check carries a DQ dimension, filled in from its type (a not-null check is Completeness, a
+freshness monitor Timeliness). Override it when the check means something else: the same
+range check is *Validity* when it bounds a percentage and *Accuracy* when it asserts a
+reconciled total. Custom SQL has no derivable dimension; set one or leave it unclassified.
 
-Thresholds band the observed **unexpected-%** (higher = worse; ADR 0005/0016):
+The asset page scores each dimension and lists those with **no checks at all**. Treat that
+list as the backlog; the gaps cluster in Timeliness and Uniqueness. Read the scorecard the way
+it is built:
 
-- **warn** — early signal, tolerable drift. Nobody gets pinged loudly.
-- **fail** — actionable breach; the standard alert.
-- **critical** — page-worthy; escalates the alert (channel mention).
+- an asset with no checks shows **not covered**, never a green 100;
+- a dimension whose checks all skipped or errored shows **no signal**, not 0 %;
+- unclassified checks are counted separately, not filed under a dimension they may not
+  belong to.
 
-Anti-pattern: setting `fail` at the first nonzero unexpected-%. Use the **column
-profiler** and a **dry-run** to see today's baseline, then set `warn` just above it —
-you want the check green on day one and loud only when reality changes. Leave
-thresholds blank for a binary pass/fail check.
+## 5. Make severity tiers mean something
 
-## Prefer triggers over schedules where an orchestrator exists
+Thresholds band the observed **unexpected %** (higher is worse):
 
-A cron schedule guesses when the data is ready; a **trigger binding** knows — checks
-run right after the pipeline/DAG succeeds, and results correlate to the pipeline run.
-Schedule only what has no orchestrator (flat-file drops), and pick a cadence matched to
-the data's arrival rate, not "every 5 minutes to be safe" (dedup will spare you the
-repeat alerts, but the warehouse still pays for every run).
+- **warn** — early signal, tolerable drift; nobody is paged;
+- **fail** — an actionable breach; the standard alert;
+- **critical** — page-worthy; the alert escalates.
 
-## Custom SQL: the escape hatch, not the default
+Set **warn** just above today's baseline from the profiler or a dry-run, so the check is green
+on day one and loud only when reality changes. Setting `fail` at the first non-zero
+unexpected % is the classic mistake. Leave thresholds blank for a plain pass/fail check.
 
-Reach for **Custom SQL** when a rule spans columns or needs a join (`SELECT * FROM
-{batch} WHERE returns > orders`). Keep it read-only single-statement (enforced), and
-prefer a catalog expectation when one exists — expectations get per-column samples,
-profiler support, and cheaper evaluation.
+## 6. Protect the samples
 
-## Alerting hygiene
+Failing-row samples are the one place results can carry personal data. On every suite over a
+table that may hold it, open the **column policy** and accept **Auto-detect** (or set the
+identifier and PII columns yourself). Non-sensitive breaches stay debuggable; PII columns are
+masked. Samples are purged by the retention sweep; metric trends survive.
 
-- Keep the default **warn-and-worse** threshold; drop to **fail-only** for noisy
-  exploratory suites rather than disabling alerts.
-- **Snooze** a known-broken check during an incident instead of deleting it — the
-  history and the re-fire on expiry are the point.
-- **Disable** a check you want to stop running for now (a table being rebuilt, a rule
-  under review) instead of deleting it. Deleting erases its results, versions and
-  baseline; disabling keeps all three.
-- Dedup means you hear about a breakage **once** (and again on escalation) — if a suite
-  feels quiet while red, that's dedup working; the Results page is the ground truth.
+If you **point a suite at a new target**, re-run Auto-detect: DataQ does not overwrite a policy
+you set, and logs `suite_policy_possibly_stale` instead.
 
-## Protect the samples
+## 7. Trigger where an orchestrator exists; schedule the rest
 
-Failing-row samples are the one place check results can carry PII. The redactor is
-column-aware: set the suite's **column policy** (or accept the classifier's
-suggestion) so non-sensitive breaches stay debuggable while PII columns stay masked.
-Samples are purged by the retention sweep; metric trends survive.
+**Trigger:** add the orchestrator's webhook (the URL is on **Admin → Integrations**) or the
+callback snippet from [`integrations/`](https://github.com/TheurgicDuke771/DataQ/tree/main/integrations),
+then on the suite, **Triggers** → bind `(provider, pipeline/DAG/job, env)`.
+**Schedule:** suite → **Schedules** → a five-field cron and a timezone.
 
-If you **repoint a suite to a different target** after a policy exists, DataQ does
-*not* auto-re-derive the policy (it won't clobber your choices) — so re-run
-**Auto-detect** on the new target to refresh the identifier / PII columns. A
-`suite_policy_possibly_stale` event is logged when this happens.
+A schedule guesses when data is ready; a trigger knows. Checks run right after the pipeline
+succeeds, and results correlate to the pipeline run. Schedule only what has no orchestrator
+(file drops), at a cadence matched to arrival, not "every 5 minutes to be safe": dedup spares
+you repeat alerts, but the warehouse still pays for every run.
+
+## 8. Keep alerts quiet until they matter
+
+**Do:** an admin defines channels once (Teams, Slack, email, webhook) under
+**Admin → Settings → Notification channels**; then on the suite, **Alerting** → link channels
+and choose the threshold. Linked channels add to any workspace default; they do not replace it.
+
+- Keep the default **warn and worse**; for a noisy exploratory suite, drop to **fail-only**
+  rather than turning alerts off.
+- **Snooze** a known-broken check during an incident instead of deleting it: its history and
+  the re-fire on expiry are the point.
+- **Disable** a check you want to stop running for now (a table being rebuilt, a rule under
+  review). Deleting erases its results, versions and baseline; disabling keeps all three.
+- Trust **dedup**: you hear about a breakage once, and again on escalation. A red suite that
+  is quiet is dedup working; the **Results** page is the ground truth.
+
+## 9. Give an AI assistant a scoped key
+
+Mint a **personal access token** (Profile → API keys) and add DataQ's `/mcp` server to your
+client with it ([MCP setup](mcp-setup.md)). The assistant acts **as that user** and sees
+exactly what they can, so give it a member's key, not an admin's, unless it needs
+workspace-wide reach; set an expiry and rotate it like any credential.
+
+## 10. Keep access narrow
+
+People sign in with SSO in production (email OTP is the local default). The first admin
+comes from the `WORKSPACE_ADMIN_EMAILS` bootstrap list; after that, roles are managed under
+**Admin → Members**, and suites are shared from the suite.
+
+| | What it gates |
+|---|---|
+| **Workspace role** — `admin`, `member`, `viewer` | Whole resource classes. Connection changes are admin-only; viewers are read-only everywhere. |
+| **Suite grant** — `view`, `edit` | One suite. A viewer is capped at `view` whatever the grant. |
+
+- **Share with `view` by default**; give `edit` to the owning team.
+- **Keep admins few.** An admin reads every suite's results, failing-row samples included,
+  can manage or delete any suite, and manages the connections they run on. In a regulated
+  deployment, have the access audit trail in place before granting it widely.
+- **Give day-to-day authors `member`.** They build suites and checks on existing connections
+  without holding the credentials.
+- **`WORKSPACE_ADMIN_EMAILS` only grants.** It is a bootstrap seed and lockout break-glass;
+  removing an address does not demote anyone — change the role in **Admin → Members**.
+- A role change applies **on the next request**, to tokens the user already holds too.

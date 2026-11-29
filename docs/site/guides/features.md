@@ -1,8 +1,8 @@
 # Features
 
 Everything DataQ offers, by area. This is the readable tour — for the terse
-what-runs-where lookup see the [feature matrix](../reference/feature-matrix.md), and for how to turn
-each feature on the recommended way see [Recommended usage](recommended-usage.md).
+what-runs-where lookup see the [feature matrix](../reference/feature-matrix.md), and for how to set
+each one up well see [Best practices](best-practices.md).
 
 DataQ is a single-tenant **data-quality control plane**: it connects quality checks to the
 pipelines that load the data, the assets it lands in, the incidents a failure opens and the AI
@@ -360,5 +360,4 @@ two independent deployments of the same images (API + worker + frontend; the fro
 the sole public surface on each). Every cloud dependency sits behind a seam — OIDC auth, the secret
 store, observability export, and the orchestration providers are each swappable behind a
 provider-agnostic interface, which is what let AWS ship as a second target with zero app
-code differing between clouds ([Architecture](../architecture/overview.md), [deployment
-parity](../operate/deployment-parity.md)).
+code differing between clouds ([Architecture](../architecture/overview.md), [Deployment](../operate/deployment.md)).
