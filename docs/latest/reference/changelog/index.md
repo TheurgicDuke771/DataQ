@@ -10,6 +10,10 @@ section below.
 
 ## Unreleased
 
+### Added
+
+- **Operators can recount the dashboard's hourly result table in full.** `python -m backend.scripts.recount_result_rollup` reports drift beyond the daily 48-hour recount, for example after a restore; `--apply` repairs it.
+
 ### Changed
 
 - **The deployment runbook and the settings template are rewritten against the current code.** Every setting keeps its value; `WAREHOUSE_LINEAGE_ENABLED` is documented as on by default, which it always was.
@@ -18,10 +22,13 @@ section below.
 - **The performance baseline is organised by topic.** It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.
 - **Recommended usage and Best practices are one guide.** It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.
 - **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
+- **Refreshing automatic-coverage suggestions signs in to the datasource once.** It opened a separate warehouse login for listing columns and for profiling them.
 
 ### Fixed
 
 - **Connection errors no longer cite internal project history.** Choosing `managed_identity` on ADLS or `iam_role` on S3 now says the option is not supported yet and names the supported ones.
+- **The admin data-transfer disclosure states what check suggestions send.** It said only masked aggregate statistics; check-suggestion prompts also include each column's minimum, maximum and most frequent values, masked on columns classified as sensitive.
+- **Exporting a v3.0 data contract that uses a legacy rule spelling works.** A contract imported with `rule: validValues` (or another v3.0 rule name) failed export validation; the export now writes the current `metric` form.
 
 ## v1.3.0 — 2026-11-28
 

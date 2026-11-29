@@ -4850,6 +4850,10 @@ section below.
 
 ## Unreleased
 
+### Added
+
+- **Operators can recount the dashboard's hourly result table in full.** `python -m backend.scripts.recount_result_rollup` reports drift beyond the daily 48-hour recount, for example after a restore; `--apply` repairs it.
+
 ### Changed
 
 - **The deployment runbook and the settings template are rewritten against the current code.** Every setting keeps its value; `WAREHOUSE_LINEAGE_ENABLED` is documented as on by default, which it always was.
@@ -4858,10 +4862,13 @@ section below.
 - **The performance baseline is organised by topic.** It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.
 - **Recommended usage and Best practices are one guide.** It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.
 - **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
+- **Refreshing automatic-coverage suggestions signs in to the datasource once.** It opened a separate warehouse login for listing columns and for profiling them.
 
 ### Fixed
 
 - **Connection errors no longer cite internal project history.** Choosing `managed_identity` on ADLS or `iam_role` on S3 now says the option is not supported yet and names the supported ones.
+- **The admin data-transfer disclosure states what check suggestions send.** It said only masked aggregate statistics; check-suggestion prompts also include each column's minimum, maximum and most frequent values, masked on columns classified as sensitive.
+- **Exporting a v3.0 data contract that uses a legacy rule spelling works.** A contract imported with `rule: validValues` (or another v3.0 rule name) failed export validation; the export now writes the current `metric` form.
 
 ## v1.3.0 — 2026-11-28
 
@@ -11512,7 +11519,7 @@ after the incident fired still matches under the column it was captured against.
 | Lawful-basis notes | DataQ is a **processor** (BYOL, ADR 0013); the deploying controller holds lawful basis for the warehouse data it monitors. Workspace accounts: legitimate interest / contract (employee tooling). |
 | Data subjects | Whoever appears in monitored tables (controller-determined); workspace users (employees/contractors of the controller). |
 | Special categories | Only if the controller points checks at such columns. Mitigations: column policy + warehouse-native tag floor (G3) + fail-closed mode for suites that must never show values. |
-| Cross-border transfers | Enumerated, not derived — see the [sub-processor disclosure](sub-processors.md) and the residency posture. The outbound-LLM vector is **built, off by default** — live only once an admin configures a provider and credential. SQL-generation and check-suggestion prompts use masked aggregate profiler statistics; RCA narratives additionally send the triggering check's own observed value, masked through that same column-policy/warehouse-tag floor, and its expected value (the check's configuration, with a sensitive column's values withheld by the same floor). Never raw sample rows on either path. MCP clients are the token-holder's choice. |
+| Cross-border transfers | Enumerated, not derived — see the [sub-processor disclosure](sub-processors.md) and the residency posture. The outbound-LLM vector is **built, off by default** — live only once an admin configures a provider and credential. SQL-generation prompts send the schema with null and distinct counts; check-suggestion prompts also send each column's minimum, maximum and most frequent values, masked on a column classified as sensitive; RCA narratives additionally send the triggering check's own observed value, masked through that same column-policy/warehouse-tag floor, and its expected value (the check's configuration, with a sensitive column's values withheld by the same floor). Never raw sample rows on either path. MCP clients are the token-holder's choice. |
 | Access ("who saw it") | G1 read events: data reads on REST **and** MCP are recorded and admin-queryable. |
 | Erasure ("how is it removed") | Retention purge (30-day default) + entity cascade, **and** on-demand targeted erasure by `(column, value)` — the [data-subject-rights runbook](data-subject-rights-runbook.md). |
 | Security of processing | See [Security & data handling](../overview.md): secrets in a dedicated store, TLS, rate limiting, security headers, single public surface, non-root containers, least-privilege DB role. |
@@ -12265,6 +12272,11 @@ any hour that differs, logging `buckets` (how many suite, hour and status counts
 `results_off` (by how many results) and up to 20 examples. The figures are correct afterwards,
 but a repair means something changed results without updating the table; a manual edit or a
 restore of the database is the usual cause.
+
+The daily recount covers 48 hours. After a restore or a manual edit, recount older hours with
+`python -m backend.scripts.recount_result_rollup`: it reports the drift and changes nothing;
+add `--hours N` to limit the span and `--apply` to repair. The repair takes the same locks as
+the writers, so it is safe beside a running worker.
 
 
 ---
