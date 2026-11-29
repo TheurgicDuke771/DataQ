@@ -193,5 +193,5 @@ monitor on Unity Catalog are the same `kind`, different `CheckRunner`.
   the SQL-aggregation discipline (`status` rollup ↔ `metric_value` trends).
 - ADR 0011 — datasource extensibility seams (`CheckRunner` by `connection.type`);
   the dispatch this composes with. `kind` ⟂ datasource.
-- `context/DataQ_platform_roadmap.md` — post-v1 Theme A (auto-monitors).
+- [The original v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/DataQ_platform_roadmap.md) — post-v1 Theme A (auto-monitors).
 - CLAUDE.md §5 (monitor-kind seam), §10 (Week-3 one-shot migration).

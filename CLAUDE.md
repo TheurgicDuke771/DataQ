@@ -76,7 +76,7 @@ DataQ/
 │   └── dataq-client/            # Python client + `dataq` CLI (#1829): generated from docs/site/reference/openapi.json by scripts/generate-dataq-client.py (CI drift-checked), plus a hand-written convenience layer; its wheel + sdist are attached to the GitHub Release by publish-client.yml on a release tag (not on PyPI), or installed from main
 ├── docs/
 │   ├── site/                    # everything PUBLISHED to the docs site (docs_dir) — guides, architecture/, adr/, compliance/
-│   └── *.md                     # internal planning docs (progress/retro/ops-log/status-history/…) — outside docs_dir, never built
+│   └── *.md                     # internal docs (progress.md, ops-log.md) — outside docs_dir, never built
 ├── marketing/                   # public GH Pages marketing site (index.html — the landing page); occupies the Pages ROOT, docs build one level down into site/docs/ (mkdocs.yml site_dir)
 ├── integrations/                # user-deployed snippets (NOT app code; e.g. Airflow DAG callback)
 │   ├── adf/                     # ADF gate snippet (ADR 0046)
@@ -88,9 +88,8 @@ DataQ/
 │   ├── setup.sh                 # one-command dev env bootstrap
 │   ├── local-ca.sh / local-smoke.sh  # trust the prebuilt stack's CA / smoke it
 │   └── check-*.py               # pre-commit + CI guards (identifiers, docs publication, …)
-├── context/                     # original product/roadmap context (read-only reference)
-│   ├── DataQ_platform_roadmap.md
-│   └── post-v1-roadmap.md, roadmap-v1.2-v1.3.md  # deferred-work index + forward roadmap
+├── context/                     # planning input (read-only reference)
+│   └── roadmap-v1.2-v1.3.md     # product thesis + the v1.2/v1.3 themes
 ├── .github/
 │   ├── workflows/
 │   ├── pull_request_template.md
@@ -217,7 +216,7 @@ Per-functionality workflow, in order:
 
 1. [CONTRIBUTING.md](CONTRIBUTING.md) — full 45-rule working agreements + DoD + commit/branch conventions
 2. [docs/site/adr/](docs/site/adr/) — all ADRs (architecture decisions with rationale)
-3. [context/DataQ_platform_roadmap.md](context/DataQ_platform_roadmap.md) — the 8-week, 100-task product roadmap
+3. [context/roadmap-v1.2-v1.3.md](context/roadmap-v1.2-v1.3.md) — the product thesis
 4. The current week's milestone target (see §13 below)
 
 ---
@@ -257,7 +256,7 @@ The full decision index — one line per ADR with status — lives at **[docs/si
 - **The Week-3 threshold migration already added the schema seams (done).** It landed `check.kind` (default `'expectation'`), `results.metric_value` (NUMERIC) + `duration_ms` (INT), and the severity thresholds — see ADR `0012`. `metric_value` is the SQL-aggregatable scalar a monitor measured; **don't store metrics only in JSONB `observed_value`** (you can't `AVG()`/`STDDEV()` it for trends or anomaly baselines), and **don't add a second migration re-introducing these columns**.
 - **Secret scanning in pre-commit AND CI.** Don't rely on one alone.
 - **ADF alerting needs the deployment's public URL.** The Azure Monitor action group posts to `<frontend>/api/v1/orchestration/events/adf`, so the deployment and its public ingress come first.
-- **MCP tool descriptions are LLM-facing, not REST-API-facing.** Write them for natural-language selection; test against the 4 canonical NL queries in the roadmap.
+- **MCP tool descriptions are LLM-facing, not REST-API-facing.** Write them for natural-language selection; test against the 4 canonical NL queries (what failed today / run suite X / why did pipeline Y fail / add a null check).
 
 ---
 
@@ -283,25 +282,23 @@ The full decision index — one line per ADR with status — lives at **[docs/si
 
 | Artifact | Location |
 |---|---|
-| Product roadmap (100 tasks, 8 weeks) | [context/DataQ_platform_roadmap.md](context/DataQ_platform_roadmap.md) |
 | Forward roadmap (v1.2 thesis + proposed v1.3) | [context/roadmap-v1.2-v1.3.md](context/roadmap-v1.2-v1.3.md) |
-| Story ledger (curated narrative wins — internal) | [docs/stories.md](docs/stories.md) |
 | System architecture diagram | [docs/site/architecture/overview.md](docs/site/architecture/overview.md) |
 | Architecture Decision Records | [docs/site/adr/](docs/site/adr/) |
 | Working agreements (full 45-rule list) | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| Live task tracker (post-v1, per-PR status) | [docs/progress.md](docs/progress.md) — completed ledgers are archived at [docs/progress-v1.md](docs/progress-v1.md), [docs/progress-v1.1.md](docs/progress-v1.1.md), [docs/progress-v1.2.md](docs/progress-v1.2.md) and [docs/progress-v1.3.md](docs/progress-v1.3.md) |
+| Live task tracker (post-v1, per-PR status) | [docs/progress.md](docs/progress.md) — earlier cycles are the release tags and git history |
 | **Deploy runbook + pre-/post-deploy checklists** | [deploy/README.md](deploy/README.md) — provisioning, the `workflow_dispatch` Deploy flow, and the **pre-deploy** (CI green, docs current, migration-safe) + **post-deploy smoke** (login, UI renders, every high-level flow works, infra rolled) checklists. **Run both around every deploy.** |
 | **Static read-only demo** (Pages `/demo/`, #2419) | [frontend/e2e-demo/README.md](frontend/e2e-demo/README.md) — the real SPA built with `VITE_DEMO`, answering from API responses that CI's `frontend-demo` job records off its own seeded stack on every run (never committed); `publish-demo` republishes on each push to `main`. **A new `<Route>` must be added to `e2e-demo/routes.ts`** (a Vitest check fails otherwise). |
 | Memory (cross-session AI context) | `~/.claude/projects/-Users-arijit-Coding-Python-DataQ/memory/` |
-| **Ops log** | [docs/ops-log.md](docs/ops-log.md) — append-only, git-tracked: harness lifecycle and credential rotations up to the estate's retirement (2026-10-03), with absolute UTC timestamps, identifiers and dates only — **never a secret value**. Later harness and teardown activity is internal and kept outside the repo. A live product deployment's credential rotations still get an entry. |
+| **Ops log** | [docs/ops-log.md](docs/ops-log.md) — append-only, git-tracked: a live deployment's credential rotations and service start/stop/roll, with UTC timestamps, identifiers and dates only — **never a secret value**. |
 
 ---
 
 ## 13. Status & current milestone
 
-> Task-level status lives in [docs/progress.md](docs/progress.md) (the live tracker, updated per PR). This section carries only the headline. The long-form history this section used to hold (v1 → v1.3 Week 6, with every incident and lesson) is archived verbatim in [docs/status-history.md](docs/status-history.md).
+> Task-level status lives in [docs/progress.md](docs/progress.md) (the live tracker, updated per PR). This section carries only the headline.
 
-**Releases:** `v1.0.0` 2026-07-04 · `v1.1.0` 2026-08-21 · `v1.2.0` 2026-10-04 · `v1.3.0` 2026-11-28. Frozen ledgers: [progress-v1.md](docs/progress-v1.md), [progress-v1.1.md](docs/progress-v1.1.md), [progress-v1.2.md](docs/progress-v1.2.md), [progress-v1.3.md](docs/progress-v1.3.md); retros: [v1](docs/retro-v1.md), [v1.1](docs/retro-v1.1.md), [v1.2](docs/retro-v1.2.md), [v1.3](docs/retro-v1.3.md).
+**Releases:** `v1.0.0` 2026-07-04 · `v1.1.0` 2026-08-21 · `v1.2.0` 2026-10-04 · `v1.3.0` 2026-11-28.
 
 **Current cycle: v1.4 — not yet planned.** v1.3 (2026-10-05 → 2026-11-28, no net-new features apart from ADR 0048) closed a day early: GCS and BigQuery datasources, PII-drift monitor, data contracts on ODCS v3 (ADR 0052), suite-on-suite triggers (ADR 0051), tags, run comparison, notification centre, command palette, the per-query time limit on every SQL engine, and in Week 8 the parallel backend test run, the MySQL/MariaDB battery in CI and the test-debt burn-down. Carried over: [docs/progress.md](docs/progress.md).
 - **Exit gate (every week, kept for v1.4):** each item shipped or rolled by name with a reason, every one meeting CONTRIBUTING rules 44 (new code meets the standards in force, accessibility included) and 45 (interfaces use their open standard).
