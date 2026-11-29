@@ -209,7 +209,7 @@ class Settings(BaseSettings):
     worker_max_memory_per_child_kb: int = 1_500_000
     # Prefork pool size. Celery's default is the HOST's core count, not the container's (#1790).
     # 2, not 4: four overlapping 1M-row flat-file runs were measured wanting ~3.1 GiB of child
-    # resident memory against a 2 GiB worker — see the concurrency section of
+    # resident memory against a 2 GiB worker — see "Worker concurrency and run admission" in
     # docs/site/architecture/perf-baseline.md.
     worker_concurrency: int = 2
 
@@ -316,7 +316,8 @@ class Settings(BaseSettings):
     # container. 1 GiB = RUN_MAX_SCAN_BYTES x the CSV expansion factor, i.e. exactly one
     # at-the-cap full-load flat-file run in flight at a time. 0 disables admission entirely.
     run_admission_budget_bytes: int = Field(default=1_073_741_824, ge=0)
-    # Measured store-bytes -> worker-RSS expansion (docs/site/architecture/perf-baseline.md).
+    # Measured store-bytes -> worker-RSS expansion (docs/site/architecture/perf-baseline.md,
+    # "Store bytes to worker memory").
     run_admission_expansion_csv: float = Field(default=8.0, gt=0)
     run_admission_expansion_parquet: float = Field(default=9.0, gt=0)
     # JSON (#1677): the worst measured JSON/CSV ratio (JSON Lines on the 2 GiB rig, 0.76)

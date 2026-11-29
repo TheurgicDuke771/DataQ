@@ -47,8 +47,8 @@ PUBLISH_THREADS = 8
 PROBE_PUBLISHES = 8
 #: The least network wait per publish (wall time less this thread's CPU time) worth
 #: threads. Threads overlap the wait but not the CPU, which the GIL serialises and
-#: contention inflates about 1.6 to 2 times (perf-baseline.md, "v1.3 — concurrent schedule
-#: publish"), so they also need the wait to be at least the CPU time.
+#: contention inflates about 1.6 to 2 times (perf-baseline.md, "Concurrent publish"), so
+#: they also need the wait to be at least the CPU time.
 MIN_WAIT_S = 0.0005
 
 _ADVANCE_SQL = text("""
