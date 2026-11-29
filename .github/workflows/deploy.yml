@@ -1,7 +1,7 @@
 name: Deploy
 
-# Manual-only (workflow_dispatch) BY POLICY, not by incompleteness: the Azure infra is provisioned
-# and live (deploy/README.md).
+# Manual-only (workflow_dispatch) by policy: a deployment rolls only on an explicit dispatch,
+# never on push (deploy/README.md).
 on:
   workflow_dispatch:
     inputs:

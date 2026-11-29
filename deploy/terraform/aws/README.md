@@ -95,7 +95,7 @@ the Azure `deploy.yml` runs, adapted to ECS:
    is deployment-specific and deliberately not tracked in the repo (#730).
    Set it with `gh variable set AWS_FRONTEND_URL --body "$(tofu output -raw frontend_url)"`.
 
-It is `workflow_dispatch`-only (Azure stays primary prod), takes an optional
+It is `workflow_dispatch`-only, like the Azure workflow, takes an optional
 `image_tag` input (blank → `aws-<sha>`), and needs no AWS-side registry
 credential — the GHCR packages are public and ECS pulls them anonymously.
 

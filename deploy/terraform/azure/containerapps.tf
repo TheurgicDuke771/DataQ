@@ -1,4 +1,4 @@
-# The DataQ backend on Container Apps — api (external ingress), worker (Celery, no beat — #1811),
+# The DataQ backend on Container Apps — api (internal ingress), worker (Celery, no beat — #1811),
 # beat (the sole schedule dispatcher, its own Container App), and the migrate Job.
 
 locals {
