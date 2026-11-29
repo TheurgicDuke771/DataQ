@@ -1,0 +1,11 @@
+Let's check the current state of the repo, and check the open issues, do some research and see which can be taken up now (remember we don't have ant cloud instance to test), no need to make any code changes - just comeup with the plan
+
+---
+
+okay, before we do any of these, let's organize and tidy up the repo a bit - 
+* revove un-necessary files like - docs/stories.md. 
+* trim and remove un-necessary/outdated details from the doc (wherever applicable). 
+* make code, docs and other files (confi8gs, hooks, etc.) consistent and deduplicate things. 
+* re-write the details from scratch (for docs) where you think will be better than patching old entries. 
+
+Also the plan I was asking - I meant immediate, we will plan the full v1.4 later thiss week.
