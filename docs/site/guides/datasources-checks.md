@@ -1194,4 +1194,4 @@ Run a suite now, on a [cron schedule](scheduling.md), or when a pipeline trigger
 **Dashboard**; failures alert per the suite's [notification settings](notifications.md).
 Severity comes from the thresholds (warn < fail < critical;
 [ADR 0016](../adr/0016-severity-derivation-semantics.md)); see
-[Best practices](best-practices.md) for choosing them.
+[Best practices](best-practices.md#5-make-severity-tiers-mean-something) for choosing them.
