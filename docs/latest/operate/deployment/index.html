@@ -2794,7 +2794,7 @@ including the GitHub variables and secrets the workflows read, is the repository
 </tr>
 <tr>
 <td>Changing env or sidecars</td>
-<td>the workflow</td>
+<td>edit <code>containerapps.tf</code> and <code>tofu apply</code>; the workflow only moves the image</td>
 <td>task definitions ignore container-definition changes: use a targeted <code>tofu apply -replace</code>, then <code>update-service</code></td>
 </tr>
 </tbody>
@@ -2803,7 +2803,7 @@ including the GitHub variables and secrets the workflows read, is the repository
 <p>Run the <strong>pre-deploy</strong> and <strong>post-deploy smoke</strong> checklists in <code>deploy/README.md</code> around every
 deploy. After a deploy, at minimum:</p>
 <ul>
-<li><code>/healthz</code> returns <code>200</code>; the api, worker and frontend run the new tag; the migration
+<li><code>/healthz</code> returns <code>200</code>; the api, worker, beat and frontend run the new tag; the migration
   succeeded.</li>
 <li><code>/api/v1/me</code> and <code>/mcp/</code> return <code>401</code> without a token (<code>421</code> on <code>/mcp/</code> means the proxied
   host is not allow-listed).</li>

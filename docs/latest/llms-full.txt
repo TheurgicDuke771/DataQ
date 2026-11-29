@@ -4852,6 +4852,7 @@ section below.
 
 ### Changed
 
+- **The deployment runbook and the settings template are rewritten against the current code.** Every setting keeps its value; `WAREHOUSE_LINEAGE_ENABLED` is documented as on by default, which it always was.
 - **The datasources guide, features tour and feature matrix are rewritten and shorter.** Corrected: every Snowflake connection needs a role, sampling is available on flat files and Unity Catalog only, and batch file patterns are regular expressions.
 - **The security and architecture overviews describe the current system.** Corrected: the OIDC sign-up allowlist applies to generic OIDC only, the page lists every plaintext internal hop, personal access tokens always expire, and warehouse tags are re-read at most every 15 minutes.
 - **The performance baseline is organised by topic.** It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.
@@ -11912,14 +11913,14 @@ Deploys are manual GitHub Actions workflows: **Deploy** (`deploy.yml`, Azure) an
 | Migration | Container Apps job, polled until `Succeeded` | `run-task` with the api's network configuration, gated on exit 0 |
 | Roll | `az containerapp update` per app, then a revision check | `scripts/ci/ecs_roll.sh`: `update-service`, `wait services-stable`, then a check that the primary deployment runs the new image, so a circuit-breaker rollback fails the run |
 | Smoke in the workflow | none | the public surface, against `AWS_FRONTEND_URL` |
-| Changing env or sidecars | the workflow | task definitions ignore container-definition changes: use a targeted `tofu apply -replace`, then `update-service` |
+| Changing env or sidecars | edit `containerapps.tf` and `tofu apply`; the workflow only moves the image | task definitions ignore container-definition changes: use a targeted `tofu apply -replace`, then `update-service` |
 
 ## Verify
 
 Run the **pre-deploy** and **post-deploy smoke** checklists in `deploy/README.md` around every
 deploy. After a deploy, at minimum:
 
-- `/healthz` returns `200`; the api, worker and frontend run the new tag; the migration
+- `/healthz` returns `200`; the api, worker, beat and frontend run the new tag; the migration
   succeeded.
 - `/api/v1/me` and `/mcp/` return `401` without a token (`421` on `/mcp/` means the proxied
   host is not allow-listed).
@@ -15429,7 +15430,7 @@ generic seams.**
    (`azureStaticWebApps` provider) on it; destroying the SWA orphans that config, which then
    401s every request (DataQ validates tokens itself via `fastapi-azure-auth`, so EasyAuth is
    redundant). Disable it once post-cutover: `az containerapp auth update -n <api-app> -g
-   <resource-group> --enabled false` (durable — nothing re-enables it). See deploy/README.md §1.4.
+   <resource-group> --enabled false` (durable — nothing re-enables it).
 
 ## Consequences
 
