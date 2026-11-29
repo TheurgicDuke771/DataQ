@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "bd7d8ad75d60",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2829-stale-error-text",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "backend/app/datasources/adls.py",
+    "backend/app/datasources/mssql.py",
+    "backend/app/datasources/s3.py",
+    "backend/app/services/probe.py",
+    "backend/tests/datasources/test_adls.py",
+    "backend/tests/datasources/test_s3.py",
+    "frontend/src/components/checks/expectationCatalog.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/bd/7d8ad75d60/0/metadata.json",
+      "transcript": "/bd/7d8ad75d60/0/full.jsonl",
+      "compact_transcript": "/bd/7d8ad75d60/0/transcript.jsonl",
+      "content_hash": "/bd/7d8ad75d60/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 4572,
+    "cache_read_tokens": 3326176,
+    "output_tokens": 3473,
+    "api_call_count": 6
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
