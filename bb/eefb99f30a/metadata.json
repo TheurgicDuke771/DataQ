@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "bbeefb99f30a",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2809-client-test-types",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".github/workflows/ci.yml",
+    "packages/dataq-client/tests/test_client.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/bb/eefb99f30a/0/metadata.json",
+      "transcript": "/bb/eefb99f30a/0/full.jsonl",
+      "compact_transcript": "/bb/eefb99f30a/0/transcript.jsonl",
+      "content_hash": "/bb/eefb99f30a/0/content_hash.txt",
+      "prompt": "/bb/eefb99f30a/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 10463,
+    "cache_read_tokens": 8194763,
+    "output_tokens": 7339,
+    "api_call_count": 15,
+    "subagent_tokens": {
+      "input_tokens": 4,
+      "cache_creation_tokens": 67031,
+      "cache_read_tokens": 57547,
+      "output_tokens": 275,
+      "api_call_count": 2
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
