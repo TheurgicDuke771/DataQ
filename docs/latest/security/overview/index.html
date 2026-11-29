@@ -3565,6 +3565,11 @@ records who did it and when.</p>
 <td><code>OTP_CODES_RETENTION_HOURS</code></td>
 </tr>
 <tr>
+<td>Sign-in sessions, after they expire or are revoked</td>
+<td>7 days</td>
+<td><code>AUTH_SESSIONS_RETENTION_DAYS</code></td>
+</tr>
+<tr>
 <td>In-app notifications</td>
 <td>90 days</td>
 <td><code>NOTIFICATIONS_RETENTION_DAYS</code></td>
@@ -3576,8 +3581,8 @@ records who did it and when.</p>
 </tr>
 </tbody>
 </table>
-<p>Not swept: incident evidence snapshots (a data-subject erasure does reach them), LLM
-invocation records, and expired or revoked sessions (which hold only a hash and a user id).
+<p>Not swept: incident evidence snapshots (a data-subject erasure does reach them) and LLM
+invocation records.
 Deleting a suite deletes its checks, runs, results and incidents.</p>
 <h2 id="encryption">Encryption<a class="headerlink" href="#encryption" title="Permanent link">¶</a></h2>
 <p><strong>In transit.</strong></p>

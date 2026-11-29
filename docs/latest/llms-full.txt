@@ -4868,6 +4868,7 @@ section below.
 
 - **Connection errors no longer cite internal project history.** Choosing `managed_identity` on ADLS or `iam_role` on S3 now says the option is not supported yet and names the supported ones.
 - **The admin data-transfer disclosure states what check suggestions send.** It said only masked aggregate statistics; check-suggestion prompts also include each column's minimum, maximum and most frequent values, masked on columns classified as sensitive.
+- **Ended sign-in sessions are deleted after a week.** A daily sweep removes sessions that expired or were signed out more than `AUTH_SESSIONS_RETENTION_DAYS` (default 7) ago; until now they were kept indefinitely.
 - **Exporting a v3.0 data contract that uses a legacy rule spelling works.** A contract imported with `rule: validValues` (or another v3.0 rule name) failed export validation; the export now writes the current `metric` form.
 
 ## v1.3.0 — 2026-11-28
@@ -10598,11 +10599,12 @@ Daily sweeps delete or scrub data past these windows:
 | Failing-row samples and list-shaped observed values | 30 days; the row and `metric_value` stay for trends | `SAMPLE_FAILURES_RETENTION_DAYS` |
 | Audit events | 365 days (each purge is checkpointed in the chain) | `AUDIT_RETENTION_DAYS` |
 | Email sign-in codes | 24 hours | `OTP_CODES_RETENTION_HOURS` |
+| Sign-in sessions, after they expire or are revoked | 7 days | `AUTH_SESSIONS_RETENTION_DAYS` |
 | In-app notifications | 90 days | `NOTIFICATIONS_RETENTION_DAYS` |
 | Assets no longer seen | 30 days | `ASSET_ORPHAN_RETENTION_DAYS` |
 
-Not swept: incident evidence snapshots (a data-subject erasure does reach them), LLM
-invocation records, and expired or revoked sessions (which hold only a hash and a user id).
+Not swept: incident evidence snapshots (a data-subject erasure does reach them) and LLM
+invocation records.
 Deleting a suite deletes its checks, runs, results and incidents.
 
 ## Encryption
