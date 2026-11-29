@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "79ee1ebbdec8",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2672-legacy-rule-export",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "backend/app/contracts/translate.py",
+    "backend/tests/api/test_contracts.py",
+    "backend/tests/services/test_contract_value_redaction.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/79/ee1ebbdec8/0/metadata.json",
+      "transcript": "/79/ee1ebbdec8/0/full.jsonl",
+      "compact_transcript": "/79/ee1ebbdec8/0/transcript.jsonl",
+      "content_hash": "/79/ee1ebbdec8/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 16838,
+    "cache_read_tokens": 10355038,
+    "output_tokens": 8930,
+    "api_call_count": 18
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
