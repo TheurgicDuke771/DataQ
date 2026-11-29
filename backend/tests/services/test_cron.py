@@ -114,3 +114,26 @@ def test_next_fire_validates_before_computing() -> None:
         cron.next_fire("nope", "UTC")
     with pytest.raises(cron.InvalidTimezoneError):
         cron.next_fire("0 0 * * *", "Nowhere/Land")
+
+
+def test_next_fire_turns_a_no_match_into_the_per_schedule_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A valid expression with no match after `after` must not escape as a croniter error:
+    the dispatcher's `except DataQError` is what keeps one bad schedule from failing a tick
+    (#2804 — croniter 7 makes no-match likelier)."""
+    from croniter import CroniterBadDateError, croniter
+
+    real_get_next = croniter.get_next
+    calls = {"n": 0}
+
+    def _get_next(self: croniter, *args: object, **kwargs: object) -> object:
+        calls["n"] += 1
+        if calls["n"] > 1:  # let validate_cron's probe pass; fail the fire-time lookup
+            raise CroniterBadDateError("no match")
+        return real_get_next(self, *args, **kwargs)
+
+    monkeypatch.setattr(croniter, "get_next", _get_next)
+
+    with pytest.raises(cron.InvalidCronError, match="has no next match"):
+        cron.next_fire("0 9 * * *", "UTC", after=datetime(2026, 1, 1, tzinfo=UTC))

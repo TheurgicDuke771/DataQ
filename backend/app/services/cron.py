@@ -61,5 +61,12 @@ def next_fire(expression: str, timezone: str, *, after: datetime | None = None) 
     validate_cron(expression)
     tz = validate_timezone(timezone)
     base = (after or datetime.now(UTC)).astimezone(tz)
-    nxt: datetime = croniter(expression, base).get_next(datetime)
+    try:
+        nxt: datetime = croniter(expression, base).get_next(datetime)
+    except CroniterError as exc:
+        # A valid expression can still have no match after ``base`` (croniter 7 makes this
+        # likelier, #2804); it must reach callers as the same per-schedule error, not escape.
+        raise InvalidCronError(
+            f"cron expression {expression!r} has no next match", detail={"cron": expression}
+        ) from exc
     return nxt.astimezone(UTC)
