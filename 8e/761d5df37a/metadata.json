@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "8e761d5df37a",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2825-purge-sessions",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "backend/tests/worker/test_session_purge_task.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/8e/761d5df37a/0/metadata.json",
+      "transcript": "/8e/761d5df37a/0/full.jsonl",
+      "compact_transcript": "/8e/761d5df37a/0/transcript.jsonl",
+      "content_hash": "/8e/761d5df37a/0/content_hash.txt",
+      "prompt": "/8e/761d5df37a/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 6209,
+    "cache_read_tokens": 3932993,
+    "output_tokens": 2669,
+    "api_call_count": 6,
+    "subagent_tokens": {
+      "input_tokens": 26,
+      "cache_creation_tokens": 376574,
+      "cache_read_tokens": 435126,
+      "output_tokens": 1881,
+      "api_call_count": 13
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 22,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 11,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
