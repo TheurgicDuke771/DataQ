@@ -57,6 +57,7 @@ from backend.app.services import (
     run_target,
     schedule_dispatch,
     secret_sweep_service,
+    session_service,
     stateful_monitors,
     suite_service,
     suite_trigger_service,
@@ -887,6 +888,22 @@ def purge_otp_codes() -> int:
     try:
         retention_hours = get_settings().otp_codes_retention_hours
         return otp_service.purge_expired_codes(session, older_than_hours=retention_hours)
+    finally:
+        session.close()
+
+
+# ─────────────────────── Sign-in session retention (#2825) ──────────────────
+
+
+@celery_app.task(name="purge_sessions")  # type: ignore[untyped-decorator]  # celery task decorator is unannotated
+def purge_sessions() -> int:
+    """Daily sweep of ended sign-in sessions: rows are written per sign-in and never
+    deleted otherwise. Returns the count deleted; ``<= 0`` no-ops inside the service.
+    """
+    session = get_session()
+    try:
+        retention_days = get_settings().auth_sessions_retention_days
+        return session_service.purge_ended_sessions(session, older_than_days=retention_days)
     finally:
         session.close()
 

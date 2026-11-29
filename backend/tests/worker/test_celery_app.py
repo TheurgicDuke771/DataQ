@@ -192,6 +192,13 @@ def test_beat_schedule_registers_otp_purge_sweep() -> None:
 _INTERVAL_CEILING_S = 1800.0
 
 
+def test_beat_schedule_registers_the_session_purge() -> None:
+    """Ended sign-in sessions are swept daily (#2825)."""
+    schedule = create_celery_app().conf.beat_schedule
+    assert schedule["purge-sessions"]["task"] == "purge_sessions"
+    assert isinstance(schedule["purge-sessions"]["schedule"], crontab)
+
+
 def test_no_beat_entry_uses_an_interval_a_restart_can_starve() -> None:
     """Every beat entry is either a short liveness interval or a wall-clock crontab."""
     schedule = create_celery_app().conf.beat_schedule

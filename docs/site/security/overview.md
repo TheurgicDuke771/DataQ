@@ -274,11 +274,12 @@ Daily sweeps delete or scrub data past these windows:
 | Failing-row samples and list-shaped observed values | 30 days; the row and `metric_value` stay for trends | `SAMPLE_FAILURES_RETENTION_DAYS` |
 | Audit events | 365 days (each purge is checkpointed in the chain) | `AUDIT_RETENTION_DAYS` |
 | Email sign-in codes | 24 hours | `OTP_CODES_RETENTION_HOURS` |
+| Sign-in sessions, after they expire or are revoked | 7 days | `AUTH_SESSIONS_RETENTION_DAYS` |
 | In-app notifications | 90 days | `NOTIFICATIONS_RETENTION_DAYS` |
 | Assets no longer seen | 30 days | `ASSET_ORPHAN_RETENTION_DAYS` |
 
-Not swept: incident evidence snapshots (a data-subject erasure does reach them), LLM
-invocation records, and expired or revoked sessions (which hold only a hash and a user id).
+Not swept: incident evidence snapshots (a data-subject erasure does reach them) and LLM
+invocation records.
 Deleting a suite deletes its checks, runs, results and incidents.
 
 ## Encryption

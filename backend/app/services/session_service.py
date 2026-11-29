@@ -7,7 +7,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import Settings, get_settings
@@ -125,3 +125,21 @@ def revoke_all_for_user(db: Session, user_id: uuid.UUID) -> int:
         row.revoked_at = now
         log.info("session_revoked", session_id=str(row.id), user_id=str(user_id))
     return len(rows)
+
+
+def purge_ended_sessions(db: Session, *, older_than_days: int) -> int:
+    """Delete sessions that expired or were revoked more than ``older_than_days`` days ago
+    (#2825). A live session is never touched. Returns the count; ``<= 0`` is a no-op."""
+    if older_than_days <= 0:
+        return 0
+    cutoff = datetime.now(UTC) - timedelta(days=older_than_days)
+    result = db.execute(
+        delete(UserSession).where(
+            or_(UserSession.expires_at < cutoff, UserSession.revoked_at < cutoff)
+        )
+    )
+    db.commit()
+    deleted = int(result.rowcount or 0)  # type: ignore[attr-defined]  # DELETE yields a CursorResult
+    if deleted:
+        log.info("sessions_purged", deleted=deleted, older_than_days=older_than_days)
+    return deleted
