@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_011DXvFZPpz1B6SvU4uH6EAm",
+  "agent_id": "a41e564bb267f5846",
+  "subagent_type": "general-purpose",
+  "task_description": "Trim big guides and reference pages",
+  "token_usage": {
+    "input_tokens": 218,
+    "cache_creation_tokens": 277221,
+    "cache_read_tokens": 20955146,
+    "output_tokens": 81926,
+    "api_call_count": 109
+  },
+  "started_at": "2026-11-29T11:26:12.331413+05:30",
+  "completed_at": "2026-11-29T11:41:15.86944+05:30"
+}

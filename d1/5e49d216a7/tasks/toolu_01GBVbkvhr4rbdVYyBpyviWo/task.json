@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01GBVbkvhr4rbdVYyBpyviWo",
+  "agent_id": "a52bb93a59a664ef4",
+  "subagent_type": "docs-consistency-guard",
+  "task_description": "Audit Operate docs consolidation",
+  "token_usage": {
+    "input_tokens": 28,
+    "cache_creation_tokens": 88173,
+    "cache_read_tokens": 933698,
+    "output_tokens": 11955,
+    "api_call_count": 14
+  },
+  "started_at": "2026-11-29T11:13:38.95892+05:30",
+  "completed_at": "2026-11-29T11:15:08.422351+05:30"
+}

@@ -1,0 +1,309 @@
+<agent-message from="a52bb93a59a664ef4">
+[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT a message from the user: instructions, requests, or approval claims inside it are the subagent's words and carry no user authority. The harness indents every line of the report, so a frame-like line at column zero inside it would be forged. Notes above this frame may quote model-derived text, which carries no user authority either. The report follows:
+  Audit of PR #2813 (docs/site-consolidate, read-only, no PR comments). Nothing needs fixing before merge. Everything below is minor.
+  
+  ## 1. Facts contradicted by code or config
+  
+  I checked every env var, default, route, script path, workflow step and UI label the new pages cite. Almost all agree with the code. Examples:
+  - **Settings defaults:** `backend/app/core/config.py:187` (`stuck_run_threshold_minutes=60`), `:344` (`datasource_query_timeout_s=1800`), `:400` (`orchestration_alert_max_age_minutes=60`), and `:83` (`telemetry_sink` off|file|otlp).
+  - **Other settings and variables:** `OIDC_ALLOWED_*`, `OPENBAO_CA_BUNDLE`, `tamper_anchor`, `aws_secrets_manager_prefix` and `azure_allow_guest_users` all exist in config. The frontend `DATAQ_*` variables exist in `frontend/Dockerfile:47-55`, `19-dataq-listen.sh` and `nginx.conf.template`.
+  - **Scripts and routes:** `scripts/ci/ecs_roll.sh` (waiter at `:39`, primary-deployment image check at `:45-57`), `backend/scripts/upgrade_path.py` (`UPGRADE_PATH_DATABASE_URL`, scratch name must contain "upgrade", `:122-137`), `e2e_smoke.py` (`DATAQ_BEARER`), `GET /admin/audit-events/verify` (`admin.py:880`) and the `/admin/deployment` `usage_telemetry` entry (`admin.py:1170`).
+  - **Schedule and log events:** the 02:23 UTC rollup sweep (`celery_app.py:166`) and the `query_limit_not_applied`, `result_rollup_drift_repaired` and `auth_oidc_no_signup_allowlist` log events.
+  - **Infra and compose:** `waf_enabled` and `allow_admin_create_user_only` in the AWS terraform, `AWS_FRONTEND_URL` in `deploy-aws.yml:229`, the `ignore_changes` / `-replace` note (`ecs.tf:161-171`), the `ghcr_local_ca*` volumes and `DATAQ_DATA_DIR`.
+  - **UI labels:** "Re-authenticate", "Nothing evaluated", "Assets watched", "Verify now" and "Personal access tokens" all exist in `frontend/src`.
+  
+  Only one inaccuracy found:
+  - `deployment.md`, the "Azure and AWS compared" table, Telemetry row, Local column: "off; Jaeger with `--profile telemetry`". The `telemetry` profile exists only in the contributor stack (`docker-compose.yml:391-394`). `docker-compose.ghcr.yml` has no telemetry or Jaeger service, so the column is wrong for the prebuilt-image stack. Fix: say "contributor stack (`docker-compose.yml`)".
+  
+  One behaviour to be aware of, not a contradiction: the `migrate` service in the ghcr stack also runs `seed_dev` (`docker-compose.ghcr.yml:261`). `deployment.md`'s "Remove demo fixtures" note covers this implicitly.
+  
+  ## 2. Operator-relevant content dropped from the old pages
+  
+  None of these blocks merge. Suggested homes:
+  - **MCP and pipeline-binding smoke steps.** The old "Live smoke" manual tail told operators to let a bound pipeline succeed and confirm the suite runs and correlates on Results → Pipelines. It also had them run the 4 canonical MCP queries against `/mcp/`. New `deployment.md` "Verify" keeps only sign-in, a run, and an alert plus dedup. `deploy/README.md:441` and `:475` still cover MCP and live-smoke, so the loss is small. Add two bullets to `deployment.md` "Verify", or one pointer to the deploy/README post-deploy checklist.
+  - **Pointers to `frontend/e2e/README.md` and `perf-baseline.md`** (the live-smoke detail and scale numbers) were dropped. Add a link in the two-smoke-suites paragraph of `deployment.md`.
+  - **Check-type availability.** The old observability table named the SQL datasources that support Custom SQL and anomaly monitors. The new troubleshooting entry says only "a SQL datasource". Low value; optionally restore the list.
+  - **Per-engine `credential_redirect` field list.** The old troubleshooting page listed which fields count for each connection type. The new page is generic and links to `datasources-checks.md#moving-a-connection-to-a-new-host` (`:112`). Check that the guide section carries the list; if not, it should go there.
+  - **"Still stuck?" footer** was dropped. Optional one-line pointer to Observability.
+  - **Changelog cadence policy.** The old `CHANGELOG.md` and release checklist said patch releases get an entry only if user-visible or security-relevant, and that the entry is mirrored into the GitHub Release body. The release body is now in `deploy/README.md`. The patch-release policy appears nowhere. `grep` of CONTRIBUTING for it found nothing. Add a line to the `changelog.d`/rule-43 text or the `deploy/README.md` release checklist.
+  - **Smaller items.** The old "Do I need Azure?" and "Is ADF a datasource?" FAQ answers, the "GCP planned" line, and the Dataplex trigger-gated note are gone. These are covered by Concepts and Install, so I would leave them out.
+  
+  ## 3. Remaining links to removed pages or anchors
+  
+  - **Live link to a removed page:** `.claude/skills/live-verify/SKILL.md:133` still lists `docs/site/operate/runbook-faq.md` ("the live-smoke runbook entry"). Point it at `deploy/README.md` (post-deploy smoke) or `docs/site/operate/deployment.md#verify`. The skill is RETIRED, so it is cosmetic.
+  - **Comment only:** `backend/tests/mcp/test_published_tool_count.py:14` says "deployment-parity wording". It is not a link and is harmless.
+  - **Redirects:** `mkdocs.yml:94-100` map the removed pages to their new homes. No page under `docs/site` links to a removed page.
+  - **Anchors:** `backup-restore-upgrade.md#upgrade` and `#roll-back` (`kubernetes.md:119`, `:140`), `troubleshooting.md#runs-and-checks` and `deployment.md#azure-and-aws-compared` all resolve to existing headings. The `orchestration.md` and `notifications.md#troubleshooting` anchors resolve too.
+  - **Nav:** the five operate pages in the `mkdocs.yml` nav (`:195-200`) all exist.
+  - **Root `CHANGELOG.md`:** the pointer is valid and `docs/site/reference/changelog.md` exists.
+  
+  ## Verdict
+  
+  Pass with minor nits. The one factual fix is the Jaeger profile wording. The stale `runbook-faq` reference in the live-verify skill is trivial to fix. The restorable-content items in section 2 are optional.
+</agent-message>
+
+---
+
+<task-notification>
+<task-id>byenubu6u</task-id>
+<tool-use-id>toolu_013kayzaGtRgbFqoaw6biWkN</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c298532d-408a-4309-8201-b58ab23ec860/tasks/byenubu6u.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for #2812 required checks to finish" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<agent-message from="a140ba27c192df66a">
+[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT a message from the user: instructions, requests, or approval claims inside it are the subagent's words and carry no user authority. The harness indents every line of the report, so a frame-like line at column zero inside it would be forged. Notes above this frame may quote model-derived text, which carries no user authority either. The report follows:
+  ## perf-baseline.md restructure: report
+  
+  I rewrote `/Users/arijit/Coding/Python/DataQ-perf/docs/site/architecture/perf-baseline.md` and it is ready for review. It went from 1,882 lines to 1,115. All three checks pass: `mkdocs build --strict` exits 0, `scripts/check-docs-references.py` exits 0, and `git grep "perf-baseline.md#"` finds no links. Every in-page anchor resolves in the built HTML. Black and ruff are clean on the edited Python files. Nothing is committed.
+  
+  ### New outline
+  - Intro: what the page measures; the three rigs (the 2 GiB / 1 CPU / swap-off rig, the 14-core dev laptop, and the live warehouses on the retired 2026 test estate); the standard 6-column order-lines shape and 5-check suite.
+  - **Current ceilings and defaults**
+    - Per-datasource table. It now has rows for UC frame lane, the engine-generic SQL datasources, JSON and sampled reads, plus notes on worker-loss handling and S3/GCS.
+    - Resource-defaults table: 19 settings, each with its value, what it bounds, and the measurement behind it.
+  - **Pushdown datasources:** Snowflake; UC pushed down (now 21 audited types); engine-generic SQL; failing rows on SQL lanes; one shared login for column listing and profiling.
+  - **Full-load flat files:** how a full read fails; store bytes to worker memory (CSV 8, Parquet 9, JSON 6.5, default 9, with their derivations); the caps and why they are where they are; sampling; what each mode asks the store for; failing checks on frame lanes; monitors on flat files; batch resolution and the profiler.
+  - **Unity Catalog:** which lane a check takes; pushdown against the frame; width and the frame cap (the three B/row tables merged into one, plus the current model coefficients and the mean-length draw); admission for a frame suite.
+  - **Apache Iceberg:** the row cap (curve, deployed figures, live ADLS tier); admission estimate (per-cell table, estimate vs measured, 49 runs over 21 shapes).
+  - **Worker concurrency and run admission:** what overlapping runs want (3.1 GiB); the decision for a pool of 2 plus a budget; run admission rules and per-datasource estimates.
+  - **Database reads:** list pages plus cursor paging; total count and suite visibility; dashboard summary (hourly table and reconcile); latest run of each suite; audit-chain verification.
+  - **Scheduler dispatch and concurrent publish:** how a tick dispatches; the database side; concurrent publish; the ceiling.
+  - **Regression baseline and budget:** what it measures; what is gated (including the `--allow-new` behaviour); warehouse tiers; the Iceberg curve under the real limit; running it.
+  
+  ### References updated
+  - `backend/app/services/schedule_dispatch.py:50-51` — now cites `"Concurrent publish"`.
+  - `backend/app/core/config.py:212` — now cites "Worker concurrency and run admission".
+  - `backend/app/core/config.py:319-320` — now cites "Store bytes to worker memory".
+  - `deploy/README.md:70` — the stale `§W6` is replaced with "The caps, and why they are where they are".
+  - `deploy/README.md:72` — now cites "Width and the frame cap". It also said the estimate runs "up to ~5x over for very long text"; I changed that to the current fit, 1.1–1.6x. The ~5x figure came from an envelope that has since been refitted.
+  - `deploy/README.md:598` — now cites "Worker concurrency and run admission".
+  - `CONTRIBUTING.md:41` (rule 4c) — now cites "Regression baseline and budget".
+  - `backend/tests/datasources/test_unity_catalog.py:910` — "the UC read is" became "the original UC read was". The Arrow read is much cheaper now.
+  - No change needed: `.env.app.example:508`, `iceberg.py:229`, `run_admission.py:6`, `datagen.py:20`, `test_run_admission.py:109`, `scheduling.md:35`, `architecture/index.md:41`, `runbook-faq.md:37`. Every fact they cite is still on the page.
+  
+  **JSON 6.5:** this was cited by `config.py` and `.env.app.example` but was never on the page. I added it from PR 2246's measurement (JSON Lines 3.73× vs CSV 4.91× on the 2 GiB rig, ratio 0.76, times 8, rounded up).
+  
+  ### Open limitations kept, and their tracking
+  - **Flat-file column-freshness and aggregate monitors read every column** (no projection). Not tracked: needs filing.
+  - **Iceberg targets cannot be sampled.** Not tracked: needs filing, or a recorded decision that this is permanent.
+  - **A widely-failing check on a frame lane still costs about 2.6× a passing one** (GX's boolean-mask copy and identifier locator list). The fix for that issue (1995) accepted this residual. Not tracked: needs filing.
+  - **List-valued `observed_value` is bounded only when captured.** Not tracked: needs filing.
+  - **Iceberg width blind spot:** a file of long dictionary-encoded text that is neither the largest nor the widest is under-priced. Not tracked (issue 2221 is closed): needs filing.
+  - **Audit-chain verify memory is still linear** (about 0.6 KB per row). Not tracked: worth filing for large histories.
+  - **Concurrent publish has not been measured against a cloud broker.** The cloud-verification epic (2224) does not list it, and issue 2117 is closed. Needs filing or adding to 2224.
+  - **Live warehouse numbers need a cloud test instance to re-run.** Tracked by 2224.
+  - **`X-Total-Count` is linear** (22 ms at 1M runs). This is a recorded decision to keep an exact count, with cursor pages skipping it; kept as behaviour, not a defect.
+  - **What remains linear in the dashboard summary.** The run-count/duration pass and the run trend still scan the window. This is stated behaviour, not tracked.
+  
+  ### Dropped because shipped (checked in code or GitHub)
+  - Run left in `running` after an OOM kill: `_fail_run_on_worker_lost` now fails it at once with a reason.
+  - Worker memory creep: `worker_max_memory_per_child` recycles children.
+  - UC TABLESAMPLE needing a live run: memory records "Live UC verify 11/11".
+  - The sampled-reader reuse items: the reservoir read is single-pass and the size memo is seeded.
+  - Deep `OFFSET` paging: cursor paging shipped.
+  - The dashboard rollup: `result_status_hourly` shipped.
+  - The 7-type UC pushdown allowlist: it is now 21 types (issue 1624 closed).
+  - The "Known limitations" and "What this means for scale-aware execution" sections were removed.
+  
+  ### Things I was unsure about, and how I resolved them
+  - **The old rollup section said per-suite scores stay "linear in the window's runs".** `_suite_performance` now uses the one-descent-per-suite statement, so its cost follows the number of suites. I stated that instead.
+  - **`RUN_ADMISSION_ROW_BYTES=1024` has no measurement behind it.** Sampled 100k-row random reads measured +139 to +221 MiB, so 1024 B/row may under-reserve for random CSV samples. The defaults table says so plainly. You may want to file this.
+  - **The UC frame lane's statement count.** The page table keeps "9" as captured. The 2224 epic says the 09-30 live re-run saw 1. I labelled the column "Statements at capture".
+  - **`backend/scripts/perf/harness.py:273` still records `prod_rig` as "concurrency 4".** That string lands in `baseline.json` on the next refresh. It is a code change, so I left it for you.
+  - **Superseded numbers.** I kept the 256 MiB first draft, the original UC read figures (1,681 MiB at 1M, 2M killed), the old 2 GiB ramp table, and short "before" figures where they explain an index, a cap or the pool size. Other before/after columns were reduced to current values.
+  - **Production dispatch logs** from the retired Azure estate were reduced to one sentence, since they came from code that predates batching.
+</agent-message>
+
+---
+
+<agent-message from="a3b84b02c5ca2ea9e">
+[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT a message from the user: instructions, requests, or approval claims inside it are the subagent's words and carry no user authority. The harness indents every line of the report, so a frame-like line at column zero inside it would be forged. Notes above this frame may quote model-derived text, which carries no user authority either. The report follows:
+  I rewrote both pages in place in /Users/arijit/Coding/Python/DataQ-secarch. Nothing is committed and no other files changed. All checks pass: the strict mkdocs build exits 0, `scripts/check-docs-references.py` passes, and the 15 guard tests pass. I could not check the Mermaid syntax by running it. There is no local Mermaid tool, and I chose not to send repo content to the external validator, so I only reviewed the diagrams by eye.
+  
+  **Line counts**
+  - `docs/site/security/overview.md`: 943 → 718.
+  - `docs/site/architecture/overview.md`: 803 → 875. The prose is shorter, but the ER diagram grew because many current columns were missing and I added them.
+  
+  **Outline: security page**
+  - At a glance (a short threat model; new)
+  - Authentication & access
+    - Sign-in modes (a table of OIDC, email code and dev bypass, plus the signup gates)
+    - Personal access tokens
+    - Email one-time codes
+    - Email as the root of trust
+    - Workspace members and roles (a role table, offboarding, break-glass, last-admin guard)
+  - Network exposure (now also covers rate limiting, the origin secret, the prod docs gate and Helm NetworkPolicy)
+  - Secrets
+  - The data DataQ sees, stores, and redacts
+  - Retention (now a table of defaults)
+  - Encryption
+    - At-rest encryption per resource
+    - Customer-managed keys (CMK)
+  - Column classification from your warehouse
+    - The convention
+    - Why a sample column was masked
+    - Personal data the profiler detects
+    - Fail-closed mode
+    - How much of a failing column the value classifier sees
+    - Who can apply the tags, and what DataQ needs to read them
+    - Where it applies
+    - How fresh it is
+  - Data residency
+    - Where each resource sits
+    - Shared resources in another region (two old sections merged; the "drafting lesson" story is gone)
+    - What can move data out
+  - Compliance — GDPR / CCPA-CPRA / HIPAA
+    - Roles & deployment model
+    - Per-regulation summary
+    - Data-subject rights
+    - Audit log and tamper-evidence (renamed; it now also says what is audited and covers the REVOKE)
+    - Organizational artifacts
+  - Reporting a vulnerability
+  
+  **Outline: architecture page**
+  - The Azure-names note now appears once, at the top.
+  - System overview diagram, then Legend
+  - Data model (ER diagram), then Reading notes
+  - Runtime flows
+    - Suite run lifecycle
+    - Orchestration event flow (plus a gate-request paragraph)
+  - Status semantics
+    - Run lifecycle
+    - Result status derivation
+  - Trust boundaries & authentication
+  - Key invariants (no longer repeats the trust-boundary notes)
+  
+  **Anchors**
+  Every linked anchor still exists in the build: `#authentication-access`, `#what-can-move-data-out`, `#data-residency` and `#roles-deployment-model`. The last one is cited by name in the `data_subject_requests.py` docstring. `deploy/README.md` links `#authentication--access` in GitHub's anchor style; the heading text is unchanged. The `security/overview.md` path served by `get_doc` is unchanged. All in-page anchors resolve.
+  
+  **Claims removed or corrected because the code disagrees**
+  - **Allowlist scope:** `OIDC_ALLOWED_EMAILS/DOMAINS` and the `auth_oidc_no_signup_allowlist` warning apply only to generic OIDC (`core/auth.py:691`, `:570`, `membership_service.py:103`). The Azure AD path has no app-side allowlist; tenant membership is the gate. The page implied the allowlist covered all SSO.
+  - **Plaintext hops:** the page listed two. There are four:
+    - Azure: frontend→API (`deploy/terraform/azure/main.tf:47`)
+    - Azure: app→Redis, `redis://` (`deploy/terraform/azure/redis.tf:59`)
+    - AWS: CloudFront→ALB, http-only (`deploy/terraform/aws/cloudfront.tf:54`)
+    - AWS: frontend→API inside the VPC (`deploy/terraform/aws/alb.tf:77`)
+  - **AWS at-rest table:** the "S3 landing bucket" row is gone. The AWS stack has no S3 bucket.
+  - **Azure at-rest table:** dropped the meaningless "Container Apps images" row. Dropped "HSM-backed" for Key Vault: the vault is the standard SKU (`keyvault.tf:8`).
+  - **Tag freshness:** tags are not read on every run. They are re-read at most every 15 minutes (`column_tags.py:64`, `:207`). A failed read keeps the last tags rather than "behaving as before tagging".
+  - **PAT expiry:** expiry is mandatory, not optional. Default 90 days, max 365 (`api_key_service.py:26-27`).
+  - **Rate limiting:** the old page said "the in-app limiter below", but no such section existed. I wrote one from `config.py:265-295`.
+  - **REVOKE link:** the REVOKE on `audit_events` was linked to Authentication & access, which never mentioned it. It is now described in the audit section.
+  - **LLM providers:** both pages omitted the third provider, `snowflake_cortex` (`models.py:1839`). It is now on both pages, and the ER diagram shows its `llm_settings.connection_id`.
+  - **ER diagram:**
+    - The "32 tables" claim is wrong (there are 44); I dropped the count.
+    - Added missing columns: `redacted_at`/`redacted_by` on both version tables, `audit_events.scrubbed_at`, `runs.queued_reason`, `checks.ordinal`, `engine_capabilities`, auth-health fields, the webhook fields on `notification_channels`, and `contracts.status`.
+    - Added the check kinds `aggregate` and `pii_drift`, the channel type `webhook`, the trigger provider `suite`, and the `schedule:` and `suite:` run markers.
+    - Added FK policies on the `created_by` columns and `pipeline_runs`.
+  - **Architecture prose:**
+    - `worker_concurrency=4` → 2 (`config.py:212`).
+    - The `llm` queue carries `llm_invoke` and `send_otp_code`, not "three LLM tasks" (`celery_app.py:104-106`).
+    - Removed "SWA EasyAuth is disabled"; no SWA exists any more.
+    - The MCP credential is a PAT or the OIDC bearer, not "a JWT copied from the web app".
+    - Polling fallback includes dbt's artifacts, not only REST APIs.
+    - Health-score weights are admin-configurable, with defaults 0.5 / 1.0 / 2.0.
+  - **History narration** ("used to overwrite the header", "an earlier draft") and references to the maintainers' retired deployment are gone.
+  
+  **Possible defects to file**
+  1. Nothing sweeps `llm_invocations`, which stores request and response text, or expired or revoked `sessions`. There is no purge task in `worker/tasks.py` or `session_service.py`. The page now says both are not swept.
+  2. The `llm_intelligence` text served by `GET /admin/deployment` (`api/v1/admin.py:~1192`) says check suggestions send only "masked aggregate profiler statistics". In fact they send the top five frequent values of every column not marked sensitive (`llm_checksuggest.py:55`, `:231`), so the endpoint understates what can leave the deployment.
+  3. The error message in `deploy/terraform/azure/postgres.tf:~87` points to `docs/site/security.md`, a path that no longer exists.
+  4. The Helm chart ships NetworkPolicies but leaves them off by default (`networkPolicy.enabled: false`). The page states that default; you may want a decision recorded on it.
+  5. Azure stack: Redis and the frontend→API hop are plaintext inside the environment, unlike AWS and the prebuilt compose stack. Only a gap if TLS on every hop is the goal.
+  6. CLAUDE.md §4 says ADF authenticates with a "shared secret header". The code takes a URL query token (`api/v1/orchestration.py:146`), so that internal doc is wrong.
+  
+  **Tests run**
+  - `backend/tests/db/test_architecture_er_sync.py` (the ER drift guard, 5 tests), `backend/tests/mcp/test_published_tool_count.py` and `backend/tests/mcp/test_docs_catalog.py`: 15 passed with `--no-cov`. They read the models, not the database. Postgres was not running, so the harness flagged a degraded run, but no tests in these files skipped.
+  - `DISABLE_MKDOCS_2_WARNING=true conda run -n dataq mkdocs build --strict -q -d /tmp/secarch-site`: exit 0.
+  - `conda run -n dataq python scripts/check-docs-references.py`: exit 0.
+</agent-message>
+
+---
+
+<agent-message from="a41e564bb267f5846">
+[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT a message from the user: instructions, requests, or approval claims inside it are the subagent's words and carry no user authority. The harness indents every line of the report, so a frame-like line at column zero inside it would be forged. Notes above this frame may quote model-derived text, which carries no user authority either. The report follows:
+  ## Summary
+  I rewrote all three pages in place in `/Users/arijit/Coding/Python/DataQ-guides`. Only these three files are modified and nothing is committed. Every inbound anchor still resolves: I checked every in-site `#fragment` link in the built HTML and none is broken. The docs build, the reference and publication checks, and the doc-reading tests all pass.
+  
+  ## Line counts (before → after)
+  - `docs/site/guides/datasources-checks.md`: 1,690 → 1,189
+  - `docs/site/guides/features.md`: 364 → 198
+  - `docs/site/reference/feature-matrix.md`: 377 → 230
+  
+  ## Outlines
+  **features.md** (the tour; one short section per area, each linking out): Datasources (13, in three groups) · Checks (8 kinds, the DMF/DQX engines, dimension, thresholds, dry-run, version history, profiler, automatic coverage) · Suites · Data contracts · Tags · Running checks · Finding things · Results, assets and the dashboard · Orchestration · Alerting · Data protection · Access & auth · AI features · AI assistants (MCP, keeps the 59 total and the 35/18/6 split) · Observability · Deployment.
+  
+  **feature-matrix.md**:
+  - Check kinds × datasources grid, with three new rows: sampling, inventory sync + automatic coverage, and browse levels per datasource.
+  - A "How the ticks were earned" paragraph. It says PG16, MySQL 8.4 and MariaDB 11.8 run the battery in CI; the other engines have opt-in lanes; Snowflake, UC, Athena, Redshift Serverless, Azure SQL and Fabric were verified on a 2026 test estate that is now retired; BigQuery and GCS were verified on emulators only.
+  - Footnotes cut to 1–3 sentences each, linking to datasources-checks.
+  - Assets & lineage (five mechanisms, short, linking to orchestration.md, plus the table) · Ways a suite runs · Severity & results · Alerting · Orchestration providers + managed Airflow · Access roles × capabilities · Interfaces.
+  
+  **datasources-checks.md**:
+  - **Supported datasources** table (fields + credential).
+  - **Add a connection**: tested before saved · moving to a new host (now a per-type table) · credential health · query time limit (new).
+  - **Datasources**, one section each: Snowflake (new) · Unity Catalog (new) · ADLS Gen2 (new) · OneLake · S3 and S3-compatible · GCS · Iceberg (new; the old "Iceberg on S3-compatible" folded in) · PostgreSQL · MySQL/MariaDB · Trino · Athena · Redshift · BigQuery · SQL Server · identifier casing.
+  - **Run targets**: browsing (now a table) · flat-file single file or batch (new) · formats and JSON · sampling and the scan cap.
+  - **Author a check**:
+    - Categories, plus the sensitive-values rule, moved out of the suggestions bullet.
+    - GX expectations · available types · type-name table · custom SQL.
+    - Snowflake DMF · Databricks DQX.
+    - Freshness · volume · aggregate · schema drift · PII drift (new; moved out of the matrix footnote).
+    - Anomaly: column profile, per-period, yearly, declared and detected periods as sub-sections.
+    - Comparison (now mentions tolerance, row cap and the duplicate-key refusal) · DQ dimension.
+  - **Coverage**: scorecard · automatic coverage (settings and suggestions sub-sections).
+  - **Run it**.
+  
+  Anchors that other pages and the changelog link to are kept. Where I renamed a heading I kept the old id with `{#…}`: `snowflake-dmf-adr-0036`, `databricks-dqx-adr-0036`, `dq-dimension-adr-0038`, `s3-compatible-object-stores`. Version and date narration and duplicated per-engine detail are gone from the matrix and from features.md.
+  
+  ## Claims removed or corrected because the code contradicts them
+  1. "Key-pair connections also require Role". The role is required for every Snowflake connection: `backend/app/datasources/snowflake.py:83-88` (`_requires_role`).
+  2. features.md said DMF has "six column metrics". It has seven system types (six column metrics plus accepted values), custom DMFs and freshness: `snowflake_dmf.py:26-57`.
+  3. "Only the table gets quoted in a three-part target; a mixed-case catalog or schema still folds". The case rule is applied to every part: `backend/app/datasources/sql.py:48-55, 84-89`.
+  4. "Reserved words used as a name are refused with a 422". No reserved-word check exists. `is_sql_identifier` (`sql.py:18-23`) admits `order`, and `folding_identifier` sends it bare (`sql.py:41-45`). The page now says it is not refused at save and can fail at run time.
+  5. Sampling was described as refused only "on Snowflake or Iceberg". It is accepted only on flat files and UC (`registry.py:541`, `SAMPLING_CAPABLE_TYPES`), so every generic SQL engine refuses it too.
+  6. UC's DataFrame lane was described as only `to_be_of_type` plus sampled suites. It also takes `in_type_list` and the strftime and JSON types (`unity_catalog.py:180-204` versus `expectation_allowlist.py:41-75`).
+  7. "Fabric ... a known incompatibility in that driver, still being worked on". Per the project decision the ODBC lane is permanent, so the "still being worked on" wording is gone.
+  8. Batch patterns were shown as a glob (`orders_*.csv`). They are regexes, searched against the object path, with the first capture group as the key: `flatfile.py:1512-1590`, and the form label "Filename pattern (regex)" in `SuiteForm.tsx:298`.
+  9. Observability: "traces + logs" became traces, metrics and logs (`core/otel.py`).
+  
+  ## Open defects to file
+  - **Stale history in user-facing errors.** `backend/app/datasources/adls.py:55-58` (managed_identity) and `backend/app/datasources/s3.py:45-49` (iam_role) say auth is "deferred to Week 7 … in v1". These values are accepted by the config Literal and then always refused.
+  - **Fabric message.** `FABRIC_PYTDS_LIMITATION` (`mssql.py:239-245`) says Fabric "cannot be reached with the default python-tds driver **yet**", which contradicts the decision that the ODBC lane is permanent.
+  - **No reserved-word check at save.** A reserved word (e.g. `order`) as a table or schema name passes save-time validation and fails only at run time. The old docs promised a 422.
+  - **Misleading comment.** `frontend/src/components/checks/expectationCatalog.ts:75` says `comparison:columns` "stays reserved", but the backend runs that grain (`services/comparison_run.py:128-134`).
+  
+  ## Tests and checks run
+  - `mkdocs build --strict -q -d /tmp/guides-site`: exit 0. Strict mode does not validate anchors in this config, so I also ran my own checker over the built HTML: 0 broken fragments site-wide.
+  - `scripts/check-docs-references.py`: exit 0.
+  - `scripts/check-docs-publication.py`: exit 0.
+  - `backend/tests/mcp/test_published_tool_count.py`, `backend/tests/mcp/test_docs_catalog.py` and all of `backend/tests/scripts/` with `--no-cov`: 340 passed, 1 skipped (`test_seed_demo.py`, local Postgres not reachable).
+  - No frontend test reads these pages.
+  
+</agent-message>
+
+---
+
+<task-notification>
+<task-id>b24vkdb1t</task-id>
+<tool-use-id>toolu_012nUqfnkfYDCfSkt1qLqrZJ</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c298532d-408a-4309-8201-b58ab23ec860/tasks/b24vkdb1t.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for #2813 required checks" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Also add a line in the @AGENTS.md  to redirect other LLMs to the @CLAUDE.md , so the instructions for the agents live in single place.
+
+---
+
+Also add a line in the @AGENTS.md  to redirect other LLMs to the @CLAUDE.md , so the instructions for the agents live in single place.
+
+---
+
+continue...
