@@ -116,7 +116,7 @@ fails before anything is created. `helm show values deploy/helm/dataq` lists the
 
 ## Upgrade
 
-The [upgrade procedure](backup-restore-upgrade.md#upgrading) applies; on Kubernetes the steps
+The [upgrade procedure](backup-restore-upgrade.md#upgrade) applies; on Kubernetes the steps
 are:
 
 1. **Back up** the database.
@@ -137,7 +137,7 @@ are:
 
 `helm rollback` re-deploys the previous images but does **not** downgrade the schema, and the
 previous release's migration job cannot read a schema newer than itself. Follow the release's
-**Rollback** line ([the doctrine](backup-restore-upgrade.md#rolling-back)):
+**Rollback** line ([the doctrine](backup-restore-upgrade.md#roll-back)):
 
 1. Downgrade the schema with the **new** release's image, while it is still installed:
 

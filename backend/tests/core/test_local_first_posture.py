@@ -78,6 +78,6 @@ def test_deployment_guide_documents_the_azure_free_path() -> None:
     the deliverable for anyone picking this up after the subscription ends.
     """
     guide = (_ROOT / "docs" / "site" / "operate" / "deployment.md").read_text()
-    assert "## Running DataQ without Azure" in guide
+    assert "## Running without a cloud" in guide
     assert "SECRET_STORE=openbao" in guide
     assert "AUTH_DEV_BYPASS" not in guide  # contributor-only; documented in CONTRIBUTING.md

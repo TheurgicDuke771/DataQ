@@ -7,7 +7,7 @@
 > The diagrams use Azure component names (Container Apps, Key Vault, App Insights, Azure AD).
 > Read them as "the secret store", "the observability backend" and "the OIDC authority": AWS
 > (Secrets Manager, CloudWatch and X-Ray, Cognito) and Kubernetes sit behind the same seams.
-> See [deployment parity](../operate/deployment-parity.md).
+> See [Azure and AWS compared](../operate/deployment.md#azure-and-aws-compared).
 
 ```mermaid
 %%{init: {'flowchart': {'curve': 'linear'}}}%%

@@ -1,150 +1,135 @@
 # Troubleshooting
 
-Common problems and where to look. For deeper telemetry (logs, traces, where they land) see
-[Observability](observability.md); for deploy-time issues see the
-[Deployment](deployment.md) checklists.
+Symptom first. For where logs and traces land, see [Observability](observability.md).
 
 ## Connections
 
-**"Test" fails on a connection.**
+**Test fails on a connection.** Check the credential and that account, host and warehouse
+names are exact. The datasource must be reachable from where DataQ runs (network, firewall),
+not just from your laptop. If the secret expired, use **Re-authenticate**. A missing
+warehouse or role usually shows as a configuration or permission error.
 
-- Re-check the credential and that the account/host/warehouse names are exact.
-- The credential must be reachable **from where DataQ runs** (network / firewall), not just
-  from your laptop.
-- Use **Rotate credential** (re-auth) if the secret expired.
-- A missing/expired warehouse or role usually shows as a config/permission error.
+**Saving a connection returns `422 credential_redirect`, or the form asks for the credential
+again.** You changed a field that decides where the credential is sent: a host, port, URL,
+URI, region, auth type, tenant or client id, CA bundle or driver. Re-enter the credential in
+the same save; `detail.required` on the error names exactly what to send. See
+[Moving a connection to a new host](../guides/datasources-checks.md#moving-a-connection-to-a-new-host).
 
-**Saving a connection returns `422 credential_redirect`, or the edit form suddenly asks for
-the credential again.**
+**Creating or editing a connection returns `403`.** Connection management is admin-only. Ask
+an admin, or have them promote you under **Admin → Members**. A role change applies on your
+next request, API keys included.
 
-You changed a field that decides where the credential is sent — a host, URL, or URI
-(Snowflake `account`, ADLS `account_url` / `auth_type` / `tenant_id` / `client_id`, S3/dbt `endpoint_url`, Unity Catalog
-`workspace_url`, BigQuery `endpoint_url` / `auth_type`, Iceberg `catalog_uri` / `warehouse` / `properties` / `secret_property`,
-PostgreSQL / MySQL / Redshift `host` / `port`, Trino `host` / `port` / `sslmode` / `ca_bundle` /
-`auth_type`, SQL Server `host` / `port` / `auth_type` / `tenant_id` / `client_id` / `ca_bundle` /
-`driver`, Athena `host` / `region` / `work_group` / `s3_staging_dir`, Airflow `base_url`, dbt
-`artifacts_uri` / `endpoint_url` / `account_url` / `auth_type` / `tenant_id` / `client_id`). Re-enter the credential in the same save and it will go through;
-`detail.required` on the API error names exactly what to send. See
-[Datasources & checks](../guides/datasources-checks.md#moving-a-connection-to-a-new-host).
+**A connection shows "credential expires in N days" or "credential expired".** Some
+credentials carry their own expiry (an Azure SAS, for example), which DataQ reads daily.
+Re-authenticate and the badge clears. Most types carry no readable lifetime — S3 access keys,
+Snowflake key pairs, Databricks PATs — so no badge is not a clean bill of health: track those
+expiries where you issue them. DataQ's own PATs show their expiry on **Profile → Personal
+access tokens**.
 
-**Creating or editing a connection returns `403`.**
+## Runs and checks
 
-Connection management is **Admin-only** (ADR [0033](../adr/0033-workspace-roles-rbac.md)). Ask a
-workspace Admin, or have them promote you under **Admin → Members**. A role change applies on
-your next request, including on API keys you already hold — no need to re-mint one.
+**A run is `failed`, not just failing checks.** It could not execute. The run shows a
+redaction-safe reason: *config* (the connection or target is misconfigured, for example a
+table that does not exist), *connectivity* (network, DNS, TLS, timeout) or *permission*
+(credential rejected or a grant missing).
 
-**A connection card shows "credential expires in Nd" / "credential expired".**
+**A run stays `queued`.** The broker (Redis) was unreachable or no worker picked the task up.
+The stuck-run reaper fails runs left non-terminal past `STUCK_RUN_THRESHOLD_MINUTES`
+(default 60); re-run once the worker and broker are healthy.
 
-Some credentials state their own expiry — an Azure SAS carries it in the token — so DataQ
-reads it and warns while there is still time to act. Rotate the credential (**Rotate
-credential** / re-auth) and the badge clears on the same request.
+**A check is `error` or `skip`.** Operational statuses, kept apart from data failures: `error`
+means the check could not be evaluated (a missing column, a cast failure, a SQL error), so fix
+the check or the schema; `skip` means a precondition was not met (a batch file has not landed
+yet), and the run still succeeds.
 
-The badge is **absent** for most credential types, and absence is not a clean bill of
-health: an S3 access key, a Snowflake key-pair, and a Databricks PAT carry no readable
-lifetime, so DataQ says nothing rather than guessing a date. Track those expiries wherever
-you issue them. DataQ PATs get the same warning on the **Profile → Personal access tokens** panel,
-where they are stored with a known expiry.
+**"A query ran longer than the datasource query limit".** Every SQL query carries
+`DATASOURCE_QUERY_TIMEOUT_S` (default 1800 s) through the engine's own setting, and this one
+was cancelled. Narrow the check or target, or raise the setting, keeping it under
+`STUCK_RUN_THRESHOLD_MINUTES`. A lower limit the database already gives DataQ's user is kept
+and may be the one that fired (Redshift is the exception: DataQ's limit replaces it). On
+Snowflake and Unity Catalog, a warehouse that refuses the setting logs
+`query_limit_not_applied` and runs without it.
 
-The date is re-read daily, so a credential rotated outside DataQ (in the Azure portal, say)
-updates within a day rather than needing a re-save here.
+**A run reads *Nothing evaluated*.** Every check was disabled or skipped. It does not count as
+a pass: the pipeline gate answers `error`, and the run does not count toward *Assets watched*.
 
-## Runs
+**A run says some results were removed.** Checks were deleted after the run, which deletes
+their results. The recorded outcome still counts them; the API returns `results_removed`.
 
-**A run shows `failed` (not just failing checks).**
+**`checks_total` is 0.** The run failed before any check executed, so its outcome is empty —
+distinct from the suite's check count on the progress view.
 
-`failed` means the run couldn't *execute* (distinct from a check failing). The run detail now
-shows a **redaction-safe reason** — one of:
+**Dry-run returns `502`.** The datasource could not be reached or the query failed. The error
+carries a safe reason; the raw adapter error is never echoed (it can contain credential
+fragments), so check the server logs.
 
-- *config* — the connection or run target looks misconfigured (missing warehouse/role, or a
-  table/path that doesn't exist). Fix the connection or the suite's target.
-- *connectivity* — the datasource couldn't be reached (network/DNS/TLS/timeout).
-- *permission* — credentials rejected or a grant is missing. Rotate the credential / add the
-  grant.
+**A check type is missing from the editor.** Freshness and volume run on every datasource; on a
+flat file without a timestamp column, freshness measures the file's arrival time. Custom SQL
+and anomaly monitors need a SQL datasource: Snowflake, Unity Catalog or one of the generic SQL
+engines, not flat files or Iceberg. The [feature matrix](../reference/feature-matrix.md) has
+the full grid. The DMF engine is
+Snowflake-only and DQX is Unity Catalog-only.
 
-**A check is `error` or `skip`, not pass/fail.** These are *operational* statuses, kept
-distinct from data failures: `error` = the check couldn't be evaluated (e.g. a missing
-column); `skip` = a precondition wasn't met (e.g. a batch file hasn't landed yet).
-
-**A check reports "A query ran longer than the datasource query limit".** Every query DataQ
-sends a SQL datasource carries a wall-clock limit, `DATASOURCE_QUERY_TIMEOUT_S` (default 1800
-seconds), applied through the engine's own setting, and this one hit it and was cancelled.
-Narrow the check or the run target (a sample, a smaller table), or raise the setting if the
-query legitimately needs longer. Keep it under `STUCK_RUN_THRESHOLD_MINUTES`. A lower limit
-the datasource already gives DataQ's user (a role, user, account, warehouse or workspace
-setting) is kept and can be the one that fired. On Snowflake and Unity Catalog, a warehouse
-that refuses the setting is logged as `query_limit_not_applied` and its queries run without it.
-
-**A run reads *Nothing evaluated*.** Every check in the suite was disabled or skipped, so the
-run verified nothing. It is not counted as a pass: the pipeline gate answers `error` for it,
-and it does not count toward the dashboard's *Assets watched*. Enable a check, or fix what made
-them skip (for example a batch file that has not landed).
-
-**A run says some results were removed.** Checks were deleted after the run finished, which
-deletes their results. The outcome shown (checks passed, worst severity) is the one recorded
-when the run finished, so it still counts them; the API returns the count as
-`results_removed`.
-
-**`checks_total` reads 0 / `—`.** A run that failed before any check executed evaluated
-nothing, so its data-quality outcome is empty — that's truthful, distinct from the suite's
-defined check count shown on the progress view.
-
-**Dry-run returns a 502.** The datasource couldn't be reached or the query couldn't run; the
-error detail carries a safe *reason* (config / connectivity / permission). The raw adapter
-error is never echoed (it can carry credential fragments) — check the server logs for detail.
-
-**Worker crash-loops at boot with `ValueError: A rediss:// URL must have parameter
-ssl_cert_reqs`.** Your `REDIS_URL` points at a TLS redis (`rediss://` — ElastiCache, Azure
-Cache, most managed offerings) and you're on a DataQ build that predates the fix for this.
-Upgrade, or append `?ssl_cert_reqs=required` to the URL yourself. Current builds default the parameter
-to `required` (full certificate verification) whenever it's absent; an explicit value is
-respected as-is.
+**The worker crash-loops with `A rediss:// URL must have parameter ssl_cert_reqs`.** An older
+build on a TLS Redis. Upgrade, or append `?ssl_cert_reqs=required` to `REDIS_URL`.
 
 ## Schedules
 
-**A scheduled run didn't fire.** Confirm the schedule is **enabled**, the cron + timezone are
-right, and remember DataQ does **no backfill** — a missed window isn't retried, the next one
-runs. See [Scheduling](../guides/scheduling.md).
+**A scheduled run did not fire.** Check the schedule is enabled, the cron expression and its
+**timezone**, and whether the platform was down over the tick: a missed tick is not
+backfilled; the next one runs. See [Scheduling](../guides/scheduling.md).
 
-## Triggers / orchestration
+## Orchestration
 
-**A pipeline succeeded but no suite ran.** Check there's an **enabled trigger binding** matching
-`(provider, pipeline/DAG/job, env)` exactly, and that the webhook is configured (or the
-10-minute poll fallback can reach the artifacts/REST API). Failure events **alert but never
-trigger** a run — by design. See [Orchestration](../guides/orchestration.md).
+**A pipeline succeeded but no suite ran.** Check for an **enabled** trigger binding matching
+`(provider, pipeline/DAG/job, env)` exactly (ids are case-sensitive), and that the webhook is
+configured or the 10-minute poll can reach the provider. Failure events alert but never
+trigger a run.
 
-**An ADF alert arrived but started no poll.** A fired Azure Monitor alert older than
-`ORCHESTRATION_ALERT_MAX_AGE_MINUTES` (default 60), dated in the future, or without a fired time
-is acknowledged and ignored, so a replayed or stale alert cannot start work. The regular
-ten-minute poll still records the pipeline run.
+**Events do not arrive.** A webhook secret or HMAC mismatch. Copy the URL and secret from
+**Admin → Integrations** rather than assembling them; the poll is the fallback meanwhile.
+
+**An ADF alert arrived but started no poll.** An alert older than
+`ORCHESTRATION_ALERT_MAX_AGE_MINUTES` (default 60), dated in the future or without a fired time
+is acknowledged and ignored, so a replayed alert cannot start work. The regular poll still
+records the run.
+
+**An asset shows no lineage.** It may truly have no upstreams, or DataQ cannot read your dbt
+artifacts. Check the connection badge and the lineage panel warning, and test the dbt
+connection: its secret is the artifact store's read credential, which can expire while your
+builds keep succeeding. Fixing it does not backfill — the poll looks back 15 minutes — so
+re-run the dbt build. See [When lineage is empty](../guides/orchestration.md#when-lineage-is-empty-check-the-poll-before-you-check-the-graph).
 
 ## Alerts
 
-**No alert arrived for a failing run.**
+**No alert for a failing run.** Check, in order: the suite's alert threshold (the default is
+warn and worse; `fail-only` suppresses warnings); dedup (you are alerted on the first breach
+and on escalation, not every run — the **Results** page is the ground truth); a snooze on the
+check; and the channel's webhook or secret. More in
+[Notifications](../guides/notifications.md#troubleshooting).
 
-- Check the suite's **Alerting** threshold — the default is warn-and-worse; `fail-only`
-  suppresses warns.
-- **Dedup** is intentional: you're alerted on the first breach (and on escalation), not on
-  every run. A red suite that's "quiet" is usually dedup working — the **Results** page is the
-  ground truth.
-- Check the channel isn't **snoozed** for that check.
-- Confirm the channel secret/webhook is set (Admin → Integrations / per-suite config).
+## Sign-in, API and MCP
 
-## Sign-in & API
-
-- **401 on the API or MCP** = no/invalid token. For scripts, mint a fresh [PAT](../guides/api-keys.md);
-  it expires and can be revoked.
-- **SSO won't complete** — confirm the IdP app registration + redirect URIs match the deployed
+- **`401` on the API or `/mcp/`** — no valid token. For scripts, mint a new
+  [PAT](../guides/api-keys.md).
+- **SSO does not complete** — the app registration's redirect URIs must match the deployed
   frontend URL.
+- **`307` on `/mcp`** — add the trailing slash: `/mcp/`.
+- **`421 Misdirected Request` on `/mcp/`** — the deployment does not allow-list the proxied
+  host. A deployment setting; a client cannot fix it.
 
-## AI assistants (MCP)
+## Known limitations
 
-- **401 on `/mcp/`** = auth (expected without a token) — see [MCP setup](../guides/mcp-setup.md).
-- **307** = missing trailing slash; use `/mcp/`.
-- **421 Misdirected Request** = the transport's DNS-rebind Host guard rejecting the proxied
-  Host — a deployment-side config issue (the server allow-lists the proxied hosts); it is not
-  something a client can fix.
-
-## Still stuck?
-
-Check [Observability](observability.md) for where logs/traces land, and the
-[Runbook & FAQ](runbook-faq.md) for known limitations.
+- **Engines:** Great Expectations by default; a Snowflake connection also offers DMF (system
+  metrics, your custom DMFs, freshness) and a Unity Catalog connection offers DQX (row rules,
+  run as a serverless job in your workspace, optionally on newly appended rows only). Runs
+  are scheduled or triggered, not continuous.
+- **Tenancy:** single tenant, with per-suite sharing and a workspace role (admin, member,
+  viewer). `WORKSPACE_ADMIN_EMAILS` is a bootstrap seed and lockout break-glass.
+- **Browsing a datasource** lists one level at a time, up to 200 names; past that, type the
+  target. JSON flat files (JSON Lines or an array of flat objects) are read; nested JSON is
+  refused.
+- **Sign-in** is OIDC SSO or email OTP, plus PATs for headless clients. There is no
+  username/password login and no separate service-account principal.
+- **Failed-row samples** are stored with the result, redacted, purged after the retention
+  window, and never logged.

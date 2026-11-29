@@ -130,5 +130,5 @@ A live run whose result is not written down has to be paid for twice.
 
 - `/agents driver-boundary-guard` — finds the boundaries *before* the live run does, and tells you which claims a unit test genuinely cannot settle
 - `deploy/README.md` — pre-deploy and post-deploy smoke checklists
-- `docs/site/operate/runbook-faq.md` — the live-smoke runbook entry
+- `docs/site/operate/deployment.md#verify` — the post-deploy verification list
 - ADR [0021](../../../docs/site/adr/0021-demo-test-data-environment-strategy.md) — why the harness lives outside this repo

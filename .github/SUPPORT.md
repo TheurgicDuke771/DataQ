@@ -8,7 +8,7 @@ no paid support tier.
 
 | You have | Go to |
 |---|---|
-| A question about installing, configuring or using DataQ | The [documentation](https://theurgicduke771.github.io/DataQ/docs/latest/), then [Troubleshooting](https://theurgicduke771.github.io/DataQ/docs/latest/operate/troubleshooting/) and the [Runbook & FAQ](https://theurgicduke771.github.io/DataQ/docs/latest/operate/runbook-faq/) |
+| A question about installing, configuring or using DataQ | The [documentation](https://theurgicduke771.github.io/DataQ/docs/latest/), then [Troubleshooting](https://theurgicduke771.github.io/DataQ/docs/latest/operate/troubleshooting/) |
 | A bug, or a question the documentation does not answer | [Open an issue](https://github.com/TheurgicDuke771/DataQ/issues/new/choose) |
 | A feature request | [Open an issue](https://github.com/TheurgicDuke771/DataQ/issues/new/choose) describing the problem you want solved |
 | A security vulnerability | **Not** a public issue. Follow the [security policy](SECURITY.md) |
