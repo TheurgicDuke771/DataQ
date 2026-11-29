@@ -1,286 +1,394 @@
 # Contributing to DataQ
 
-> Working agreements for everyone (human and AI) writing code in this repo. These rules are locked in Week 1 and override any "speed > quality" temptation. If a week's exit gate conflicts with them, **the rules win**.
+Working agreements for everyone, human or AI, who changes this repo. Where a deadline and a
+rule conflict, the rule wins. Rules are cited by number across the repo (`rule 40`,
+`working-agreement #3`), so numbers never change: a retired rule keeps its number.
 
 ---
 
-## A. Commit & change discipline
+## A. Change discipline
 
-1. **One functionality per commit** (where possible). Each commit must be independently reviewable; do not bundle two unrelated changes.
+1. **One functionality per commit and per PR.** Each is reviewable on its own.
 
-   **1a. Every functionality change ships with test coverage** — unit/integration as applicable. Enforced by the ≥80% CI gate (rule 13/14) since the Week-8 flip (2026-07-03); this is no longer a "from Week 8" aspiration, it's live and blocking.
-   **1b. Update docs in the same PR if the change is user-facing or architectural** — CLAUDE.md, the relevant ADR, CONTRIBUTING.md, or user docs, whichever applies.
-   **1c. Every PR gets an agentic code review before merge.** Spawn `/code-review` (never an inline self-review only), and post its findings to the PR as inline comments (`/code-review --comment`). Fix what it finds in the same PR where feasible; anything genuinely deferred must be filed as a GitHub issue (rule 3) — never dropped silently.
-2. **Manually test each committed change before starting the next functionality**, in addition to automated coverage. "Tested" means: the affected code path was exercised locally, not just that it compiled.
-3. **Defects → GitHub issue first, never silent fixes.** Use `gh issue create --title "fix: <desc>"`. The PR that fixes it must include `Fixes #N` in the title or body. This also covers findings deferred out of a `/code-review` pass (rule 1c).
+   **1a. Every functional change ships with tests.** CI's coverage gate (≥ 80 %, backend and
+   frontend) blocks merge.
+   **1b. Docs change in the same PR** when the change is user-facing or architectural:
+   CLAUDE.md, an ADR, this file or the published docs, whichever applies.
+   **1c. Every PR gets an agentic review before merge.** Run `/code-review` (not an inline
+   self-review) and post the findings as inline comments (`/code-review --comment`). Fix them
+   in the PR or file them (rule 3).
 
-   **3a. "Pre-existing" is not a disposition.** DataQ runs in production, where the age of a defect says nothing about its blast radius — a bug that predates your change is live for users *right now*. So every finding, whoever raises it and whenever it was introduced, ends in exactly one of two states: **fixed**, or **filed**. Never a third — not "noted in the review reply", not "documented in a docstring", not "out of scope for this PR". A finding that exists only in prose is gone when the conversation ends.
-   - A reviewer's "pre-existing, not a blocker" means *file it and reference the number in your reply*, not *merge past it*.
-   - Concluding something is genuinely **not** a defect is a valid outcome — record the determination and its evidence so nobody re-litigates it. Verified-benign is fine; unexamined is not.
-   - Documenting a known limitation in a comment is necessary but **not sufficient**; the tracked issue is what keeps it work rather than folklore.
-   - Deferring scope out of a PR is fine and often right. The follow-up issue is precisely what makes it a deferral instead of a drop.
+2. **Exercise the change locally before starting the next one.** Compiling is not testing:
+   run the affected code path.
 
-   This rule exists because the expensive bugs here were all "pre-existing" the day before they cost real time: [#953](https://github.com/TheurgicDuke771/DataQ/issues/953) (UC freshness broken since #426, behind three green suites), [#954](https://github.com/TheurgicDuke771/DataQ/issues/954) (dead credentials invisible until a run failed), [#828](https://github.com/TheurgicDuke771/DataQ/issues/828) (lineage dark for six days).
-4. **Every new functionality ships with unit tests.** Tests live next to the code they cover (`backend/tests/`, `frontend/tests/`).
+3. **Defects get a GitHub issue first.** `gh issue create`; the fixing PR says `Fixes #N`
+   (repeat the keyword for each issue — GitHub closes only the first of a comma list).
+   Findings deferred out of a review are filed the same way.
 
-   **4a. Test for failure modes, not just the happy path.** Lesson from the column-profiler bugs ([#145](https://github.com/TheurgicDuke771/DataQ/issues/145)/[#147](https://github.com/TheurgicDuke771/DataQ/issues/147)): the profiler sat at ~94% line coverage and still `500`d on a mixed-type column — *line coverage measures lines, not input space*. So:
-   - **Adversarial inputs for data-ingesting code.** Any function that processes external data (a file, a DataFrame, a user query) gets swept with the shared hostile-input battery in [`backend/tests/support/adversarial.py`](backend/tests/support/adversarial.py) — mixed types, unhashable cells, NaN/Inf, bytes, empty, and **both numpy & pyarrow backends** (they raise different exception types). The contract: *never raise, emit plain JSON* (`assert_json_safe`).
-   - **Don't mock the seam you're validating.** If the behaviour under test lives inside a function you stub, the test proves nothing about it — exercise the real path (or at least assert the error mapping) for negative cases like a missing credential.
-   - **An independent lens on negative paths.** A test written alongside the code shares its blind spots; let `/code-review` (or a second pass) scrutinise the failure-mode tests, not just the happy ones.
-   - **Periodic mutation spikes** on critical pure modules to find *covered-but-unasserted* logic (e.g. an over-narrow `except`). Manual/periodic — **not** a CI gate (too slow). `mutmut` is pinned in its **own** `requirements-mutation.txt`, deliberately **not** `-r`'d by `requirements-dev.txt`, so it stays off CI's install + `pip-audit` merge-gate surface. mutmut **3.x** is config-driven (the old `--paths-to-mutate/--tests-dir/--runner` flags are gone): the `[tool.mutmut]` block in `pyproject.toml` carries a working example. Per spike, point `source_paths` at the one module you're spiking and narrow `pytest_add_cli_args_test_selection` to its tests, then `pip install -r backend/requirements-mutation.txt` and run **from the repo root**:
-     ```bash
-     mutmut run            # mutate + run; copies the tree into ./mutants/ (gitignored) and runs pytest there
-     mutmut results        # list survivors (🙁) — works natively on 3.13 again (see below)
-     mutmut show <name>    # diff one survivor, e.g. backend.app.services.custom_sql.x_validate_query__mutmut_44
-     ```
-     - **Why the config looks the way it does:** 3.x copies `source_paths` into `./mutants/`, `chdir`s in, and runs pytest there — so `also_copy` must bring the whole importable package + tests (+ `pyproject.toml`), and `pytest_add_cli_args = ["-o", "addopts="]` strips the repo's `--cov` flags (mutmut runs its own coverage plugin; a second `--cov` is a pytest *usage error* in-process, exit 4).
-     - **3.13 reporting is fixed:** the [#253](https://github.com/TheurgicDuke771/DataQ/issues/253) crash was mutmut 2.5.0's pony-ORM decompiler choking on 3.13 bytecode; **3.x dropped pony**, so `mutmut results`/`show` no longer crash — no more SQLite-cache workaround. Sanity-check each survivor: a mutated **type annotation** (e.g. `| None` → `& None`) or an unasserted-detail string (e.g. a dict key) is an equivalent/uninteresting mutant, not a real gap.
-   - **Frontend mutation spikes (Stryker)** are the same idea for pure TS (conversion/resolver utils — `suiteTarget.ts`, `checkForm.ts`, …): `frontend/mutation/run.sh [--mutate '<glob>']`. Like mutmut, it's **manual/periodic, not CI**; Stryker is kept **out of `frontend/package.json`** (off the `pnpm audit` gate) — the script installs it ad-hoc (pinned) and restores the manifest on exit. Config in `frontend/stryker.conf.json`; details + survivor-triage notes in [`frontend/mutation/README.md`](frontend/mutation/README.md).
+   **3a. "Pre-existing" is not a disposition.** DataQ is in production, so a defect older than
+   your change is live for users now. Every finding ends **fixed** or **filed**: never "noted
+   in a reply", "documented in a docstring" or "out of scope". Concluding that something is not
+   a defect is a valid outcome; record the evidence so nobody re-examines it.
 
-   **4b. Automated accessibility floor — axe-core, ratcheted, not big-bang** ([#1670](https://github.com/TheurgicDuke771/DataQ/issues/1670), Theme-3 item 1): `serious`/`critical` axe-core violations are checked on every PR, in the existing jobs — no new required check. The Playwright lane (`frontend/e2e/a11y.spec.ts` + `frontend/e2e-otp/a11y.spec.ts` for the sign-in screen, `@axe-core/playwright`) scans **every route, once per theme** against the real seeded stack (dark surfaces are keyed `route:/…@dark`; the sign-in card is white in both themes, so it is scanned once) — a route added to `App.tsx` or `pages/admin/routes.tsx` is added to the spec in the same PR (enforced: `frontend/tests/a11y/scanCoverage.test.ts` parses the routers and fails on a declared path with no scan, and `tests/utils/pageTitle.test.ts` does the same for its document title), and each scan first waits for the page to finish loading (`frontend/scripts/a11y/settle.ts`), because a scan that lands mid-load sees fewer violations and the ratchet cannot tell; the Vitest lane (`frontend/tests/a11y/components.a11y.test.tsx`, `axe-core` run directly against jsdom — **not** the `vitest-axe` npm package, a single-maintainer fork last published over a year ago and never promoted past `0.1.0`, which fails the rule-40 supply-chain bar) covers the check editor, connection form, suite form, results table, and notification panel. Token values axe cannot see — SVG fills, `Progress` strokes, inline-coloured text it silently skips — are held to the WCAG ratios directly by `frontend/tests/a11y/tokens.test.ts`. Keyboard-only operation is its own real-browser spec, `frontend/e2e/keyboard.spec.ts` (skip link, focus following navigation, every click-to-open row reachable by a link) — jsdom has no focus order, so none of it can live in Vitest, and a new click-to-navigate row or card gets a case there. A clean scan is a floor, not a verdict: axe judges only what is rendered, so overlays, the custom widgets the keyboard spec does not reach yet (the SQL editor, the lineage graph, drawer/modal focus return) and what a screen reader actually announces still need a browser check (the accessibility tree, not the DOM). Both lanes diff against the committed baseline `frontend/a11y-baseline.json` (shared logic in `frontend/scripts/a11y/ratchet.ts`) and fail ONLY on a violation not already in it — fixing what the baseline records is tracked separately, never silently re-added to the baseline to make a red run green. Regenerate the baseline deliberately, never by hand-editing the JSON, with `pnpm a11y:baseline` (needs the same CI-equivalent stack as `pnpm e2e` + `pnpm e2e:otp`; the otp phase needs no manual env — the script itself sets `E2E_OTP=1`) when a change to rendered markup is intentional — explain why in the PR.
-   **4c. Performance has a baseline and a budget** — `backend/scripts/perf_baseline.py`. Axes are datasource tier × volume tier × checks-per-suite, every case drives the real code path (`FlatFileCheckRunner`, the service-layer list queries, the column profiler, the schedule dispatcher) in a **fresh subprocess** so peak RSS is attributable, and the committed baseline is `backend/scripts/perf/baseline.json` (human table: [`docs/site/architecture/perf-baseline.md`](docs/site/architecture/perf-baseline.md), "Regression baseline").
+4. **Tests live beside what they cover** (`backend/tests/`, `frontend/tests/`).
 
+   **4a. Test failure modes, not just the happy path.** Line coverage measures lines, not
+   input space.
+   - **Hostile input for data-ingesting code.** Any function that processes external data is
+     swept with the battery in [`backend/tests/support/adversarial.py`](backend/tests/support/adversarial.py)
+     (mixed types, unhashable cells, NaN/Inf, bytes, empty, numpy and pyarrow backends). The
+     contract: never raise, emit plain JSON (`assert_json_safe`).
+   - **Don't mock the seam under test.** Exercise the real path, or at least assert the error
+     mapping, for negative cases.
+   - **An independent lens on negative paths.** Tests written beside the code share its blind
+     spots; have `/code-review` or a second pass scrutinise the failure-mode tests.
+   - **Values from a driver are tested in the shape the driver returns**, not the shape our
+     model expects. Only a live run is evidence (the `driver-boundary-guard` agent).
+   - **Prove a regression test can fail.** Run it against the unfixed code, especially for
+     ordering, concurrency and stale state (the `regression-mutation-verifier` agent).
+   - **The test suite is blind to privileges and commits.** It runs as a superuser inside one
+     shared transaction. A rule the database enforces (a `REVOKE`, a constraint, "did it
+     commit?") is tested as the application's role on the real-DB harnesses. Assert row order
+     only on a column the test sets.
+   - **Read the skip count, not just the failures.** A run without the database (a worktree
+     with no `.env`) skips thousands of tests and still exits green. One test run per database
+     at a time; the parallel run gives each worker its own.
+   - **Mutation spikes** on critical pure modules find covered-but-unasserted logic. Manual,
+     not a CI gate. Backend: `mutmut` 3.x, pinned in its own
+     `backend/requirements-mutation.txt` (not `-r`'d by anything, so it stays off CI and
+     `pip-audit`); configure `[tool.mutmut]` in `pyproject.toml` for the one module, then
+     `mutmut run`, `mutmut results`, `mutmut show <name>` from the repo root. A mutated type
+     annotation or an unasserted string is an equivalent mutant, not a gap. Frontend: Stryker
+     via `frontend/mutation/run.sh [--mutate '<glob>']`, installed ad hoc and kept out of
+     `package.json` ([`frontend/mutation/README.md`](frontend/mutation/README.md)).
+
+   **4b. Accessibility has an automated floor, ratcheted.** `serious` and `critical` axe-core
+   violations are checked on every PR:
+   - **Playwright** (`frontend/e2e/a11y.spec.ts`, `frontend/e2e-otp/a11y.spec.ts`) scans every
+     route once per theme against the seeded stack, after the page settles
+     (`frontend/scripts/a11y/settle.ts`). A route added to `App.tsx` or
+     `pages/admin/routes.tsx` is added to the spec in the same PR:
+     `frontend/tests/a11y/scanCoverage.test.ts` fails otherwise, and
+     `tests/utils/pageTitle.test.ts` does the same for its document title.
+   - **Vitest** (`frontend/tests/a11y/components.a11y.test.tsx`) runs `axe-core` directly on
+     jsdom over the main forms and tables. Not `vitest-axe`: a single-maintainer fork that fails
+     rule 40's supply-chain bar. `frontend/tests/a11y/tokens.test.ts` holds token colours axe
+     cannot see to the WCAG ratios.
+   - **Keyboard** operation is `frontend/e2e/keyboard.spec.ts`; a new click-to-navigate row
+     or card gets a case there.
+   - Both lanes fail only on a violation missing from `frontend/a11y-baseline.json`. Regenerate
+     it deliberately with `pnpm a11y:baseline` (it needs the same stack as `pnpm e2e` and
+     `pnpm e2e:otp`; shared logic in `frontend/scripts/a11y/ratchet.ts`) and say why in the PR;
+     never hand-edit it.
+   - A clean scan is a floor: axe sees only what is rendered. Check overlays, custom widgets
+     and what a screen reader announces in the browser's accessibility tree.
+
+   **4c. Performance has a baseline and a budget** (`backend/scripts/perf_baseline.py`,
+   committed baseline `backend/scripts/perf/baseline.json`, readable table in
+   [`docs/site/architecture/perf-baseline.md`](docs/site/architecture/perf-baseline.md)). Each
+   case drives the real code path in a fresh subprocess.
    ```bash
-   export PERF_DATABASE_URL=postgresql+psycopg2://<user>:<pw>@localhost:5432/dataq_perf  # SCRATCH db, never the app one
-   conda run -n dataq python -m backend.scripts.perf_baseline create-db                  # then: cd backend && alembic upgrade head
-   conda run -n dataq python -m backend.scripts.perf_baseline list                       # the case matrix
+   export PERF_DATABASE_URL=postgresql+psycopg2://<user>:<pw>@localhost:5432/dataq_perf  # scratch DB only
+   conda run -n dataq python -m backend.scripts.perf_baseline create-db   # then: cd backend && alembic upgrade head
+   conda run -n dataq python -m backend.scripts.perf_baseline list        # the case matrix
    conda run -n dataq python -m backend.scripts.perf_baseline run --tag full --repeat 5 --out /tmp/perf.json
-   conda run -n dataq python -m backend.scripts.perf_baseline check                      # the budget (CI subset, all gates)
+   conda run -n dataq python -m backend.scripts.perf_baseline check       # the budget CI runs
    ```
+   - **Only deterministic numbers gate.** `exact` for the work a case does (rows read, checks
+     evaluated; doing less fails too) and `strict` for its cost (statements per read — the N+1
+     tripwire — and store calls). Peak RSS is a 20 % band in manual runs; wall clock is
+     reported, never gated.
+   - The fast subset runs inside CI's backend test job; the full matrix is manual. A tier that
+     cannot run is reported `not_measured` with a reason, never omitted.
+   - Re-baseline deliberately (`run --tag ci --repeat 5 --out backend/scripts/perf/baseline.json`)
+     and say in the PR why the number moved.
 
-   - **What is gated is deterministic, never wall clock.** Two gates fail a build: `exact` for the *work* a case reports doing (rows read, checks evaluated, schedules claimed — a change in **either** direction fails, since doing less is a defect) and `strict` for the *cost* (statements per service-layer read — the N+1 tripwire — and calls to the store). Peak RSS and encoded byte counts sit on a 20% `band` enforced in manual runs only, because both depend on the platform. Wall clock is measured, reported and carries the `observe` gate: on a shared runner its coefficient of variation is several times the regression a budget would want to catch, and a flaky gate is worse than none. `wall_calibrated` (wall ÷ a fixed CPU micro-benchmark run in the same process) is recorded so wall numbers stay comparable across machines.
-   - **The fast subset runs in CI**, inside the existing `Backend — tests` job (no new required-check name). The full matrix is manual.
-   - **A tier that cannot run here is SKIPPED with a reason, not omitted** — the warehouse tiers (Snowflake / Unity Catalog / Iceberg) emit a `not_measured` row naming why, because an absent row reads as "nothing to report".
-   - **Refresh the baseline deliberately** (`run --tag ci --repeat 5 --out backend/scripts/perf/baseline.json`) and say in the PR why the number moved. A budget quietly re-baselined to make a red run green measures nothing.
-
-5. **Definition of Done (DoD)** per task, in order:
-   - One functionality per commit (rule 1)
-   - Unit/integration tests written and passing (rule 1a)
-   - Docs / ADR updated if the change is user-facing or architectural (rule 1b)
-   - Manually tested locally (rule 2)
-   - Agentic code review (`/code-review`) run on the PR; findings fixed in-PR or filed as issues (rule 1c)
-   - Linked GitHub issue closed if one exists (rule 3)
-   - Full CI gate green (rule 13–17)
-   - Squash-merged to `main` (rule 9)
+5. **Definition of done:** one functionality (1) · tests (1a) · docs (1b) · exercised locally
+   (2) · `/code-review` run, findings fixed or filed (1c, 3) · CI green (13–17) ·
+   squash-merged (9) · `docs/progress.md` updated if the PR implements a tracked item.
 
 ---
 
 ## B. Git workflow
 
-6. **Trunk-based development** — branch off `main`, PR back to `main`. No long-lived `develop` or `release` branches.
-7. **Branch naming:**
-   - `feature/<short-desc>` — new functionality
-   - `fix/issue-<N>-<short-desc>` — bug fix tied to a GitHub issue
-   - `chore/<short-desc>` — tooling, deps, config, non-functional
-   - `docs/<short-desc>` — documentation only
-8. **`main` branch protection** (the `main protection` ruleset): PR required, the required CI checks passing, review threads resolved, linear history, no force-push. The branch must be **up to date with `main`**: after another PR merges, merge `origin/main` into yours (never rebase + force-push) and let CI re-run. Approving-review count is 0 during the solo-dev phase, and the extra approval GitHub asks for on unattributed changes is off; re-enable approvals (≥1) before onboarding a second contributor.
-9. **Squash-merge only into `main`.** Keeps history linear and matches rule #1. Feature branch commit history is squashed into a single commit on merge.
-   **9a. Dependent PRs are stacked.** When one piece of work spans several PRs that build on each other (a feature then its docs, a backend change then its UI, a migration then the code that uses it under rule 30), open them as a stack rather than one large PR or PRs that each wait for the last to merge: cut each branch from the previous PR's branch and open it against that branch (`gh pr create --base <parent-branch>`), so every PR's diff shows only its own change. Each PR body names its neighbours (`Stacked on #A` / `Followed by #C`), and each one gets its own `/code-review` and passes CI on its own (CI runs on every PR, whatever its base). Unrelated changes still branch from a freshly pulled `main` (rule 6). Merge from the bottom up: squash-merge the bottom PR with `gh pr merge --squash --delete-branch`, which makes GitHub retarget the next PR to `main`; then merge `origin/main` into the next branch, resolve any conflict in favour of the branch (its side is the superset — the squash commit only rewrote history), confirm `git diff origin/main...HEAD --stat` lists only that PR's own files, and push normally. That push also re-runs CI against `main`. Never rebase and force-push an open PR (rule 8).
-10. **Conventional commits** for PR titles and the squash-merge commit message:
-    - `feat:` — new user-facing functionality
-    - `fix:` — bug fix
-    - `chore:` — tooling, config, deps (no production behaviour change)
-    - `docs:` — documentation only
-    - `test:` — tests only
-    - `refactor:` — code restructure with no behaviour change
-    - `ci:` — CI/CD workflow changes
-    - Format: `<type>(<optional scope>): <short imperative description>`
-    - Examples: `feat(api): add suite dry-run endpoint`, `fix(celery): handle graceful shutdown on SIGTERM`
-11. **PR template** checklist (`.github/pull_request_template.md`): manual test ✓, linked issue, security implications, schema migration. Its *Standards for new code* section is the checklist for rules 44–45.
-12. **`CODEOWNERS`** (`.github/CODEOWNERS`) auto-routes reviews per area.
+6. **Trunk-based.** Short-lived branches off a freshly pulled `main`; no `develop` or release
+   branches.
+7. **Branch names:** `feature/<desc>`, `fix/issue-<N>-<desc>`, `chore/<desc>`, `docs/<desc>`.
+8. **`main` is protected** (the `main protection` ruleset): PR, required checks green, review
+   threads resolved, linear history, no force-push. The ruleset does not require the branch to
+   be up to date, so do it yourself: merge `origin/main` in after another PR lands and let CI
+   re-run (never rebase and force-push). Approvals are 0 while there is one contributor; set
+   ≥ 1 before onboarding a second.
+9. **Squash-merge only.**
+
+   **9a. Dependent PRs are stacked.** When PRs build on each other (feature → docs, backend →
+   UI, migration → the code that uses it), cut each branch from the previous one and open it
+   with `gh pr create --base <parent-branch>`; each body names its neighbours (`Stacked on #A`).
+   Every PR gets its own review and CI. Merge bottom-up with
+   `gh pr merge --squash --delete-branch` (GitHub retargets the next PR to `main`), then merge
+   `origin/main` into the next branch, keep the branch's side of any conflict, check that
+   `git diff origin/main...HEAD --stat` lists only its own files, and push normally.
+
+10. **Conventional commits** for PR titles and squash messages:
+    `<type>(<optional scope>): <imperative summary>`, type one of `feat`, `fix`, `chore`,
+    `docs`, `test`, `refactor`, `ci`.
+11. **The PR template** (`.github/pull_request_template.md`) is the merge checklist; its
+    *Standards for new code* section covers rules 44–45.
+12. **`CODEOWNERS`** routes reviews per area.
 
 ---
 
-## C. CI/CD quality gates
+## C. CI quality gates
 
-All checks run on every PR and must pass before merge.
+Every check runs on every PR and blocks merge.
 
-13. **Python:** Ruff (lint) → Black `--check` (format) → mypy (types) → Bandit (SAST) → pytest (from Week 8).
-14. **Frontend:** ESLint → Prettier `--check` → Vitest (from Week 8).
-15. **Secret scanning:** betterleaks in pre-commit hook AND in CI. A secret detected in CI blocks merge.
-15a. **No personal or live-infrastructure identifiers** (`scripts/check-identifiers.py`, pre-commit
-    AND CI — same both-layers rule as 15, and in the same required job). The repo is public, and an
-    identifier is not a secret: a leaked secret is revoked and rotated, while a hostname, account id
-    or email names something real that keeps existing. Blocked: personal email addresses, Azure
-    Postgres / Key Vault / Storage / Container Apps hostnames, Databricks workspace ids, Snowflake
-    account locators and hosts, CloudFront domains, AWS account ids. Use a placeholder instead
-    (`<angle-bracket>`, `acme…`, `example.com`) — the hook recognises those and stays quiet. A value
-    that must genuinely stay takes `identifier-ok: <reason>` on the line or the one above.
-    Deployment-specific values belong in gitignored config: `shared_pg_server_name` in
-    `deploy/terraform/azure/variables.tf` is the worked example — required, no default, set per
-    deployment.
-15b. **Location is the publication decision** (`scripts/check-docs-publication.py`). The site is
-    rooted at `docs/site/` (mkdocs `docs_dir`): a page publishes iff it lives there, and internal
-    planning docs stay directly under `docs/` where the build never sees them. Publish = move the
-    file into `docs/site/` **and** add it to `nav` (or the script's `PUBLISHED_UNLINKED` list, e.g.
-    ADRs); internal = keep it out of `docs/site/`. The hook pins `docs_dir` and refuses a
-    reintroduced `exclude_docs` — the old model published every `.md` under `docs/` by default, and
-    two internal documents reached the public site exactly that way.
-15c. **Frontend UI text never cites an ADR/issue/PR number** (`scripts/check-frontend-no-ticket-refs.py`,
-    pre-commit AND CI — same both-layers rule as 15/15a). Rule 41 already keeps ticket references out
-    of the public docs site for the same reason: a number that only resolves against this repo's
-    issue tracker is meaningless to someone without access to it, and that context belongs in the PR
-    description and commit, not in a Tooltip/Alert/label/form-field string a user reads. The hook
-    scopes to `frontend/src/**/*.tsx?` (tests excluded), skips comments (`//`, `/** JSDoc */`,
-    `{/* JSX */}` — those are exactly what CONTRIBUTING wants) and `console.*`/`data-testid` lines
-    (never rendered), and only flags a match enclosed in `(...)` — the convention every real
-    reference in this codebase already follows, which is also what keeps an unquoted CSS hex color
-    or an ordinary "Batch #4521"-style UI number from tripping it. A deliberate exception takes
-    `frontend-ui-ok: <reason>` on the line or the one above.
-16. **SAST:** Bandit (Python) + CodeQL (GitHub Actions) on every PR. **Suppression hygiene (#806):** a suppression comment carries its test id and *nothing else* — put the justification on its own line above, and never spell `# nosec`/`# noqa` inside prose. Bandit parses everything after its token as a test-id list (so an inline explanation emits one warning per word, and merely *mentioning* the token in a nearby comment does the same); Ruff rejects the same shape as a malformed directive. **Judge a suppression by the gate's exit code, never by its warnings:** `bandit -c pyproject.toml -r backend/app/` (the CI command) must exit 0 with "No issues identified". A `nosec encountered … but no failed test` warning does **not** mean the suppression is dead — on a multi-line node bandit emits one per covered line that had no finding, so it is unavoidable noise around a load-bearing marker. Removing one on that evidence breaks the build; confirm against the exit code first.
-17. **Dependency vulnerability scanning:** Dependabot alerts + auto-PRs for security updates, plus a synchronous CI gate (`pip-audit` backend, `pnpm audit` frontend). Python deps are pinned in `backend/requirements*.txt` (single source of truth; `environment.yml` and CI install from there).
+13. **Python:** Ruff → Black `--check` → mypy → Bandit → pytest (parallel, coverage-gated).
+14. **Frontend:** ESLint → Prettier `--check` → `tsc` → Vitest (coverage-gated), plus the
+    Playwright E2E lanes and the static demo build.
+15. **Secret scanning:** betterleaks, in pre-commit and in CI.
+
+    **15a. No personal or live-infrastructure identifiers** (`scripts/check-identifiers.py`,
+    pre-commit and CI). The repo is public and an identifier, unlike a secret, cannot be
+    rotated. Blocked: personal emails, cloud resource hostnames (Postgres, Key Vault, Storage,
+    Container Apps, CloudFront), Databricks workspace ids, Snowflake locators and hosts, AWS
+    account ids. Use a placeholder (`<angle-bracket>`, `acme…`, `example.com`). A value that
+    must stay takes `identifier-ok: <reason>` on its line or the one above; deployment values
+    go in gitignored config (`shared_pg_server_name` in `deploy/terraform/azure/variables.tf`
+    is the example).
+
+    **15b. Location decides publication** (`scripts/check-docs-publication.py`). A page
+    publishes if and only if it is under `docs/site/` (the mkdocs `docs_dir`) and in `nav` or
+    the script's `PUBLISHED_UNLINKED` list. Internal docs stay directly under `docs/`. The
+    hook refuses an `exclude_docs` block.
+
+    **15c. Frontend UI text never cites an ADR, issue or PR number**
+    (`scripts/check-frontend-no-ticket-refs.py`, pre-commit and CI). It scans
+    `frontend/src/**/*.ts(x)` outside comments, `console.*` and `data-testid`, and flags a
+    reference in parentheses. An exception takes `frontend-ui-ok: <reason>`.
+
+16. **SAST:** Bandit and CodeQL. A suppression comment carries its test id and nothing else
+    (the reason goes on the line above; never write the `nosec`/`noqa` tokens in prose).
+    Judge a suppression by the gate's exit code — `bandit -c pyproject.toml -r backend/app/`
+    must exit 0 — not by its "no failed test" warnings, which bandit prints for every line of a
+    multi-line node.
+17. **Dependency CVEs:** `pip-audit -r backend/requirements-dev.txt` and
+    `pnpm audit --audit-level=high` in CI, plus Dependabot version and security updates.
 
 ---
 
-## D. Coding structure & tooling
+## D. Tooling
 
-These are locked on Day 1 of Week 1. Do not drift.
-
-18. **Python runtime:** `conda` only (`conda create -n dataq python=3.13`). Not venv, not poetry, not pyenv.
-19. **Python formatter:** Black. Config in `pyproject.toml`. CI rejects unformatted code.
-20. **Python linter:** Ruff. Replaces flake8 + isort + pyupgrade. Config in `pyproject.toml`.
-21. **Python type checker:** mypy (strict mode). Config in `pyproject.toml`. When adding a new typed runtime import to `backend/app/`, pin the package in `backend/requirements.txt` and add the same pin to `backend/requirements-typecheck.txt` (the typed subset CI's mypy job installs). That is the whole list: the pre-commit ruff/black/mypy hooks are `language: system` and run the conda env's copies, so `.pre-commit-config.yaml` carries no versions of its own (#2080). `scripts/run-pinned-tool.py` refuses to run a hook whose env differs from those pins, and tells you to `conda env update`, so a local pass stays evidence of a CI pass.
-22. **Frontend package manager:** pnpm. Not npm, not yarn.
-23. **Frontend formatter:** Prettier. Config in `frontend/.prettierrc`.
-24. **Frontend linter:** ESLint with TypeScript rules. Config in `frontend/eslint.config.cjs`.
-25. **Config / 12-factor:** All environment-specific config via env vars. Backend uses Pydantic Settings (`backend/app/core/config.py`). Frontend uses Vite env vars (`VITE_*`). No env-specific code branches.
-
----
-
-## E. Observability & error handling
-
-26. **Structured logging from Week 1.** `structlog` with JSON output. Every log entry carries a `request_id` correlation ID propagated FastAPI → Celery → GX. Configuration in `backend/app/core/logging.py`.
-27. **PII redaction at the logger level** — not at every call site. Failed-check sample rows can contain sensitive data. The redactor in `backend/app/core/logging.py` strips known PII fields centrally.
-28. **Consistent error shape** across all API responses. Definition in `backend/app/core/errors.py`:
-    ```json
-    { "error": { "code": "SNAKE_CASE_CODE", "message": "Human-readable string", "detail": {} } }
-    ```
-29. **App Insights exception tracking wired from Week 1**, not Week 7. Middleware in `backend/app/main.py` captures all unhandled exceptions from the first commit; request/task spans and logs export through the vendor-neutral OpenTelemetry seam (`backend/app/core/tracing.py` + `core/otel.py` — App Insights on Azure, OTLP elsewhere).
+18. **Python environment: conda** (`conda create -n dataq python=3.13`, or `scripts/setup.sh`).
+    CI and the images use plain pip on the same requirement files.
+19. **Black** formats Python (`pyproject.toml`).
+20. **Ruff** lints Python, including import order (`pyproject.toml`).
+21. **mypy, strict** (`pyproject.toml`). Python dependencies have one source of truth:
+    `backend/requirements.txt`, which `requirements-dev.txt` includes with the test tools,
+    `requirements-typecheck.txt` (typed deps mypy needs) and `requirements-tooling.txt`
+    (Black, Ruff, mypy, Bandit, pre-commit). A new typed runtime import is pinned in
+    `requirements.txt` and `requirements-typecheck.txt`. The pre-commit ruff/black/mypy hooks
+    are `language: system` and carry no versions; `scripts/run-pinned-tool.py` refuses to run
+    one whose installed version differs from the pins. Bump a version in the requirement files
+    only.
+22. **pnpm** for the frontend.
+23. **Prettier** formats the frontend (`frontend/.prettierrc`).
+24. **ESLint** with TypeScript rules (`frontend/eslint.config.cjs`).
+25. **12-factor config.** Environment-specific values come from env vars: Pydantic Settings in
+    `backend/app/core/config.py`, `VITE_*` in the frontend. No environment-specific branches in
+    code.
 
 ---
 
-## F. Database & migrations
+## E. Observability and errors
 
-30. **Backward-compatible migrations only.** No `DROP COLUMN` + code change in the same PR. Two-step deploys from Week 5 onward:
-    1. PR A: migration adds/renames column; old code still works.
-    2. PR B (later): code change that depends on the new schema.
-31. **Migration PR checklist:** rollback plan documented + "tested `alembic upgrade head` and `alembic downgrade -1` locally" ticked before requesting review.
-    - **31a. Every release states its rollback line.** The GitHub Release notes carry one line, and the changelog's release section repeats it: `Rollback: previous images on this schema — yes | no · DB restore needed — yes | no · downgrade target <previous head revision>`. "Yes / no" is the default and what the two-step discipline (rule 30) guarantees: the previous release's images run on the new schema, and `alembic downgrade <previous head>` followed by the previous images is the tested rollback (CI runs exactly that cycle from the previous tag on every change — `python -m backend.scripts.upgrade_path`). A release that breaks either half says so under **Breaking** with the reason — as a `changelog.d/<issue>.breaking.md` fragment once the fragment assembler lands, and directly in the changelog's Breaking section until then — and its migration docstring explains what a downgrade loses. The runbook is `docs/site/operate/backup-restore-upgrade.md`; the release checklist in `deploy/README.md` has the step.
-32. **Read-modify-write is only as safe as its constraint.** There is no row-locking on the read-then-write paths today, so any "read current state → compute next → insert" sequence (e.g. the per-check `version_no` snapshot) can be raced by a concurrent writer. Guard each such write with a **unique constraint** (or `SELECT … FOR UPDATE`), and **catch the `IntegrityError`** to surface a **409** (reload + retry), not an unhandled 500 — e.g. `check_service.update_check` on `uq_check_versions_check_version`. `get_db` issues an explicit `rollback()` on any exception so a poisoned transaction never reaches the connection's next user.
-
----
-
-## G. Documentation & decision history
-
-33. **ADRs in `docs/site/adr/`** for every significant architecture decision. Use the `/adr-create` skill or follow the template in `docs/site/adr/README.md`. One short markdown per decision; keep it to 1–2 pages.
-34. **Architecture diagram in `docs/site/architecture/overview.md`** (Mermaid). When a new component, datasource, or integration is added, update the diagram in the same PR as the code.
-35. **Local setup script** `scripts/setup.sh` — one command from a fresh clone to a working dev environment (conda env + pre-commit install + docker-compose up + `alembic upgrade head` + seed data).
+26. **Structured logs:** structlog, JSON, with a `request_id` carried from FastAPI through
+    Celery to GX (`backend/app/core/logging.py`).
+27. **PII and secrets are redacted at the logger**, not at call sites. A dependency's own log
+    line can leak a token as easily as ours.
+28. **One error shape** for every API response (`backend/app/core/errors.py`):
+    `{ "error": { "code": "SNAKE_CASE_CODE", "message": "…", "detail": {} } }`.
+29. **Traces, logs and exceptions go through the OpenTelemetry seam** (`core/otel.py`,
+    `core/tracing.py`), exported to Application Insights, X-Ray/CloudWatch or any OTLP
+    collector. Unhandled exceptions are captured by middleware in `backend/app/main.py`.
 
 ---
 
-## H. Security review cadence
+## F. Database and migrations
 
-36. **End-of-week quick scan, every week:** review Dependabot vuln alerts, secret scan results, OWASP top-10 spot check on any new endpoints, Key Vault access audit. The `/security-scan` skill (`.claude/skills/security-scan/`) runs this checklist. The frontend's `pnpm.overrides` get the same look: after `pnpm install`, `python scripts/check-pnpm-overrides.py --resolve` names each override no dependent needs any more, and any whose upper cap holds a dependent outside its own range; drop or widen those, and keep `frontend/pnpm-overrides.json` in step (CI checks that it is).
-37. **Hard security review gate before each release** (v1: before the Week 7 deploy; since then, each cycle's bug-fix & security week): full pass on all of the above plus public-endpoint exposure review (especially `/api/v1/orchestration/events/*` and `/mcp`).
-38. **Security vulnerabilities are not public GitHub issues.** Report via [GitHub Security Advisories](https://github.com/TheurgicDuke771/DataQ/security/advisories/new). See [SECURITY.md](.github/SECURITY.md).
-39. **Quarterly MCP supply-chain audit:** once a quarter, for each client-side MCP server pinned in `.mcp.json` (see CLAUDE.md Appendix), verify the package hasn't been deprecated, yanked, or transferred to a new publisher (e.g. `npm view <pkg> maintainers time`), and review the changelog before bumping the pinned major version. MCP servers run with local tool access — treat a publisher change like a compromised dependency until verified.
-40. **Dependency license guardrail ([ADR 0031](docs/site/adr/0031-oss-byol-distribution-licensing.md)):** DataQ ships MIT — the dependency tree stays free of strong-copyleft and source-available licenses (GPL, AGPL, SSPL, BUSL/Elastic, Commons-Clause). Weak copyleft (LGPL/MPL/EPL) is acceptable with notice preservation. Adding a dependency that violates this needs an explicit ADR-level exception. Run the license sweep (backend: installed-env metadata; frontend: lockfile/`node_modules` license fields) alongside the rule-39 quarterly audit and before any release/image publish.
-41. **Published docs (`docs/site/`, the `docs_dir` GitHub Pages build) never cite issue IDs or PR numbers** — no `#NNNN`, no `github.com/.../issues/…` or `/pull/…` links. Those are internal project-tracking artifacts with no meaning to an external reader of the public site; state the *behavior*, not the ticket that produced it. Also don't link a published page to an un-published internal doc (`README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `docs/progress*.md`, `docs/retro*.md`, `docs/ops-log.md`) — those aren't reachable from the site and the link is dead weight for a reader outside the repo. Minimize cross-links from ordinary published pages into `docs/site/adr/` too: ADRs are design-rationale records for contributors, not the audience of a feature guide — link one only when the ADR itself is the answer to what the reader is asking, not as a routine "see also." **Within `docs/site/adr/`:** ADR-to-ADR references are fine (an ADR is allowed to cite another ADR it supersedes/amends/depends on — that's the decision graph, not project tracking). ADR-to-PR references should still be minimized — an ADR records *why a decision was made*, not *which PR shipped it*; a PR link ties a durable rationale to an ephemeral implementation artifact and is exactly the class rule 41 exists to keep out.
-42. **Stable external surfaces follow the API compatibility policy** (`docs/site/reference/api-compatibility.md`): the REST API, MCP tools, the suite export document and the Python client (`dataq-client` and its CLI). An additive change needs nothing; a breaking change is announced under **Breaking** in the CHANGELOG, stays deprecated for at least one minor release before removal (security fixes excepted, still announced), and any suite-document shape change (an added field included) bumps its `version` while the previous version stays importable for a minor release. A PR that changes a stable surface says which kind of change it is.
-43. **Changelog entries are fragments, assembled at release.** A PR never edits the Unreleased part of `docs/site/reference/changelog.md`; it adds `changelog.d/<issue>.<section>.md` (`<issue>-<n>` for a second entry; section one of `breaking | security | added | changed | fixed`; body = the bullet's text without the leading `- `, bold lead phrase, no ticket numbers — rule 41). The published page renders them under **Unreleased** at build time (`docs/hooks/changelog_fragments.py`). CI fails a PR that touches user-facing paths (`backend/app/`, `frontend/src/`, `packages/`, `integrations/`, `deploy/`, `docs/site/{guides,get-started,reference}/`) without a fragment unless it carries the **`no-changelog`** label; Dependabot is exempt. At release, `python scripts/changelog.py assemble --version X.Y.Z --date YYYY-MM-DD` moves the fragments into the dated section (the step is in the release checklist, `docs/site/operate/runbook-faq.md`). Grammar and examples: `changelog.d/README.md`.
-44. **New code meets the standards already in force; a known gap is not a licence to widen it.** Open debt (the Week-7 accessibility audits #1672/#1673, any filed backlog item) is fixed on its own schedule, but a PR adds nothing to it. For UI, beyond rule 4b's automated floor: every new control is reachable and operable by keyboard, a dialog or drawer takes focus on open and returns it on close, every control and icon button has an accessible name, status that changes without navigation (a run, a save, an async result) is announced through a live region, a chart has a text or table alternative, colours come from the theme tokens in both themes, a new click-to-navigate row gets a `keyboard.spec.ts` case, and the change is checked in the browser's accessibility tree rather than the DOM. For the other surfaces, the existing bars apply to new code without exception: MCP tools state their blind spots (the `mcp-honesty-reviewer` agent on any change to `backend/app/mcp/server.py`), migrations follow rules 30–31 (the `migration-safety` agent), dependencies pass rule 40's licence gate, published docs follow rule 41, values crossing a driver boundary are tested in the shape the driver returns (the `driver-boundary-guard` agent), and secrets and PII follow rules 15, 15a and 27 and the review cadence in section H. Where a standard cannot be met in the PR, the PR says which and links the filed issue.
-45. **Interfaces use the open standard that exists for them, and the check that enforces it stays green.** **OpenAPI:** every REST operation has a summary and a typed success response (`backend/tests/api/test_openapi_contract.py`), a file download declares its media types, and `docs/site/reference/openapi.json` plus the generated `dataq-client` are regenerated in the same PR (both drift checks run in CI). **OpenTelemetry:** traces, logs and metrics are emitted through the OTel SDK and exported over OTLP from `core/otel.py`; a vendor exporter lives only there, no proprietary APM SDK is added, attributes follow the OTel semantic conventions with DataQ's own under `dataq.*`, and usage events go through the closed vocabulary in `core/usage_telemetry.py` (`backend/tests/core/test_open_standard_seams.py` holds the import boundary). **OpenLineage:** lineage events are OpenLineage run events built in `backend/app/lineage/` (same test). **ODCS:** a data contract is read and written as an Open Data Contract Standard document (current major, v3); DataQ-specific fields go in its custom properties, never a parallel format. **OIDC** for sign-in, **SPDX** for the SBOM, the **Vault KV v2 API** for the secret store, **conventional commits** and the API compatibility policy (rule 42) for versioning. A new interface with no fitting standard records that in its ADR.
+30. **Migrations are backward-compatible.** The running code must work on the new schema, so a
+    column is never dropped in the PR that stops using it: PR A changes the schema, PR B (after
+    it is deployed) changes the code.
+31. **A migration PR states its rollback plan** and has been run `alembic upgrade head` and
+    `alembic downgrade -1` locally. Generate revision ids and check them against the existing
+    set; they have collided before.
+
+    **31a. Every release states its rollback line**, in the GitHub Release and the changelog's
+    release section: `Rollback: previous images on this schema — yes | no · DB restore needed —
+    yes | no · downgrade target <previous head>`. Rule 30 makes "yes / no" the norm, and CI
+    tests the downgrade from the previous tag on every change
+    (`python -m backend.scripts.upgrade_path`). A release that breaks either half says so in a
+    `changelog.d/<issue>.breaking.md` fragment, and its migration docstring says what a
+    downgrade loses. Operator runbook: `docs/site/operate/backup-restore-upgrade.md`; the
+    release checklist in `deploy/README.md` has the step.
+
+32. **Read-modify-write is only as safe as its constraint.** A "read state → compute next →
+    write" sequence is guarded by a unique constraint (catch the `IntegrityError` and return
+    **409**) or a row lock (`SELECT … FOR UPDATE`, `SKIP LOCKED` for queues). `get_db` rolls
+    back on any exception so a failed transaction never reaches the next request.
 
 ---
 
-## Module boundaries & naming conventions
+## G. Documentation and decisions
 
-### Backend (`backend/`)
+33. **ADRs in `docs/site/adr/`** for every significant decision: one or two pages, from the
+    template in `docs/site/adr/README.md` or the `/adr-create` skill. The index there is the
+    only list of ADRs.
+34. **The architecture diagrams** (`docs/site/architecture/overview.md`, Mermaid) change in the
+    same PR as a new component, datasource, integration or table; the ER diagram has a CI drift
+    guard. In sequence diagrams `#` starts an entity escape and `;` ends a statement, so write an
+    issue reference as `#35;NNN` and look at the rendered diagram, not just the linter.
+35. **`scripts/setup.sh`** takes a fresh clone to a working environment in one command.
 
-| Layer | Package | Responsibility |
-|---|---|---|
-| API | `backend/app/api/v1/` | FastAPI routers only — no business logic |
-| Services | `backend/app/services/` | Business logic, orchestration between layers |
-| Orchestration | `backend/app/orchestration/` | `OrchestrationProvider` abstraction + ADF/Airflow/dbt impls |
-| Datasources | `backend/app/datasources/` | `ConnectionAdapter` + `CheckRunner` per datasource type (engine-generic SQL base for the SQL engines, ADR 0045) |
-| DB | `backend/app/db/` | SQLAlchemy models + session management |
-| Core | `backend/app/core/` | Config, logging, errors — imported by all layers |
-| MCP | `backend/app/mcp/` | FastMCP tools (54, see ADR 0008) |
+---
 
-**Naming:**
-- Files: `snake_case.py`
-- Classes: `PascalCase`
-- Functions / variables: `snake_case`
-- Constants: `UPPER_SNAKE_CASE`
-- Async functions: always `async def` for anything that touches DB, Redis, or external HTTP
+## H. Security
 
-**Import order** (enforced by Ruff / isort):
-1. Standard library
-2. Third-party (`fastapi`, `sqlalchemy`, `celery`, …)
-3. First-party (`backend.app.*`)
+36. **Weekly quick scan:** Dependabot alerts and the CI audits, the secret scan, an OWASP
+    top-10 look at new endpoints, and the secret store's access log (the `/security-scan`
+    skill). After `pnpm install`, `python scripts/check-pnpm-overrides.py --resolve` names any
+    `pnpm.overrides` entry no dependent still needs; keep `frontend/pnpm-overrides.json` in step
+    (CI checks it).
+37. **A full security review before each release**, including public exposure of
+    `/api/v1/orchestration/events/*` and `/mcp`.
+38. **Vulnerabilities are reported privately** through
+    [GitHub Security Advisories](https://github.com/TheurgicDuke771/DataQ/security/advisories/new),
+    never as public issues ([SECURITY.md](.github/SECURITY.md)).
+39. **Quarterly MCP supply-chain audit.** For each client-side server in `.mcp.json`, check
+    that the package is not deprecated, yanked or transferred (`npm view <pkg> maintainers time`)
+    before bumping its pinned major. Treat a publisher change like a compromised dependency.
+40. **Dependency licences** ([ADR 0031](docs/site/adr/0031-oss-byol-distribution-licensing.md)).
+    DataQ ships MIT: no strong-copyleft or source-available dependency (GPL, AGPL, SSPL,
+    BUSL/Elastic, Commons-Clause) without an ADR-level exception. Weak copyleft (LGPL, MPL, EPL)
+    is fine with notices. `scripts/check-licenses.py` enforces the allowlist in pre-commit and
+    CI; re-run the full sweep with the rule-39 audit and before a release.
+41. **Published docs never cite issue or PR numbers** (no `#NNNN`, no `/issues/` or `/pull/`
+    links) and never link internal files (`README.md`, `CONTRIBUTING.md`, `CLAUDE.md`,
+    anything else under `docs/` outside `docs/site/`) — describe the behaviour instead
+    (`scripts/check-docs-references.py`). Guides link an ADR only when the ADR answers the
+    reader's question. ADRs may cite other ADRs, but keep PR references out of them.
+42. **Stable surfaces follow the API compatibility policy**
+    (`docs/site/reference/api-compatibility.md`): the REST API, MCP tools, the suite document
+    and `dataq-client` with its CLI. Additive changes need nothing; a breaking change is
+    announced under **Breaking**, deprecated for at least one minor release first (security
+    fixes excepted), and a suite-document shape change bumps its `version` while the previous
+    one stays importable for a minor release. The PR says which kind of change it makes.
+43. **Changelog entries are fragments.** A PR adds `changelog.d/<issue>.<section>.md`
+    (`<issue>-<n>` for a second entry; section `breaking | security | added | changed | fixed`;
+    the body is one bullet with a bold lead phrase and no ticket numbers) and never edits
+    `docs/site/reference/changelog.md`. The docs build lists fragments under **Unreleased**
+    (`docs/hooks/changelog_fragments.py`); at release,
+    `python scripts/changelog.py assemble --version X.Y.Z --date YYYY-MM-DD` moves them into the
+    release section (the release checklist in `deploy/README.md`). CI fails a PR that touches a
+    user-facing path — `backend/app/`, `frontend/src/`, `packages/`, `integrations/`, `deploy/`,
+    `docs/site/{guides,get-started,reference}/` — without a fragment unless it has the
+    `no-changelog` label (Dependabot is exempt). Grammar: `changelog.d/README.md`.
+44. **New code meets the standards in force.** Open debt is fixed on its own schedule, but a
+    PR adds none. In UI: keyboard-operable controls, dialogs and drawers that take and return
+    focus, an accessible name on every control, a live region for status that changes in
+    place, a text or table alternative for every chart, theme tokens in both themes, a
+    `keyboard.spec.ts` case for a new click-to-navigate row, all checked in the accessibility
+    tree. Elsewhere the existing bars apply without exception: MCP tools state their blind
+    spots (`mcp-honesty-reviewer` on any `backend/app/mcp/server.py` change), migrations follow
+    rules 30–31 (`migration-safety`), dependencies pass rule 40, published docs follow rule 41,
+    driver values follow rule 4a, secrets and PII follow rules 15, 15a and 27. A standard the
+    PR cannot meet is named in the PR with its filed issue.
+45. **Interfaces use their open standard**, and the check that enforces it stays green.
+    - **OpenAPI:** every operation has a summary and a typed success response
+      (`backend/tests/api/test_openapi_contract.py`); downloads declare their media types;
+      `docs/site/reference/openapi.json` and the generated `dataq-client` are regenerated in
+      the same PR (both drift-checked).
+    - **OpenTelemetry:** telemetry goes through the OTel SDK and OTLP from `core/otel.py`, the
+      only place a vendor exporter lives; attributes follow the semantic conventions, DataQ's
+      own under `dataq.*`; usage events use the closed vocabulary in
+      `core/usage_telemetry.py` (`backend/tests/core/test_open_standard_seams.py`).
+    - **OpenLineage** run events, built in `backend/app/lineage/`.
+    - **ODCS v3** for data contracts, DataQ fields in its custom properties.
+    - **OIDC** for sign-in, **SPDX** for the SBOM, **Vault KV v2** for the secret store,
+      conventional commits and rule 42 for versioning.
+    - A new interface with no fitting standard says so in its ADR.
 
-### Frontend (`frontend/`)
+---
 
-| Layer | Path | Responsibility |
-|---|---|---|
-| Pages | `src/pages/` | Route-level components |
-| Components | `src/components/` | Reusable UI components |
-| API client | `src/api/` | Hand-written axios client, one module per resource |
-| Auth | `src/auth/` | OIDC / OTP / bypass sign-in, `MeProvider`, role gating |
-| Hooks | `src/hooks/` | Custom React hooks |
-| Utils | `src/utils/` | Shared helpers |
+## Planning
 
-**Naming:**
-- Component files: `PascalCase.tsx`
-- Hook files: `useXxx.ts`
-- Util files: `camelCase.ts`
+- A weekly milestone holds its planned rows. Unplanned work that ships that week goes to the
+  backlog milestone.
+- Update `docs/progress.md` when an item closes, not at the end of the week.
+- Every issue gets labels and a milestone; every PR gets a milestone.
+
+---
+
+## Module boundaries and naming
+
+### Backend (`backend/app/`)
+
+| Package | Responsibility |
+|---|---|
+| `api/v1/` | FastAPI routers: validation and HTTP mapping, no business logic |
+| `services/` | Business logic |
+| `orchestration/` | `OrchestrationProvider` and the ADF, Airflow and dbt implementations |
+| `datasources/` | `ConnectionAdapter` + `CheckRunner` per type; the engine-generic SQL base (ADR 0045) |
+| `alerting/` | `ResultPublisher` channels, routing, dedup, suppression |
+| `contracts/` | ODCS data-contract import, export and translation (ADR 0052) |
+| `lineage/` | Lineage pull and the OpenLineage emitter (ADR 0034) |
+| `llm/` | The `LLMProvider` seam (ADR 0042) |
+| `mcp/` | The FastMCP tools (ADR 0008) |
+| `worker/` | The Celery app and tasks |
+| `db/` | SQLAlchemy models and sessions |
+| `core/` | Config, logging, errors, auth, OTel: imported by every layer |
+
+Files and functions `snake_case`, classes `PascalCase`, constants `UPPER_SNAKE_CASE`. Imports
+are absolute from `backend.app`. Services are synchronous SQLAlchemy; Celery runs the long
+work.
+
+### Frontend (`frontend/src/`)
+
+| Path | Responsibility |
+|---|---|
+| `pages/` | Route-level components |
+| `components/` | Reusable UI |
+| `api/` | Axios client, one module per resource |
+| `auth/` | OIDC, OTP and bypass sign-in, `MeProvider`, role gating |
+| `hooks/` | React hooks |
+| `utils/` | Helpers |
+
+Components `PascalCase.tsx`, hooks `useXxx.ts`, utilities `camelCase.ts`.
 
 ---
 
 ## Local development
 
 ```bash
-# One-time setup from a fresh clone (requires conda installed):
-./scripts/setup.sh
-
-# Day-to-day:
+./scripts/setup.sh             # once: conda env, pre-commit hooks, .env files, images, migrations, seed data
 conda activate dataq
-docker-compose up           # starts Postgres, Redis, OpenBao, Mailpit, FastAPI, React dev server, Celery worker + beat
+docker compose up              # Postgres, Redis, OpenBao, Mailpit, api, worker, beat, frontend, Marquez, Jaeger, demo warehouse
 
-# Backend only (from the repo root — imports are `backend.app.*`):
-uvicorn backend.app.main:app --reload
+uvicorn backend.app.main:app --reload    # backend alone, from the repo root
+cd frontend && pnpm dev                  # frontend alone
 
-# Frontend only:
-cd frontend && pnpm dev
-
-# Run pre-commit on all files:
+pytest                         # backend tests (config and coverage gate in pyproject.toml)
+cd frontend && pnpm test       # frontend tests
 pre-commit run --all-files
-
-# After a hook change (e.g. the gitleaks → betterleaks switch), refresh installed
-# hooks on an existing clone — fresh clones get this via setup.sh:
-pre-commit install --install-hooks   # first run compiles the betterleaks Go hook
-                                     # (pre-commit ≥3.0 bootstraps Go automatically)
-
-# Run backend tests (from the repo root; testpaths + the 80% coverage gate live in pyproject.toml):
-pytest
-
-# Run frontend tests (Week 8+):
-cd frontend && pnpm test
-
-# Reset a drifted dev DB (e.g. alembic_version at head but tables gone after a
-# manual drop): drops the schema, re-migrates, re-seeds.
-./scripts/reset_dev_db.sh
+pre-commit install --install-hooks       # after a hook change, on an existing clone
+./scripts/reset_dev_db.sh      # drop, re-migrate and re-seed a drifted dev database
 ```
-
-> Commands above assume Week 1 scaffolding (`environment.yml`, `docker-compose.yml`, `scripts/setup.sh`) is committed.
 
 ### Developer bypass (contributors only)
 
-The local stack signs you in with an emailed code by default. For working on DataQ itself
-there is a no-sign-in mode: every request resolves to one fixed user (`dev-bypass@dataq.local`,
-a workspace admin). It is deliberately absent from the published docs and from `setup.sh`'s
-prompts — it is off by default, never a fallback, and the api refuses to boot with it beside
-a real sign-in mode or outside `ENVIRONMENT=dev`.
+The local stack signs you in with an emailed code. For working on DataQ itself there is a
+no-sign-in mode in which every request is one fixed admin user (`dev-bypass@dataq.local`). It
+is off by default, never a fallback, absent from the published docs, and the api refuses to
+start with it beside a real sign-in mode or outside `ENVIRONMENT=dev`.
 
 ```bash
 # compose stack — root .env
@@ -292,16 +400,5 @@ DATAQ_SIGNIN_EMAIL= DATAQ_DEV_BYPASS=true DATAQ_AUTH_MODE=bypass DATAQ_ENVIRONME
 AUTH_DEV_BYPASS=true
 ```
 
-`setup.sh` honours `DATAQ_DEV_BYPASS=true` from the environment and writes both files. The CI
-browser E2E lane runs in this mode with the variables set explicitly in the workflow.
-
-### Mermaid diagrams in published docs
-
-Syntactically *valid* ≠ *renders correctly*. In **sequence-diagram** text, `#` starts
-Mermaid's HTML-entity escape (`#35;` → `#`) and a stray `;` terminates a statement — a bare
-`#NNN` issue ref or an inline semicolon silently truncates the rendered line while the syntax
-check still passes. Write issue refs in sequence diagrams as `#35;NNN` (renders as `#NNN`;
-flowcharts / state / ER diagrams don't need this) and eyeball the rendered diagram before
-merging, not just the linter. Keep diagrams in `docs/site/architecture/overview.md` in sync
-with the code: a new component, datasource, integration or table updates the diagram in the
-same PR (the ER diagram has a CI drift guard).
+`setup.sh` honours `DATAQ_DEV_BYPASS=true` from the environment and writes both files. CI's
+browser E2E lane runs in this mode.
