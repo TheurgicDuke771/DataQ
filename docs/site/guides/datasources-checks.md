@@ -501,6 +501,12 @@ Fabric). The driver choices are in [ADR 0044](../adr/0044-mssql-tds-driver-and-e
 - **Latency:** the shipped driver makes one network round trip per query, so a run far from the
   database is dominated by latency.
 
+### Column tags
+
+Warehouse column tags (sensitivity classifications) are read from Snowflake and Unity Catalog
+only. On every other datasource, which columns are sensitive comes from the suite's column
+policy and DataQ's own classifier.
+
 ### Identifier casing
 
 Type a name exactly as the column dropdown or **Browse** shows it. An all-lower-case name is sent
@@ -642,7 +648,9 @@ Refused rather than silently wrong:
 ## Author a check
 
 Open a suite and choose **Add check**. Pick a **category**, then the type, then fill its fields.
-**Dry-run** previews pass/fail against live data without storing anything, and the **column
+**Dry-run** previews pass/fail against live data without storing anything (expectations,
+aggregate, schema-drift, anomaly and PII-drift checks; not freshness, volume, comparison or DQX
+checks), and the **column
 profiler** (nulls, distinct count, min/max, top values) helps place thresholds.
 
 Categories: *Column values*, *Table shape*, *Freshness*, *Volume*, *Aggregate*, *Schema*,

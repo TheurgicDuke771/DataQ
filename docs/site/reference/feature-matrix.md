@@ -25,7 +25,7 @@ What runs where, on one page. For the tour of everything DataQ offers see
 | Sampling block on the run target | — | ✅ | — | — | — | — | — | — | — | ✅ | ✅ | ✅ | — |
 | Inventory sync + automatic coverage | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | — | — |
 | DQ dimension + asset scorecard | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Dry-run previewʲ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Dry-run preview (expectations, aggregate, schema drift, anomaly, PII drift — not freshness, volume or comparison)ʲ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 **How the ticks were earned.** A tick means an executed run, not only a unit test.
 PostgreSQL 16, MySQL 8.4 and MariaDB 11.8 run the datasource battery in CI on every change.
@@ -120,8 +120,8 @@ inferred, and arrive through five mechanisms:
 | SQL Server | `mssql://{host}:{port}` / `database.schema.table` | ✅ | ✅¹ | ✅ | ✅ | — |
 | Amazon Athena | `awsathena://athena.{region}.amazonaws.com` / `catalog.database.table` | ✅ | ✅¹ | ✅ | ✅ | — |
 | Amazon Redshift | `redshift://{cluster or workgroup}.{region}` / `database.schema.table` | ✅ | ✅ | ✅ | ✅ | — |
-| Google BigQuery | `bigquery` / `project.dataset.table` | ✅ | ✅ | ✅ | ✅ | — |
-| ADLS Gen2 (files) | `abfss://{container}@{account}.dfs.core.windows.net` / base prefix | ✅ | — | ✅ | ✅ | — |
+| Google BigQuery | `bigquery` (an emulator: `bigquery://{host:port}`) / `project.dataset.table` | ✅ | ✅ | ✅ | ✅ | — |
+| ADLS Gen2 (files) | `abfss://{container}@{account}.dfs.core.windows.net` (sovereign clouds use their own suffix; OneLake `abfss://{workspace}@onelake.dfs.fabric.microsoft.com`; Azurite `abfss://{container}@{host}:{port}/{account}`) / base prefix | ✅ | — | ✅ | ✅ | — |
 | S3 (files) | `s3://{bucket}` (with an endpoint: `s3://{host[:port]}/{bucket}`) / base prefix | ✅ | — | ✅ | ✅ | — |
 | GCS (files) | `gs://{bucket}` (with an endpoint: `gs://{host[:port]}/{bucket}`) / base prefix | ✅ | — | ✅ | ✅ | — |
 | Iceberg | `{catalog_uri}` / `namespace.table` | ✅ | —² | ✅ | ✅ | —² |

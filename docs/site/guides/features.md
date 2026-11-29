@@ -168,9 +168,12 @@ See [Security & data handling](../security/overview.md).
 
 ## AI features
 
-An optional integration with an LLM provider you bring (Anthropic or OpenAI-compatible,
-configured by an Admin) writes custom SQL from a description, suggests checks from a column
-profile, and drafts a root-cause narrative for a failed check. Raw sample rows never leave the
+An optional integration with an LLM provider you bring (Anthropic, an OpenAI-compatible
+endpoint, or Snowflake Cortex inside your own account) writes custom SQL from a description,
+suggests checks from a column profile, and drafts a root-cause narrative for a failed check.
+It is off until an Admin configures a provider. Prompts carry the schema and profile
+statistics, including the most frequent values of columns not classified as sensitive, and a
+narrative also carries the failed check's observed value; raw sample rows never leave the
 deployment. See [AI features](ai-features.md).
 
 ## AI assistants (MCP)
