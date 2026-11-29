@@ -199,6 +199,13 @@ def test_beat_schedule_registers_the_session_purge() -> None:
     assert isinstance(schedule["purge-sessions"]["schedule"], crontab)
 
 
+def test_beat_schedule_registers_the_llm_invocation_purge() -> None:
+    """LLM invocation content and rows are swept daily (#2824)."""
+    schedule = create_celery_app().conf.beat_schedule
+    assert schedule["purge-llm-invocations"]["task"] == "purge_llm_invocations"
+    assert isinstance(schedule["purge-llm-invocations"]["schedule"], crontab)
+
+
 def test_no_beat_entry_uses_an_interval_a_restart_can_starve() -> None:
     """Every beat entry is either a short liveness interval or a wall-clock crontab."""
     schedule = create_celery_app().conf.beat_schedule

@@ -138,6 +138,7 @@ def test_none_generated_reads_as_absent_not_withheld(client: TestClient, db_sess
         "invocation_id": None,
         "generated_at": None,
         "withheld_reason": None,
+        "content_cleared": False,
     }
 
 
@@ -152,6 +153,22 @@ def test_requester_reads_their_own_latest(client: TestClient, db_session: Any) -
     assert body["invocation_id"] == str(latest.id)
     assert body["generated_at"] is not None
     assert body["withheld_reason"] is None
+
+
+def test_a_cleared_narrative_reads_as_cleared_not_absent(
+    client: TestClient, db_session: Any
+) -> None:
+    owner = _user(db_session, "o@x.io")
+    incident = _breach(db_session, _suite(db_session, owner))
+    row = _narrative(db_session, incident, owner, "gone")
+    row.response = None  # what the retention sweep leaves (#2824)
+    db_session.commit()
+    _as(owner)
+    body = _get(client, incident).json()
+    assert body["narrative"] is None
+    assert body["invocation_id"] == str(row.id)
+    assert body["withheld_reason"] is None
+    assert body["content_cleared"] is True
 
 
 def test_viewer_sees_it_when_no_cross_suite_sibling(client: TestClient, db_session: Any) -> None:

@@ -186,6 +186,11 @@ class Settings(BaseSettings):
     # or not; the run and incident rows stay the record. Non-positive = never purge.
     notifications_retention_days: int = 90
 
+    # LLM invocation retention (#2824): the model's output and the request's free text are
+    # cleared after this many days (a narrative waits while its incident is active); the row,
+    # the audit and cost record, is deleted after `audit_retention_days`. Non-positive = never.
+    llm_content_retention_days: int = 90
+
     # Stuck-run reaper (#309).
     stuck_run_threshold_minutes: int = 60
 

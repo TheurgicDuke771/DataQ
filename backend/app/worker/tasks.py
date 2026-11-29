@@ -46,6 +46,7 @@ from backend.app.services import (
     credential_health,
     incident_service,
     llm_kinds,  # noqa: F401 — registers every LLM feature kind in the worker
+    llm_retention,
     llm_service,
     notification_feed_service,
     orchestration_service,
@@ -920,6 +921,27 @@ def purge_notifications() -> int:
     try:
         retention_days = get_settings().notifications_retention_days
         return notification_feed_service.purge_expired(session, older_than_days=retention_days)
+    finally:
+        session.close()
+
+
+# ─────────────────────── LLM invocation retention (#2824) ───────────────────
+
+
+@celery_app.task(name="purge_llm_invocations")  # type: ignore[untyped-decorator]  # celery task decorator is unannotated
+def purge_llm_invocations() -> dict[str, int]:
+    """Daily sweep: clear model content past its window, then delete rows past the audit
+    window. Returns both counts."""
+    session = get_session()
+    try:
+        settings = get_settings()
+        cleared = llm_retention.clear_expired_content(
+            session, older_than_days=settings.llm_content_retention_days
+        )
+        deleted = llm_retention.delete_expired_invocations(
+            session, older_than_days=settings.audit_retention_days
+        )
+        return {"cleared": cleared, "deleted": deleted}
     finally:
         session.close()
 

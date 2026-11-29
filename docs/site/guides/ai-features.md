@@ -246,6 +246,12 @@ incomplete.
 - **Every call is a row in `llm_invocations`** — kind, requester, suite, token counts,
   duration, the validated response or the reason it failed. The Admin **Test** probe is
   recorded too. Your own invocations are readable by you; all of them by an Admin.
+- **The content is kept for less time than the record.** What the model returned, and the
+  free text of a SQL-generation request, is cleared after 90 days
+  (`LLM_CONTENT_RETENTION_DAYS`). A narrative is kept while its incident is open or
+  acknowledged. The row itself is deleted with the audit log (`AUDIT_RETENTION_DAYS`).
+  A cleared narrative shows as cleared on the incident; **Explain this failure** writes a
+  new one.
 - **Permissions follow the suite.** SQL generation and check suggestions need `edit` on the
   suite; the narrative needs `view` on the incident's suite. There is no LLM tool over MCP
   and no Admin-only feature — an assistant holding your token can do exactly what you can.

@@ -116,7 +116,9 @@ export function IncidentNarrativeSection({ incidentId }: { incidentId: string })
           <Typography.Text type="secondary" italic>
             {stored?.withheld_reason
               ? `A narrative exists but is not shown to you — ${stored.withheld_reason}.`
-              : 'None generated yet — narratives are on demand, never automatic.'}
+              : stored?.content_cleared
+                ? 'A narrative was generated, but its text has been cleared under the retention policy. Generate a new one if you need it.'
+                : 'None generated yet — narratives are on demand, never automatic.'}
           </Typography.Text>
         )
       )}

@@ -1201,8 +1201,10 @@ def _llm_intelligence_transfer(db: Session) -> ExternalTransfer:
                 "column the values it holds are withheld, as everywhere else). "
                 "Never raw sample rows. Every call — "
                 "feature invocation or admin test probe alike — is recorded in "
-                "llm_invocations with requester and token counts. Distinct from "
-                "mcp_ai_clients above, which is inbound."
+                "llm_invocations with requester and token counts, kept for the "
+                "audit retention window; what the model returned is cleared after "
+                "LLM_CONTENT_RETENTION_DAYS (a narrative waits while its incident is "
+                "active). Distinct from mcp_ai_clients above, which is inbound."
             ),
         )
     if row is not None:

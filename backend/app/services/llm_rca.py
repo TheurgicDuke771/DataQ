@@ -514,7 +514,8 @@ def latest_narrative_for_incident(
     session: Session, incident_id: uuid.UUID
 ) -> dict[str, Any] | None:
     """The most recent SUCCEEDED narrative response for this incident, or
-    `None` if nobody has ever generated one. RCA is on-demand only (#1633) —
+    `None` if nobody has ever generated one or the retention sweep cleared it
+    (#2824: the row stays, with a null response). RCA is on-demand only (#1633) —
     a freshly-opened incident almost always has none, and that's the common
     case, not a degraded one; alert delivery treats it as "nothing to append"
     rather than "unavailable".

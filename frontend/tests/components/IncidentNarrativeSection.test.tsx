@@ -20,7 +20,13 @@ const NARRATIVE: RcaNarrative = {
   suggested_next_checks: ['Check the loader'],
 };
 
-const NONE = { narrative: null, invocation_id: null, generated_at: null, withheld_reason: null };
+const NONE = {
+  narrative: null,
+  invocation_id: null,
+  generated_at: null,
+  withheld_reason: null,
+  content_cleared: false,
+};
 
 function row(over: Partial<LlmInvocation<RcaNarrative>>): LlmInvocation<RcaNarrative> {
   return {
@@ -48,6 +54,7 @@ describe('IncidentNarrativeSection', () => {
       invocation_id: 'inv-0',
       generated_at: '2026-09-03T00:00:00Z',
       withheld_reason: null,
+      content_cleared: false,
     });
     render(<IncidentNarrativeSection incidentId="inc-1" />);
     await screen.findByText('18% of statuses fall outside the allowed set.');
@@ -66,6 +73,7 @@ describe('IncidentNarrativeSection', () => {
       invocation_id: 'inv-0',
       generated_at: '2026-09-03T00:00:00Z',
       withheld_reason: null,
+      content_cleared: false,
     });
     const user = userEvent.setup();
     render(<IncidentNarrativeSection incidentId="inc-1" />);
@@ -94,9 +102,24 @@ describe('IncidentNarrativeSection', () => {
       invocation_id: 'inv-0',
       generated_at: '2026-09-03T00:00:00Z',
       withheld_reason: 'generated from another user’s view',
+      content_cleared: false,
     });
     render(<IncidentNarrativeSection incidentId="inc-1" />);
     await screen.findByText(/A narrative exists but is not shown to you/);
+    expect(screen.getByRole('button', { name: 'Explain this failure' })).toBeInTheDocument();
+  });
+
+  it('says a narrative was cleared by retention rather than never generated', async () => {
+    mockGet.mockResolvedValue({
+      narrative: null,
+      invocation_id: 'inv-0',
+      generated_at: '2026-06-03T00:00:00Z',
+      withheld_reason: null,
+      content_cleared: true,
+    });
+    render(<IncidentNarrativeSection incidentId="inc-1" />);
+    await screen.findByText(/its text has been cleared under the retention policy/);
+    expect(screen.queryByText(/None generated yet/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Explain this failure' })).toBeInTheDocument();
   });
 
