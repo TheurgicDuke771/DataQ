@@ -31,7 +31,7 @@ def test_the_task_passes_the_configured_window_and_closes_its_session(
         return 4
 
     monkeypatch.setattr(tasks, "get_session", lambda: session)
-    monkeypatch.setattr(tasks, "get_settings", lambda: _Settings())
+    monkeypatch.setattr(tasks, "get_settings", _Settings)
     monkeypatch.setattr(session_service, "purge_ended_sessions", _capture)
 
     assert tasks.purge_sessions() == 4
@@ -48,7 +48,7 @@ def test_the_task_closes_its_session_when_the_purge_raises(
         raise RuntimeError("db is on fire")
 
     monkeypatch.setattr(tasks, "get_session", lambda: session)
-    monkeypatch.setattr(tasks, "get_settings", lambda: _Settings())
+    monkeypatch.setattr(tasks, "get_settings", _Settings)
     monkeypatch.setattr(session_service, "purge_ended_sessions", _boom)
 
     with pytest.raises(RuntimeError):
