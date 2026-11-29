@@ -33,7 +33,7 @@ Out of scope:
 ## Supported versions
 
 DataQ follows [Semantic Versioning](https://semver.org/), with releases tagged in this
-repository and curated in [CHANGELOG.md](../CHANGELOG.md).
+repository and curated in the [changelog](https://theurgicduke771.github.io/DataQ/docs/latest/reference/changelog/).
 
 | Version | Supported |
 |---|---|
