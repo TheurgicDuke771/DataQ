@@ -658,6 +658,22 @@ def test_reconcile_leaves_hours_before_its_span_unless_asked_for_all(db_session:
     assert _table(db_session) == _table_from_results(db_session)
 
 
+def test_find_drift_reports_what_reconcile_would_repair_and_changes_nothing(
+    db_session: Any,
+) -> None:
+    suite = _rolled_up(db_session, hours_ago=[1, 72])
+    _bucket(db_session, suite, 72, "pass").n += 2
+    db_session.commit()
+    before = _table(db_session)
+
+    assert result_rollup.find_drift(db_session, hours=48, now=NOW) == []
+    found = result_rollup.find_drift(db_session, hours=None, now=NOW)
+
+    assert [(d.status, d.held, d.counted) for d in found] == [("pass", 3, 1)]
+    assert _table(db_session) == before  # a report, not a repair
+    assert result_rollup.reconcile(db_session, hours=None, now=NOW) == found
+
+
 def test_reconcile_ignores_runs_not_added_yet(db_session: Any) -> None:
     """A succeeded run the sweep has not added is the reader's to count, not drift."""
     suite = _rolled_up(db_session, hours_ago=[1])
