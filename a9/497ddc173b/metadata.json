@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "a9497ddc173b",
+  "strategy": "manual-commit",
+  "branch": "docs/rewrite-claude-contributing",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "CONTRIBUTING.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/a9/497ddc173b/0/metadata.json",
+      "transcript": "/a9/497ddc173b/0/full.jsonl",
+      "compact_transcript": "/a9/497ddc173b/0/transcript.jsonl",
+      "content_hash": "/a9/497ddc173b/0/content_hash.txt",
+      "prompt": "/a9/497ddc173b/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 60450,
+    "cache_read_tokens": 4151183,
+    "output_tokens": 22141,
+    "api_call_count": 17,
+    "subagent_tokens": {
+      "input_tokens": 34,
+      "cache_creation_tokens": 162666,
+      "cache_read_tokens": 1209425,
+      "output_tokens": 16861,
+      "api_call_count": 17
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 12,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 9,
+      "key_context": 3,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
