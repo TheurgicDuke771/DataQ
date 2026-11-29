@@ -100,7 +100,7 @@ start() {
       conda run -n dataq --no-capture-output python -m backend.scripts.seed_demo >"$RUN/seed_demo.log" 2>&1) \
     || _abort "could not seed the docs warehouse" "$RUN/seed_demo.log"
   (cd "$ROOT/frontend" && VITE_API_PROXY_TARGET="http://127.0.0.1:${API_PORT}" VITE_AUTH_DEV_BYPASS=true \
-      nohup pnpm dev --host 127.0.0.1 --port "$WEB_PORT" --strictPort >"$RUN/web.log" 2>&1 </dev/null & echo $! >"$RUN/web.pid")
+      nohup pnpm dev --host 127.0.0.1 --port "$WEB_PORT" --strictPort --bypass-lock >"$RUN/web.log" 2>&1 </dev/null & echo $! >"$RUN/web.pid")
   # Vite must be the process answering: with the port already taken it exits, and
   # whatever else listens there would pass a bare curl of `/`.
   for _ in $(seq 1 40); do

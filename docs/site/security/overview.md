@@ -276,10 +276,11 @@ Daily sweeps delete or scrub data past these windows:
 | Email sign-in codes | 24 hours | `OTP_CODES_RETENTION_HOURS` |
 | Sign-in sessions, after they expire or are revoked | 7 days | `AUTH_SESSIONS_RETENTION_DAYS` |
 | In-app notifications | 90 days | `NOTIFICATIONS_RETENTION_DAYS` |
+| What an LLM returned, and the free text of a SQL-generation request | 90 days; a narrative waits while its incident is open or acknowledged | `LLM_CONTENT_RETENTION_DAYS` |
+| LLM invocation records (requester, kind, suite, token counts) | Same as audit events | `AUDIT_RETENTION_DAYS` |
 | Assets no longer seen | 30 days | `ASSET_ORPHAN_RETENTION_DAYS` |
 
-Not swept: incident evidence snapshots (a data-subject erasure does reach them) and LLM
-invocation records.
+Not swept: incident evidence snapshots (a data-subject erasure does reach them).
 Deleting a suite deletes its checks, runs, results and incidents.
 
 ## Encryption
