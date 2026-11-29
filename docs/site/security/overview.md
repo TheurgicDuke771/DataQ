@@ -220,7 +220,7 @@ Because Admin visibility includes failing-row samples, grant it sparingly.
   secret and reports entries nothing references (after a 30-day grace period). It only
   reports unless `SECRET_ORPHAN_PURGE=true`. The last result is visible to Admins at
   `GET /api/v1/admin/secret-sweep`, with names only. A store outage is reported as an error,
-  not as "no orphans". An on-demand run is always report-only.
+  not as "no orphans". An on-demand run (`POST /api/v1/admin/secret-sweep/run`) is always report-only.
 
 ## The data DataQ sees, stores, and redacts
 

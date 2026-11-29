@@ -548,7 +548,7 @@ erDiagram
     users |o--o{ asset_column_classifications : "dismissed_by (SET NULL)"
     assets ||--o{ lineage_edges : "upstream (CASCADE)"
     assets ||--o{ lineage_edges : "downstream (CASCADE)"
-    connections ||--o{ lineage_edges : "refreshed by (CASCADE)"
+    connections |o--o{ lineage_edges : "refreshed by (CASCADE)"
 
     suites ||--o{ checks : "contains (CASCADE)"
     contracts |o--o{ suites : "enforced by (SET NULL)"
