@@ -12,6 +12,7 @@ section below.
 
 ### Changed
 
+- **The datasources guide, features tour and feature matrix are rewritten and shorter.** Corrected: every Snowflake connection needs a role, sampling is available on flat files and Unity Catalog only, and batch file patterns are regular expressions.
 - **Recommended usage and Best practices are one guide.** It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.
 - **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
 

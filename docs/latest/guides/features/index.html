@@ -892,10 +892,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#checks-authoring" class="md-nav__link">
+  <a href="#checks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Checks &amp; authoring
+        Checks
       
     </span>
   </a>
@@ -947,10 +947,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#finding-things-global-search-k-ctrl-k" class="md-nav__link">
+  <a href="#finding-things" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Finding things — global search (⌘K / Ctrl K)
+        Finding things
       
     </span>
   </a>
@@ -958,10 +958,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#results-dashboard-history" class="md-nav__link">
+  <a href="#results-assets-and-the-dashboard" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Results, dashboard &amp; history
+        Results, assets and the dashboard
       
     </span>
   </a>
@@ -969,10 +969,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#orchestration-monitor-trigger-only" class="md-nav__link">
+  <a href="#orchestration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Orchestration (monitor + trigger only)
+        Orchestration
       
     </span>
   </a>
@@ -1013,10 +1013,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ai-assisted-authoring-and-root-cause-analysis" class="md-nav__link">
+  <a href="#ai-features" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AI-assisted authoring and root-cause analysis
+        AI features
       
     </span>
   </a>
@@ -1046,10 +1046,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#deployment-portability" class="md-nav__link">
+  <a href="#deployment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Deployment &amp; portability
+        Deployment
       
     </span>
   </a>
@@ -2588,10 +2588,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#checks-authoring" class="md-nav__link">
+  <a href="#checks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Checks &amp; authoring
+        Checks
       
     </span>
   </a>
@@ -2643,10 +2643,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#finding-things-global-search-k-ctrl-k" class="md-nav__link">
+  <a href="#finding-things" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Finding things — global search (⌘K / Ctrl K)
+        Finding things
       
     </span>
   </a>
@@ -2654,10 +2654,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#results-dashboard-history" class="md-nav__link">
+  <a href="#results-assets-and-the-dashboard" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Results, dashboard &amp; history
+        Results, assets and the dashboard
       
     </span>
   </a>
@@ -2665,10 +2665,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#orchestration-monitor-trigger-only" class="md-nav__link">
+  <a href="#orchestration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Orchestration (monitor + trigger only)
+        Orchestration
       
     </span>
   </a>
@@ -2709,10 +2709,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ai-assisted-authoring-and-root-cause-analysis" class="md-nav__link">
+  <a href="#ai-features" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AI-assisted authoring and root-cause analysis
+        AI features
       
     </span>
   </a>
@@ -2742,10 +2742,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#deployment-portability" class="md-nav__link">
+  <a href="#deployment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Deployment &amp; portability
+        Deployment
       
     </span>
   </a>
@@ -2800,351 +2800,177 @@
 
 
 <h1 id="features">Features<a class="headerlink" href="#features" title="Permanent link">¶</a></h1>
-<p>Everything DataQ offers, by area. This is the readable tour — for the terse
-what-runs-where lookup see the <a href="../../reference/feature-matrix/">feature matrix</a>, and for how to set
-each one up well see <a href="../best-practices/">Best practices</a>.</p>
-<p>DataQ is a single-tenant <strong>data-quality control plane</strong>: it connects quality checks to the
-pipelines that load the data, the assets it lands in, the incidents a failure opens and the AI
-agents your team works with. It runs checks against your data stores, records every result,
-surfaces health on a dashboard, alerts the right people, and reacts to your pipelines — all
-behind sign-in, with an AI-assistant surface. The workflow is <strong>detect → explain → impact →
-gate → remediate</strong>; today that makes it a data-quality platform with an emerging
-observability layer, not a full observability suite.</p>
+<p>A tour of what DataQ does, by area. Each section links to the guide that covers it in full.
+For what runs on which datasource, see the <a href="../../reference/feature-matrix/">feature matrix</a>;
+for how to set each feature up well, see <a href="../best-practices/">Best practices</a>.</p>
+<p>DataQ is a single-tenant data-quality control plane. It runs checks against your data stores,
+records every result, shows health per asset, alerts the right people, and reacts to the
+pipelines that load the data. The workflow is detect → explain → impact → gate → remediate.</p>
 <h2 id="datasources">Datasources<a class="headerlink" href="#datasources" title="Permanent link">¶</a></h2>
-<p>Stores you write checks <strong>against</strong> (see <a href="../datasources-checks/">Datasources &amp; checks</a>):</p>
-<ul>
-<li><strong>Snowflake</strong> (DEV / QA / UAT) — key-pair or password auth.</li>
-<li><strong>Unity Catalog (Databricks)</strong> — three-level <code>catalog.schema.table</code>.</li>
-<li><strong>ADLS Gen2</strong> and <strong>AWS S3 (or any S3-compatible store)</strong> — flat files, a single object or a <strong>batch</strong> pattern
-  (<code>orders_*.csv</code>, latest-or-specific) in <strong>CSV</strong>, <strong>Parquet</strong> or <strong>JSON</strong> (JSON Lines or an
-  array of flat objects).</li>
-<li><strong>Apache Iceberg</strong> — native <code>pyiceberg</code> read straight from object storage, no query
-  engine in front: <code>namespace.table</code> addressing, REST / SQL / Glue / Hive catalogs,
-  credential-less catalogs supported, also reads Delta UniForm tables (ADR 0030) through Unity Catalog's Iceberg REST catalog (<code>/api/2.1/unity-catalog/iceberg-rest</code>). Reading the data files needs Unity Catalog to vend storage credentials: the metastore must allow external data access, and the principal needs <code>EXTERNAL USE SCHEMA</code> on the schema. Databricks Free Edition's default storage supports neither, so there only the table metadata loads.</li>
-<li><strong>PostgreSQL</strong>, <strong>MySQL / MariaDB</strong>, <strong>Trino</strong>, <strong>SQL Server</strong> (incl. Azure SQL, Synapse
-  and Fabric SQL), <strong>Amazon Athena</strong>, <strong>Amazon Redshift</strong> and <strong>Google BigQuery</strong> — the generic SQL engines
-  (ADR 0044/0045): checks push down as SQL, read-only sessions wherever the engine has one.</li>
-<li><strong>Google Cloud Storage</strong> — flat files, the same shapes as ADLS Gen2 and S3, with a
-  service-account key or anonymous access and an optional emulator endpoint. Verified
-  against the <code>fake-gcs-server</code> emulator so far (<a href="../datasources-checks/#google-cloud-storage">notes</a>).</li>
-<li><strong>Fabric OneLake</strong> lakehouse files — through an ADLS Gen2 connection with a service
-  principal, not a separate type.</li>
-</ul>
-<h2 id="checks-authoring">Checks &amp; authoring<a class="headerlink" href="#checks-authoring" title="Permanent link">¶</a></h2>
-<p>A check is one data-quality rule, authored in the UI. Eight kinds ship (<code>check.kind</code>): GX
-<strong>expectations</strong> (including custom SQL), and the <strong>freshness / volume / aggregate /
-schema-drift / anomaly / PII-drift / comparison</strong> monitor kinds:</p>
-<ul>
-<li>
-<p><strong>DQ dimension</strong> — every check is classified by the quality aspect it measures
-  (accuracy, completeness, consistency, integrity, timeliness, uniqueness, validity).
-  It is filled in for you from the check type and stays editable; it powers the asset
-  <strong>scorecard</strong> below. See <a href="../datasources-checks/#dq-dimension-adr-0038">Datasources &amp; checks</a>.</p>
-</li>
-<li>
-<p><strong>GX expectations</strong> — column- and table-shape rules (not-null, unique, in-set, row
-  count, value ranges, …) from the GX catalog, with a form editor. On a Snowflake
-  connection, six column metrics (null count/percent, duplicate count, unique count, blank
-  count, future-timestamp percent) can instead run on Snowflake's own <strong>Data Metric Functions (DMF)</strong> engine — a separate
-  category in the check editor, selected per check. The same category runs <strong>custom DMFs</strong>
-  your team created in Snowflake, over columns of the suite's table.
-  On a Unity Catalog connection, a <strong>Databricks DQX</strong> category runs DQX row rules as a
-  serverless job in your own workspace (ADR 0036).</p>
-</li>
-<li><strong>Custom SQL</strong> — an escape hatch for cross-column/join rules: rows returned = failures.
-  Read-only, single-statement (enforced). SQL datasources only.</li>
-<li><strong>Freshness monitor</strong> — hours since the latest timestamp (is the data stale?). On a
-  flat file you can leave the timestamp column blank, and it measures when the <strong>file
-  last landed</strong> instead — which catches a producer that stopped sending files, something
-  a timestamp inside the data cannot see.</li>
-<li><strong>Volume monitor</strong> — row count within an expected range (did the load land whole?).
-  Freshness + volume are the auto-monitor kinds and run on <strong>every</strong> datasource: the SQL
-  datasources (Snowflake / Unity Catalog / PostgreSQL / MySQL / Trino / SQL Server / Athena /
-  Redshift / BigQuery), Apache Iceberg (computed natively via a
-  <code>pyiceberg</code> scan rather than SQL), and ADLS Gen2 / S3 flat files.</li>
-<li><strong>Schema-drift monitor</strong> — flags a column added, dropped, or type-changed against a
-  stored baseline (did the shape change under you?). Also runs on <strong>every</strong> datasource —
-  introspection is per-store (SQL <code>information_schema</code>, a Parquet footer / CSV header
-  sample / a JSON file's first block for flat files, Iceberg table metadata), never a
-  full data scan.</li>
-<li><strong>Anomaly monitor</strong> — a rolling z-score baseline over a check's <code>metric_value</code> history,
-  with optional seasonality (weekday-aware); flags a value that is abnormal <em>for this
-  dataset</em> rather than one crossing a fixed threshold. Skips on cold start instead of
-  false-alerting, and the trend view overlays the learned baseline.</li>
-<li><strong>Comparison check</strong> — cross-dataset reconciliation (ADR 0015): diff the suite's
-  dataset against a baseline on <strong>any other connection</strong> (cross-type and cross-env both
-  work), joined on key columns, producing matched / mismatched / additional-per-side
-  buckets with a mismatch-% metric and an on-demand CSV/XLSX report — for migration /
-  replication / promotion validation.</li>
-<li><strong>Column profiler</strong> — nulls, distinct count, min/max, and top values for a column, on
-  any datasource — the baseline you set thresholds from.</li>
-<li><strong>Dry-run preview</strong> — run one check against live data <strong>without persisting</strong>, on every
-  datasource with a runner (Snowflake / UC / the generic SQL engines / flat files / Iceberg).</li>
-<li><strong>Severity thresholds</strong> — band a check into <strong>warn / fail / critical</strong> from the observed
-  unexpected-% (ADR 0005/0016); leave blank for binary pass/fail.</li>
-<li><strong>Check version history</strong> — every edit is versioned and viewable per check, and any version
-  can be restored. The suite's owner or an admin can <strong>redact</strong> an old version whose config
-  held something it should not have (a literal pasted into custom SQL, say): the row stays,
-  its config is emptied except the tested column, and it can no longer be restored. Connections have the same history,
-  redactable by a workspace admin.</li>
-</ul>
-<h2 id="suites">Suites<a class="headerlink" href="#suites" title="Permanent link">¶</a></h2>
-<p>A <strong>suite</strong> is a named set of checks bound to one connection + target
+<p>You write checks against thirteen kinds of store
 (<a href="../datasources-checks/">Datasources &amp; checks</a>):</p>
 <ul>
-<li><strong>Run target</strong> — one table (SQL) or one file/batch (flat file) per suite.</li>
-<li><strong>Sharing</strong> — per-suite <strong>view / edit</strong> grants (suite-level is the access model; no
-  folder scopes). See <a href="#access-auth">access &amp; auth</a>.</li>
-<li><strong>Export / import</strong> — move a suite's definition between environments (author on DEV,
-  import against PROD) instead of re-clicking checks.</li>
-<li><strong>Tags</strong> — workspace-shared labels on suites, assets, connections and checks; the Suites
-  and Assets lists filter by them (all of the chosen tags). See <a href="#tags">Tags</a>.</li>
+<li><strong>Warehouses and SQL engines:</strong> Snowflake, Unity Catalog (Databricks), PostgreSQL,
+  MySQL / MariaDB, Trino, SQL Server (with Azure SQL, Synapse and Fabric SQL), Amazon Athena,
+  Amazon Redshift and Google BigQuery. Checks run in the database.</li>
+<li><strong>Object stores (flat files):</strong> ADLS Gen2 (and Fabric OneLake through it), AWS S3 and any
+  S3-compatible store, and Google Cloud Storage. CSV, Parquet or JSON, one file or the latest
+  file matching a pattern.</li>
+<li><strong>Apache Iceberg</strong>, read natively with <code>pyiceberg</code> from a REST, SQL, Glue or Hive catalog.</li>
+</ul>
+<h2 id="checks">Checks<a class="headerlink" href="#checks" title="Permanent link">¶</a></h2>
+<p>A check is one rule, authored in the UI, over REST or MCP, or imported. There are eight kinds:</p>
+<ul>
+<li><strong>GX expectations</strong>: column and table rules (not null, unique, in set, in range, regex,
+  row count and more) from a vetted subset of Great Expectations, plus <strong>custom SQL</strong> on the
+  SQL datasources (rows returned are failures).</li>
+<li><strong>Freshness</strong>: hours since the newest timestamp, or on a flat file since the file landed.</li>
+<li><strong>Volume</strong>: row count within a range.</li>
+<li><strong>Aggregate</strong>: mean, median, sum, standard deviation, min or max of a column, within
+  two-sided bands.</li>
+<li><strong>Schema drift</strong>: a column added, dropped or retyped against a stored baseline.</li>
+<li><strong>Anomaly</strong>: a value that is abnormal for this table, against a learned baseline, with
+  weekday and yearly seasonality and a calendar of known peaks.</li>
+<li><strong>PII drift</strong>: a new column that looks like personal data and that nobody has classified.</li>
+<li><strong>Comparison</strong>: reconcile the target against a dataset on any other connection.</li>
+</ul>
+<p>Engines other than GX are chosen per check: <strong>Snowflake DMF</strong> on a Snowflake connection and
+<strong>Databricks DQX</strong> on a Unity Catalog connection.</p>
+<p>Every check also has:</p>
+<ul>
+<li>a <strong>DQ dimension</strong> (accuracy, completeness, consistency, integrity, timeliness, uniqueness,
+  validity), filled in from the check type and editable;</li>
+<li>optional <strong>severity thresholds</strong> (warn / fail / critical); blank means plain pass/fail;</li>
+<li>a <strong>dry-run</strong> preview against live data that stores nothing;</li>
+<li>a <strong>version history</strong> you can restore from, with redaction for a version that held something
+  it should not have.</li>
+</ul>
+<p>The <strong>column profiler</strong> (nulls, distinct count, min/max, top values) helps you pick thresholds,
+and <strong>automatic coverage</strong> watches every table of a warehouse connection without hand-written
+checks. See <a href="../datasources-checks/#author-a-check">Datasources &amp; checks</a>.</p>
+<h2 id="suites">Suites<a class="headerlink" href="#suites" title="Permanent link">¶</a></h2>
+<p>A <strong>suite</strong> is a set of checks on one connection and one target: a table, a file or a batch
+pattern, or an Iceberg table.</p>
+<ul>
+<li><strong>Sharing:</strong> per-suite <code>view</code> / <code>edit</code> grants, capped by workspace role
+  (<a href="#access-auth">Access &amp; auth</a>).</li>
+<li><strong>Export / import:</strong> move a suite between environments as a document
+  (<a href="../../reference/suite-document/">Suite document</a>).</li>
+<li><strong>Bulk actions:</strong> select checks to snooze, disable, delete or give the same thresholds.</li>
 </ul>
 <h2 id="data-contracts">Data contracts<a class="headerlink" href="#data-contracts" title="Permanent link">¶</a></h2>
 <p>Import an <a href="https://bitol-io.github.io/open-data-contract-standard/">ODCS v3</a> data contract under
-<strong>Contracts</strong> in the sidebar: its enforceable rules become ordinary checks in a suite per schema
-object, and the rules DataQ does not enforce are listed as such. Each clause then reports its
-compliance from the latest run, a check edited since the import is flagged as drifted, and an
-incident a contract check opens names the clause it broke. The contract exports back as ODCS,
-with the checks added since. See <a href="../data-contracts/">Data contracts</a>.</p>
+<strong>Contracts</strong>. Its enforceable rules become checks; the rest are listed as not enforced. Each
+clause reports compliance from the latest run, and the contract exports back as ODCS. See
+<a href="../data-contracts/">Data contracts</a>.</p>
 <h2 id="tags">Tags<a class="headerlink" href="#tags" title="Permanent link">¶</a></h2>
-<p>A <strong>tag</strong> is a short workspace-shared label — <code>finance</code>, <code>team:core-data</code>, <code>tier-1</code> — that
-can sit on a suite, an asset, a connection or a check. The vocabulary is one list for the
-whole workspace; assigning a tag to something you can edit is enough to create it, and a name
-is stored lower-case, trimmed and single-spaced, so <code>Finance</code> and <code>finance</code> are one tag.</p>
+<p>A <strong>tag</strong> is a workspace-wide label (<code>finance</code>, <code>tier-1</code>) on a suite, asset, connection or
+check. Names are stored lower-case, so <code>Finance</code> and <code>finance</code> are one tag.</p>
 <ul>
-<li><strong>Where they show.</strong> As chips on the Suites, Assets and Connections lists and on a suite's
-  check rows; the Suites and Assets lists have a <strong>Tags (all of)</strong> filter, which keeps only the
-  rows carrying every chosen tag (the API's repeatable <code>tag=</code> query parameter, AND semantics).</li>
-<li><strong>Who can assign.</strong> The same people who can edit the thing: a suite's or check's tags need
-  edit on the suite, a connection's or an asset's tags need the workspace Admin role. Everyone
-  who can see an entity sees its tags; nobody can list a suite's tags they could not open.</li>
-<li><strong>A tag pins an asset.</strong> The orphan-asset sweep never removes an asset that carries a tag,
-  even when no suite, run or lineage edge references it any more — a label is a decision
-  someone made, and the Assets list is where it is kept.</li>
-<li><strong>Deleting.</strong> Deleting a suite, asset, connection or check drops its assignments with it.
-  Deleting a tag (Admin, <code>DELETE /tags/{id}</code>) detaches it everywhere at once; <code>GET /tags</code>
-  lists the vocabulary with a usage count per entity kind, so an unused tag is easy to find.</li>
-<li><strong>Not a classification.</strong> Tags are user labels. A column's PII classification comes from the
-  column policy and from warehouse-native tags (<a href="#data-protection">data protection</a>), never
-  from a DataQ tag.</li>
+<li>The Suites and Assets lists filter by tags, keeping rows that carry every chosen tag.</li>
+<li>Tagging needs edit rights on the thing: suite edit for a suite or check, Admin for a
+  connection or asset.</li>
+<li>A tagged asset is never removed by the orphan-asset sweep.</li>
+<li>Tags are labels, not a PII classification; that comes from the column policy and warehouse
+  tags (<a href="#data-protection">Data protection</a>).</li>
 </ul>
 <h2 id="running-checks">Running checks<a class="headerlink" href="#running-checks" title="Permanent link">¶</a></h2>
-<p>Four ways a suite runs (all the same authz — <a href="../../reference/feature-matrix/#ways-a-suite-runs">feature matrix</a>):</p>
+<p>A suite runs on demand (with live progress and cancel), on a cron
+<a href="../scheduling/">schedule</a>, when a bound pipeline succeeds or another suite passes
+(<a href="../orchestration/">Orchestration</a>), when a pipeline stage asks DataQ for a gate verdict, or
+through <code>POST /suites/{id}/run</code> and the <code>trigger_suite_run</code> MCP tool. All paths use the same
+authorization (<a href="../../reference/feature-matrix/#ways-a-suite-runs">feature matrix</a>).</p>
+<h2 id="finding-things">Finding things<a class="headerlink" href="#finding-things" title="Permanent link">¶</a></h2>
+<p>Press <strong>⌘K</strong> (macOS) or <strong>Ctrl K</strong>, or use <strong>Search</strong> in the header, to find suites, checks,
+connections and runs by name. Results follow your access, exactly like the lists. The same
+search is <code>GET /api/v1/search?q=…</code>.</p>
+<h2 id="results-assets-and-the-dashboard">Results, assets and the dashboard<a class="headerlink" href="#results-assets-and-the-dashboard" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>Run now</strong> — with <strong>live per-check progress</strong> and <strong>cancel</strong>.</li>
-<li><strong>Cron schedule</strong> — 5-field cron + IANA timezone, DST-aware, no backfill
-  (<a href="../scheduling/">Scheduling</a>).</li>
-<li><strong>Pipeline trigger</strong> — runs automatically when a bound ADF / Airflow / dbt run <strong>succeeds</strong>
-  (<a href="../orchestration/">Orchestration</a>).</li>
-<li><strong>API / MCP</strong> — <code>POST /suites/{id}/run</code>, or the <code>trigger_suite_run</code> MCP tool.</li>
+<li><strong>Assets</strong> are the main view: every table or file DataQ checks, with health, lineage and
+  incidents. Browse them by source (datasource → database → schema → table) or as a searchable
+  list. A datasource reads as a short label (<code>Snowflake · ACCT</code>), with its OpenLineage
+  namespace one hover away.</li>
+<li><strong>Inventory sync</strong> lists every table a warehouse connection can see, daily, so an
+  unmonitored table shows as unmonitored.</li>
+<li><strong>Two health axes</strong> per asset: connection health (could DataQ reach and run against it?) and
+  data-quality health (what the checks found). A run that evaluated nothing reads <strong>No data</strong>.</li>
+<li><strong>Asset scorecard:</strong> coverage and score per DQ dimension, with dimensions that have no checks
+  called out (<a href="../datasources-checks/#seeing-coverage-the-asset-scorecard">details</a>).</li>
+<li><strong>Lineage graph:</strong> upstream and downstream assets, and column lineage where the warehouse
+  records it.</li>
+<li><strong>Dashboard:</strong> asset health first, then a severity-weighted health score, pass rate, trends
+  and per-suite performance.</li>
+<li><strong>Run detail:</strong> per-check outcomes, observed against expected, and redacted failing-row
+  samples. Each result shows the check as it was at that run.</li>
+<li><strong>Run comparison:</strong> diff two runs of a suite check by check (regressed, improved, added,
+  removed, metric delta).</li>
+<li><strong>Trend view:</strong> a check's metric over time with its threshold bands and, for anomaly checks,
+  the learned baseline.</li>
+<li><strong>Exports:</strong> CSV and JSON of a run, and a printable report (Print / Save as PDF).</li>
 </ul>
-<h2 id="finding-things-global-search-k-ctrl-k">Finding things — global search (⌘K / Ctrl K)<a class="headerlink" href="#finding-things-global-search-k-ctrl-k" title="Permanent link">¶</a></h2>
-<ul>
-<li><strong>One search box for the whole workspace.</strong> Press <strong>⌘K</strong> (macOS) or <strong>Ctrl K</strong>, or use the
-  <strong>Search</strong> button in the header, from any page. Type part of a name and the palette lists
-  matching <strong>suites, checks, connections and runs</strong> as you type; a run is listed under its
-  suite's name with its status and start time, and a run's id prefix also matches.</li>
-<li><strong>Keyboard first.</strong> ↑/↓ move through the results, <strong>Enter</strong> opens the highlighted one,
-  <strong>Esc</strong> closes and puts focus back where it was. Prefix matches rank first; a group with
-  more matches than it shows says so — keep typing to narrow it.</li>
-<li><strong>Your access, nothing more.</strong> Results follow the same rules as the lists: a suite that is
-  not shared with you is absent, and so are its checks and runs; a check you may only view
-  opens on its suite rather than in the editor. Connections are listed for everyone, and open
-  on their own page only for a workspace admin.</li>
-<li><strong>For API clients and assistants</strong>, the same read is <code>GET /api/v1/search?q=…</code>
-  (<a href="../../reference/rest-api/">API reference</a>).</li>
-</ul>
-<h2 id="results-dashboard-history">Results, dashboard &amp; history<a class="headerlink" href="#results-dashboard-history" title="Permanent link">¶</a></h2>
-<ul>
-<li><strong>Monitoring dashboard</strong> — <strong>leads with asset-level health</strong> (how many assets are
-  monitored, need attention, or have a run in flight — click through to an asset or the
-  full <a href="../../reference/feature-matrix/#assets-lineage-datasources">Assets</a> view), then a
-  severity-weighted <strong>health score</strong>, pass rate, run counts, average duration, per-day
-  trends, and per-suite performance. Assets are the primary lens (ADR 0034 nav inversion):
-  the sidebar leads with <strong>Assets</strong> above Suites, and every suite/run links back to its asset.</li>
-<li><strong>Warehouse inventory sync</strong> (ADR 0040) — a per-connection toggle, on by default
-  (Snowflake / Unity Catalog / the generic SQL engines), that enumerates every table the
-  connection can see into the asset view daily, so a table with no suite, run,
-  or lineage signal is <strong>visible as unmonitored</strong> instead of invisible. Synced
-  tables age out automatically once dropped from the warehouse. Unity Catalog
-  needs <code>SELECT</code> on <code>system.information_schema</code> for the connection's principal.</li>
-<li><strong>Asset DQ scorecard</strong> — per-dimension coverage and score on the asset page: which
-  quality dimensions have checks, how they scored on the latest run, and — the part
-  worth acting on — which dimensions have <strong>no checks at all</strong>. Three states are kept
-  distinct on purpose: a score, "no signal" (checks exist but none evaluated), and
-  "not covered" (no checks) — an asset nobody watches never shows a green tick. The
-  numbers are workspace-wide, so two people looking at one asset see one verdict.</li>
-<li><strong>Asset browse</strong> — two lenses over the same assets: a <strong>By source</strong> drill-down
-  (datasource → database/catalog → schema → table, with env + health on each leaf) and a
-  flat, searchable <strong>All assets</strong> table (real server-side paging, 50 rows/page). Both open
-  the asset detail (health across suites, lineage, incidents). A workspace bigger than the
-  tree view can comfortably render (2000 assets) shows an explicit "showing N of M" note
-  rather than a silently partial tree — switch to <strong>All assets</strong> to page through the rest.</li>
-<li><strong>Datasources read as names, not connection strings</strong> — an asset is <em>identified</em> by its
-  OpenLineage namespace (the physical location, so DataQ's identifiers join byte-for-byte
-  with dbt/Spark emissions), but it is <em>displayed</em> as a human label: <code>Snowflake · ACCT</code>,
-  <code>ADLS · account/container</code>, <code>iceberg_catalog</code>. The raw namespace stays one hover away
-  (and is what the copy button copies). Note the label is deliberately <strong>not</strong> the
-  connection name: several connections can point at one datasource instance and all
-  resolve to the same namespace — which is exactly what makes the same table reached two
-  ways a single asset.</li>
-<li><strong>Lineage graph</strong> — an asset's provenance and blast radius render as one
-  left-to-right graph (upstream → this asset → downstream), one column per hop, with
-  clickable nodes. Depth ≥2 comes from the blast-radius BFS, which also returns the
-  real edges — so a two-hop consumer is drawn hanging off the node it actually
-  descends from, not off the asset it never touches.</li>
-<li><strong>Two health axes on an asset</strong> — <em>Connection health</em> ("could DataQ reach and execute
-  against the datasource?" — a failed run, or a check the datasource threw on) and
-  <em>Data-quality health</em> (the severity-weighted verdict of its suites). They are derived
-  and shown separately, so a datasource DataQ cannot connect to never masquerades as a
-  data failure — and a run that evaluated nothing reads <strong>No data</strong>, never a green
-  "passing". Operational <code>error</code>/<code>skip</code> results feed only the connection axis. Both are
-  read off the runs already recorded — there is no connection-probe polling loop.</li>
-<li><strong>Results page</strong> — every run with its per-check outcomes; drill into a run for
-  observed-vs-expected values and <strong>redacted failing-row samples</strong>. Each result is labelled
-  with the check <strong>as it was at that run</strong> — expectation type, engine and DQ dimension from the
-  check's version history at the result's own timestamp, never its current row — on the run
-  page, in the printed report and in the CSV/JSON exports. A check with no version history
-  falls back to its current values, marked <strong>(current)</strong> so they are not mistaken for history.</li>
-<li><strong>Run comparison</strong> — from a run, <strong>Compare with…</strong> any other run of the same suite
-  (the earlier one becomes the base) to see what changed between them: each check's
-  status on both sides and whether it <strong>regressed</strong>, <strong>improved</strong>, stayed the same, or
-  moved through <code>skip</code>/<code>error</code> (neither better nor worse — it was not evaluated); the
-  metric delta, absolute and as a percentage of a non-zero base; and checks present on
-  only one side (<strong>added</strong> / <strong>removed</strong>). Each side shows the check <strong>as it was at that
-  run</strong> — its name, type, engine and dimension then, not now — so a check renamed or
-  re-engined in between is labelled on both sides rather than silently relabelled.
-  Observed values are redacted exactly as on the run page; a run that has not finished is
-  flagged as not final, since its side of the diff is still partial. Also available to API
-  clients as <code>GET /api/v1/runs/{run_id}/compare/{other_run_id}</code>.</li>
-<li><strong>Severity + operational statuses</strong> — warn / fail / critical for data outcomes, plus
-  <code>error</code> (evaluation threw) and <code>skip</code> (precondition unmet) kept distinct from failures.</li>
-<li><strong>Failure reasons</strong> — a run that fails to execute shows a redaction-safe reason
-  (config / connectivity / permission), not a bare "failed".</li>
-<li><strong>Metric trend view</strong> — a per-check history chart of <code>metric_value</code> over time, with
-  threshold bands and (for <code>anomaly</code> checks) a rolling z-score baseline overlay; the
-  numeric history is kept for trend/baseline even after samples are purged by the
-  retention sweep.</li>
-<li><strong>PDF report export</strong> — a one-click, zero-dependency PDF of a run's results, for sharing
-  outside the app.</li>
-<li><strong>Usable on a phone</strong> — the whole app, not just the dashboard. On a narrow viewport the
-  sidebar becomes an overlay drawer (it never squeezes the page), tables scroll inside
-  their own container rather than the page, the lineage graph scrolls inside its card, and
-  the panels that grant access or edit a suite reflow so their controls stay on screen.</li>
-</ul>
-<h2 id="orchestration-monitor-trigger-only">Orchestration (monitor + trigger only)<a class="headerlink" href="#orchestration-monitor-trigger-only" title="Permanent link">¶</a></h2>
-<p>DataQ <strong>observes</strong> pipelines and triggers suites on success — it never runs them, and these
-are <strong>not</strong> datasources (<a href="../orchestration/">Orchestration</a>):</p>
-<ul>
-<li><strong>Azure Data Factory</strong> — Azure Monitor alert → webhook (+ 10-min poll).</li>
-<li><strong>Apache Airflow</strong> — DAG callback → HMAC webhook (+ 10-min poll).</li>
-<li><strong>dbt</strong> — post-build callback → HMAC webhook (+ 10-min <code>run_results.json</code> artifact poll).</li>
-</ul>
-<p>All three sit behind one provider interface; <strong>trigger bindings</strong> map
-<code>(provider, pipeline/DAG/job, env) → suite</code>.
-- <strong>Another suite</strong> — a suite can also run when <strong>another suite passes</strong> (no check at fail or
-  critical): the same binding with <code>provider = suite</code> and the upstream suite as the key. One
-  hop at a time, loops refused, chains capped at five — DataQ is still not an orchestrator
-  (<a href="../orchestration/#run-a-suite-after-another-suite">Run a suite after another suite</a>).
-A pipeline stage can also <strong>gate</strong> on DataQ (ADR 0046): <code>POST /api/v1/orchestration/gate</code>
-starts its bound suites for this run and waits for the verdict, or only reads it — DataQ
-answers, your DAG decides (<a href="../orchestration/#gate-a-pipeline-on-dataq">Gate a pipeline on DataQ</a>).</p>
+<p>The app works on a phone: the sidebar becomes a drawer and wide tables scroll in place.</p>
+<h2 id="orchestration">Orchestration<a class="headerlink" href="#orchestration" title="Permanent link">¶</a></h2>
+<p>DataQ observes Azure Data Factory, Apache Airflow and dbt runs; it never runs them, and they
+are not datasources. A <strong>trigger binding</strong> maps <code>(provider, pipeline or DAG or job, env)</code> to a
+suite, which runs when that pipeline succeeds. Failures alert without running suites. A
+pipeline stage can also <strong>gate</strong> on DataQ with <code>POST /api/v1/orchestration/gate</code>: DataQ answers
+and your pipeline decides. See <a href="../orchestration/">Orchestration</a>.</p>
 <h2 id="alerting">Alerting<a class="headerlink" href="#alerting" title="Permanent link">¶</a></h2>
-<p>Delivered when a run breaches its threshold (<a href="../notifications/">Notifications &amp; alerting</a>):</p>
 <ul>
-<li><strong>Channels</strong> — Microsoft Teams, Slack, email and generic HMAC webhooks, defined once by an
-  admin and linked per suite, with deep links + expected-vs-observed context.</li>
-<li><strong>In-app feed</strong> — a bell in the header with an unread count; every alert also lands in the
-  feed of each user who can see the suite, with read-acks and links to the run and incident.</li>
-<li><strong>Threshold</strong> — per suite: fail-only / warn-and-worse (default) / always.</li>
-<li><strong>Severity routing</strong> — urgency scales with severity; critical escalates.</li>
-<li><strong>Dedup</strong> — you hear about a breakage once (and again on escalation); a clean run resets.</li>
-<li><strong>Snooze</strong> — silence a known-broken check for N hours (history + re-fire preserved).</li>
-<li><strong>Disable a check</strong> — switch a check off from its row or its editor. It keeps its
-  results, version history and baseline, and runs leave it out until you switch it back
-  on: no result, no alert, no incident. A disabled check shows a <strong>Disabled</strong> badge and
-  stops counting toward dimension coverage. Snooze mutes alerts while the check keeps
-  running; disable stops the check running.</li>
-<li><strong>Bulk actions on checks</strong> — tick checks on the suite page, or <strong>Select all</strong>, then
-  snooze, unsnooze, disable, enable or delete them together, or <strong>Set thresholds</strong> to
-  give them all the same warn, fail or critical value. It is all-or-nothing: if any one cannot be changed,
-  none are, and the ones at fault are named. A bulk delete removes each check's results
-  and history, as a single delete does. A past run keeps the outcome it recorded when it
-  finished (checks passed, worst severity), and its page says how many of its results were
-  removed with deleted checks. Thresholds can only be set on checks of one kind
-  at a time, because a threshold is compared with the number that kind of check measures.</li>
-<li><strong>Per-suite config</strong> — channels + threshold + recipients set per suite.</li>
-<li><strong>Connection poll-health alerts</strong> — when an orchestration connection's poll keeps failing
-  (an expired credential, a moved orchestrator), DataQ stops ingesting pipeline runs and
-  firing the suites bound to them. After 3 consecutive failures it alerts — once on the way
-  down, once on recovery — with the classified reason.</li>
+<li><strong>Channels:</strong> Microsoft Teams, Slack, email and HMAC-signed webhooks, defined once by an
+  Admin and linked to suites, plus an <strong>in-app feed</strong> for every user who can see the suite.</li>
+<li><strong>Threshold</strong> per suite: fail only, warn and worse (the default), or always.</li>
+<li><strong>Routing and dedup:</strong> urgency follows severity; you hear about a breakage once and again on
+  escalation, and a clean run resets it.</li>
+<li><strong>Snooze</strong> a check's alerts for N hours, or <strong>disable</strong> the check so it stops running.</li>
+<li><strong>Poll-health alerts</strong> when an orchestration connection's polling fails three times in a row,
+  and again on recovery.</li>
 </ul>
+<p>See <a href="../notifications/">Notifications &amp; alerting</a>.</p>
 <h2 id="data-protection">Data protection<a class="headerlink" href="#data-protection" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>Column-aware redaction</strong> — failing-row samples are the one place results can carry PII;
-  a suite <strong>column policy</strong> (auto-derived by the classifier or set by hand) keeps
-  non-sensitive breaches debuggable while PII columns stay masked.</li>
-<li><strong>PII-minimising retention</strong> — samples are purged after the retention window; the
-  aggregatable metric history survives.</li>
+<li><strong>Column-aware redaction:</strong> failing-row samples mask the columns the suite's column policy,
+  the classifier or warehouse tags mark sensitive. A check's configuration values on such a
+  column (accepted values, patterns, bounds) are withheld on every read.</li>
+<li><strong>Retention:</strong> samples are purged after the retention window; metric history stays.</li>
 </ul>
+<p>See <a href="../../security/overview/">Security &amp; data handling</a>.</p>
 <h2 id="access-auth">Access &amp; auth<a class="headerlink" href="#access-auth" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>Two sign-in modes</strong> — <strong>email OTP</strong> (a one-time code, no Identity Provider
-  required — the local/eval default, ADR 0032) and <strong>OIDC SSO</strong>
-  (provider-neutral, Azure AD and AWS Cognito both validated in prod). Exactly one is active per deployment.</li>
-<li><strong>Personal access tokens (PATs)</strong> — <code>dq_live_</code> tokens for headless / AI-client use, same
-  authz as the user, on REST <strong>and</strong> <code>/mcp</code> (<a href="../api-keys/">API keys</a>, ADR 0026).</li>
-<li><strong>Suite sharing</strong> — per-suite view / edit grants, capped by workspace role (below).</li>
-<li><strong>Profile</strong> — your identity (the display name is editable), your effective role in plain
-  words, your suites counted by access level, the suites you own as links, and your
-  <a href="../api-keys/">API keys</a>. A Viewer sees the same page read-only.</li>
-<li><strong>Workspace roles — Admin / Member / Viewer</strong> — a stored, in-app-managed role per user
-  (ADR 0033), not just an env allowlist. Admin has workspace-wide visibility over every
-  suite/result/schedule and is the only role that can create, edit, delete, re-auth, or
-  test a <strong>connection</strong> — connections are shared infrastructure holding credentials, so
-  Members consume them but don't manage them. Member can create/own suites and receive
-  <code>edit</code> shares; Viewer is capped at <code>view</code> everywhere, including on any share. Roles are
-  managed under <a href="../admin/"><code>/admin/members</code></a> by an existing Admin; <code>WORKSPACE_ADMIN_EMAILS</code> still works as a
-  bootstrap/break-glass allowlist for a fresh or locked-out workspace.</li>
+<li><strong>Sign-in:</strong> email one-time codes (no identity provider needed) or OIDC single sign-on with
+  any standards-compliant provider; one mode per deployment.</li>
+<li><strong>Workspace roles:</strong> Admin, Member, Viewer (<a href="../../adr/0033-workspace-roles-rbac/">ADR 0033</a>).
+  Only Admins manage connections; Viewers are read-only. Roles are managed under
+  <a href="../admin/">Admin → Members</a>.</li>
+<li><strong>Suite sharing:</strong> <code>view</code> / <code>edit</code> grants per suite, capped by role.</li>
+<li><strong>Personal access tokens</strong> (<code>dq_live_…</code>) for scripts and AI clients, with the user's own
+  access (<a href="../api-keys/">API keys</a>).</li>
+<li><strong>Profile:</strong> your role, your suites and your API keys.</li>
 </ul>
-<h2 id="ai-assisted-authoring-and-root-cause-analysis">AI-assisted authoring and root-cause analysis<a class="headerlink" href="#ai-assisted-authoring-and-root-cause-analysis" title="Permanent link">¶</a></h2>
-<p>An optional, off-by-default LLM integration (bring-your-own Anthropic or OpenAI-compatible
-provider + credential, admin-configured) powers three features: <strong>NL→SQL generation</strong> for
-the custom-SQL check editor, <strong>curated check suggestions</strong> driven by a live column profile
-constrained to a vetted expectation vocabulary, and a <strong>root-cause narrative</strong> for a failed
-check — ranked hypotheses citing real evidence-card layers, plus what the evidence snapshot
-could <em>not</em> see. SQL generation sends column names and counts; check suggestions add masked profile
-statistics, including each non-sensitive column's most frequent values; the RCA narrative additionally sends the triggering check's own
-observed value, routed through the same column-policy/warehouse-tag redaction floor every
-results surface applies. Raw sample rows never leave the deployment on any path. See
-<a href="../ai-features/">AI features</a> for a walkthrough with real output, and
-<a href="../../security/overview/">Security &amp; data handling</a> for the full transfer-vector accounting.</p>
+<h2 id="ai-features">AI features<a class="headerlink" href="#ai-features" title="Permanent link">¶</a></h2>
+<p>An optional integration with an LLM provider you bring (Anthropic, an OpenAI-compatible
+endpoint, or Snowflake Cortex inside your own account) writes custom SQL from a description,
+suggests checks from a column profile, and drafts a root-cause narrative for a failed check.
+It is off until an Admin configures a provider. Prompts carry the schema and profile
+statistics, including the most frequent values of columns not classified as sensitive, and a
+narrative also carries the failed check's observed value; raw sample rows never leave the
+deployment. See <a href="../ai-features/">AI features</a>.</p>
 <h2 id="ai-assistants-mcp">AI assistants (MCP)<a class="headerlink" href="#ai-assistants-mcp" title="Permanent link">¶</a></h2>
-<p>A curated <strong>59-tool MCP server</strong> at <code>/mcp</code> lets Claude / Copilot / Cursor list suites, read
-results, checks, runs, connections, schedules, trigger bindings, notification config and the
-reusable notification channels, trigger and cancel runs, poll status, add/update/delete/snooze/disable
-checks, dry-run a check preview, manage schedules and trigger bindings end-to-end (create /
-update / delete), import a suite and set its run target, read and restore a check's version
-history, read and set a suite's column policy, browse <strong>assets</strong> (the tables DataQ monitors,
-with health and lineage) and <strong>incidents</strong> (what is broken right now, with the evidence —
-acknowledge and resolve them, and surface near-miss triggers that silently never fire), trace
-a column's lineage, list a target's columns, profile columns, suggest a PII policy, test a
-connection, read a curated docs page, and read the health score and pipeline status — in natural language, with the same per-suite authz as the
-UI. The 59 split three ways: <strong>35 read-only, 18 that change state</strong>, and <strong>6 that persist
-nothing but open a live datasource connection with stored credentials</strong> and so are gated like
-writes (<a href="../mcp-setup/">AI assistants</a>, ADR 0008 + its Tier 1–3B amendments).</p>
+<p>A <strong>59-tool MCP server</strong> at <code>/mcp</code> lets Claude, Copilot, Cursor and other MCP clients read
+suites, checks, runs, results, assets, incidents, lineage, schedules, bindings and contracts,
+run and cancel suites, author and dry-run checks, and manage schedules and bindings, with the
+same per-suite access as the UI. The 59 split three ways: <strong>35 read-only, 18 that change
+state</strong>, and <strong>6 that store nothing but open a live datasource connection</strong> and so are gated
+like writes. See <a href="../mcp-setup/">AI assistants</a> and the <a href="../../reference/mcp-tools/">tool reference</a>.</p>
 <h2 id="observability">Observability<a class="headerlink" href="#observability" title="Permanent link">¶</a></h2>
-<p>Structured JSON logs with <code>request_id</code> correlation (FastAPI → Celery → GX), PII redaction at
-the logger, and <strong>OpenTelemetry</strong> traces + logs — exported to Azure Application Insights
-and/or a generic OTLP endpoint (<a href="../../operate/observability/">Observability</a>).</p>
-<h2 id="deployment-portability">Deployment &amp; portability<a class="headerlink" href="#deployment-portability" title="Permanent link">¶</a></h2>
-<p>Ships reference OpenTofu stacks for <strong>both Azure Container Apps and AWS ECS Fargate</strong> —
-two independent deployments of the same images (API + worker + frontend; the frontend is
-the sole public surface on each). Every cloud dependency sits behind a seam — OIDC auth, the secret
-store, observability export, and the orchestration providers are each swappable behind a
-provider-agnostic interface, which is what let AWS ship as a second target with zero app
-code differing between clouds (<a href="../../architecture/overview/">Architecture</a>, <a href="../../operate/deployment/">Deployment</a>).</p>
+<p>Structured JSON logs with a <code>request_id</code> carried from the API through Celery to the check run,
+PII redaction at the logger, and OpenTelemetry traces, metrics and logs exported to Azure
+Application Insights or any OTLP endpoint. See <a href="../../operate/observability/">Observability</a>.</p>
+<h2 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">¶</a></h2>
+<p>The same images (API, worker, scheduler, frontend) deploy to Azure Container Apps or AWS ECS
+Fargate with the reference OpenTofu stacks, or to any Kubernetes cluster with the Helm chart.
+The frontend is the only public endpoint. Auth, secrets, observability and orchestration each
+sit behind a provider-neutral seam. See <a href="../../operate/deployment/">Deployment</a>.</p>
 
 
 

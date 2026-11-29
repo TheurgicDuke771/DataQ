@@ -1421,7 +1421,7 @@
   <a href="#access-workspace-roles-capabilities" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Access — workspace roles × capabilities
+        Access: workspace roles × capabilities
       
     </span>
   </a>
@@ -2592,7 +2592,7 @@
   <a href="#access-workspace-roles-capabilities" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Access — workspace roles × capabilities
+        Access: workspace roles × capabilities
       
     </span>
   </a>
@@ -2658,8 +2658,8 @@
 
 
 <h1 id="feature-matrix">Feature matrix<a class="headerlink" href="#feature-matrix" title="Permanent link">¶</a></h1>
-<p>One-page reference: what runs where. For the readable tour of everything DataQ offers see
-<a href="../../guides/features/">Features</a>; for the concepts behind the columns see <a href="../../get-started/concepts/">Concepts</a> and
+<p>What runs where, on one page. For the tour of everything DataQ offers see
+<a href="../../guides/features/">Features</a>; for how to connect each datasource and author each check see
 <a href="../../guides/datasources-checks/">Datasources &amp; checks</a>.</p>
 <h2 id="check-kinds-datasources">Check kinds × datasources<a class="headerlink" href="#check-kinds-datasources" title="Permanent link">¶</a></h2>
 <table>
@@ -2668,12 +2668,12 @@
 <th>Check kind</th>
 <th style="text-align: center;">Snowflake</th>
 <th style="text-align: center;">Unity Catalog</th>
-<th style="text-align: center;">PostgreSQLᵖ</th>
-<th style="text-align: center;">MySQL / MariaDBᵐ</th>
-<th style="text-align: center;">Trinoᵗ</th>
+<th style="text-align: center;">PostgreSQL</th>
+<th style="text-align: center;">MySQL / MariaDB</th>
+<th style="text-align: center;">Trino</th>
 <th style="text-align: center;">SQL Serverᵉ</th>
 <th style="text-align: center;">Athenaᵒ</th>
-<th style="text-align: center;">Redshiftʳ</th>
+<th style="text-align: center;">Redshift</th>
 <th style="text-align: center;">BigQueryᵛ</th>
 <th style="text-align: center;">ADLS Gen2 (files)</th>
 <th style="text-align: center;">S3 (files)ˢ</th>
@@ -2683,7 +2683,7 @@
 </thead>
 <tbody>
 <tr>
-<td>GX expectations (column / table shape)</td>
+<td>GX expectations (column / table shape)ˣ</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2763,7 +2763,7 @@
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td>Freshness from <strong>file arrival time</strong> (no column — catches "no new file")</td>
+<td>Freshness from <strong>file arrival time</strong> (no column)</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">—</td>
@@ -2795,7 +2795,7 @@
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td>Aggregate monitor (mean / median / sum / stdev / min / max in two-sided bands)ᵍ</td>
+<td>Aggregate monitor (mean / median / sum / stdev / min / max)ᵍ</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2811,7 +2811,7 @@
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td>Anomaly monitor (z-score vs a learned baseline)ᵃ</td>
+<td>Anomaly monitor (z-score against a learned baseline)ᵃ</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2827,7 +2827,7 @@
 <td style="text-align: center;">—</td>
 </tr>
 <tr>
-<td>Schema-drift monitor (column add/drop/type-change vs a stored baseline)ᵇ</td>
+<td>Schema-drift monitor (column add / drop / type change)</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2843,7 +2843,7 @@
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td>PII-drift monitor (a column newly looks like personal data and nobody classified it)ⁱ</td>
+<td>PII-drift monitor (a new column looks like personal data)ⁱ</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2859,7 +2859,7 @@
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td>Comparison / reconciliation (diff vs a baseline connection)</td>
+<td>Comparison / reconciliation (diff against another connection)</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2891,23 +2891,55 @@
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td>Browse for the run target (catalog → schema → table / folders → file)</td>
-<td style="text-align: center;">✅ (schema → table)</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ (schema → table)</td>
-<td style="text-align: center;">✅ (schema → table)</td>
-<td style="text-align: center;">✅ (schema → table)</td>
-<td style="text-align: center;">✅ (schema → table)</td>
-<td style="text-align: center;">✅ (database → table)</td>
-<td style="text-align: center;">✅ (schema → table)</td>
-<td style="text-align: center;">✅ (dataset → table)</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ (namespace → table)</td>
+<td>Browse for the run target</td>
+<td style="text-align: center;">schema → table</td>
+<td style="text-align: center;">catalog → schema → table</td>
+<td style="text-align: center;">schema → table</td>
+<td style="text-align: center;">schema → table</td>
+<td style="text-align: center;">schema → table</td>
+<td style="text-align: center;">schema → table</td>
+<td style="text-align: center;">database → table</td>
+<td style="text-align: center;">schema → table</td>
+<td style="text-align: center;">dataset → table</td>
+<td style="text-align: center;">folders → file</td>
+<td style="text-align: center;">folders → file</td>
+<td style="text-align: center;">folders → file</td>
+<td style="text-align: center;">namespace → table</td>
 </tr>
 <tr>
-<td>DQ dimension on checks + asset scorecard (coverage + score)</td>
+<td>Sampling block on the run target</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Inventory sync + automatic coverage</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>DQ dimension + asset scorecard</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2923,7 +2955,7 @@
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td>Dry-run preview</td>
+<td>Dry-run preview (expectations, aggregate, schema drift, anomaly, PII drift — not freshness, volume or comparison)ʲ</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -2940,211 +2972,80 @@
 </tr>
 </tbody>
 </table>
-<p>ᵃ <strong>Live-verified.</strong> The anomaly monitor learns a rolling mean/stddev of the
-target's own row count or freshness age (optionally per weekday) and bands each
-run's z-score through the usual warn/fail/critical thresholds; below its
-<code>min_points</code> of history it reports <code>skip</code>, never a fabricated pass. Both target
-metrics were run against live Snowflake and live Unity Catalog tables via the real
-<code>measure_metric</code> path — a tick here is earned by an <strong>executed</strong> run against a live
-datasource, never by a passing unit test. The dashes are a real restriction, not an omission: the
-anomaly executor takes its own measurement over a live SQL connection, while
-Iceberg and flat files compute their monitor scalars natively inside their
-runners, which stateful kinds never reach.</p>
-<p>ᵍ <strong>Aggregate monitor.</strong> One statistic over one numeric column, recorded as the
-result's metric, with nested two-sided warn / fail / critical bounds in its config. Median is
-exact wherever it is offered; MySQL/MariaDB, Trino and Athena have only an approximate
-percentile, and BigQuery's exact one is a window that runs the whole table on one worker, so it
-is refused there at author time. Verified by executed runs, author → worker
-→ <code>metric_value</code> and the dry-run: live Snowflake, live Unity Catalog, live Amazon Athena, live
-Amazon Redshift Serverless and live Azure SQL (SQL Server), PostgreSQL, MySQL 8, MariaDB 11,
-Trino, the BigQuery emulator, flat files on Azurite (CSV and Parquet) and Iceberg on a local SQL catalog.</p>
-<p>ⁱ <strong>PII drift.</strong> Every run profiles every column of the target through the column profiler
-(one login: the column listing plus the batched top-values query), keeps what looks like email
-addresses or encoded blobs as a classification of the asset, and counts the columns that are new
-against the baseline and that nobody has classified: no own warehouse tag, nothing inherited
-through lineage, not in the suite's <code>pii_columns</code>, not dismissed (the <code>identifier_column</code> is not
-exempt — it is shown unmasked). The first run learns the current set as the baseline and reports
-<code>skip</code>; the baseline never moves on its own, so the check keeps failing until the column is
-classified, dismissed or ignored, or the check is re-baselined. It runs wherever the profiler runs, which is every datasource in this
-table, and it is bounded by the profiler's own limits: on a SQL datasource the evidence is the
-top values per column, on files and Iceberg the sampled rows. Only the two shapes are detected; a
-column it does not name is not thereby clean. The ticks are earned by the executed engine tests
-over a faked profile, not by a live run — no cloud test instance exists.</p>
-<p>ᵇ <strong>Schema drift</strong> (ADR 0012)
-diffs a live column-name/type snapshot against a stored baseline and flags
-add/drop/type-change. Unlike custom SQL it never goes through a <code>CheckRunner</code>/GX at
-all, so it isn't gated to SQL datasources: introspection is per-datasource —
-<code>information_schema</code> for Snowflake/Unity Catalog, the Parquet footer, a bounded
-CSV header sample or a JSON file's first 1 MiB for ADLS/S3/GCS flat files, and the loaded
-table's own metadata for Iceberg (no data scan on any of them except the CSV and JSON
-samples). Re-baseline explicitly
-once a drift is expected and reviewed.</p>
-<p>ᶜ <strong>Unity Catalog custom SQL is supported since v1.1.</strong> It runs against a GX
-Databricks-SQL batch over the target table. Since v1.2, ordinary catalog
-expectations run on that same SQL batch by default — the warehouse evaluates and the
-worker never materialises the table; the DataFrame batch remains for
-<code>expect_column_values_to_be_of_type</code>, suites with a declared sample, and the
-<code>UC_SQL_PUSHDOWN=false</code> rollback. Verified against a live
-Unity Catalog table, including the operational-<code>error</code> path when a column will not
-resolve. Custom SQL stays binary pass/fail on both SQL datasources (ADR 0019 §4 — a
-row count is not a bandable metric), so <code>metric_value</code> is null by design, not by
-omission.</p>
-<p>ᵈ <strong>Snowflake DMF</strong> (ADR <a href="../../adr/0036-connection-anchored-check-engines/">0036</a>) is the
-first platform-native check engine — an alternative <code>check.engine</code> for seven expectation
-types (null count, null percent, duplicate count, unique count, blank count, future-timestamp
-percent, accepted values) plus the freshness monitor, invoking Snowflake's
-own <code>SNOWFLAKE.CORE.*</code> metric functions instead of a GX expectation. It also runs <strong>custom
-DMFs</strong> (<code>dmf:custom</code>): a function the customer created, named <code>DATABASE.SCHEMA.FUNCTION</code> and
-called over columns of the suite's table; connection tests list the ones the role can use for
-the editor to suggest. Engine is selected per
-check, on a Snowflake connection only; <code>kind</code> stays <code>expectation</code> either way. Testing or
-re-authenticating a Snowflake connection also probes DMF availability (Enterprise Edition +
-grant) and stores the result on the connection — surfaced on the connection list and, as a caveat
-rather than a hard gate, in the check editor's engine picker. The probe <code>EXPLAIN</code>s a system
-DMF call over one table the connection's role can already see: Snowflake compiles it and checks
-the function and the role's privileges, but executes nothing and reads no rows. If the role can
-see no table, or the probe fails for a reason unrelated to DMFs, the connection shows "couldn't
-determine" rather than "unavailable".</p>
-<p>ʲ <strong>Databricks DQX</strong> (ADR <a href="../../adr/0036-connection-anchored-check-engines/">0036</a>) is the
-second platform-native engine: eight row rules evaluated by Databricks Labs DQX in a
-serverless job in the connection's own workspace, one job per run. DataQ never ships DQX,
-whose licence permits use only with Databricks services. The job returns failing-row counts
-only. A check in <strong>stream</strong> mode evaluates only the rows appended since its last run, so it
-works on Lakeflow streaming tables and append-only Delta tables. See
+<p><strong>How the ticks were earned.</strong> A tick means an executed run, not only a unit test.
+PostgreSQL 16, MySQL 8.4 and MariaDB 11.8 run the datasource battery in CI on every change.
+Trino, Athena, Redshift, SQL Server, BigQuery and GCS each have an opt-in integration lane.
+Snowflake, Unity Catalog, Athena, Redshift Serverless, Azure SQL and Fabric SQL were verified
+against live accounts on a 2026 test estate that has since been retired, so those lanes need a
+cloud account to run again. BigQuery and GCS have been verified against emulators
+(<code>goccy/bigquery-emulator</code>, <code>fake-gcs-server</code>) only, never against Google Cloud.</p>
+<p>ˣ <strong>GX expectations.</strong> The full list of types, with the datasources each runs on, is the
+<a href="../check-types/">Check types reference</a>. Two types (<em>match a date format</em>, <em>valid JSON</em>) run
+only where the target is read into a DataFrame: flat files, Iceberg and Unity Catalog.
+SQL Server refuses the four regex types (T-SQL has no regex operator GX can use), and a
+Fabric SQL endpoint also refuses seven multi-column and uniqueness types.</p>
+<p>ᵈ <strong>Snowflake DMF</strong> (<a href="../../adr/0036-connection-anchored-check-engines/">ADR 0036</a>): seven system
+metric types, custom DMFs your team created, and the freshness monitor, evaluated by Snowflake's
+own Data Metric Functions instead of GX. Chosen per check. Needs Enterprise Edition and the DMF
+grants; testing the connection records whether they are available. See
+<a href="../../guides/datasources-checks/#snowflake-dmf-adr-0036">Snowflake DMF</a>.</p>
+<p>ʲ <strong>Databricks DQX</strong> (<a href="../../adr/0036-connection-anchored-check-engines/">ADR 0036</a>): eight row
+rules evaluated by Databricks Labs DQX in one serverless job per run, in the connection's own
+workspace. DataQ never ships DQX. A stream mode evaluates only newly appended rows. DQX checks
+have no dry-run preview. See
 <a href="../../guides/datasources-checks/#databricks-dqx-adr-0036">Databricks DQX</a>.</p>
-<p>ᵖ <strong>PostgreSQL</strong> — any server, self-hosted or managed; everything runs by pushdown
-on read-only sessions. Every row was verified by an <strong>executed</strong> run against a real
-PostgreSQL 16 through the connection's own least-privileged role, and the suite's CI
-re-runs that battery (every SQL-capable expectation type, custom SQL, freshness over
-<code>timestamptz</code>/<code>timestamp</code>/<code>date</code>, volume, anomaly measurement, profiler, schema drift,
-comparison reads,
-inventory enumeration and browsing) against the test database on every change. The
-profiler reports min/max as unavailable for types PostgreSQL cannot order (<code>boolean</code>,
-<code>jsonb</code>, …) — see <a href="../../guides/datasources-checks/#postgresql">Datasources &amp; checks</a>.</p>
-<p>ᵐ <strong>MySQL / MariaDB</strong> — any server, on the same generic SQL base as PostgreSQL, through
-the MIT-licensed PyMySQL driver. The same battery was <strong>executed</strong> against MySQL 8.4,
-MariaDB 11.8 and MariaDB 10.6, each through its own least-privileged user. Two engine facts to know: GX's
-MySQL uniqueness check builds session temporary tables, so it runs on its own session
-without the read-only guard and needs the <code>CREATE TEMPORARY TABLES</code> grant; and
-uniqueness, set membership and comparisons follow the column's collation (<code>'a'</code> and
-<code>'A'</code> are duplicates under the default case-insensitive one) — see
-<a href="../../guides/datasources-checks/#mysql-mariadb">Datasources &amp; checks</a>.</p>
-<p>ᵒ <strong>Amazon Athena</strong> — serverless SQL over S3 through the Glue catalog, one data catalog per
-connection in one region. <strong>Live-verified</strong> against a real Athena workgroup as a
-least-privileged IAM user: every SQL-batch expectation type, custom SQL, the freshness,
-volume and anomaly monitors, the profiler, schema drift, comparison reads, inventory,
-browsing and an end-to-end persisted run. Two engine facts: <strong>every check is a billed
-query</strong> (Athena charges per byte scanned, with a per-query minimum), and there is <strong>no
-read-only session</strong> — the IAM policy is the guarantee (a write by the reader was refused).</p>
-<p>ʳ <strong>Amazon Redshift</strong> — provisioned clusters and Serverless workgroups. <strong>Live-verified</strong>
-against a Redshift Serverless workgroup as a user granted only <code>USAGE</code> and <code>SELECT</code> on one
-schema: every SQL-batch expectation type, custom SQL (including over <code>SUPER</code> paths), the
-freshness (<code>TIMESTAMP</code>, <code>TIMESTAMPTZ</code>, <code>DATE</code>), volume and anomaly monitors, the profiler over a
-table and a late-binding view, schema drift, comparison reads, inventory, browsing and an
-end-to-end persisted run. Sessions are read-only at the server (a write by the reader was
-refused); a materialized view is listed as a view.</p>
-<p>ᵛ <strong>Google BigQuery</strong> — one project per connection, a dataset as the schema. Every query
-DataQ runs carries the connection's <code>maximum_bytes_billed</code> (default 10 GiB), so a query that
-would bill more is refused uncharged; browsing, the inventory, column lists and schema drift
-use the free metadata API. There is <strong>no read-only session</strong> — the service account's IAM
-roles (<code>bigquery.dataViewer</code> + <code>bigquery.jobUser</code>) are the guarantee. Every ticked row was
-<strong>executed</strong> against <code>goccy/bigquery-emulator</code> (an opt-in integration lane), including a
-persisted end-to-end run; real BigQuery is unverified (no test project exists), and the
-emulator enforces neither the byte cap nor IAM. See
-<a href="../../guides/datasources-checks/#google-bigquery">Datasources &amp; checks</a>.</p>
-<p>ᵗ <strong>Trino</strong> — any cluster (incl. Starburst), one catalog per connection, and every store that
-catalog federates; everything runs by pushdown on the cluster. The same battery was
-<strong>executed</strong> against Trino 483 (the <code>memory</code> connector, and a mixed-case PostgreSQL table
-through the <code>postgresql</code> connector), plus HTTPS with a private CA, password and JWT
-authentication and file-based access control. Two engine facts: Trino has <strong>no read-only
-session</strong>, so the read-only guarantee is the Trino user's own access control; and every name is
-<strong>lower case</strong> — see <a href="../../guides/datasources-checks/#trino">Datasources &amp; checks</a>.</p>
-<p>ᵉ <strong>SQL Server</strong> — SQL Server, Azure SQL Database, Synapse and (through the optional,
-user-installed ODBC lane) Microsoft Fabric SQL endpoints; SQL login or Entra service principal;
-TLS always verified; everything by pushdown. Like Trino and unlike PostgreSQL and MySQL, sessions are <strong>not</strong>
-read-only at the server (TDS has no such setting) — the login must be a <code>db_datareader</code>. Every
-ticked row was verified by an <strong>executed</strong> run against a live Azure SQL database with both auth
-modes (every SQL-capable expectation type, custom SQL, freshness over
-<code>datetimeoffset</code>/<code>datetime2</code>/<code>date</code>, volume, anomaly measurement, profiler, schema drift,
-comparison reads, inventory enumeration, browsing and a persisted suite run), on both the
-python-tds and the ODBC lane, plus a Fabric Warehouse and Lakehouse SQL endpoint on the ODBC
-lane (where seven multi-column / uniqueness types are refused — GX builds a temporary table
-Fabric does not support). That battery is
-an opt-in live lane (<code>tests/integration/test_mssql_live.py</code>), not CI — no SQL Server can run in
-CI without a commercial licence. The four regex expectations are refused on SQL Server (no T-SQL
-translation in GX), and Fabric SQL endpoints need the user-installed ODBC lane — see
-<a href="../../guides/datasources-checks/#sql-server-azure-sql-fabric-t-sql">Datasources &amp; checks</a>.</p>
-<p>ᵏ <strong>Google Cloud Storage</strong> — the same flat-file runner as ADLS Gen2 and S3 (CSV, Parquet, JSON;
-batch patterns, browsing, sampling, arrival-time freshness). Service-account key file or
-anonymous (public bucket); an optional endpoint URL points it at an emulator or a GCS-compatible
-store. Verified against <code>fake-gcs-server</code> (an opt-in integration lane), not against Google Cloud
-itself. See <a href="../../guides/datasources-checks/#google-cloud-storage">Datasources &amp; checks</a>.</p>
-<p>ˢ <strong>S3 means AWS S3 <em>and</em> any S3-compatible store</strong> — MinIO, Ceph/RadosGW, Cloudflare R2,
-Wasabi, Backblaze B2, SeaweedFS or an on-prem gateway. Set the connection's optional
-endpoint URL; every row in this column applies identically either way. See
-<a href="../../guides/datasources-checks/#s3-compatible-object-stores">Datasources &amp; checks</a>.</p>
-<p>Custom SQL runs a SQL query, so it's <strong>SQL-datasource only</strong> (Snowflake, Unity Catalog, PostgreSQL,
-MySQL/MariaDB, Trino, SQL Server, Athena, Redshift, BigQuery;
-there is no flat-file support, and no issue currently tracks adding it — flat files get freshness/volume monitors instead (see the rows above);
-Iceberg is not SQL-queryable — reads go through <code>pyiceberg</code> scans, not a query engine).
-<strong>Comparison checks</strong> (ADR <a href="../../adr/0015-two-connection-comparison-check-model/">0015</a>)
-diff the suite's dataset (the <strong>target under test</strong>) against a baseline on any other
-datasource connection — cross-type and cross-env both supported — joined on key columns,
-producing matched / mismatched / additional-per-side buckets with a mismatch-% metric,
-capped fail-fast reads (<code>COMPARISON_MAX_ROWS</code>), redacted samples, and an on-demand
-CSV/XLSX report download (derived, never stored). Either SQL side may use a read-only
-query projection.</p>
-<p>The freshness/volume monitors run on <strong>every datasource</strong> — the SQL datasources, Apache
-Iceberg (computed natively via <code>pyiceberg</code> scans, not SQL; ADR 0012/0030), and ADLS Gen2 /
-S3 / GCS flat files (over the resolved batch). On a flat file, a freshness monitor with <strong>no
-timestamp column</strong> measures the object's arrival time instead — catching a producer that
-stopped sending files, which a timestamp inside the data cannot see. Flat-file suites target a file or a batch pattern (e.g.
-<code>orders_*.csv</code>) in CSV, Parquet or JSON (JSON Lines / an array of flat objects; nested JSON is
-refused); Iceberg suites target a <code>namespace.table</code>. Dry-run
-preview works on every datasource with a runner — Snowflake, Unity Catalog, the generic SQL
-engines (PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Athena, Redshift, BigQuery), flat files and Iceberg.</p>
+<p>ᶜ <strong>Custom SQL</strong> needs a query engine, so it is not offered on flat files or Iceberg (Iceberg is
+read with <code>pyiceberg</code> scans, not SQL). It is pass/fail with no severity bands, because a count of
+returned rows is not comparable across tables.</p>
+<p>ᵍ <strong>Aggregate monitor.</strong> One statistic over one numeric column, with two-sided bands. Median is
+exact wherever it is offered. MySQL/MariaDB, Trino and Athena have only an approximate
+percentile, and BigQuery's exact one does not scale, so median is refused there when you save.</p>
+<p>ᵃ <strong>Anomaly monitor.</strong> Learns a rolling baseline of row count, freshness age, per-column
+profile or a per-day/per-week value, and reports <code>skip</code> until it has enough history. It needs a
+live SQL connection to take its own measurement, so it is not available on flat files or
+Iceberg.</p>
+<p>ⁱ <strong>PII drift.</strong> Runs wherever the column profiler runs and detects two shapes: email addresses
+and encoded blobs. A column it does not flag is not thereby clean. It has not yet been run
+against a live datasource.</p>
+<p>ᵉ <strong>SQL Server</strong> covers SQL Server, Azure SQL Database, Synapse and Microsoft Fabric SQL
+endpoints. Fabric needs the user-installed ODBC driver lane. Sessions are not read-only at the
+server, so give DataQ a <code>db_datareader</code> login. See
+<a href="../../guides/datasources-checks/#sql-server-azure-sql-fabric-t-sql">SQL Server</a>.</p>
+<p>ᵒ <strong>Athena:</strong> every check is a billed query. There is no read-only session; the IAM policy is
+the guarantee. Trino and BigQuery likewise have no read-only session.</p>
+<p>ᵛ <strong>BigQuery:</strong> every query carries the connection's <code>maximum_bytes_billed</code> cap (default
+10 GiB). See <a href="../../guides/datasources-checks/#google-bigquery">Google BigQuery</a>.</p>
+<p>ᵏ <strong>GCS:</strong> the same flat-file runner as ADLS Gen2 and S3. Arrival time is the object's creation
+time. See <a href="../../guides/datasources-checks/#google-cloud-storage">Google Cloud Storage</a>.</p>
+<p>ˢ <strong>S3</strong> means AWS S3 and any S3-compatible store (MinIO, Ceph, Cloudflare R2, Wasabi, Backblaze
+B2 and others) through the connection's optional endpoint URL. Every row applies either way. See
+<a href="../../guides/datasources-checks/#s3-compatible-object-stores">S3-compatible object stores</a>.</p>
 <h2 id="assets-lineage-datasources">Assets &amp; lineage × datasources<a class="headerlink" href="#assets-lineage-datasources" title="Permanent link">¶</a></h2>
-<p>Every datasource gets a first-class <strong>asset</strong> (identity = the OpenLineage dataset naming
-spec, ADR 0034); lineage edges are <strong>observed, never inferred</strong>, and can arrive through
-five mechanisms:</p>
+<p>Every target becomes an <strong>asset</strong>, named by the OpenLineage dataset naming convention
+(<a href="../../adr/0034-asset-entity-openlineage-identity-lineage-pull/">ADR 0034</a>). Lineage edges are observed, never
+inferred, and arrive through five mechanisms:</p>
 <ol>
-<li><strong>Run-stamping</strong> — every suite run (and suite save) resolves its target to an asset row
-   and stamps <code>last_seen</code>. Works on all datasources; unreferenced stale rows are retired by
-   the daily orphan sweep.</li>
-<li><strong>dbt <code>manifest.json</code></strong> — table-level model lineage cached into <code>lineage_edges</code> on every
-   successful dbt build (<a href="../../guides/orchestration/#lineage-from-manifestjson-adr-0034">details</a>).
-   dbt models warehouse tables, so raw flat files don't appear here.</li>
-<li><strong>OpenLineage emission</strong> (outbound) — DataQ broadcasts RunEvents + DQ facets per run to
-   any OL-compatible receiver (<code>OPENLINEAGE_URL</code>, dark by default).</li>
-<li><strong>Catalog pull</strong> — the <code>LineageProvider</code> seam pulls a governance catalog's graph back in
-   as <code>source='marquez'</code> edges (daily beat, dark by default;
+<li><strong>Run-stamping.</strong> Each suite run or save resolves its target to an asset. A daily sweep
+   retires assets nothing references any more, unless a tag pins them.</li>
+<li><strong>dbt <code>manifest.json</code></strong>, read on each successful dbt build
+   (<a href="../../guides/orchestration/#lineage-from-manifestjson-adr-0034">details</a>).</li>
+<li><strong>OpenLineage emission.</strong> DataQ sends RunEvents with data-quality facets to <code>OPENLINEAGE_URL</code>
+   (off by default).</li>
+<li><strong>Catalog pull</strong> from a governance catalog through the <code>LineageProvider</code> seam; Marquez is the
+   implemented provider (off by default,
    <a href="../../guides/orchestration/#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034">details</a>).</li>
-<li><strong>Warehouse-native pull</strong> — the <code>WarehouseLineageProvider</code> seam reads the
-   warehouse's OWN lineage views straight into <code>lineage_edges</code> with <code>source='snowflake'</code> /
-   <code>'unity_catalog'</code>: Snowflake <code>OBJECT_DEPENDENCIES</code> (all editions) → <code>ACCESS_HISTORY</code> /
-   <code>GET_LINEAGE</code> (Enterprise); Unity Catalog <code>system.access.table_lineage</code>. First-hand, no
-   dbt hop. Daily beat, <strong>on by default</strong> (<code>WAREHOUSE_LINEAGE_ENABLED=false</code> opts out — a
-   principal missing the grants degrades per connection); the tier that answered and any
-   degraded/failing state surface on the asset's
-   lineage graph so a view-level-only or stale graph never reads as a confident complete
-   one (<a href="../../guides/orchestration/#lineage-from-the-warehouse-the-warehouselineageprovider-seam">details</a>).
-   <strong>Column grain:</strong> where the warehouse offers it (UC
-   <code>system.access.column_lineage</code> — live-verified), the pull refines each table edge with
-   <code>upstream column → downstream column</code> pairs, shown on the asset page to every
-   workspace member (ADR 0037 — column names are schema metadata, i.e. identity), and any one
-   column can be <strong>traced</strong> to its origin or its downstream columns. An edge without pairs
-   always says why (<code>column_coverage</code>: none recorded · unavailable · unknown · not captured).
-   Snowflake's column grain comes from <code>ACCESS_HISTORY</code> on every tier (<code>GET_LINEAGE</code> rows are
-   table-grain) and reports honestly unavailable where the grant is missing. <strong>Snowpark scratch is
-   stitched, not dropped:</strong> a
-   pipeline that materializes through <code>SNOWPARK_TEMP_*</code> yields the real <code>A → B</code> edge, with the
-   scratch object never materialized as an asset.</li>
+<li><strong>Warehouse-native pull</strong> from Snowflake (<code>OBJECT_DEPENDENCIES</code>, and <code>ACCESS_HISTORY</code> /
+   <code>GET_LINEAGE</code> on Enterprise) and Unity Catalog (<code>system.access.table_lineage</code> and
+   <code>column_lineage</code>). On by default (<code>WAREHOUSE_LINEAGE_ENABLED=false</code> turns it off); a principal
+   without the grants degrades per connection, and the asset page says so. Column-level pairs
+   come from the same pull where the warehouse records them
+   (<a href="../../guides/orchestration/#lineage-from-the-warehouse-the-warehouselineageprovider-seam">details</a>).</li>
 </ol>
 <table>
 <thead>
 <tr>
 <th>Datasource</th>
-<th>Asset entity</th>
+<th>Asset namespace / name</th>
 <th style="text-align: center;">① Run-stamping</th>
 <th style="text-align: center;">② dbt manifest</th>
 <th style="text-align: center;">③ OL emission</th>
@@ -3157,23 +3058,86 @@ five mechanisms:</p>
 <td>Snowflake</td>
 <td><code>snowflake://{org}-{account}</code> / <code>DB.SCHEMA.TABLE</code></td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ (live-verified)</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ (OBJECT_DEPENDENCIES live; ACCESS_HISTORY + <strong>GET_LINEAGE per-seed traversal</strong> Enterprise, built on a live prod-Enterprise capture; <strong>+ column grain from ACCESS_HISTORY</strong> on both tiers, live-verified; <strong>+ view and dynamic-table column lineage</strong> via <code>GET_LINEAGE</code>'s column domain)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ table + column</td>
 </tr>
 <tr>
 <td>Unity Catalog</td>
 <td><code>unitycatalog://{host}</code> / <code>catalog.schema.table</code></td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ (adapter-aware)</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ (system.access.table_lineage, incremental; <strong>+ column grain</strong>)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ table + column</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><code>postgres://{host}:{port}</code> / <code>database.schema.table</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>MySQL / MariaDB</td>
+<td><code>mysql://{host}:{port}</code> / <code>database.table</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Trino</td>
+<td><code>trino://{host}:{port}</code> / <code>catalog.schema.table</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td><code>mssql://{host}:{port}</code> / <code>database.schema.table</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅¹</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Amazon Athena</td>
+<td><code>awsathena://athena.{region}.amazonaws.com</code> / <code>catalog.database.table</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅¹</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Amazon Redshift</td>
+<td><code>redshift://{cluster or workgroup}.{region}</code> / <code>database.schema.table</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Google BigQuery</td>
+<td><code>bigquery</code> (an emulator: <code>bigquery://{host:port}</code>) / <code>project.dataset.table</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
 </tr>
 <tr>
 <td>ADLS Gen2 (files)</td>
-<td><code>abfss://{container}@{account}.dfs.core.windows.net</code> (a sovereign cloud or another ADLS-compatible endpoint keeps its own DFS host: <code>abfss://{container}@{account}.dfs.core.chinacloudapi.cn</code>, <code>abfss://{workspace}@onelake.dfs.fabric.microsoft.com</code>; a path-style emulator endpoint such as Azurite's is named after its own host and the account in its path: <code>abfss://{container}@{host}:{port}/{account}</code>) / pattern <strong>base prefix</strong> (the target's prefix + the pattern's literal directory)</td>
+<td><code>abfss://{container}@{account}.dfs.core.windows.net</code> (sovereign clouds use their own suffix; OneLake <code>abfss://{workspace}@onelake.dfs.fabric.microsoft.com</code>; Azurite <code>abfss://{container}@{host}:{port}/{account}</code>) / base prefix</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">✅</td>
@@ -3182,7 +3146,7 @@ five mechanisms:</p>
 </tr>
 <tr>
 <td>S3 (files)</td>
-<td><code>s3://{bucket}</code> / base prefix</td>
+<td><code>s3://{bucket}</code> (with an endpoint: <code>s3://{host[:port]}/{bucket}</code>) / base prefix</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">✅</td>
@@ -3191,7 +3155,7 @@ five mechanisms:</p>
 </tr>
 <tr>
 <td>GCS (files)</td>
-<td><code>gs://{bucket}</code> (an emulator / compatible endpoint: <code>gs://{host[:port]}/{bucket}</code>) / base prefix</td>
+<td><code>gs://{bucket}</code> (with an endpoint: <code>gs://{host[:port]}/{bucket}</code>) / base prefix</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">✅</td>
@@ -3202,100 +3166,20 @@ five mechanisms:</p>
 <td>Iceberg</td>
 <td><code>{catalog_uri}</code> / <code>namespace.table</code></td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">—¹</td>
+<td style="text-align: center;">—²</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">—³</td>
-</tr>
-<tr>
-<td>MySQL / MariaDB</td>
-<td><code>mysql://{host}:{port}</code> / <code>database.table</code></td>
-<td style="text-align: center;">✅ (+ inventory sync)</td>
-<td style="text-align: center;">✅ (dbt-mysql naming)</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">—⁴</td>
-</tr>
-<tr>
-<td>Trino</td>
-<td><code>trino://{host}:{port}</code> / <code>catalog.schema.table</code></td>
-<td style="text-align: center;">✅ (+ inventory sync)</td>
-<td style="text-align: center;">✅ (dbt-trino naming)</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">—⁴</td>
-</tr>
-<tr>
-<td>PostgreSQL</td>
-<td><code>postgres://{host}:{port}</code> / <code>database.schema.table</code></td>
-<td style="text-align: center;">✅ (+ inventory sync)</td>
-<td style="text-align: center;">✅ (dbt-postgres naming)</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">—⁴</td>
-</tr>
-<tr>
-<td>SQL Server</td>
-<td><code>mssql://{host}:{port}</code> / <code>database.schema.table</code></td>
-<td style="text-align: center;">✅ (+ inventory sync)</td>
-<td style="text-align: center;">✅ where dbt-sqlserver / dbt-fabric emit <code>database.schema.table</code> names</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">—⁴</td>
-</tr>
-<tr>
-<td>Amazon Athena</td>
-<td><code>awsathena://athena.{region}.amazonaws.com</code> / <code>catalog.database.table</code></td>
-<td style="text-align: center;">✅ (+ inventory sync)</td>
-<td style="text-align: center;">✅ where dbt-athena emits <code>catalog.database.table</code> names</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">—⁴</td>
-</tr>
-<tr>
-<td>Amazon Redshift</td>
-<td><code>redshift://{cluster or workgroup}.{region}</code> / <code>database.schema.table</code></td>
-<td style="text-align: center;">✅ (+ inventory sync)</td>
-<td style="text-align: center;">✅ (dbt-redshift naming)</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">—⁴</td>
-</tr>
-<tr>
-<td>Google BigQuery</td>
-<td><code>bigquery</code> (an emulator endpoint: <code>bigquery://{host:port}</code>) / <code>project.dataset.table</code></td>
-<td style="text-align: center;">✅ (+ inventory sync)</td>
-<td style="text-align: center;">✅ (dbt-bigquery naming)</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">—⁴</td>
-</tr>
-<tr>
-<td>BI reports / dashboards</td>
-<td>not yet materialized²</td>
-<td style="text-align: center;">—</td>
-<td style="text-align: center;">—</td>
-<td style="text-align: center;">—</td>
-<td style="text-align: center;">reserved²</td>
-<td style="text-align: center;">—</td>
+<td style="text-align: center;">—²</td>
 </tr>
 </tbody>
 </table>
-<p>¹ dbt-managed Iceberg tables surface through the warehouse adapter (Snowflake/UC rows);
-native <code>pyiceberg</code> connections have no dbt slice of their own.
-³ Warehouse-native lineage reads a query engine's lineage view; a native <code>pyiceberg</code>
-connection has no engine to ask (an engine-registered Iceberg table is covered under its
-Snowflake/UC connection).
-⁴ PostgreSQL, MySQL, Trino, SQL Server, Athena, Redshift and BigQuery (whose job-history lineage DataQ does not read) keep no lineage log DataQ reads, so there is no warehouse-native pull; the
-inventory sync still enumerates its tables (ADR 0040).
-² The lineage graph's node-kind contract reserves <code>bi_report</code>/<code>dashboard</code> — a BI node
-(e.g. a Power BI report downstream of a mart) becomes representable the moment a capable
-catalog (Purview/DataHub) lands behind the seam plus an <code>assets.kind</code> column; no schema or
-query rewrite needed.</p>
-<p>Orchestration providers contribute <strong>no lineage of their own</strong> — ADF and Airflow are
-observed for pipeline runs only; dbt is the one orchestration provider that doubles as a
-lineage source (mechanism ②). Flat-file and Iceberg edges therefore depend on an external
-catalog knowing about them (mechanism ④).</p>
+<p>¹ Where the dbt adapter emits fully qualified names (<code>database.schema.table</code> for
+dbt-sqlserver and dbt-fabric, <code>catalog.database.table</code> for dbt-athena).
+² A native <code>pyiceberg</code> connection has no query engine and no dbt adapter. An Iceberg table
+registered in Snowflake or Unity Catalog gets that row's lineage instead.</p>
+<p>The generic SQL engines keep no lineage log DataQ reads, so their lineage comes from dbt,
+OpenLineage or a catalog; an empty graph there means "not observed". Orchestration providers
+contribute no lineage of their own except dbt (mechanism ②).</p>
 <h2 id="ways-a-suite-runs">Ways a suite runs<a class="headerlink" href="#ways-a-suite-runs" title="Permanent link">¶</a></h2>
 <table>
 <thead>
@@ -3308,33 +3192,33 @@ catalog knowing about them (mechanism ④).</p>
 <tbody>
 <tr>
 <td>Run now</td>
-<td>Suite detail → Run panel</td>
-<td>Live per-check progress + cancel</td>
+<td>Suite detail → Run</td>
+<td>Live per-check progress and cancel</td>
 </tr>
 <tr>
 <td>Cron schedule</td>
 <td>Suite detail → Schedules</td>
-<td>5-field cron, IANA timezone, DST-aware, <a href="../../guides/scheduling/">no backfill</a></td>
+<td>5-field cron, IANA time zone, DST-aware, <a href="../../guides/scheduling/">no backfill</a></td>
 </tr>
 <tr>
 <td>Pipeline trigger</td>
 <td>Suite detail → Triggers</td>
-<td>Runs on a pipeline/DAG/dbt-job <strong>success</strong> — ADF + Airflow + dbt, see <a href="../../guides/orchestration/">Orchestration</a></td>
+<td>Runs when an ADF pipeline, Airflow DAG or dbt job <strong>succeeds</strong>; see <a href="../../guides/orchestration/">Orchestration</a></td>
 </tr>
 <tr>
 <td>Upstream suite</td>
 <td>Suite detail → Triggers</td>
-<td>Runs when another suite's run succeeds with no check at fail or critical; loops are refused and a chain stops at depth 5, see <a href="../../guides/orchestration/">Orchestration</a></td>
+<td>Runs when another suite's run has no check at fail or critical; loops refused, chains stop at depth 5 (<a href="../../guides/orchestration/#run-a-suite-after-another-suite">details</a>)</td>
 </tr>
 <tr>
 <td>Pipeline gate</td>
 <td><code>POST /orchestration/gate</code></td>
-<td>A pipeline stage starts its bound suites for this run (or only reads the verdict) and waits for the answer, see <a href="../../guides/orchestration/#gate-a-pipeline-on-dataq">Gate a pipeline on DataQ</a></td>
+<td>A pipeline stage starts its bound suites (or only reads the verdict) and waits (<a href="../../guides/orchestration/#gate-a-pipeline-on-dataq">details</a>)</td>
 </tr>
 <tr>
 <td>API / MCP</td>
-<td><code>POST /suites/{id}/run</code> · <code>trigger_suite_run</code> MCP tool</td>
-<td>Same authz as the UI</td>
+<td><code>POST /suites/{id}/run</code> · <code>trigger_suite_run</code></td>
+<td>Same authorization as the UI</td>
 </tr>
 </tbody>
 </table>
@@ -3349,27 +3233,27 @@ catalog knowing about them (mechanism ④).</p>
 <tbody>
 <tr>
 <td>Severity tiers</td>
-<td>warn / fail / critical, banded from the observed unexpected-% (ADR 0005/0016)</td>
+<td>warn / fail / critical, banded from the check's metric (<a href="../../adr/0016-severity-derivation-semantics/">ADR 0016</a>)</td>
 </tr>
 <tr>
 <td>Operational statuses</td>
-<td><code>error</code> (evaluation threw) and <code>skip</code> (precondition unmet) are distinct from failures</td>
+<td><code>error</code> (evaluation failed) and <code>skip</code> (precondition unmet), kept apart from failures</td>
 </tr>
 <tr>
 <td>Health score</td>
-<td>Severity-weighted, on the Dashboard</td>
+<td>Severity-weighted, on the Dashboard and each asset</td>
 </tr>
 <tr>
 <td>Failing-row samples</td>
-<td>Redacted column-aware before display (suite column policy + classifier)</td>
+<td>Redacted per column before display (suite column policy, classifier, warehouse tags)</td>
 </tr>
 <tr>
 <td>Run comparison</td>
-<td>Any two runs of a suite diffed check by check: status change (regressed / improved / same / added / removed), metric delta, each side as the check was at that run; in the UI and at <code>GET /runs/{id}/compare/{other}</code></td>
+<td>Two runs of a suite diffed check by check, in the UI and at <code>GET /runs/{id}/compare/{other}</code></td>
 </tr>
 <tr>
-<td>Run history retention</td>
-<td>Samples purged after the retention window; metric trends kept</td>
+<td>Retention</td>
+<td>Samples purged after the retention window; metric history kept</td>
 </tr>
 </tbody>
 </table>
@@ -3384,19 +3268,19 @@ catalog knowing about them (mechanism ④).</p>
 <tbody>
 <tr>
 <td>Channels</td>
-<td>Teams, Slack, email — each workspace default or per-suite override; reusable channels (incl. a generic webhook type) are managed by an Admin in Settings → Notification channels and linked to any number of suites — <a href="../../guides/notifications/">details</a></td>
+<td>Teams, Slack, email, HMAC-signed webhook; defined once by an Admin and linked to suites (<a href="../../guides/notifications/">details</a>)</td>
 </tr>
 <tr>
 <td>Threshold</td>
-<td>Per suite: fail-only / warn+ (default) / always</td>
+<td>Per suite: fail-only / warn and worse (default) / always</td>
 </tr>
 <tr>
 <td>Routing</td>
-<td>Severity-aware urgency; critical escalates</td>
+<td>Urgency follows severity; critical escalates</td>
 </tr>
 <tr>
 <td>Dedup</td>
-<td>First failure / escalation only; clean run resets</td>
+<td>First failure and escalations only; a clean run resets</td>
 </tr>
 <tr>
 <td>Snooze</td>
@@ -3406,6 +3290,10 @@ catalog knowing about them (mechanism ④).</p>
 <td>Disable a check</td>
 <td>Per check or in bulk; kept with its history, left out of runs</td>
 </tr>
+<tr>
+<td>In-app feed</td>
+<td>Every alert, for each user who can see the suite</td>
+</tr>
 </tbody>
 </table>
 <h2 id="orchestration-providers-not-datasources">Orchestration providers (not datasources)<a class="headerlink" href="#orchestration-providers-not-datasources" title="Permanent link">¶</a></h2>
@@ -3414,70 +3302,67 @@ catalog knowing about them (mechanism ④).</p>
 <tr>
 <th>Provider</th>
 <th>Failure detection</th>
+<th>Polling fallback</th>
 <th>Trigger on success</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Azure Data Factory</td>
-<td>Azure Monitor alert → webhook (+10-min poll)</td>
-<td>✅ trigger bindings</td>
+<td>Azure Monitor alert → webhook</td>
+<td>ADF REST API, 10 min</td>
+<td>✅</td>
 </tr>
 <tr>
 <td>Apache Airflow</td>
-<td>DAG callback → HMAC webhook (+10-min poll)</td>
-<td>✅ trigger bindings</td>
+<td>DAG callback → HMAC webhook</td>
+<td>Airflow REST API, 10 min</td>
+<td>✅</td>
 </tr>
 <tr>
 <td>dbt</td>
-<td>Post-build callback → HMAC webhook (+10-min <code>run_results.json</code> artifact poll)</td>
-<td>✅ trigger bindings</td>
+<td>Post-build callback → HMAC webhook</td>
+<td><code>run_results.json</code> artifact, 10 min</td>
+<td>✅</td>
 </tr>
 </tbody>
 </table>
 <h3 id="managed-airflow-distributions">Managed Airflow distributions<a class="headerlink" href="#managed-airflow-distributions" title="Permanent link">¶</a></h3>
-<p>The Airflow provider talks to the stock <strong>Airflow REST API</strong> and is not coupled to any
-particular host, so managed distributions work through the same connection type. Set
-<code>base_url</code> to the deployment's Airflow endpoint and supply the platform's API token as the
-credential (<code>auth_type: token</code>, the default — sent as <code>Authorization: Bearer …</code>).</p>
+<p>The Airflow provider uses the stock Airflow REST API, so a managed distribution works through
+the same connection type: set <code>base_url</code> to the deployment's Airflow endpoint and use the
+platform's API token as the credential (<code>auth_type: token</code>, sent as a Bearer token).</p>
 <table>
 <thead>
 <tr>
 <th>Distribution</th>
-<th>Expected to work</th>
 <th>Status</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Self-hosted / OSS Airflow</td>
-<td>✅</td>
-<td><strong>Verified</strong> against a self-hosted Airflow</td>
+<td>Self-hosted Airflow</td>
+<td>Verified</td>
 </tr>
 <tr>
 <td>Astronomer (Astro)</td>
-<td>✅ via an Astro <strong>Deployment API token</strong> as the Bearer credential, with <code>base_url</code> set to the deployment's Airflow URL (<code>https://&lt;org&gt;.astronomer.run/&lt;deployment-id&gt;</code>)</td>
-<td><strong>Untested</strong> — no Astro deployment has been exercised; compatible by construction, not by observation</td>
+<td>Untested. Use a Deployment API token, with <code>base_url</code> set to <code>https://&lt;org&gt;.astronomer.run/&lt;deployment-id&gt;</code></td>
 </tr>
 <tr>
 <td>MWAA / Cloud Composer</td>
-<td>Likely, same Bearer shape</td>
-<td><strong>Untested</strong></td>
+<td>Untested; same Bearer-token shape</td>
 </tr>
 </tbody>
 </table>
-<p>The DAG-callback snippet in <a href="https://github.com/TheurgicDuke771/DataQ/tree/main/integrations/airflow"><code>integrations/airflow/</code></a> is
-host-agnostic — it POSTs an HMAC-signed event to DataQ and needs only outbound network
-access from the worker, so it applies unchanged on a managed deployment.</p>
-<p><strong>If you run DataQ against a managed distribution, please report back</strong> — the honest status
-above is "should work", and only a real deployment can upgrade that to "does".</p>
-<h2 id="access-workspace-roles-capabilities">Access — workspace roles × capabilities<a class="headerlink" href="#access-workspace-roles-capabilities" title="Permanent link">¶</a></h2>
-<p>Two orthogonal axes (ADR <a href="../../adr/0033-workspace-roles-rbac/">0033</a>). Your <strong>workspace
-role</strong> says what kind of user you are; <strong>per-suite grants</strong> (<code>view</code> / <code>edit</code>) say what you
-may touch. Neither replaces the other — a Member with no share on a suite still cannot see
-it. Both are enforced server-side on REST <strong>and</strong> MCP, and both resolve <strong>per request</strong>, so
-a role change takes effect on the target's next call, including calls made with API tokens
-they already hold.</p>
+<p>The DAG-callback snippet in
+<a href="https://github.com/TheurgicDuke771/DataQ/tree/main/integrations/airflow"><code>integrations/airflow/</code></a>
+needs only outbound network access from the worker, so it applies unchanged on a managed
+deployment.</p>
+<h2 id="access-workspace-roles-capabilities">Access: workspace roles × capabilities<a class="headerlink" href="#access-workspace-roles-capabilities" title="Permanent link">¶</a></h2>
+<p>Two axes (<a href="../../adr/0033-workspace-roles-rbac/">ADR 0033</a>). The <strong>workspace role</strong> says what
+kind of user you are; <strong>per-suite grants</strong> (<code>view</code> / <code>edit</code>) say which suites you may touch. A
+Member with no share on a suite still cannot see it. Both are enforced on REST and MCP and
+resolved on every request, so a role change applies at once, including to API tokens the user
+already holds.</p>
 <table>
 <thead>
 <tr>
@@ -3489,13 +3374,13 @@ they already hold.</p>
 </thead>
 <tbody>
 <tr>
-<td>See/use suites shared to them</td>
+<td>See and use suites shared with them</td>
 <td>✅</td>
 <td>✅</td>
 <td>✅ (view only)</td>
 </tr>
 <tr>
-<td>Create/import suites (become owner)</td>
+<td>Create or import suites (become owner)</td>
 <td>✅</td>
 <td>✅</td>
 <td>❌</td>
@@ -3504,7 +3389,7 @@ they already hold.</p>
 <td>Receive <code>edit</code> shares</td>
 <td>✅</td>
 <td>✅</td>
-<td>❌ — capped at <code>view</code></td>
+<td>❌ (capped at <code>view</code>)</td>
 </tr>
 <tr>
 <td>Connections: create / edit / delete / re-auth</td>
@@ -3513,19 +3398,19 @@ they already hold.</p>
 <td>❌</td>
 </tr>
 <tr>
-<td>Connections: list &amp; reference in suites</td>
+<td>Connections: list and reference in suites</td>
 <td>✅</td>
 <td>✅</td>
 <td>list only</td>
 </tr>
 <tr>
-<td>Connections: test (saved)</td>
+<td>Connections: test a saved connection, browse for a target</td>
 <td>✅</td>
 <td>✅</td>
 <td>❌</td>
 </tr>
 <tr>
-<td>Connections: test (unsaved draft)</td>
+<td>Connections: test an unsaved draft</td>
 <td>✅</td>
 <td>❌</td>
 <td>❌</td>
@@ -3543,23 +3428,22 @@ they already hold.</p>
 <td>✅</td>
 </tr>
 <tr>
-<td><code>/admin</code>, implicit suite-admin, workspace-wide visibility</td>
+<td><code>/admin</code>, workspace-wide visibility of every suite</td>
 <td>✅</td>
 <td>❌</td>
 <td>❌</td>
 </tr>
 <tr>
-<td>Manage roles in-app</td>
+<td>Manage roles</td>
 <td>✅</td>
 <td>❌</td>
 <td>❌</td>
 </tr>
 </tbody>
 </table>
-<p>Roles are managed in <strong>Admin → Members</strong>. <code>WORKSPACE_ADMIN_EMAILS</code> remains a <strong>bootstrap
-seed and lockout break-glass</strong>: it grants Admin but never removes it, and a role change must
-always leave at least one <em>stored-role</em> admin. See <a href="../../security/overview/">security</a> for the residual
-risk that carries.</p>
+<p>Roles are managed in <strong>Admin → Members</strong>. <code>WORKSPACE_ADMIN_EMAILS</code> is a bootstrap and
+break-glass list: it grants Admin but never removes it, and a role change must always leave at
+least one stored-role Admin. See <a href="../../security/overview/">Security</a>.</p>
 <h2 id="interfaces">Interfaces<a class="headerlink" href="#interfaces" title="Permanent link">¶</a></h2>
 <table>
 <thead>
@@ -3571,11 +3455,11 @@ risk that carries.</p>
 <tbody>
 <tr>
 <td>Web UI</td>
-<td>Dashboard · Assets · Connections · Suites · Results · Profile · Admin (incl. workspace Settings) (Assets lead as the primary lens — ADR 0034 nav inversion; the Dashboard opens with an asset-health strip, and suites/runs link back to their asset)</td>
+<td>Dashboard · Assets · Connections · Suites · Contracts · Results · Profile · Admin</td>
 </tr>
 <tr>
 <td>REST API</td>
-<td>Versioned <code>/api/v1</code> (Swagger in non-prod)</td>
+<td>Versioned <code>/api/v1</code> (<a href="../rest-api/">REST API</a>)</td>
 </tr>
 <tr>
 <td>Python client + <code>dataq</code> CLI</td>
@@ -3583,7 +3467,7 @@ risk that carries.</p>
 </tr>
 <tr>
 <td>MCP</td>
-<td>59 curated tools at <code>/mcp</code> for AI assistants (ADR 0008). Served in both auth modes — SSO and email OTP; under OTP the credential is a <strong>PAT only</strong> (<a href="../../guides/mcp-setup/">MCP setup</a>)</td>
+<td>59 curated tools at <code>/mcp</code> for AI assistants (<a href="../../adr/0008-mcp-server/">ADR 0008</a>). Under email OTP sign-in the credential is a PAT (<a href="../../guides/mcp-setup/">MCP setup</a>)</td>
 </tr>
 </tbody>
 </table>

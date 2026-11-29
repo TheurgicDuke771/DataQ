@@ -28,8 +28,8 @@ lists which).
 - [API keys (PATs)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/api-keys/index.md): DataQ can mint you a **personal access token (PAT)** — a long-lived, revocable
 - [Best practices](https://theurgicduke771.github.io/DataQ/docs/latest/guides/best-practices/index.md): How to set up a workspace so its alerts mean something, in the order you set it up. Each
 - [Data contracts (ODCS)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/data-contracts/index.md): A data contract is a team's written promise about a dataset: its columns, the quality rules it
-- [Datasources & checks](https://theurgicduke771.github.io/DataQ/docs/latest/guides/datasources-checks/index.md): Adding, editing, deleting or re-credentialing a connection requires the **Admin** workspace
-- [Features overview](https://theurgicduke771.github.io/DataQ/docs/latest/guides/features/index.md): Everything DataQ offers, by area. This is the readable tour — for the terse
+- [Datasources & checks](https://theurgicduke771.github.io/DataQ/docs/latest/guides/datasources-checks/index.md): How to connect each datasource, point a suite at a target, and author each kind of check. For
+- [Features overview](https://theurgicduke771.github.io/DataQ/docs/latest/guides/features/index.md): A tour of what DataQ does, by area. Each section links to the guide that covers it in full.
 - [AI assistants (MCP)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/mcp-setup/index.md): DataQ ships a built-in [MCP](https://modelcontextprotocol.io) server so AI assistants — Claude Desktop, Claude.ai, VS Code / GitHub Copilot, Cursor — can answer
 - [Notifications & alerting](https://theurgicduke771.github.io/DataQ/docs/latest/guides/notifications/index.md): DataQ alerts on run outcomes over **Microsoft Teams**, **Slack**, **email** and generic
 - [Orchestration](https://theurgicduke771.github.io/DataQ/docs/latest/guides/orchestration/index.md): DataQ **observes** your pipelines and can **run check suites when they finish** — it does
@@ -42,7 +42,7 @@ lists which).
 - [API compatibility](https://theurgicduke771.github.io/DataQ/docs/latest/reference/api-compatibility/index.md): What DataQ promises to keep working when you upgrade, and how it tells you when something has
 - [Changelog](https://theurgicduke771.github.io/DataQ/docs/latest/reference/changelog/index.md): Notable, user-facing changes. Dates are the release/merge date. This is a curated summary —
 - [Check types](https://theurgicduke771.github.io/DataQ/docs/latest/reference/check-types/index.md): Every kind of check DataQ can author, generated from the check editor's catalog and the
-- [Feature matrix](https://theurgicduke771.github.io/DataQ/docs/latest/reference/feature-matrix/index.md): One-page reference: what runs where. For the readable tour of everything DataQ offers see
+- [Feature matrix](https://theurgicduke771.github.io/DataQ/docs/latest/reference/feature-matrix/index.md): What runs where, on one page. For the tour of everything DataQ offers see
 - [Glossary](https://theurgicduke771.github.io/DataQ/docs/latest/reference/glossary/index.md): Maintainer & docs owner: **@TheurgicDuke771**. File issues / PRs on
 - [MCP tools](https://theurgicduke771.github.io/DataQ/docs/latest/reference/mcp-tools/index.md): Every tool DataQ's MCP server exposes at `/mcp`, generated from the server itself — the
 - [REST API](https://theurgicduke771.github.io/DataQ/docs/latest/reference/rest-api/index.md): DataQ's REST API is the same surface the web UI uses — versioned under `/api/v1`, with the
