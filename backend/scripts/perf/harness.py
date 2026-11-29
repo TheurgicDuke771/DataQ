@@ -270,7 +270,7 @@ def rig() -> dict[str, Any]:
         "cpu_count": os.cpu_count(),
         "memory_gib": round(total / (1024**3), 1) if total else None,
         "is_prod_parity": False,
-        "prod_rig": "1 CPU / 2 GiB container, celery prefork concurrency 4",
+        "prod_rig": "1 CPU / 2 GiB container, celery prefork concurrency 2",
     }
 
 
