@@ -70,22 +70,27 @@ rule conflict, the rule wins. Rules are cited by number across the repo (`rule 4
      `pages/admin/routes.tsx` is added to the spec in the same PR:
      `frontend/tests/a11y/scanCoverage.test.ts` fails otherwise, and
      `tests/utils/pageTitle.test.ts` does the same for its document title.
-   - **Vitest** (`frontend/tests/a11y/components.a11y.test.tsx`, `axe-core` on jsdom) covers
-     the main forms and tables; `frontend/tests/a11y/tokens.test.ts` holds token colours axe
+   - **Vitest** (`frontend/tests/a11y/components.a11y.test.tsx`) runs `axe-core` directly on
+     jsdom over the main forms and tables. Not `vitest-axe`: a single-maintainer fork that fails
+     rule 40's supply-chain bar. `frontend/tests/a11y/tokens.test.ts` holds token colours axe
      cannot see to the WCAG ratios.
    - **Keyboard** operation is `frontend/e2e/keyboard.spec.ts`; a new click-to-navigate row
      or card gets a case there.
    - Both lanes fail only on a violation missing from `frontend/a11y-baseline.json`. Regenerate
-     it deliberately with `pnpm a11y:baseline` and say why in the PR; never hand-edit it.
+     it deliberately with `pnpm a11y:baseline` (it needs the same stack as `pnpm e2e` and
+     `pnpm e2e:otp`; shared logic in `frontend/scripts/a11y/ratchet.ts`) and say why in the PR;
+     never hand-edit it.
    - A clean scan is a floor: axe sees only what is rendered. Check overlays, custom widgets
      and what a screen reader announces in the browser's accessibility tree.
 
    **4c. Performance has a baseline and a budget** (`backend/scripts/perf_baseline.py`,
-   committed baseline `backend/scripts/perf/baseline.json`). Each case drives the real code
-   path in a fresh subprocess.
+   committed baseline `backend/scripts/perf/baseline.json`, readable table in
+   [`docs/site/architecture/perf-baseline.md`](docs/site/architecture/perf-baseline.md)). Each
+   case drives the real code path in a fresh subprocess.
    ```bash
    export PERF_DATABASE_URL=postgresql+psycopg2://<user>:<pw>@localhost:5432/dataq_perf  # scratch DB only
    conda run -n dataq python -m backend.scripts.perf_baseline create-db   # then: cd backend && alembic upgrade head
+   conda run -n dataq python -m backend.scripts.perf_baseline list        # the case matrix
    conda run -n dataq python -m backend.scripts.perf_baseline run --tag full --repeat 5 --out /tmp/perf.json
    conda run -n dataq python -m backend.scripts.perf_baseline check       # the budget CI runs
    ```
@@ -109,10 +114,11 @@ rule conflict, the rule wins. Rules are cited by number across the repo (`rule 4
 6. **Trunk-based.** Short-lived branches off a freshly pulled `main`; no `develop` or release
    branches.
 7. **Branch names:** `feature/<desc>`, `fix/issue-<N>-<desc>`, `chore/<desc>`, `docs/<desc>`.
-8. **`main` is protected:** PR, required checks green, review threads resolved, linear
-   history, no force-push, branch up to date with `main` (merge `origin/main` in, never rebase
-   and force-push). Approvals are 0 while there is one contributor; set ≥ 1 before onboarding
-   a second.
+8. **`main` is protected** (the `main protection` ruleset): PR, required checks green, review
+   threads resolved, linear history, no force-push. The ruleset does not require the branch to
+   be up to date, so do it yourself: merge `origin/main` in after another PR lands and let CI
+   re-run (never rebase and force-push). Approvals are 0 while there is one contributor; set
+   ≥ 1 before onboarding a second.
 9. **Squash-merge only.**
 
    **9a. Dependent PRs are stacked.** When PRs build on each other (feature → docs, backend →
@@ -224,7 +230,8 @@ Every check runs on every PR and blocks merge.
     tests the downgrade from the previous tag on every change
     (`python -m backend.scripts.upgrade_path`). A release that breaks either half says so in a
     `changelog.d/<issue>.breaking.md` fragment, and its migration docstring says what a
-    downgrade loses.
+    downgrade loses. Operator runbook: `docs/site/operate/backup-restore-upgrade.md`; the
+    release checklist in `deploy/README.md` has the step.
 
 32. **Read-modify-write is only as safe as its constraint.** A "read state → compute next →
     write" sequence is guarded by a unique constraint (catch the `IntegrityError` and return
@@ -268,7 +275,7 @@ Every check runs on every PR and blocks merge.
     CI; re-run the full sweep with the rule-39 audit and before a release.
 41. **Published docs never cite issue or PR numbers** (no `#NNNN`, no `/issues/` or `/pull/`
     links) and never link internal files (`README.md`, `CONTRIBUTING.md`, `CLAUDE.md`,
-    `docs/progress.md`, `docs/ops-log.md`) — describe the behaviour instead
+    anything else under `docs/` outside `docs/site/`) — describe the behaviour instead
     (`scripts/check-docs-references.py`). Guides link an ADR only when the ADR answers the
     reader's question. ADRs may cite other ADRs, but keep PR references out of them.
 42. **Stable surfaces follow the API compatibility policy**
@@ -280,10 +287,13 @@ Every check runs on every PR and blocks merge.
 43. **Changelog entries are fragments.** A PR adds `changelog.d/<issue>.<section>.md`
     (`<issue>-<n>` for a second entry; section `breaking | security | added | changed | fixed`;
     the body is one bullet with a bold lead phrase and no ticket numbers) and never edits
-    `docs/site/reference/changelog.md`. The docs build lists fragments under **Unreleased**;
+    `docs/site/reference/changelog.md`. The docs build lists fragments under **Unreleased**
+    (`docs/hooks/changelog_fragments.py`); at release,
     `python scripts/changelog.py assemble --version X.Y.Z --date YYYY-MM-DD` moves them into the
-    release section. CI fails a PR that touches user-facing paths without a fragment unless it
-    has the `no-changelog` label (Dependabot is exempt). Grammar: `changelog.d/README.md`.
+    release section (the release checklist in `deploy/README.md`). CI fails a PR that touches a
+    user-facing path — `backend/app/`, `frontend/src/`, `packages/`, `integrations/`, `deploy/`,
+    `docs/site/{guides,get-started,reference}/` — without a fragment unless it has the
+    `no-changelog` label (Dependabot is exempt). Grammar: `changelog.d/README.md`.
 44. **New code meets the standards in force.** Open debt is fixed on its own schedule, but a
     PR adds none. In UI: keyboard-operable controls, dialogs and drawers that take and return
     focus, an accessible name on every control, a live region for status that changes in
