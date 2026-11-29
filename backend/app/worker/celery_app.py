@@ -247,6 +247,12 @@ def create_celery_app() -> Celery:
                 "task": "purge_sessions",
                 "schedule": crontab(hour="4", minute="47"),  # daily, 04:47 UTC
             },
+            # LLM invocation retention (#2824): clears model output after
+            # LLM_CONTENT_RETENTION_DAYS, deletes the row after AUDIT_RETENTION_DAYS.
+            "purge-llm-invocations": {
+                "task": "purge_llm_invocations",
+                "schedule": crontab(hour="4", minute="57"),  # daily, 04:57 UTC
+            },
             # In-app notification feed retention (#1687): one row per recipient per
             # alerted run; nothing else bounds the table.
             "purge-notifications": {
