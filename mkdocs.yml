@@ -91,10 +91,13 @@ plugins:
         compliance/breach-notification-runbook.md: security/compliance/breach-notification-runbook.md
         compliance/dpa-baa-templates.md: security/compliance/dpa-baa-templates.md
         deployment.md: operate/deployment.md
-        deployment-parity.md: operate/deployment-parity.md
+        deployment-parity.md: operate/deployment.md
         observability.md: operate/observability.md
         troubleshooting.md: operate/troubleshooting.md
-        runbook-faq.md: operate/runbook-faq.md
+        runbook-faq.md: operate/troubleshooting.md
+        operate/deployment-parity.md: operate/deployment.md # merged 2026-11
+        operate/upgrading.md: operate/backup-restore-upgrade.md
+        operate/runbook-faq.md: operate/troubleshooting.md
 
 # Every page also published as raw Markdown + llms.txt / llms-full.txt.
 hooks:
@@ -191,13 +194,10 @@ nav:
   - Operate:
       - operate/index.md
       - Deployment: operate/deployment.md
-      - Deployment parity (Azure · AWS · Local): operate/deployment-parity.md
       - Install on Kubernetes (Helm): operate/kubernetes.md
-      - Upgrading: operate/upgrading.md
-      - Backup, restore & rollback: operate/backup-restore-upgrade.md
+      - Upgrade, back up & roll back: operate/backup-restore-upgrade.md
       - Observability: operate/observability.md
       - Troubleshooting: operate/troubleshooting.md
-      - Runbook & FAQ: operate/runbook-faq.md
 
 # Internal planning docs live at docs/ (outside docs_dir), so no exclude_docs
 # is needed: a file must be MOVED into docs/site/ to publish at all.
