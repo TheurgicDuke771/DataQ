@@ -196,6 +196,27 @@ def test_clears_the_narrative_of_an_incident_that_is_gone(db_session: Any) -> No
     assert row.response is None
 
 
+@pytest.mark.parametrize("request_body", [{}, {"incident_id": None}])
+def test_clears_a_narrative_with_no_incident_id(
+    db_session: Any, request_body: dict[str, Any]
+) -> None:
+    # An active incident makes the exemption's subquery non-empty, where NULL bites.
+    incident = _incident(db_session, admin_user(db_session, prefix="ret"))
+    assert incident.status == "open"
+    row_id = _row(
+        db_session,
+        age_days=200,
+        kind=llm_rca.RCA_KIND,
+        request=request_body,
+        response=_NARRATIVE,
+    )
+
+    assert llm_retention.clear_expired_content(db_session, older_than_days=90) == 1
+    row = _get(db_session, row_id)
+    assert row is not None
+    assert row.response is None
+
+
 def test_deletes_finished_rows_past_the_audit_window(db_session: Any) -> None:
     old = _row(db_session, age_days=400)
     young = _row(db_session, age_days=300)

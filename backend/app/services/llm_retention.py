@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import String, cast, delete, not_, or_, select, update
+from sqlalchemy import String, cast, delete, func, not_, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
@@ -56,10 +56,12 @@ def clear_expired_content(session: Session, *, older_than_days: int) -> int:
             ),
             or_(
                 LlmInvocation.kind != sql_constant(RCA_KIND),
+                # coalesce: a missing id must clear, and `NULL NOT IN (...)` is NULL.
                 not_(
-                    LlmInvocation.request[sql_constant("incident_id")].astext.in_(
-                        active_incident_ids
-                    )
+                    func.coalesce(
+                        LlmInvocation.request[sql_constant("incident_id")].astext,
+                        sql_constant(""),
+                    ).in_(active_incident_ids)
                 ),
             ),
         )
