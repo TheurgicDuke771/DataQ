@@ -54,8 +54,8 @@ class AdlsConfig(BaseModel):
     def _auth_fields(self) -> AdlsConfig:
         if self.auth_type == "managed_identity":
             raise ValueError(
-                "managed_identity auth is deferred to Week 7 (needs an ambient Azure "
-                "identity to test against); use auth_type='sas' or 'service_principal'"
+                "managed_identity auth is not supported yet; use auth_type='sas' or "
+                "'service_principal'"
             )
         if self.auth_type == "service_principal":
             if not self.tenant_id or not _TENANT_ID.fullmatch(self.tenant_id):

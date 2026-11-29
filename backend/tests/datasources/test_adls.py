@@ -34,7 +34,7 @@ def test_validate_config_defaults_auth_type_to_sas() -> None:
 
 
 def test_validate_config_rejects_managed_identity_as_deferred() -> None:
-    with pytest.raises(ValidationError, match="deferred to Week 7"):
+    with pytest.raises(ValidationError, match="managed_identity auth is not supported yet"):
         AdlsConnectionAdapter().validate_config({**_SAS_CONFIG, "auth_type": "managed_identity"})
 
 

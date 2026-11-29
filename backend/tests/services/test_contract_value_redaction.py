@@ -330,8 +330,9 @@ def test_a_document_without_the_marker_is_not_refused() -> None:
     redaction.reject_masked_document(_doc_with_tier())
 
 
-def test_the_v30_spelling_is_withheld_in_both_places(db_session: Any) -> None:
-    """A v3.0 `rule: validValues` keeps its list beside the `arguments` copy normalisation adds."""
+def test_the_v30_spelling_is_withheld_once_moved_into_arguments(db_session: Any) -> None:
+    """A v3.0 `rule: validValues` has its list moved into `arguments` by normalisation (#2672);
+    the moved list is withheld and the value appears nowhere in the document."""
     rule = {"rule": "validValues", "validValues": ["v30-jade"], "mustBe": 0}
     prop = {"name": "tier", "classification": "restricted", "quality": [rule]}
     doc = tr.normalize_document({"schema": [{"name": "orders", "properties": [prop]}]})
@@ -339,7 +340,7 @@ def test_the_v30_spelling_is_withheld_in_both_places(db_session: Any) -> None:
     contract = Contract(odcs_id=f"legacy-{uuid.uuid4().hex[:8]}")
     assert redaction.mask_document(db_session, doc, contract) == {"orders.tier": "policy"}
     masked = doc["schema"][0]["properties"][0]["quality"][0]
-    assert masked["validValues"] == [_M] and masked["arguments"]["validValues"] == [_M]
+    assert "validValues" not in masked and masked["arguments"]["validValues"] == [_M]
     assert "v30-jade" not in json.dumps(doc)
 
 

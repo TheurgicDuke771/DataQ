@@ -72,7 +72,7 @@ export const EXPECTATION_CATEGORIES: ExpectationCategory[] = [
   'Comparison',
 ];
 
-/** The canonical comparison expectation type (ADR 0015; `comparison:columns` stays reserved). */
+/** The comparison expectation types (ADR 0015): row-level records and column-level columns. */
 export const COMPARISON_EXPECTATION_TYPE = 'comparison:records';
 export const COMPARISON_COLUMNS_EXPECTATION_TYPE = 'comparison:columns';
 

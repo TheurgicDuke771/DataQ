@@ -1189,9 +1189,12 @@ def _llm_intelligence_transfer(db: Session) -> ExternalTransfer:
             detail=(
                 "The OUTBOUND direction — DataQ calling a model on its own behalf. "
                 + destination
-                + "SQL-generation "
-                "and check-suggestion prompts are schema plus masked aggregate "
-                "profiler statistics; root-cause-analysis narratives additionally "
+                + "SQL-generation prompts send the schema and each column's null and "
+                "distinct counts. Check-suggestion prompts also send each profiled "
+                "column's minimum, maximum and five most frequent values with their "
+                "counts — real data values — except on a column classified as "
+                "sensitive (the column policy, warehouse tags or fail-closed mode), "
+                "where they are masked. Root-cause-analysis narratives additionally "
                 "send the triggering check's own observed_value — routed through "
                 "the same G3 column-policy/tag floor (#1772) — and expected_value "
                 "(the check's configuration, held to the same floor: on a sensitive "

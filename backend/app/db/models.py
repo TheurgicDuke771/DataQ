@@ -1879,9 +1879,9 @@ class LlmSetting(Base):
 
 class LlmInvocation(Base):
     """One outbound LLM round-trip (ADR 0042): the polling target for the UI AND
-    the audit/cost record the G4 posture disclosure rests on. Prompts carry
-    schema + masked aggregates only — never sample rows — so the row is safe to
-    retain like other operational history.
+    the audit/cost record the G4 posture disclosure rests on. Prompts carry the
+    schema and masked profile statistics — including the most frequent values of
+    columns not classified as sensitive — and never sample rows; retention is #2824.
     """
 
     __tablename__ = "llm_invocations"

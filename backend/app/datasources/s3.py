@@ -44,8 +44,8 @@ class S3Config(BaseModel):
     def _check_auth(self) -> S3Config:
         if self.auth_type == "iam_role":
             raise ValueError(
-                "iam_role auth is deferred to Week 7 (needs an ambient AWS role to "
-                "test against); use auth_type='access_key' with an access key in v1"
+                "iam_role auth is not supported yet; use auth_type='access_key' with an "
+                "access key"
             )
         if not self.access_key_id:
             raise ValueError("access_key_id is required when auth_type is 'access_key'")
