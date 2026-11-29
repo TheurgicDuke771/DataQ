@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "fa200cf6a276",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2825-purge-sessions",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".env.app.example",
+    "backend/app/core/config.py",
+    "backend/app/services/session_service.py",
+    "backend/app/worker/celery_app.py",
+    "backend/app/worker/tasks.py",
+    "backend/tests/services/test_session_service.py",
+    "backend/tests/worker/test_celery_app.py",
+    "backend/tests/worker/test_session_purge_task.py",
+    "docs/site/security/overview.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/fa/200cf6a276/0/metadata.json",
+      "transcript": "/fa/200cf6a276/0/full.jsonl",
+      "compact_transcript": "/fa/200cf6a276/0/transcript.jsonl",
+      "content_hash": "/fa/200cf6a276/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 17265,
+    "cache_read_tokens": 9315251,
+    "output_tokens": 9712,
+    "api_call_count": 15
+  },
+  "redaction": {
+    "replacements": 21,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
