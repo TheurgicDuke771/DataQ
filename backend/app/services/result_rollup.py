@@ -195,7 +195,8 @@ _FIND_DRIFT = text("""
         WHERE CAST(:since AS timestamptz) IS NULL OR hour >= :since
     )
     SELECT coalesce(c.suite_id, h.suite_id) AS suite_id, coalesce(c.hour, h.hour) AS hour,
-           coalesce(c.status, h.status) AS status
+           coalesce(c.status, h.status) AS status,
+           coalesce(h.n, 0) AS held, coalesce(c.n, 0) AS counted
     FROM counted c FULL JOIN held h
       ON h.suite_id = c.suite_id AND h.hour = c.hour AND h.status = c.status
     WHERE coalesce(c.n, 0) <> coalesce(h.n, 0)
@@ -264,6 +265,20 @@ class Drift:
     counted: int
 
 
+def _since(hours: int | None, now: datetime | None) -> datetime | None:
+    return None if hours is None else _hour_floor(now or datetime.now(UTC)) - timedelta(hours=hours)
+
+
+def find_drift(
+    session: Session, *, hours: int | None = RECONCILE_HOURS, now: datetime | None = None
+) -> list[Drift]:
+    """The buckets `reconcile` would repair, with what each holds and should hold. Reads only,
+    without locks, and changes nothing (the dry run of `scripts/recount_result_rollup`)."""
+    found = session.execute(_FIND_DRIFT, {"since": _since(hours, now)}).all()
+    session.rollback()
+    return [Drift(r.suite_id, r.hour, r.status, int(r.held), int(r.counted)) for r in found]
+
+
 def reconcile(
     session: Session, *, hours: int | None = RECONCILE_HOURS, now: datetime | None = None
 ) -> list[Drift]:
@@ -274,10 +289,7 @@ def reconcile(
     blocks no writer. Only the drifted buckets are then locked, in the order every writer locks
     them, recounted and moved by the difference.
     """
-    since = (
-        None if hours is None else _hour_floor(now or datetime.now(UTC)) - timedelta(hours=hours)
-    )
-    found = session.execute(_FIND_DRIFT, {"since": since}).all()
+    found = session.execute(_FIND_DRIFT, {"since": _since(hours, now)}).all()
     if not found:
         session.rollback()
         return []

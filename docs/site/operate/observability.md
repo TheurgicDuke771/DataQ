@@ -38,3 +38,8 @@ any hour that differs, logging `buckets` (how many suite, hour and status counts
 `results_off` (by how many results) and up to 20 examples. The figures are correct afterwards,
 but a repair means something changed results without updating the table; a manual edit or a
 restore of the database is the usual cause.
+
+The daily recount covers 48 hours. After a restore or a manual edit, recount older hours with
+`python -m backend.scripts.recount_result_rollup`: it reports the drift and changes nothing;
+add `--hours N` to limit the span and `--apply` to repair. The repair takes the same locks as
+the writers, so it is safe beside a running worker.
