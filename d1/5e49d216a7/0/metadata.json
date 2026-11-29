@@ -216,6 +216,130 @@
         "label": "Skill: code-review",
         "default_collapsed": true
       }
+    },
+    {
+      "id": "claude-skill-toolu_01RNqw7JqQARMmVGrD8g7umR",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "3400ac09366a",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1798,
+        "end": 1799,
+        "entry_ids": [
+          "0bbb262d-d490-4e80-a863-b411633ad094"
+        ],
+        "tool_use_id": "toolu_01RNqw7JqQARMmVGrD8g7umR"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNqw7JqQARMmVGrD8g7umR"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01Wj5sspBzEc6aw8LrEMVJY4",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "3400ac09366a",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1810,
+        "end": 1811,
+        "entry_ids": [
+          "ca2c9185-adc4-44eb-b214-0c290a32ffa1"
+        ],
+        "tool_use_id": "toolu_01Wj5sspBzEc6aw8LrEMVJY4"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01Wj5sspBzEc6aw8LrEMVJY4"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01UWVi63vhZk1Jm9f7JNJkSF",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "3400ac09366a",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1814,
+        "end": 1815,
+        "entry_ids": [
+          "4c793ce8-266d-422f-b4ad-c8de7c68d623"
+        ],
+        "tool_use_id": "toolu_01UWVi63vhZk1Jm9f7JNJkSF"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01UWVi63vhZk1Jm9f7JNJkSF"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_014Lhbrajx5Kk1sezRJ3STAj",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "3400ac09366a",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1822,
+        "end": 1823,
+        "entry_ids": [
+          "59c93aa1-5041-4818-8d9e-05b9538e3f83"
+        ],
+        "tool_use_id": "toolu_014Lhbrajx5Kk1sezRJ3STAj"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_014Lhbrajx5Kk1sezRJ3STAj"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
     }
   ],
   "session_metrics": {
