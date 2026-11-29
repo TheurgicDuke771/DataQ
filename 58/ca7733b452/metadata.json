@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "58ca7733b452",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2674-one-login-per-refresh",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "changelog.d/2674.changed.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/58/ca7733b452/0/metadata.json",
+      "transcript": "/58/ca7733b452/0/full.jsonl",
+      "compact_transcript": "/58/ca7733b452/0/transcript.jsonl",
+      "content_hash": "/58/ca7733b452/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 21,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
