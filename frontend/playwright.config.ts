@@ -172,7 +172,9 @@ export default defineConfig({
             ...(otpEnabled
               ? [
                   {
-                    command: 'pnpm dev --host --port 3100',
+                    // Vite 8.4+ refuses a second dev server per project unless told to;
+                    // this lane runs beside the :3000 one on purpose.
+                    command: 'pnpm dev --host --port 3100 --bypass-lock',
                     url: otpBaseURL,
                     reuseExistingServer: !process.env.CI,
                     timeout: 120_000,
