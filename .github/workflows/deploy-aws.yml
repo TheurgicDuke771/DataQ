@@ -1,7 +1,7 @@
 name: Deploy (AWS)
 
-# Manual-only (workflow_dispatch), mirroring deploy.yml's posture: the Azure stack is primary prod,
-# so the AWS parallel deployment rolls only on an explicit dispatch — never on push.
+# Manual-only (workflow_dispatch), like deploy.yml: a deployment rolls only on an explicit
+# dispatch, never on push.
 on:
   workflow_dispatch:
     inputs:

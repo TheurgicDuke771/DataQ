@@ -191,8 +191,8 @@ def test_an_explicit_cookie_secure_still_parses(raw: str, expected: bool) -> Non
 
 
 def test_the_smtp_timeout_is_bounded() -> None:
-    """It runs inside a sign-in request; an unbounded value would hold a worker
-    thread for the connect default.
+    """The send runs on a worker; an unbounded value would hold a worker slot
+    for the connect default.
     """
     with pytest.raises(ValueError):
         Settings(auth_email_timeout_seconds=0)

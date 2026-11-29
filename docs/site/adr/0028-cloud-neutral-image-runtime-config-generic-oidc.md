@@ -101,7 +101,7 @@ generic seams.**
    (`azureStaticWebApps` provider) on it; destroying the SWA orphans that config, which then
    401s every request (DataQ validates tokens itself via `fastapi-azure-auth`, so EasyAuth is
    redundant). Disable it once post-cutover: `az containerapp auth update -n <api-app> -g
-   <resource-group> --enabled false` (durable — nothing re-enables it). See deploy/README.md §1.4.
+   <resource-group> --enabled false` (durable — nothing re-enables it).
 
 ## Consequences
 

@@ -1,70 +1,69 @@
-# DataQ — deployment guide
+# DataQ — deploy runbook
 
-How DataQ v1 is deployed to **Azure and AWS — two parallel, independently live
-deployments**, not a primary and a fallback. Infrastructure for both is **in-repo
-OpenTofu** (`deploy/terraform/azure/` and `deploy/terraform/aws/`, both applied —
-[ADR 0024](../docs/site/adr/0024-app-deployment-infrastructure.md)); each app rolls out via
-its own workflow (Azure: [.github/workflows/deploy.yml](../.github/workflows/deploy.yml);
-AWS: [.github/workflows/deploy-aws.yml](../.github/workflows/deploy-aws.yml), both
-`workflow_dispatch`). Both stacks are **live** — this is the runbook to provision a
-fresh environment and to deploy a new image, on either cloud. Related: [ADR 0025](../docs/site/adr/0025-production-image-pip-slim.md)
-(slim+pip image), [ADR 0023](../docs/site/adr/0023-container-image-registry-ghcr.md) (GHCR).
+The operator runbook for running DataQ on **Azure Container Apps** or **AWS ECS Fargate**.
+Both clouds are supported at the same level: each has a reference OpenTofu stack
+([`terraform/azure/`](terraform/azure/), [`terraform/aws/`](terraform/aws/) —
+[ADR 0024](../docs/site/adr/0024-app-deployment-infrastructure.md)) and a manual deploy
+workflow ([`deploy.yml`](../.github/workflows/deploy.yml),
+[`deploy-aws.yml`](../.github/workflows/deploy-aws.yml)). No app code differs between them;
+cloud identity sits behind the app's seams (ADR 0010/0013).
 
-This guide is written Azure-first because Azure was built first and most of the prose
-below (Key Vault, Azure AD, Container Apps) describes it in detail; the [AWS
-deployment](#aws-deployment) section covers the AWS-specific equivalents. Neither cloud
-is a fallback for the other — no Azure resource names are hardcoded in app code, cloud
-identity lives only behind the app's seams (ADR 0010/0013), and each cloud's manifests
-are infra config, not business logic.
+Read it with:
 
-For a customer's own Kubernetes cluster, the portable artifact is the Helm chart in
-[`deploy/helm/dataq/`](helm/dataq/) — install, upgrade and rollback are in
-[Install on Kubernetes (Helm)](../docs/site/operate/kubernetes.md).
+- [Deployment](../docs/site/operate/deployment.md) — topology, the deploy sequence, and how
+  Azure, AWS and the local stack differ. Not repeated here.
+- [Upgrade, back up & roll back](../docs/site/operate/backup-restore-upgrade.md) — backups,
+  upgrades, image and restore rollbacks.
+- [Install on Kubernetes (Helm)](../docs/site/operate/kubernetes.md) — the chart in
+  [`helm/dataq/`](helm/dataq/), for your own cluster.
+- The stack runbooks, [`terraform/azure/README.md`](terraform/azure/README.md) and
+  [`terraform/aws/README.md`](terraform/aws/README.md) — what each stack creates, how to apply
+  it, state encryption, and wiring its outputs into the workflow.
+
+This file holds what those do not: the production settings checklist, Azure provisioning, the
+GitHub configuration the workflows read, the release, pre-deploy and post-deploy checklists,
+and the operational procedures.
 
 ## Before you deploy: production prerequisites
 
-Read this before a production rollout. It's the "what must change, what access you
-need, and what your cloud must provide" checklist; the [provisioning runbook](#one-time-provisioning)
-below is the how.
-
 ### 1. What you must change (never ship the eval/dev defaults)
 
-The prebuilt-image quickstart ([docs/getting-started](../docs/site/get-started/install.md)) boots
-into **email-OTP sign-in by default** (#1150) — a bundled Mailpit catcher stands in for
-an SMTP relay, uses a passwordless DB, and binds to loopback. Leaving
-`DATAQ_SIGNIN_EMAIL` unset entirely refuses to start rather than silently picking a
-mode for you. A production deployment must flip all of the following. Values live in
-[`deploy/.env.app.prod.example`](.env.app.prod.example) (app settings) +
-[`deploy/terraform/azure/variables.tf`](terraform/azure/variables.tf) (infra):
+The prebuilt-image stack ([Install](../docs/site/get-started/install.md)) is an evaluation
+setup: email OTP against a bundled Mailpit inbox, a trust-auth database, loopback-only ports.
+Production changes the settings below. Every backend key, with its default, is in
+[`.env.app.example`](../.env.app.example); the production values are in
+[`deploy/.env.app.prod.example`](.env.app.prod.example); infrastructure inputs are in each
+stack's `variables.tf`. Both reference stacks already set the cloud-specific values.
 
 | Setting | Eval default | Production |
 |---|---|---|
-| `AZURE_TENANT_ID` / `AZURE_API_CLIENT_ID` / `AZURE_SPA_CLIENT_ID` | empty | your Azure AD tenant + the two app registrations (API + SPA). |
-| **Frontend auth config** | `DATAQ_AUTH_MODE=otp` (eval default — compose sets `${DATAQ_AUTH_MODE:-otp}`) | the **same generic image**, reconfigured at **runtime** — `DATAQ_AUTH_MODE=oidc` + `DATAQ_AUTH_AUTHORITY` / `DATAQ_AUTH_CLIENT_ID` / `DATAQ_AUTH_API_SCOPE` (ADR 0028). **No rebuild** — nginx injects `/config.js` from env. See [frontend/Dockerfile](../frontend/Dockerfile). Optional `DATAQ_AUTH_SCOPE` (#1347) **replaces** the requested OAuth scope string entirely for IdPs with a different scope vocabulary — AWS Cognito rejects the default list's `offline_access` (`invalid_scope`), so a Cognito deployment sets `openid email profile`; leave unset for Azure AD. Optional `DATAQ_AUTH_LOGOUT_STYLE` (#1364) selects the sign-out dialect: unset = standard OIDC RP-Initiated Logout (Azure AD); `cognito` = AWS Cognito's non-conformant `/logout`, which requires `client_id` + `logout_uri` and 400s on the standard parameters. Optional `DATAQ_ORIGIN_SECRET` (#1355) arms the origin-secret guard: nginx 403s any request not carrying the matching `X-DataQ-Origin-Secret` header (a fronting CDN stamps it on origin fetches — on AWS, CloudFront's custom origin header; any CDN that can set a static origin header works). **Alphanumeric values only** (the nginx map uses `:` as its delimiter); empty = guard fully open, the compose/BYOL/Azure default. The load-balancer health check must probe the guard-exempt `/_alb-health`. |
-| `SECRET_STORE` | `openbao` (local/eval — ADR 0039) | **`azure_key_vault`** + `AZURE_KEY_VAULT_URL` + the managed identity's `AZURE_CLIENT_ID` (#408). On AWS: **`aws_secrets_manager`** + `AWS_SECRETS_MANAGER_PREFIX` (#1337/#1338) — the app reads/writes Secrets Manager under `<prefix>/…` via the ECS task role (boto3's ambient credential chain; no stored bootstrap credential). See [AWS deployment](#aws-deployment). |
-| `DATABASE_URL` / `REDIS_URL` | inline, passwordless | Key Vault-backed Container Apps secrets — **never literals**; real credentials. A TLS redis uses the `rediss://` scheme; celery requires an explicit `ssl_cert_reqs` query parameter on it and the app defaults `ssl_cert_reqs=required` when absent (#1363 — without the default, a bare `rediss://` URL crash-loops the worker at boot with `ValueError: A rediss:// URL must have parameter ssl_cert_reqs`, the #1361 failure). An explicit value, even a weaker one, is never rewritten. |
-| `CORS_ALLOW_ORIGINS` | n/a (same-origin) | empty — the frontend Container App proxies `/api` same-origin (ADR 0028); set the SPA origin only if you split them. |
-| `PUBLIC_BASE_URL` | n/a | the public origin — used to assemble inbound webhook URLs **and** the "View run" deep links in Slack/email alerts (#416); unset → alerts omit the link. |
-| `WORKSPACE_ADMIN_EMAILS` | seeded dev user | a **minimal** real allowlist — admins can read every suite's failing-row samples (see [Operational notes](#operational-notes)). |
-| `RATE_LIMIT_ENABLED` | `true` | keep **`true`** — the fixed-window throttle on every public surface (REST + webhooks + `/mcp`), ADR 0035. Fail-open (a Redis outage disables it, logged); set `false` only to fully disable. |
-| `RATE_LIMIT_AUTHENTICATED_PER_MINUTE` / `RATE_LIMIT_UNAUTHENTICATED_PER_MINUTE` / `RATE_LIMIT_WEBHOOK_PER_MINUTE` | `300` / `120` / `120` | per-minute caps, keyed per `sha256(bearer)` (authenticated) or client-IP (rest). The webhook cap is **per provider + IP** (#785) — each of adf/airflow/dbt has its own bucket at this cap; the per-IP webhook *total* is `RATE_LIMIT_WEBHOOK_IP_PER_MINUTE`. Defaults are generous; **tighten `RATE_LIMIT_WEBHOOK_PER_MINUTE`** to your orchestrator's real callback cadence. |
-| `RATE_LIMIT_WEBHOOK_IP_PER_MINUTE` | `240` | per-IP ceiling across **all** webhook buckets from one IP (#785) — bounds the aggregate a single IP can spend by rotating provider segments; without it, per-provider buckets would multiply the per-IP webhook budget. |
-| `RATE_LIMIT_AUTH_PER_MINUTE` | `10` | strict per-IP cap for `/api/v1/auth/*` (OTP mint/verify, #1127) — checked **before** the bearer branch, so a token can't dodge it. This is the per-IP **backstop**; the tight screw is `AUTH_OTP_REQUEST_PER_EMAIL_PER_10MIN` below. **Tuning note (NAT pools):** per-IP buckets fold onto `RATE_LIMIT_IPV4_PREFIX` (default /24), so an entire corporate-NAT or campus egress range shares these 10 requests/minute — a burst of simultaneous sign-ins from one office can lock the pool out for the window. If your users sign in from behind one egress, **raise this** (30–60 is still a meaningful cap) rather than narrowing the global prefix to /32, which would strip NAT-evasion protection from the `webhook` and `unauth` classes too. The per-email counter is what actually bounds abuse per mailbox, and it is unaffected by NAT. |
-| `RATE_LIMIT_LLM_PER_MINUTE` | `10` | per-principal cap on LLM feature **mutations** (POST/PUT/PATCH/DELETE under `/api/v1/llm/`, plus the admin live-probe `POST /api/v1/admin/llm/test`, ADR 0042) — each request is an outbound model call the workspace pays for. Keyed per `sha256(bearer)`; GET polling of `/api/v1/llm/invocations/*` stays in the ordinary authenticated class so a UI polling a pending generation never spends this budget. |
-| `RATE_LIMIT_LLM_IP_PER_MINUTE` | `30` | per-IP ceiling across **all** llm buckets from one IP — the rotated-token backstop for the llm class (a client cycling fresh bearers mints fresh per-token buckets but shares this ceiling). |
-| `RATE_LIMIT_IP_PER_MINUTE` | `1200` | per-IP ceiling across **all** bearer buckets from one IP — the rotated-token backstop (a client cycling a fresh random `Bearer` per request can't mint unlimited fresh per-token buckets to dodge the cap). Applies only to the `default` (bearer) class; the unauth class is already per-IP, the webhook class has its own ceiling above. |
-| `RATE_LIMIT_IPV4_PREFIX` / `RATE_LIMIT_IPV6_PREFIX` | `24` / `64` | per-IP buckets key on this address **prefix**, not the full address (#789) — a rotating NAT/proxy pool inside one allocation shares a bucket instead of diluting the cap across sibling /32s. `/32` / `/128` disable grouping; widen or narrow per deployment (a CGNAT-heavy user base may warrant `/32`). |
-| `RATE_LIMIT_XFF_TRUSTED_HOPS` | `1` | number of trusted proxies that append `X-Forwarded-For` in your deployment — the real client is the entry that many hops from the right. **`1`** for a single-proxy / compose setup (rightmost); **`3`** for the ACA public-envoy→nginx→internal-envoy chain (set in the IaC stack). A chain shorter than this falls back to the socket peer. |
-| `AUTH_EMAIL_SMTP_HOST` / `_PORT` / `_USERNAME` / `_FROM` / `_PASSWORD_SECRET_NAME` | unset | email OTP sign-in (ADR 0032) — the third authenticator, for deployments with **no IdP**. Set all four (port defaults to 587) to enable the mailer; the password resolves from the SecretStore **by name**. Deliberately separate from the `EMAIL_*` alert mailer, so a misconfigured alert channel can never block sign-in. **A partial block refuses to boot**, naming the missing vars. **Verify it actually works** with the admin SMTP pre-flight test (#737) — `POST /api/v1/admin/auth-email/test` as a workspace admin sends a real message to the caller's own address and, on failure, names the exact transport stage that broke (`connect` / `tls` / `auth` / `send`) in the error envelope's `detail.stage` — catches a misconfigured relay at install time instead of at a teammate's first sign-in attempt. **`/mcp` stays mounted in this mode** (#1128) — but with no IdP there is no bearer token to validate, so a **PAT (`dq_live_…`) is the only credential it accepts**: raw JWTs and session cookies are both rejected. Tell MCP users to mint an API key. |
-| `AUTH_EMAIL_TLS_MODE` | `starttls` | the OTP mailer's SMTP transport ([#1146](https://github.com/TheurgicDuke771/DataQ/issues/1146)) — `starttls` (default, unchanged: connect in the clear on 587, then upgrade) / **`implicit`** for a submission relay on **:465** (SMTPS — the socket is TLS from the first byte, so `starttls` would fail against it) / **`none`**, a deliberate PLAINTEXT downgrade for a loopback/same-host relay or a throwaway test rig ONLY — the code and the SMTP password cross the wire unencrypted, and every send logs a loud `otp_smtp_tls_disabled` warning naming it. There is deliberately **no** verify-off/insecure-skip option alongside this: `AUTH_EMAIL_CA_BUNDLE` below covers the legitimate "my relay's cert isn't publicly trusted" case, and weakening certificate verification was rejected as a shortcut around it. |
-| `AUTH_EMAIL_CA_BUNDLE` | unset | a PEM path of CA certificate(s) the OTP mailer's SMTP connection trusts **instead of** the system store — for an internal relay signed by a private CA ([#1146](https://github.com/TheurgicDuke771/DataQ/issues/1146)). Scoped to the mailer's own per-send `SSLContext` only — it never touches the process-wide trust store, which is exactly the footgun this replaces: before this option, the only way to reach a private-CA relay was `SSL_CERT_FILE` on the whole api/worker process, silently reconfiguring every OTHER TLS client too (Key Vault, Snowflake, ADLS, webhooks). A path that doesn't name an existing file **refuses to boot**, naming it — the same fail-at-startup discipline as the mailer block above, not a `FileNotFoundError` on the next sign-in attempt. |
-| `ADMIN_EMAIL_PREFLIGHT_PER_10MIN` | `3` | per-**admin** cap on `POST /api/v1/admin/auth-email/test`, 10-minute window ([#1147](https://github.com/TheurgicDuke771/DataQ/issues/1147)). Every call opens a **real SMTP connection to your relay**, and the endpoint otherwise sits in the generic `RATE_LIMIT_AUTHENTICATED_PER_MINUTE` class (300/min per token) that was sized for ordinary API traffic — a scripted or compromised admin token could burn hundreds of connections a minute and get your **sending account throttled or blocked by the relay**, which takes the real sign-in mailer down with it. Over the cap is a plain `429` (`preflight_rate_limited`, `detail.retry_after_seconds`) — there is no anti-enumeration reason to soften it, the caller is a known admin. Uses the **same counter store** as `AUTH_OTP_REQUEST_PER_EMAIL_PER_10MIN` but a **separate key space**, so the two budgets never consume each other; keyed on a digest of the admin's user id, never their address. Counts **before** the send, so a failed attempt still spends a slot. Fails **open** if the counter store is down. **`0` disables the cap** — the endpoint falls back to the 300/min class, re-accepting the #1147 risk in full. |
-| `AUTH_OTP_ALLOWED_EMAILS` / `AUTH_OTP_ALLOWED_DOMAINS` | unset | **mandatory** signup allowlist — there is no open registration (DataQ holds failing-row samples, which are PII). At least one entry is required whenever the mailer block is set, or the app refuses to boot. Bootstrap: put your own address in this list **and** `WORKSPACE_ADMIN_EMAILS`. |
-| `AUTH_SESSION_TTL_HOURS` | `24` | session cookie lifetime — a fixed horizon with **no refresh token**; re-running the OTP flow is the refresh. Expiry and logout revocation are enforced on every request. |
-| `AUTH_SESSION_COOKIE_SECURE` | unset (inferred) | when unset, `Secure` is inferred from `X-Forwarded-Proto` — only trustworthy if the proxy forwards the **real** client-facing scheme. The reference frontend nginx now does: it forwards the **edge's** header and falls back to its own `$scheme` only when there is none (direct connection) — [#1138](https://github.com/TheurgicDuke771/DataQ/issues/1138); before that fix it overwrote the header with its own plaintext upstream scheme and the cookie shipped **without** `Secure` over HTTPS. Behind your **own** proxy, verify the forwarding — or set this to `true` explicitly, which is valid belt-and-braces on any HTTPS deployment and stops consulting the header at all. Leave unset only for genuinely plain-HTTP local dev — hard-coding `true` there breaks the cookie *silently* (the browser accepts the `Set-Cookie` and then never sends it back). **Runbook note:** the fix rides the **frontend image**, so an existing deployment picks it up on the next frontend roll; until then, or to be certain, set `AUTH_SESSION_COOKIE_SECURE=true` on the api Container App. |
-| `AUTH_OTP_REQUEST_PER_EMAIL_PER_10MIN` | `3` | per-**mailbox** cap on code requests, 10-minute window (#1127). **Active regardless of `RATE_LIMIT_ENABLED`** — dev and E2E disable the middleware, and a mail-bomb control a test harness switches off is not a control. Fails **open** if Redis is down (logged once, never the address). A throttled request returns the same uniform `ok` as a successful one; a 429 would tell an attacker which addresses are allow-listed. |
-| `AUTH_OTP_REQUEST_MIN_SECONDS` | `1.0` | constant-time **floor** on `POST /api/v1/auth/otp/request` ([#1137](https://github.com/TheurgicDuke771/DataQ/issues/1137)) — every uniform response (sent / ineligible / throttled) is held to this minimum, so the code-mint + SMTP round trip an eligible address pays no longer stands out against an ineligible one's in-memory lookup. Error responses (502/503) are deliberately **not** padded — they are already non-uniform by design (a mail outage is operator-visible, not a per-address secret). Raise it if your relay is routinely slower than a second; **`0` disables the floor — re-opens the #1137 timing channel**. Not a constant-time guarantee: a send slower than the floor still overruns it, bounded by `AUTH_EMAIL_TIMEOUT_SECONDS`. |
-| `AUTH_OTP_VERIFY_MIN_SECONDS` | `0.5` | the same **floor** on `POST /api/v1/auth/otp/verify` ([#1141](https://github.com/TheurgicDuke771/DataQ/issues/1141)). Every rejected code answers a byte-identical 401, but an address with a **live code outstanding** pays an `UPDATE … RETURNING` + commit that an address with none never pays — and that difference is cheap to set up, because a code is minted **only for an allow-listed address**, so one `otp/request` against the address being probed (uniform `ok` either way, revealing nothing itself) creates it for the price of a per-email quota slot. Every 401 is held to this minimum. A **successful** verification is deliberately **not** padded (a 200 already separates itself, to a caller who by definition knows the code), so real sign-ins stay snappy; neither is the 503 for an unconfigured deployment. Half the request-side floor because there is no SMTP tail to clear — only two DB round trips. **`0` disables it — re-opens the #1141 timing channel.** Same caveat: a DB round trip slower than the floor overruns it. |
+| `ENVIRONMENT` | `dev` | `prod` (both stacks' default). Hides `/docs`, `/redoc` and `/openapi.json` on the api. |
+| `AZURE_TENANT_ID` / `AZURE_API_CLIENT_ID` / `AZURE_SPA_CLIENT_ID` | empty | Entra ID sign-in: your tenant and the two app registrations (API + SPA) the Azure stack creates. **Or** `OIDC_ISSUER` + `OIDC_AUDIENCE` (the SPA client id) for any other standards-compliant issuer — the AWS stack's Cognito pool, Okta, Keycloak. The two are mutually exclusive, and the OIDC pair is required together; either mistake refuses to boot. Email OTP (below) can run beside either, or alone. |
+| `OIDC_ALLOWED_EMAILS` / `OIDC_ALLOWED_DOMAINS` | empty | who may hold an account on the generic-OIDC path. Empty means anyone the issuer mints a token for, so the IdP's registration policy becomes yours; that state logs `auth_oidc_no_signup_allowlist` at WARNING on every boot. Checked on every request, so removing an address revokes the account. |
+| **Frontend auth config** | `DATAQ_AUTH_MODE=otp` (the compose stacks) | the same image, configured at start from env (ADR 0028; no rebuild — nginx serves `/config.js` from it, see [frontend/Dockerfile](../frontend/Dockerfile)): `DATAQ_AUTH_MODE=oidc` + `DATAQ_AUTH_AUTHORITY` / `DATAQ_AUTH_CLIENT_ID` / `DATAQ_AUTH_API_SCOPE`. `DATAQ_AUTH_SCOPE` **replaces** the requested scope string for an IdP with another vocabulary (Cognito rejects `offline_access`: set `openid email profile`). `DATAQ_AUTH_LOGOUT_STYLE=cognito` selects Cognito's non-standard `/logout`; unset is standard RP-initiated logout. `DATAQ_ORIGIN_SECRET` makes nginx answer 403 to any request without a matching `X-DataQ-Origin-Secret` header, which a fronting CDN adds (CloudFront on AWS): **alphanumeric only**, empty leaves the guard open, and the load-balancer health check must probe the exempt `/_alb-health`. The CSP, HSTS and TLS variables are in [Deployment → Hardening options](../docs/site/operate/deployment.md#hardening-options). |
+| `SECRET_STORE` | `openbao` | **`azure_key_vault`** + `AZURE_KEY_VAULT_URL` + `AZURE_CLIENT_ID` (the user-assigned identity's client id; without it `DefaultAzureCredential` cannot pick the identity and every read fails). The identity needs get, list and set on secrets, because the api writes connection credentials at runtime. On AWS, **`aws_secrets_manager`** + `AWS_SECRETS_MANAGER_PREFIX`, through the task role. A self-hosted OpenBao/Vault should use AppRole (`OPENBAO_ROLE_ID` / `OPENBAO_SECRET_ID`), not a static token. |
+| `DATABASE_URL` / `REDIS_URL` | local, passwordless | real credentials, injected as platform secrets (Container Apps secrets, ECS `valueFrom`), never plain env values. A `rediss://` URL without `ssl_cert_reqs` gets `ssl_cert_reqs=required`; an explicit value, even a weaker one, is kept. |
+| `CORS_ALLOW_ORIGINS` | empty | keep empty: the frontend proxies `/api` same-origin (ADR 0028). Set the SPA origin only if you serve it from a different origin. |
+| `PUBLIC_BASE_URL` | empty | the public frontend origin (both stacks set it). Used in the webhook URLs **Admin → Integrations** shows and in the "View run" links in alerts; unset, the webhook URLs use the request host and alerts omit the link. |
+| `MCP_ALLOWED_HOSTS` | empty (`*.azurecontainerapps.io`, `api`, `localhost`, `127.0.0.1`) | the `Host` values `/mcp` accepts. Set it when your proxy forwards another upstream `Host`, or `/mcp` answers `421`. |
+| `WORKSPACE_ADMIN_EMAILS` | empty | a **minimal** bootstrap list: a listed address becomes an admin at its next sign-in. Admins read every suite's failing-row samples (see [Operational notes](#operational-notes)). Leave it empty once an admin exists in-app; removing an address never demotes. |
+| `RATE_LIMIT_ENABLED` | `true` | keep **`true`** — the fixed-window throttle on REST, the webhooks and `/mcp` (ADR 0035). It fails open: a Redis outage disables it, logged. |
+| `RATE_LIMIT_AUTHENTICATED_PER_MINUTE` / `RATE_LIMIT_UNAUTHENTICATED_PER_MINUTE` / `RATE_LIMIT_WEBHOOK_PER_MINUTE` | `300` / `120` / `120` | per `sha256(bearer)` for authenticated traffic, per client IP otherwise. The webhook cap applies per provider and IP, so adf, airflow and dbt each get a bucket. **Tighten `RATE_LIMIT_WEBHOOK_PER_MINUTE`** to your orchestrator's real callback rate. |
+| `RATE_LIMIT_WEBHOOK_IP_PER_MINUTE` / `RATE_LIMIT_IP_PER_MINUTE` | `240` / `1200` | per-IP ceilings across all of one IP's webhook buckets and all of its bearer buckets, so rotating providers or tokens cannot multiply the budget. |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | `10` | per-IP cap on `/api/v1/auth/*`, checked before the bearer branch. It is the backstop; `AUTH_OTP_REQUEST_PER_EMAIL_PER_10MIN` bounds each mailbox. Per-IP buckets group by `RATE_LIMIT_IPV4_PREFIX` (/24), so a whole office behind one NAT egress shares these 10 requests: **raise this** (30–60) for such users rather than narrowing the prefix to /32, which would weaken the webhook and unauthenticated classes too. |
+| `RATE_LIMIT_LLM_PER_MINUTE` / `RATE_LIMIT_LLM_IP_PER_MINUTE` | `10` / `30` | per-principal and per-IP caps on LLM feature mutations under `/api/v1/llm/` and the admin `POST /api/v1/admin/llm/test` (ADR 0042) — each one is a model call the workspace pays for. Polling `GET /api/v1/llm/invocations/*` stays in the ordinary authenticated class. |
+| `RATE_LIMIT_IPV4_PREFIX` / `RATE_LIMIT_IPV6_PREFIX` | `24` / `64` | per-IP buckets key on this prefix, so a rotating pool inside one allocation shares a bucket. `/32` / `/128` turn grouping off (a CGNAT-heavy user base may want that). |
+| `RATE_LIMIT_XFF_TRUSTED_HOPS` | `1` | how many trusted proxies append `X-Forwarded-For`; the client is that many entries from the right. `1` for compose; `3` on both reference stacks (set by the IaC). A shorter chain falls back to the socket peer. |
+| `AUTH_EMAIL_SMTP_HOST` / `_PORT` / `_USERNAME` / `_FROM` / `_PASSWORD_SECRET_NAME` | unset | email OTP sign-in (ADR 0032), for a deployment with no IdP or beside one. Set all four (the port defaults to 587); the password is read from the SecretStore **by name**. Separate from the `EMAIL_*` alert mailer, so a broken alert channel cannot block sign-in. **A partial block refuses to boot**, naming what is missing. The worker sends the codes (on the `llm` queue), so OTP sign-in needs a running worker. Under OTP, `/mcp` accepts **only** personal access tokens (`dq_live_…`). Check the relay with the admin pre-flight, `POST /api/v1/admin/auth-email/test`: it mails the calling admin and names the failing stage (`connect` / `tls` / `auth` / `send`) in `error.detail.stage`. |
+| `AUTH_EMAIL_TLS_MODE` | `starttls` | `starttls` upgrades a plain connection on 587; **`implicit`** is SMTPS on 465; **`none`** is a deliberate plaintext downgrade — code and SMTP password cross the wire unencrypted — for a same-host relay or a throwaway rig only, and every send logs `otp_smtp_tls_disabled`. There is no skip-verification option: use `AUTH_EMAIL_CA_BUNDLE`. |
+| `AUTH_EMAIL_CA_BUNDLE` | unset | a PEM file of the CA(s) the OTP mailer trusts **instead of** the system store, for a relay behind a private CA. It applies to the mailer's own connection only; `SSL_CERT_FILE` would change every TLS client in the process. A path naming no file refuses to boot. |
+| `ADMIN_EMAIL_PREFLIGHT_PER_10MIN` | `3` | per-admin cap on the pre-flight endpoint. Each call opens a real connection to your relay, and a scripted admin token could otherwise get your sending account throttled — taking sign-in down with it. Over the cap is a `429` (`preflight_rate_limited`, `detail.retry_after_seconds`). Counts before the send; fails open if Redis is down. `0` drops back to the 300/min class. |
+| `AUTH_OTP_ALLOWED_EMAILS` / `AUTH_OTP_ALLOWED_DOMAINS` | unset | the **mandatory** signup allowlist: there is no open registration, because DataQ holds failing-row samples. The mailer block without an entry refuses to boot. Bootstrap: your own address here **and** in `WORKSPACE_ADMIN_EMAILS`. |
+| `AUTH_OTP_DEFAULT_ROLE` / `AUTH_OIDC_DEFAULT_ROLE` | `member` | the role a new OTP or OIDC user lands on: `member` or `viewer`. Set `viewer` when an allowlisted domain should not mean "may author suites". Seeds the first sign-in only. |
+| `AUTH_SESSION_TTL_HOURS` | `24` | the OTP session cookie's fixed lifetime (1–720), with no refresh token: signing in again is the refresh. Expiry and logout are enforced on every request. |
+| `AUTH_SESSION_COOKIE_SECURE` | unset (inferred) | unset infers `Secure` from `X-Forwarded-Proto`, which is only as good as the proxy: the reference nginx forwards the edge's scheme, falling back to its own on a direct connection. Behind your own proxy, check that — or set `true`, which is right on any HTTPS deployment and stops reading the header. `true` on plain-HTTP dev breaks sign-in silently (the browser stores the cookie and never sends it). |
+| `AUTH_OTP_REQUEST_PER_EMAIL_PER_10MIN` | `3` | per-mailbox cap on code requests. **Active even with `RATE_LIMIT_ENABLED=false`.** A throttled request gets the same `ok` as a sent one, so the response never reveals which addresses are allowlisted. Fails open if Redis is down. |
+| `AUTH_OTP_REQUEST_MIN_SECONDS` / `AUTH_OTP_VERIFY_MIN_SECONDS` | `1.0` / `0.5` | minimum response times for `otp/request` and for a rejected `otp/verify`, so timing does not separate an eligible address (DB writes, a queued send) or one with a live code from the rest. The not-configured `503` and a successful verify are not padded. `0` turns a floor off and reopens that timing channel. |
 | **Frontend OTP mode** | `DATAQ_AUTH_MODE=otp` (already the eval default, #1150) | set `DATAQ_AUTH_MODE=otp` **together with** the backend block above — these are **two coordinated selectors** (ADR 0032 decision 2) and neither can infer the other. Backend OTP on + frontend on `oidc` ⇒ the SPA shows an OIDC flow against an IdP that is not configured; frontend `otp` + backend off ⇒ the code form 503s. |
 | `COMPARISON_MAX_ROWS` | `100000` | default per-side row cap for `comparison` checks (ADR 0015) — both sides materialize in worker memory for the diff, so this is a memory guardrail; over-cap runs **fail fast** (never a silently truncated diff). A check's `config.max_rows` overrides it. |
 | `RUN_MAX_SCAN_BYTES` | `134217728` (128 MiB) | scale-aware execution ([#595](https://github.com/TheurgicDuke771/DataQ/issues/595)) — hard cap on the size of a **flat file** a run may materialize. Checked by a one-call size probe *before* the download, so an over-cap target ends the run `failed` with a message naming the file, both numbers and this knob — instead of the kernel SIGKILLing the Celery child and the run sitting `running` until the stuck-run reaper ([#755](https://github.com/TheurgicDuke771/DataQ/issues/755)). Measured expansion is ~8–9× object bytes → worker RSS, so 128 MiB lands a full read near 1.2–1.3 GiB on the 2 GiB worker (`docs/site/architecture/perf-baseline.md`, "The caps, and why they are where they are"). **Raise it only with the worker's memory limit in hand**; `0` disables the cap *and* the probe. Bypassed — deliberately — when the suite's run target declares `sampling`, because a sampled read is bounded by the sample. **A second, narrower meaning as of #2000:** it also caps the CSV bounded-head-read's growing window (the column profiler, and a sampled run's own CSV head read) — a target sample that can't be reached within this many bytes raises a classified error rather than growing the window past the cap toward the object's own size. `0` disables that check too. **Since #2011 it bounds the fetch, not only the decision to grow:** no window is requested larger than the cap, so a cap that is not a whole number of doublings of 1 MiB (128 MiB is; `100000000` is not) no longer lets a read overshoot it and finish at EOF — set it to a power-of-two multiple of 1 MiB to keep every byte of the budget usable. Deliberately reuses this setting rather than adding a second one; raising it for a wide-row CSV widens both meanings at once. |
@@ -79,271 +78,171 @@ mode for you. A production deployment must flip all of the following. Values liv
 | `RUN_ADMISSION_MAX_WAIT_SECONDS` | `600` | how long a run may be re-queued for memory before it proceeds anyway, logging `run_admission_timeout` at WARNING. Starving a run forever is worse than risking the read. **Keep it well under `STUCK_RUN_THRESHOLD_MINUTES`** (60 min) or the reaper will fail a run that is only waiting. `0` means never wait — the first refusal proceeds. |
 | `RUN_ADMISSION_RETRY_SECONDS` | `15` | how often a deferred run re-attempts admission. |
 | `DATASOURCE_QUERY_TIMEOUT_S` | `1800` | the wall-clock limit on **one query** DataQ sends a SQL datasource, applied through each engine's own mechanism: `statement_timeout` (PostgreSQL, Redshift), `max_execution_time` / `max_statement_time` (MySQL / MariaDB, picked per server), `query_max_run_time` (Trino, which includes time queued in a resource group), the query timeout (SQL Server), `job_timeout_ms` (BigQuery), `STATEMENT_TIMEOUT_IN_SECONDS` (Snowflake), `STATEMENT_TIMEOUT` (Unity Catalog / Databricks SQL), and a client-side poll limit that **cancels** the query (Athena). A query past it is cancelled and the check or run reports a timeout instead of holding a worker slot until the stuck-run reaper. A lower limit the datasource already gives DataQ's user (a PostgreSQL role or database setting, a MySQL global or MariaDB per-user limit, a Trino cluster limit, a Snowflake user or account setting, a Databricks warehouse or workspace setting) is kept; a Snowflake warehouse's own limit also still applies; on Redshift a lower per-user `statement_timeout` is not yet ([#2613](https://github.com/TheurgicDuke771/DataQ/issues/2613)). Keep it under `STUCK_RUN_THRESHOLD_MINUTES`. On Snowflake and Unity Catalog, a session that refuses the setting is logged (`query_limit_not_applied`) and runs without it. `1`–`86400`. |
-| `UC_SQL_PUSHDOWN` | `true` | Unity Catalog runs the audited catalog expectations on the Databricks SQL Warehouse (worker memory flat, #1532). `false` restores the pre-#1532 read-into-pandas routing wholesale — the rollback lane for a dialect surprise. Suites with a declared sample always stay on the (sampled) frame. |
-| `BATCH_PREVIEW_MAX_OBJECTS` | `2000` | object-count budget for the flat-file **batch-target preview** (`GET /suites/{id}/batch-preview`, [#1243](https://github.com/TheurgicDuke771/DataQ/issues/1243)) — this endpoint lists the live store **synchronously in the API process's threadpool**, so it needs a far tighter budget than the run path's own worker-scale `_BATCH_LISTING_MAX` (500,000, never a Settings knob — the run path is unaffected by this variable). Whichever budget (this one or `BATCH_PREVIEW_MAX_SECONDS`) is hit first ends the scan; the response then says `truncated: true` + `scanned: <n>` rather than raising, since a preview only ever needs to be a useful hint, not exhaustive. |
-| `BATCH_PREVIEW_MAX_SECONDS` | `3.0` | wall-clock budget for the same preview — the object-count cap alone can't bound a store that is merely *slow* to enumerate (network latency, a very broad prefix); this is what actually limits how long the request holds an API thread regardless of how many objects that time bought. |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | unset | Azure Monitor / App Insights backend for spans + logs (observability, OTel — ADR 0010). |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | generic OTLP/HTTP backend for spans + logs (#589) — any OTLP consumer (Tempo/Jaeger/Datadog/Collector); set alongside App Insights for parity, or alone for a non-Azure deploy. |
-| `TELEMETRY_SINK` | `off` | product-usage telemetry sink (ADR 0050): `off` · `file` (JSON lines at `TELEMETRY_FILE_PATH`) · `otlp` (usage counter + log events through the exporters above). Nothing is recorded until the admin also opts in under Admin → Settings. |
-| `TELEMETRY_FILE_PATH` | unset | required with `TELEMETRY_SINK=file`; the api and worker refuse to boot without it. |
-| `OPENLINEAGE_URL` | unset | OpenLineage emission (ADR 0034, #758) — **dark by default**: unset ⇒ zero emission. Point at an OL receiver (Marquez, DataHub's OL endpoint) and every suite run emits START + terminal RunEvents with DQ facets (5s emit timeout, fail-open, no sample rows ever). Advanced transports via the library-owned `OPENLINEAGE__TRANSPORT__*` / `OPENLINEAGE_CONFIG`; `OPENLINEAGE_DISABLED=true` forces dark. |
-| `WAREHOUSE_LINEAGE_ENABLED` | unset (`true`) | controls the daily `refresh_warehouse_lineage` sweep (ADR 0034, #858) — **on by default** since the 2026-09-06 ADR 0034 amendment; a principal lacking the Snowflake `ACCOUNT_USAGE` / UC `system.access` grants degrades per connection. Set `false` to opt a deployment out. Set in `containerapps.tf` (`local.worker_env`, shared with beat). Beat only *schedules* the sweep task; the **worker** is what actually executes it and reads this flag, so setting it on the api does nothing. |
-| `LINEAGE_PROVIDER` / `MARQUEZ_URL` | unset | **leave unset** unless you run a lineage server. The reference stacks deliberately do **not** set them (#1086): Marquez is a dev-only compose profile and production is expected to bring its own catalog (ADR 0034). Set them only when pointing at a reachable OL-compatible server. Two failure shapes differ: an unreachable `MARQUEZ_URL` leaves the pull *configured but failing* (fail-soft, logged, pruning deliberately skipped for cross-source safety); **un-setting the provider is now handled** ([#1090](https://github.com/TheurgicDuke771/DataQ/issues/1090)) — the next daily `refresh_lineage_pull` tick sweeps the orphaned `source='marquez'` edges (logged as `lineage_pull_orphans_purged`; re-configuring re-pulls). A configured-but-broken provider (typo'd name, missing URL) deliberately does NOT purge. |
-| `LINEAGE_STALE_AFTER_HOURS` | `48` | staleness window for the asset-view lineage-source banner (#1091): a warehouse lineage source last refreshed longer ago than this is flagged **stale**, independent of error/degraded — a refresh loop that silently stops must not render as healthy. `0` disables. |
-| `LINEAGE_CLASSIFICATION_PROPAGATION` | `true` | a column whose **recorded** upstream column (column-level lineage) is tagged sensitive is masked too, on every read path (REST, MCP, alerts, incident evidence). Additive-only: never inherits `public`, and a column's own tag wins. `false` limits masking to each table's own tags. |
-| `WAREHOUSE_LINEAGE_MAX_SEEDS` | `500` | seed cap for the Snowflake `GET_LINEAGE` per-seed traversal (#892) — the Enterprise-only top tier walks this many enumerated tables (ADR 0040 seam) per refresh, **two round trips each** (upstream + downstream), so it is a latency/cost bound. Overflow walks the first N in catalog order and logs `get_lineage_seeds_truncated`; `<=0` removes the bound. Ignored on Standard accounts (the tier is edition-gated) and by every other tier. |
-| `WAREHOUSE_LINEAGE_MAX_COLUMN_SEEDS` | `300` | cap on the Snowflake `COLUMN`-domain `GET_LINEAGE` calls per refresh: one call per column of each table edge that has no column pairs yet (views and dynamic tables, which `ACCESS_HISTORY` never records). Measured at about a second per call on the reference account, so the default is a few minutes on the daily refresh. Overflow is noted on the lineage graph and logged. `0` turns the pass off. |
-| `ASSET_INVENTORY_MAX_TABLES` | `2000` | per-connection cap on the #919 warehouse inventory sync (ADR 0040 — opt-in per connection via the `inventory_sync` config toggle); overflow syncs the first N in catalog order and logs `inventory_sync_truncated`. `<=0` removes the bound. UC connections need `SELECT` on `system.information_schema` (same grant class as the lineage pull's `system.access`). A failing sync is now **visible in the product**, not only in the worker log (#1104): the outcome is stamped on the connection (`inventory_sync_last_attempted_at` / `_last_error` / `_failing_since`) and the connections list shows an "inventory sync failing" badge with a classified reason — the grant-specific wording only when the enumeration query itself was rejected. `inventory_sync_connection_failed` still logs per tick for operators. |
-| `POLL_STALENESS_ALERT_AFTER_S` | `1800` | workspace-wide dead-poll alert (#1052), **api-side**: the API lifespan loop alerts the workspace Teams/Slack/email channels when `max(last_polled_at)` over ALL orchestration connections exceeds this age — it fires precisely when the worker is too broken to alert for itself. `0` disables the loop. Set on the **api** (the worker value is ignored — deliberately: the check must not live in the process it monitors). |
-| `key_vault_purge_protection` (OpenTofu var) | `false` (bring-up) | **`true`** for a hardened vault (irreversible). |
-| Interactive API docs | served | **404 in prod** via the prod-docs gate (`ENVIRONMENT=prod`). |
+| `UC_SQL_PUSHDOWN` | `true` | Unity Catalog runs the audited expectations on the SQL Warehouse, keeping worker memory flat. `false` routes them back through a pandas read — the rollback lane for a dialect problem. A suite with a declared sample always uses the sampled frame. |
+| `BATCH_PREVIEW_MAX_OBJECTS` / `BATCH_PREVIEW_MAX_SECONDS` | `2000` / `3.0` | budgets for the suite editor's batch-target preview, which lists the store synchronously in an API thread. The first one hit ends the listing and the response says `truncated: true` with the count scanned. Runs use their own worker-side limit. |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | unset | Application Insights for spans and logs (OTel, ADR 0010); the Azure stack sets it. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | any OTLP/HTTP consumer for spans and logs (the AWS stack points it at the ADOT sidecar). Can be set beside Application Insights. |
+| `TELEMETRY_SINK` / `TELEMETRY_FILE_PATH` | `off` / unset | product-usage telemetry (ADR 0050): `off`, `file` (JSON lines; the path is then required at boot) or `otlp`. Nothing is recorded until an admin also opts in under **Admin → Settings**. |
+| `OPENLINEAGE_URL` | unset | OpenLineage emission (ADR 0034): unset emits nothing. Set it to a receiver (Marquez, DataHub's OpenLineage endpoint) and each suite run emits START and terminal RunEvents with DQ facets — 5 s timeout, fail-open, never sample rows. `OPENLINEAGE_DISABLED=true` forces it off. |
+| `WAREHOUSE_LINEAGE_ENABLED` | `true` | the daily warehouse-lineage sweep. A principal without the Snowflake `ACCOUNT_USAGE` or Unity Catalog `system.access` grants degrades per connection. The **worker** reads it (beat only schedules the task); set `false` there to opt out. |
+| `LINEAGE_PROVIDER` / `MARQUEZ_URL` | unset | **leave unset** unless you run a lineage server: neither reference stack sets them (ADR 0034). An unreachable `MARQUEZ_URL` leaves the pull failing softly, logged, with pruning skipped. Un-setting the provider purges its `source='marquez'` edges on the next daily pull (`lineage_pull_orphans_purged`); a misconfigured provider does not purge. |
+| `ASSET_INVENTORY_MAX_TABLES` | `2000` | per-connection cap on the warehouse inventory sync, which is switched on per connection (ADR 0040). Unity Catalog needs `SELECT` on `system.information_schema`. A failing sync shows on the connection with a classified reason. |
+| `POLL_STALENESS_ALERT_AFTER_S` | `1800` | the dead-poll alert: when no orchestration connection has been polled for this long, the **api** alerts the workspace channels, because it fires when the worker is too broken to alert. Set it on the api; the worker ignores it. `0` turns it off. |
+| `key_vault_purge_protection` (OpenTofu var) | `false` | **`true`** for a hardened vault (irreversible). |
 
-### 2. Access you need
+### 2. Access you need (Azure)
 
-- **Azure subscription** — rights to create the resource group, Container Apps
-  environment, PostgreSQL Flexible Server, Cache for Redis, Key Vault, and Application
-  Insights + Log Analytics (Contributor on the RG/subscription); the frontend is a
-  Container App too (no Static Web App since ADR 0028). **Plus** `User Access
-  Administrator`/`Owner` to grant the managed identity a **custom get+list+set Key Vault
-  role** (an RBAC role assignment — read+write so the app can persist/rotate connection
-  credentials at runtime, but not the broader built-in Secrets Officer; #622).
-- **Azure AD (Entra ID)** — `Application Administrator` (or Global Admin) to create the
-  **two app registrations** (API + SPA) and **grant admin consent** for the API scope.
-- **Subscription resource-provider registration** — the app's OpenTofu stack registers
-  `Microsoft.App`, `Microsoft.Cache`, `Microsoft.KeyVault`, `Microsoft.Web` (see
-  [rp.tf](terraform/azure/rp.tf)); register the PostgreSQL + monitoring providers
-  (`Microsoft.DBforPostgreSQL`, `Microsoft.Insights`, `Microsoft.OperationalInsights`)
-  yourself if the subscription has not used them (`az provider register -n <namespace>`).
-  Registration needs subscription-level rights.
-- **GitHub repo admin** — to set the Actions [secrets/vars](#github-config-the-workflow-reads)
-  and create the OIDC **federated credential** (subject = the repo's `production`
-  environment). The GHCR image push uses the built-in `GITHUB_TOKEN` (`packages: write`);
-  the package must be **public** so Container Apps pulls it anonymously (ADR 0023).
-- **Tooling** — **OpenTofu** (`tofu`; `brew install opentofu`) + the `az` CLI,
-  authenticated to the subscription. Not Terraform — ADR 0024 amendment (2026-07-27).
+- **Azure subscription — Owner** (or Contributor plus User Access Administrator). The apply
+  registers resource providers, creates role assignments (including the app identity's custom
+  Key Vault role: get, list, set and delete on secrets, no purge) and writes Key Vault
+  secrets. Use your own login; a service principal without Key Vault data-plane rights gets a
+  403.
+- **Resource providers.** The stack registers `Microsoft.KeyVault`, `microsoft.insights`,
+  `Microsoft.Cache` and `Microsoft.Web` ([rp.tf](terraform/azure/rp.tf)). Register
+  `Microsoft.App`, `Microsoft.DBforPostgreSQL` and `Microsoft.OperationalInsights` yourself if
+  the subscription has never used them (`az provider register -n <namespace>`).
+- **Entra ID** — rights to create app registrations (Application Administrator or equivalent):
+  the stack creates the API and SPA registrations and the GitHub deploy registration, and
+  pre-authorizes the SPA and the Azure CLI on the API scope. Grant admin consent if your tenant
+  requires it.
+- **GitHub repo admin** — to set the Actions [secrets and variables](#github-config-the-workflows-read),
+  create the `production` environment, and give the repository write access to its GHCR
+  packages. The packages must be **public**: Container Apps and ECS pull anonymously (ADR 0023).
+- **Tooling** — **OpenTofu** (`tofu`, not Terraform) and the `az` CLI.
+
+For AWS, the IAM, tooling and account prerequisites are in
+[`terraform/aws/README.md`](terraform/aws/README.md#prerequisites).
 
 ### 3. Cloud prerequisites
 
-DataQ is provider-agnostic by design — no cloud is baked into app code, and each
-target sits behind the same seams (ADR [0010](../docs/site/adr/0010-provider-agnostic-infrastructure-seams.md) /
-[0013](../docs/site/adr/0013-marketplace-distribution-and-anti-lock-in.md)). **Azure and AWS
-are both supported today, at the same level** — neither is primary or a
-fallback for the other; the choice is the deployer's. GCP remains planned.
+- **Azure** — a subscription and a region with quota for one Container Apps environment, one
+  PostgreSQL Flexible Server, Key Vault, Application Insights and Log Analytics. Redis runs as
+  a Container App (`dataq-app-redis`), not Azure Cache for Redis. The stack creates the
+  resource group, environment and server on an empty subscription; where a free or trial
+  subscription already has them, set `create_shared_resources = false` to attach instead
+  ([details](terraform/azure/README.md#using-existing-resources)).
+- **AWS** — ECS Fargate (api, worker, beat, frontend, migrate task), RDS for PostgreSQL,
+  ElastiCache for Redis, Secrets Manager, Cognito, CloudFront in front of an ALB, SES, and ADOT
+  sidecars to X-Ray and CloudWatch. All of it comes from the stack:
+  [`terraform/aws/README.md`](terraform/aws/README.md).
+- **Anywhere else** — the Helm chart on any Kubernetes cluster. There is no reference stack for
+  Google Cloud.
 
-#### Azure — supported today
+## Topology (Azure)
 
-- An Azure **subscription** + a region with quota for **1 Container Apps environment**,
-  **1 PostgreSQL Flexible Server**, Cache for Redis, Key Vault, and App Insights + Log
-  Analytics (the frontend is a Container App, not a Static Web App — ADR 0028).
-  The stack creates the resource group, the Container Apps environment and the Postgres
-  server on an empty subscription. Where free/trial caps mean they already exist and are
-  shared with other workloads, set `create_shared_resources = false` to attach to them
-  instead ([details](terraform/azure/README.md#using-existing-resources)); the app keeps
-  its own database + role on the server — ADR [0024](../docs/site/adr/0024-app-deployment-infrastructure.md).
-- The **resource providers** and **app registrations** from §2 registered/created.
-- The **GHCR** backend package public. Then follow [One-time provisioning](#one-time-provisioning).
-
-#### AWS — supported today
-
-Live: ECS Fargate (api + worker + beat + frontend) · RDS for PostgreSQL · ElastiCache for
-Redis · Secrets Manager (`SecretStore` impl) · CloudWatch + OpenTelemetry via ADOT/X-Ray
-(observability) · Cognito behind the generic `get_current_user` OIDC contract · CloudFront
-as the public HTTPS surface. Full prerequisites, IAM, and provisioning steps live in the
-dedicated runbook: [`deploy/terraform/aws/README.md`](terraform/aws/README.md). See
-[AWS deployment](#aws-deployment) below for the app-level equivalents of this guide's
-Azure-specific settings.
-
-#### GCP — planned (not yet available)
-
-Not yet implemented. The seams map to: Cloud Run (api + worker) · Cloud SQL for
-PostgreSQL · Memorystore for Redis · Secret Manager (`SecretStore` impl) · Cloud Logging +
-OpenTelemetry · Identity Platform / an OIDC IdP behind `get_current_user`.
-
-## Topology
+[Deployment → Topology](../docs/site/operate/deployment.md#topology) shows the generic shape.
+The Azure stack's resource names, which the commands below use:
 
 ```
 Browser ─► dataq-app-frontend (Container App: nginx SPA, external ingress :8080)
-              │  /api/* + /mcp + /healthz proxied same-origin (→ no CORS) to ↓
+              │  /api/* + /mcp + /healthz proxied same-origin (no CORS)
               ▼
-        Azure Container Apps
-          • dataq-app-api      (FastAPI image, INTERNAL ingress :8000 — not public)
-          • dataq-app-worker   (same image, `celery -A ... worker` — task execution only)
-          • dataq-app-beat     (same image, `celery -A ... beat` — the ONE schedule dispatcher,
-                                min=max=1 replica, split out of the worker since #1811 so a
-                                worker OOM can never take the scheduler down with it)
-          • dataq-app-migrate  (Container Apps Job: `alembic upgrade head`)
+        Container Apps environment
+          • dataq-app-api      (backend image, INTERNAL ingress :8000)
+          • dataq-app-worker   (same image, `celery … worker -Q celery,llm`)
+          • dataq-app-beat     (same image, `celery … beat` — the only scheduler, one replica)
+          • dataq-app-migrate  (Container Apps job: `alembic upgrade head`)
+          • dataq-app-redis    (Redis 7, internal TCP, password auth)
               │
-              ├─► Azure Database for PostgreSQL (DATABASE_URL)
-              ├─► Azure Cache for Redis        (REDIS_URL)
-              ├─► Azure Key Vault              (SECRET_STORE=azure_key_vault, managed identity)
-              └─► Application Insights         (APPLICATIONINSIGHTS_CONNECTION_STRING)
-        GitHub Container Registry (GHCR) — holds both images (ADR 0023)
-          ghcr.io/theurgicduke771/dataq-{backend,frontend}:<tag> — public packages,
-          so ACA pulls them anonymously (no registry credential on the apps/job).
+              ├─► PostgreSQL Flexible Server  (DATABASE_URL)
+              ├─► Key Vault                   (SECRET_STORE=azure_key_vault, managed identity)
+              └─► Application Insights        (APPLICATIONINSIGHTS_CONNECTION_STRING)
+        GHCR — ghcr.io/theurgicduke771/dataq-{backend,frontend}:<tag>, public, pulled anonymously
 ```
 
-api + worker run the **same** backend image ([backend/Dockerfile](../backend/Dockerfile),
-build context = repo root). The frontend is **one generic nginx image**
-([frontend/Dockerfile](../frontend/Dockerfile)) whose auth config + `/api` proxy
-upstream are injected at **runtime** from env (ADR 0028) — the same image serves the
-eval stack (`DATAQ_AUTH_MODE=otp` by default, #1150) and prod (`=oidc`).
+The api, worker, beat and migrate job run the same [backend image](../backend/Dockerfile).
+The frontend is one generic nginx image ([frontend/Dockerfile](../frontend/Dockerfile))
+configured at start from env (ADR 0028); the same image serves the eval stack
+(`DATAQ_AUTH_MODE=otp`) and production (`oidc`).
 
-## One-time provisioning
+## One-time provisioning (Azure)
 
-The stack creates the resource group, Container Apps environment and Postgres server, or
-attaches to existing ones (see the
-[stack README](terraform/azure/README.md#using-existing-resources)). Beyond that, this app needs:
+1. **Apply the stack** — [`terraform/azure/README.md`](terraform/azure/README.md#apply). It
+   creates the apps, the job, Redis, Key Vault, the identity, telemetry and the app
+   registrations above. On an existing Postgres server you create the `dataq_app` role and
+   database first ([details](terraform/azure/README.md#using-existing-resources)).
+2. **Identity.** The api, worker and beat share one user-assigned identity holding the custom
+   Key Vault role. It must be able to **set** as well as get and list: the api writes
+   connection credentials, and a read-only role breaks creating a connection with a secret.
+3. **App env.** The stack sets the env on the api, worker and beat. To add a key, add it to
+   `containerapps.tf` and apply (see [Operational notes](#operational-notes)). The complete
+   key reference is [`.env.app.example`](../.env.app.example); the production values are in
+   [`.env.app.prod.example`](.env.app.prod.example). `DATABASE_URL`, `REDIS_URL` and the
+   Application Insights string are Container Apps secrets, never plain values;
+   `AZURE_CLIENT_ID` names the identity for `DefaultAzureCredential`.
+4. **Frontend.** `dataq-app-frontend` proxies `/api/*`, `/mcp` and `/healthz` to the api
+   (`DATAQ_API_UPSTREAM`), so `CORS_ALLOW_ORIGINS` stays empty. The api's internal ingress
+   takes plain HTTP (`allow_insecure_connections = true`, Container Apps' internal pattern),
+   and nginx must proxy as HTTP/1.1 or the ingress answers `426`; the shipped config does.
+5. **ADF failure alerts** — an Azure Monitor alert rule whose action group posts to the public
+   **frontend** origin, `<frontend>/api/v1/orchestration/events/adf` (proxied to the api).
+   Configure it after the first deploy.
 
-1. An **ACA environment** + the three apps/job above (the backend image is on
-   **GHCR**, not ACR — ADR 0023). The api/worker run `uvicorn …` / `celery …`;
-   the migrate **job** runs `alembic upgrade head`. The `deploy/terraform/azure/` stack
-   provisions all of this; the GHCR package must be **public** so ACA pulls it
-   anonymously.
-2. **Managed identity** on the api + worker + beat apps with a **custom get+list+set Key Vault
-   role** (read+write but not the broader built-in Secrets Officer, so
-   `DefaultAzureCredential` resolves `SECRET_STORE=azure_key_vault` for both reads and
-   the connection-credential writes the API performs; read-only breaks
-   connection-create-with-secret — #622).
-3. **App env**: set the keys on the api + worker + beat apps (beat since #1811, split out of the
-   worker). The **complete** env-var
-   reference (every Settings key) is [../.env.app.example](../.env.app.example);
-   the prod-specific *values* are in [deploy/.env.app.prod.example](.env.app.prod.example).
-   Secret values (DB/Redis URL, App Insights, webhook URLs) are Key Vault-backed
-   Container Apps secrets — never literals. The user-assigned managed identity
-   needs `AZURE_CLIENT_ID` set so `DefaultAzureCredential` resolves it (#408).
-4. **Frontend Container App** (`dataq-app-frontend`): the nginx image reverse-proxies
-   `/api/*` + `/mcp` + `/healthz` to the api app same-origin (via its `DATAQ_API_UPSTREAM`
-   env), so `CORS_ALLOW_ORIGINS` stays empty. If instead you split the SPA onto a different
-   origin, set `CORS_ALLOW_ORIGINS` to it (the FastAPI CORS middleware turns on only
-   when it's non-empty). The api uses **internal ingress over HTTP** with
-   `allow_insecure_connections = true` — ACA's internal service-to-service pattern; nginx
-   must proxy as **HTTP/1.1** (`proxy_http_version 1.1`) or ACA ingress returns `426`.
-   > **⚠️ One-time cutover cleanup — disable ACA EasyAuth on the api.** If the api was ever
-   > **linked as an Azure Static Web App backend** (the pre-ADR-0028 topology), Azure
-   > auto-enabled Container Apps **built-in authentication (EasyAuth)** on it with the
-   > `azureStaticWebApps` identity provider. After the SWA→Container-App cutover the SWA is
-   > destroyed but that EasyAuth config is **orphaned** and 401s *every* request at the
-   > ingress (including `/healthz` and valid Bearer tokens), because DataQ does its **own**
-   > token validation (`fastapi-azure-auth`) and doesn't use EasyAuth. Turn it off once:
-   > ```
-   > az containerapp auth update -n dataq-app-api -g dataq-rg --enabled false
-   > ```
-   > It's durable (nothing in the IaC stack re-enables it — the old `staticwebapp backends link`
-   > is gone). A fresh deploy that never had an SWA won't have EasyAuth, so this only applies
-   > when cutting over from the SWA topology.
-5. **Azure Monitor → ADF webhook** alert rule (Week-7 task) — targets the public
-   **frontend** origin (`<frontend>/api/v1/orchestration/events/adf`, proxied to the
-   internal api); configure after the first deploy. Per [ADR 0006](../docs/site/adr/0006-adf-webhook-authentication.md)
-   the shared secret rides the URL as a `?token=` query param, so don't
-   hand-assemble it (wrong host / stale token after rotation / missing `?token=`
-   are easy to get wrong — #92).
+   **Get the URL from the app:** as a workspace admin, **Admin → Integrations** shows the
+   ready-to-paste ADF URL (public host plus the current `?token=` from Key Vault) and the
+   Airflow and dbt URLs. `PUBLIC_BASE_URL` supplies the host. Paste the ADF URL into the action
+   group's webhook and turn **"Enable the common alert schema" on**: the receiver keys on
+   `schemaId=azureMonitorCommonAlertSchema`, acknowledges `reconciling` and polls at once, so
+   the failed run lands in `pipeline_runs` within seconds. A legacy-schema body gets a `422`.
 
-   **Easiest path: the in-app webhook-config surface (#490).** Sign in as a
-   workspace admin → **Admin → Integrations** to copy the ready-to-paste ADF
-   URL (host + current `?token=` from Key Vault) and the Airflow URL. Set
-   `PUBLIC_BASE_URL` so the generated host is the public origin (the deploy sets
-   it to the frontend Container App host; empty falls back to the request host). Paste the ADF URL
-   into the Action Group webhook field and turn **"Enable the common alert
-   schema" ON** — the receiver keys off `schemaId=azureMonitorCommonAlertSchema`
-   (#492): a fired alert acks `reconciling` and triggers an immediate targeted
-   poll, so the failed run (with its true runId) lands in `pipeline_runs`
-   within seconds. A legacy-format alert body would 422 instead.
-
-   Or build it from the CLI (the live host + Key Vault secret):
+   Or build it from the CLI:
 
    ```bash
-   # Vars you already set for the deploy workflow + the vault name.
-   RG=<AZURE_RESOURCE_GROUP>; API_APP_NAME=<API_APP_NAME>; VAULT=<key-vault-name>
-   API_HOST=$(az containerapp show -n "$API_APP_NAME" -g "$RG" \
+   FE_HOST=$(az containerapp show -n dataq-app-frontend -g <resource-group> \
      --query properties.configuration.ingress.fqdn -o tsv)
-   # ADF_WEBHOOK_SECRET_NAME (default 'adf-webhook-secret') is the Key Vault *key*.
-   TOKEN=$(az keyvault secret show --vault-name "$VAULT" --name adf-webhook-secret \
+   # ADF_WEBHOOK_SECRET_NAME (default 'adf-webhook-secret') is the Key Vault secret name.
+   TOKEN=$(az keyvault secret show --vault-name <key-vault-name> --name adf-webhook-secret \
      --query value -o tsv)
    printf 'ADF webhook URL: https://%s/api/v1/orchestration/events/adf?token=%s\n' \
-     "$API_HOST" "$TOKEN"
+     "$FE_HOST" "$TOKEN"
    ```
 
-   ⚠️ The printed URL **contains the shared secret**. Paste it straight into the
-   Action Group webhook config; never commit it, and don't run this where the
-   output is captured to a log (CI, `script`, screen-share). The secret has a
-   single source of truth (Key Vault), so re-run after a rotation
-   ([ADR 0006](../docs/site/adr/0006-adf-webhook-authentication.md) is a hard cutover).
+   ⚠️ The printed URL **contains the shared secret** (ADR 0006). Paste it straight into the
+   action group; never commit it or run this where output is logged. Re-run after a rotation.
 
-   The token is placed in the URL **un-encoded**, and the receiver compares the
-   *URL-decoded* `token` against the Key Vault value — so the webhook secret must
-   be **URL-safe** (generate it as e.g. `openssl rand -hex 32`). If an existing
-   secret contains reserved characters (`+` `/` `=` `&` `#` space), percent-encode
-   the token in the pasted URL, or it will silently fail auth (401).
+   The token goes into the URL un-encoded and the receiver compares the URL-decoded value, so
+   the secret must be **URL-safe** (`openssl rand -hex 32`; the stack generates one). Percent-encode
+   a secret containing `+` `/` `=` `&` `#` or a space, or auth fails with `401`.
 
-   The **Airflow** callback URL is the sibling endpoint but carries **no secret**
-   — it's HMAC-signed in a header ([ADR 0007](../docs/site/adr/0007-airflow-callback-model.md)),
-   with the signing key configured in the DAG snippet ([integrations/airflow/](../integrations/airflow/)),
-   not the URL — so it's just `https://$API_HOST/api/v1/orchestration/events/airflow`.
+   The Airflow callback URL carries **no secret**: the payload is HMAC-signed in a header
+   (ADR 0007), with the key in the DAG snippet ([integrations/airflow/](../integrations/airflow/)).
 
-## GitHub config the workflow reads
+## GitHub config the workflows read
 
-Set under repo **Settings → Secrets and variables → Actions**, and add a
-federated credential for OIDC login (subject = this repo's `production`
-environment).
+Create a `production` environment in the repository; both workflows run in it, and each
+cloud's OIDC trust names its subject (`repo:<owner>/<repo>:environment:production`). The
+image push uses the built-in `GITHUB_TOKEN` (`packages: write`); there is no registry secret
+and no build-time frontend config.
 
-**Secrets:** `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`
-(OIDC app registration). The GHCR image push uses the built-in `GITHUB_TOKEN`
-(`packages: write`) — no registry secret to set. Since ADR 0028 there is **no
-`AZURE_STATIC_WEB_APPS_API_TOKEN`** — the frontend deploys as a Container App via
-the same OIDC login.
+| Workflow | Secrets | Variables |
+|---|---|---|
+| `deploy.yml` (Azure) | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (the GitHub deploy registration) | `AZURE_RESOURCE_GROUP`, `API_APP_NAME`, `WORKER_APP_NAME`, `BEAT_APP_NAME`, `FRONTEND_APP_NAME`, `MIGRATE_JOB_NAME` |
+| `deploy-aws.yml` | `AWS_DEPLOY_ROLE_ARN` | `AWS_REGION`, `ECS_CLUSTER`; optional `AWS_FRONTEND_URL`, which turns on the workflow's public-surface smoke. Service names are the fixed `dataq-app-*` families. |
 
-**Variables:** `AZURE_RESOURCE_GROUP`, `API_APP_NAME`, `WORKER_APP_NAME`,
-`BEAT_APP_NAME` (the celery-beat Container App, split out of the worker — #1811),
-`FRONTEND_APP_NAME`, `MIGRATE_JOB_NAME`. No `VITE_AZURE_*` build values (the
-frontend is configured at runtime, ADR 0028) and no `ACR_*` — the images live on
-GHCR at fixed `ghcr.io/theurgicduke771/dataq-{backend,frontend}` paths.
+Both stack READMEs push these from `tofu output` with `gh` (Azure has no output for
+`BEAT_APP_NAME`: it is `dataq-app-beat`). A missing variable fails the workflow's first step.
+
+Both workflows push to the fixed `ghcr.io/theurgicduke771/dataq-{backend,frontend}` paths
+(`env.IMAGE`), the stacks' `backend_image_repo` / `frontend_image_repo` defaults. Deploying
+from another repository means changing both.
 
 ## Going live
 
-1. Provision the resources + set the secrets/vars above.
-2. Run the **Deploy** workflow manually (`workflow_dispatch`) to validate end-to-end.
-3. To deploy on every merge, uncomment the `push: branches: [main]` trigger in
-   the workflow.
+1. Provision the resources and set the secrets and variables above.
+2. Run **Deploy** or **Deploy (AWS)** (`workflow_dispatch`). Deploys are manual by policy:
+   neither workflow has a push trigger.
 
-> **New Container App/ECS service? `tofu apply` FIRST, then the Deploy workflow.** The Deploy
-> workflows only roll images onto resources that already exist — they never create infra. The
-> `dataq-app-beat` Container App / `beat` ECS service (#1811) is the first instance of this: apply
-> `deploy/terraform/azure/` and `deploy/terraform/aws/` on both clouds, set the new
-> `BEAT_APP_NAME` repo variable (Azure; AWS derives the beat service name from its fixed
-> `dataq-app-beat` family, same as the other services), **then** dispatch `deploy.yml` /
-> `deploy-aws.yml` — dispatching first would `az containerapp update` / `ecs update-service`
-> against a resource that doesn't exist yet and fail the deploy.
+The workflows only roll images onto resources that exist; they never run `tofu`. **A new
+Container App or ECS service needs `tofu apply` first**, then the workflow — dispatching first
+fails the roll against a resource that is not there.
 
-Migrations are additive/backward-compatible (CLAUDE.md), so the workflow runs
-`alembic upgrade head` **before** rolling the apps — the running old code
-tolerates the new schema. (This is exactly the dev-DB step that, when skipped,
-500s the checks endpoint after a schema-adding deploy.)
+The migration runs and must succeed **before** anything rolls. Migrations are additive, so the
+running release tolerates the new schema. Always roll through the workflow: a hand-rolled
+image (`az containerapp update`, a revision rollback) can reach the database ahead of its
+migration.
 
-Use an **immutable** `image_tag` per release — ACA caches a tag at the node, so a
-same-tag rebuild won't be re-pulled on a new revision. Push-on-merge is
-intentionally **off**; deploys are manual `workflow_dispatch`.
-
-#### Docs site: release tags must be allowed to deploy Pages
-
-The `github-pages` environment's deployment-branch policy admits `main` **and the tag
-pattern `v*`** (added 2026-09-03 via
-`gh api -X POST repos/<owner>/<repo>/environments/github-pages/deployment-branch-policies -f name='v*' -f type=tag`).
-Without the tag policy a release tag still lets mike commit `docs/vX.Y.Z/` to `gh-pages`,
-but the Pages deploy job is rejected and the live site never picks the version up. Re-add it
-after any environment reset.
-
-### Workspace membership: the next deploy must go through the workflow
-
-The `workspace_members` migration and the code that reads it are on `main` in
-separate steps and neither has rolled yet. The Deploy workflow runs
-`alembic upgrade head` **before** it rolls images, so a normal deploy is safe in
-either order. A hand-rolled image roll — `az containerapp update`, or a revision
-rollback — ahead of the migration is not: the app would find no table.
-
-The app degrades rather than failing (a missing table reads as "membership is not
-enforced", with a `membership_table_missing` WARNING per process), so the
-symptom is a log line, not an outage. Roll through the workflow anyway; the
-fail-safe is a floor, not a plan.
+Leave `image_tag` blank to use the commit SHA (`aws-<sha>` on AWS). Use an **immutable** tag:
+Container Apps caches a tag at the node, so a rebuilt same-tag image is not re-pulled.
 
 ## Release checklist
 
@@ -386,6 +285,12 @@ the tagged SHA), every release:
   run did not publish (re-run it). If the tag's Pages deployment stalls,
   `gh workflow run docs.yml --ref main -f demo_only=true` redeploys the current `gh-pages`.
 
+**Docs on a release tag.** The `github-pages` environment's deployment-branch policy must admit
+`main` **and the tag pattern `v*`**. Without the tag policy, mike still commits `docs/vX.Y.Z/` to
+`gh-pages` but the Pages deploy is rejected and the site never shows the version. Re-add it after
+any environment reset:
+`gh api -X POST repos/<owner>/<repo>/environments/github-pages/deployment-branch-policies -f name='v*' -f type=tag`.
+
 ## Pre-deploy checklist
 
 Confirm the change is *ready and green* before you push it to prod:
@@ -394,202 +299,166 @@ Confirm the change is *ready and green* before you push it to prod:
   `image_tag` → the immutable commit SHA).
 - [ ] **CI is fully green** on that SHA — lint, format, type-check, **all unit + integration
   tests**, the security scans (Bandit / CodeQL / secret-scan / dependency-audit), and the
-  frontend E2E. The local verification battery (the same gate) passes too — don't let CI be
-  the first feedback loop.
-- [ ] **Docs are up to date** for what's shipping — `CLAUDE.md` §13 headline + `docs/progress.md`
-  ticked; an **ADR** for any significant decision; the **env-var reference** + this deploy
-  guide for any new config; and **user docs** for any new user-facing feature.
-- [ ] **DB migrations are safe** — additive/backward-compatible (nullable `ADD COLUMN` / new
-  table; no `DROP`/rename/`NOT NULL`-without-default in the same PR as the code that needs
-  it), `upgrade` **and** `downgrade` tested locally. The workflow runs `alembic upgrade head`
-  **before** rolling the apps, so old code never sees a missing column — you just confirm the
-  revision is safe. *Note:* an `ALTER` on a hot table (`runs` / `results` / `pipeline_runs`)
-  can block on a live-worker lock and hang the migrate job (#605); recovery + root-cause
-  hardening are in [#708](https://github.com/TheurgicDuke771/DataQ/issues/708).
-- [ ] **Migration-specific pre-deploy steps have been run.** Some revisions need a manual step
-  against the live database *before* the migrate job runs, and that step lives in the
-  **migration's own docstring** — not here, because it is revision-specific and would rot if
-  duplicated. Before deploying, list the revisions that are pending on prod
-  (`alembic current` vs `alembic heads`) and read each one's docstring in
-  `backend/alembic/versions/` for a **`MANDATORY PRE-DEPLOY`** section; run what it says and
-  confirm the result is clean. First instance: **`7d25617cfaf0`** (users nullable
-  `aad_object_id` + unique `lower(email)`, #735) requires a duplicate-email audit — if it
-  finds duplicates, the index creation fails and the migrate job aborts, so resolve them
-  first.
-- [ ] **Distribution compliance is automatic — just confirm it ran.** Both images carry
+  frontend E2E. The local verification battery passes too — don't let CI be the first
+  feedback loop.
+- [ ] **Docs are up to date** for what's shipping — the `CLAUDE.md` §13 headline and
+  `docs/progress.md`; an **ADR** for any significant decision; `.env.app.example` and this
+  runbook for any new config; **user docs** for any new user-facing feature.
+- [ ] **DB migrations are safe** — additive and backward-compatible (nullable `ADD COLUMN`, new
+  table; no `DROP`, rename or `NOT NULL` without a default in the same release as the code that
+  needs it), with `upgrade` **and** `downgrade` run locally. An `ALTER` on a hot table (`runs`,
+  `results`, `pipeline_runs`, `connections`, `checks`) can queue behind a live worker's lock:
+  deploy it off-peak, and know the [recovery](#recovering-a-migration-that-hangs).
+- [ ] **Migration-specific pre-deploy steps have been run.** A revision that needs a manual step
+  against the live database *before* the migrate job carries a **`MANDATORY PRE-DEPLOY`**
+  section in its own docstring in `backend/alembic/versions/` (kept there, not here, so it
+  cannot drift). List the revisions pending on prod (`alembic current` vs `alembic heads`), read
+  each one's docstring, run what it says and confirm the result. Today one revision has one:
+  **`7d25617cfaf0`** (v1.1.0: nullable `aad_object_id`, unique `lower(email)`) needs a
+  duplicate-email audit first, or the index creation fails and the migrate job aborts.
+- [ ] **Distribution compliance is automatic — confirm it ran.** Both images carry
   `/THIRD-PARTY-NOTICES.md` (the frontend also serves it at `/third-party-notices`), and on a
   release tag `publish-images.yml` attaches the notices plus a Syft SPDX SBOM per image to the
-  GitHub Release. The licence gate (`scripts/check-licenses.py`, CONTRIBUTING rule 40) is part
-  of the CI run above and of the backend image build; see
-  `docs/site/security/compliance/third-party-notices.md`.
-- [ ] **Config + secrets are in place** — the required GitHub env/vars and Key Vault secrets
-  (see the [prerequisites](#before-you-deploy-production-prerequisites) above), especially any
-  new key this release reads.
+  GitHub Release. The licence gate (`scripts/check-licenses.py`, CONTRIBUTING rule 40) runs in
+  CI and in the backend image build; see `docs/site/security/compliance/third-party-notices.md`.
+- [ ] **Config and secrets are in place** — the GitHub secrets and variables and the secret-store
+  entries (see the [prerequisites](#before-you-deploy-production-prerequisites)), especially any
+  key this release adds.
 
 ### Post-deploy smoke checklist
 
-After the workflow is green, confirm the app is actually **healthy and fully functional** —
-don't stop at HTTP 200s. Work top-down:
+After the workflow is green, confirm the app is **healthy and fully functional** — not just
+answering `200`. Work top-down:
 
-- [ ] **It's up & reachable** — `GET /healthz` → 200; the SPA root and a deep link load.
-- [ ] **A user can sign in** — complete the Azure AD SSO flow end-to-end and land on the
-  dashboard as a real user (not just the login screen).
-- [ ] **The UI renders correctly** — walk the key pages (Dashboard, Connections, Suites,
-  Results, Profile, Admin) and confirm they render with data and **no console / network
-  errors**, on **desktop *and* mobile** viewports. (The `ui-tester` agent automates this.)
-- [ ] **Every high-level capability works end-to-end** — spot-check the core flows, e.g.:
-  add/edit a connection and **test** it; author a check; **trigger a run** and see live
-  progress → results → (redacted) failing samples; view dashboard trends; a schedule; an
-  alert delivered; the **MCP tools** answer for an AI client. If a release touched a specific
-  area, exercise that area harder.
-- [ ] **Auth + guards hold** — unauthenticated API and MCP requests are rejected (`401`), and
-  no Swagger/OpenAPI content is served publicly: `/docs`, `/redoc`, `/openapi.json` on the
-  public origin return the **SPA's `index.html`** (the frontend nginx catch-all — they are not
-  proxied paths since the ADR 0028 §5 cutover, so a `200` with the SPA shell is the expected
-  result, NOT Swagger UI or a JSON schema). The API's own prod-docs gate (`ENVIRONMENT=prod`
-  → `404`, #170) still applies on its internal ingress, which is unreachable from outside.
-- [ ] **Infra rolled cleanly** — api / worker / **beat** / frontend are each independently on the
-  **deployed tag** (not the old image — check each app's SHA separately, not just the workflow's
-  exit code: the #1361 lesson is that a service which never starts is invisible to a smoke that
-  only probes the public surface), the migrate job execution is `Succeeded`, Celery beat starts
-  clean (#405/#407, now on its own `dataq-app-beat` app since #1811)
-  and orchestration polling reads Key Vault (#406/#408), and App Insights shows no post-roll
-  errors.
-- [ ] **One-time app-level backfills for this release have been run.** Not every data fix is a
-  migration — some are idempotent Python scripts under `backend/scripts/` that only need
-  running once, after the code lands, against the live app's DB. First instance: **#1772**
-  (`python -m backend.scripts.redact_stale_incident_evidence`) — masks `Incident.evidence`
-  snapshots stored before the build-time redaction fix; safe to re-run, safe to run more than
-  once across a multi-cloud deploy. Second: **#2112**
-  (`python -m backend.scripts.clear_misprobed_dmf_capability`, dry run; add `--apply` to
-  write) — clears the false "DMF unavailable" the old probe stored on Snowflake connections
-  so they read "not yet tested" until their next connection test; never contacts Snowflake,
-  idempotent. Check each release's PR description for whether one of these is needed.
-- [ ] **Email OTP mailer, if `AUTH_EMAIL_*` is set** — as a workspace admin, `POST
-  /api/v1/admin/auth-email/test` (#737) and confirm the test message actually lands in your
-  inbox. A non-2xx response names the failing stage in `error.detail.stage` (`connect` / `tls`
-  / `auth` / `send`) — cheaper to catch here than at the first real sign-in attempt:
+- [ ] **It's up and reachable** — `GET /healthz` → `200`; the SPA root and a deep link load.
+- [ ] **A user can sign in** — complete the deployment's sign-in flow (OIDC or email code)
+  end-to-end and land on the dashboard as a real user.
+- [ ] **The UI renders** — walk the key pages (Dashboard, Connections, Suites, Results, Profile,
+  Admin) with data and **no console or network errors**, on **desktop and mobile** viewports.
+- [ ] **Every high-level capability works end-to-end** — add or edit a connection and **test**
+  it; author a check; **trigger a run** and follow progress → results → redacted failing
+  samples; dashboard trends; a schedule; an alert delivered; the **MCP tools** answering an AI
+  client. Exercise harder whatever the release touched.
+- [ ] **Auth and guards hold** — unauthenticated API and MCP requests get `401`, and no API
+  schema is public: `/docs`, `/redoc` and `/openapi.json` on the public origin return the
+  **SPA's `index.html`** (nginx serves the shell for every path it does not proxy), not Swagger
+  UI or JSON. The api's own `ENVIRONMENT=prod` gate also hides them on its internal ingress.
+- [ ] **Every service rolled** — api, worker, **beat** and frontend each run the **deployed tag**
+  (check each one; a service that never starts is invisible to a smoke of the public surface),
+  the migration `Succeeded`, beat logs `beat: Starting`, orchestration polling reads the secret
+  store, and telemetry shows no new errors.
+- [ ] **One-time backfills for this release have been run.** Some data fixes are idempotent
+  scripts under `backend/scripts/`, run once against the live database after the code lands;
+  the release notes name them. Each is safe to re-run:
+
+  | Script | Since | What it does |
+  |---|---|---|
+  | `python -m backend.scripts.redact_stale_incident_evidence` | v1.2.0 | masks incident evidence stored before evidence was redacted at build time |
+  | `python -m backend.scripts.clear_misprobed_dmf_capability` (dry run; `--apply` writes) | v1.2.0 | clears a false "DMF unavailable" on Snowflake connections so they read "not yet tested"; never contacts Snowflake |
+  | `python -m backend.scripts.backfill_suite_assets` | v1.3.0 | links suites created by a data-contract import to their table's asset |
+- [ ] **Email OTP, if `AUTH_EMAIL_*` is set** — as a workspace admin, `POST
+  /api/v1/admin/auth-email/test` and confirm the message lands. A non-2xx names the failing
+  stage in `error.detail.stage` (`connect` / `tls` / `auth` / `send`):
   ```bash
-  # $FE from the reachability probes below; $TOKEN from `az account get-access-token
-  # --resource api://<api-client-id>` (see Operational notes) for an admin user.
+  # $FE from the probes below; $TOKEN an admin's bearer (a PAT, or on Azure
+  # `az account get-access-token --resource api://<api-client-id>` — see Operational notes).
   curl -s -X POST -H "Authorization: Bearer $TOKEN" $FE/api/v1/admin/auth-email/test | jq
   ```
-- [ ] **(Optional, deeper)** run the live-smoke lane (`frontend/e2e-live/` gated on
-  `E2E_LIVE_BASE_URL` + `e2e_smoke.py` `DATAQ_BEARER` mode, #531) and the MCP 4-query protocol
-  smoke for an authenticated end-to-end pass.
+- [ ] **(Optional, deeper)** the live-smoke lanes: `frontend/e2e-live/` (gated on
+  `E2E_LIVE_BASE_URL`), `backend/scripts/e2e_smoke.py` in `DATAQ_BEARER` mode, and the MCP
+  four-question smoke ([Deployment → Verify](../docs/site/operate/deployment.md#verify)).
 
-**Quick reachability + auth probes** (no token — a `401` *is* the pass for an auth-gated
-route; everything is the public **frontend** host since the api has no public ingress, ADR
-0028 §5):
+**Quick reachability and auth probes** (no token — a `401` *is* the pass for an auth-gated
+route; everything goes through the public **frontend** host, since the api has no public
+ingress):
 
 ```bash
-FE=https://<your-frontend-fqdn>   # e.g. az containerapp show -n dataq-app-frontend -g dataq-rg \
-                                  #        --query properties.configuration.ingress.fqdn -o tsv
-curl -s -o /dev/null -w "healthz         %{http_code}\n"        $FE/healthz       # 200
-curl -s -o /dev/null -w "api (auth)      %{http_code}\n"        $FE/api/v1/me     # 401
-curl -s -o /dev/null -w "mcp GET         %{http_code}\n"        $FE/mcp/          # 401  NOT 421
-curl -s -o /dev/null -w "mcp POST        %{http_code}\n" -X POST -H "content-type: application/json" $FE/mcp/  # 401  NOT 421
-curl -s -o /dev/null -w "openapi (gated) %{http_code}\n"        $FE/api/v1/openapi.json  # 404
-# NOTE: probe the gate on the API path. Bare $FE/openapi.json returns 200 — that's the
-# SPA catch-all serving index.html (nginx serves the shell for any non-proxied path
-# since the ACA cutover), not a leaked schema.
+FE=https://<your-frontend-host>   # Azure: az containerapp show -n dataq-app-frontend -g <rg> \
+                                  #   --query properties.configuration.ingress.fqdn -o tsv
+curl -s -o /dev/null -w "healthz   %{http_code}\n" $FE/healthz       # 200
+curl -s -o /dev/null -w "api       %{http_code}\n" $FE/api/v1/me     # 401
+curl -s -o /dev/null -w "mcp GET   %{http_code}\n" $FE/mcp/          # 401, NOT 421
+curl -s -o /dev/null -w "mcp POST  %{http_code}\n" -X POST -H "content-type: application/json" $FE/mcp/  # 401, NOT 421
+curl -s $FE/openapi.json | head -c 200; echo   # the SPA's HTML shell, not a JSON schema
 
-# api + worker + beat rolled to the deployed tag?
-az containerapp revision list -n dataq-app-api    -g dataq-rg --query "[?properties.active].properties.template.containers[0].image" -o tsv
-az containerapp revision list -n dataq-app-worker -g dataq-rg --query "[?properties.active].properties.template.containers[0].image" -o tsv
-az containerapp revision list -n dataq-app-beat   -g dataq-rg --query "[?properties.active].properties.template.containers[0].image" -o tsv
+# Azure: api, worker and beat on the deployed tag?
+for app in api worker beat; do
+  az containerapp revision list -n dataq-app-$app -g <rg> \
+    --query "[?properties.active].properties.template.containers[0].image" -o tsv
+done
 ```
 
-> A `421 Misdirected Request` on `/mcp/` (instead of `401`) is a specific known failure —
-> FastMCP's DNS-rebind **Host guard** rejecting the nginx-proxied Host (regressed by the
-> fastmcp 3.4.3 bump, fixed via `build_mcp_app(allowed_hosts=…)`; see
-> [#706](https://github.com/TheurgicDuke771/DataQ/issues/706)).
+A `421 Misdirected Request` on `/mcp/` is FastMCP's DNS-rebinding guard rejecting the proxied
+`Host`: add it to `MCP_ALLOWED_HOSTS`.
 
-## Incident: a migration that hangs, and takes prod reads with it
+## Recovering a migration that hangs
 
-**This happened** (2026-07-10, deploy run 29069821010) and is the reason for the
-`lock_timeout` and `/readyz` below. Know the shape, because the symptom does not
-look like a database problem.
+**Symptom.** The migrate job stays `Running` while authenticated requests start *hanging*
+(timeouts, not errors). `/healthz` stays green, because it only proves the process is alive.
 
-**Symptom.** The migrate job sits in `Running`. Meanwhile authenticated requests
-start timing out (>25s) — not erroring, *hanging*. `/healthz` stays **green**
-throughout, because it only proves the process is alive.
-
-**Cause.** A migration needing `ACCESS EXCLUSIVE` (any `ALTER TABLE`) queues
-behind a long-lived lock holder from the running apps. In Postgres a *queued*
-exclusive lock blocks **all new readers** — so one waiting DDL statement stalls
-every request touching that table. Worse: killing the ACA job execution does not
-kill the Postgres backend. It stays as a zombie, still queued, still blocking, and
-a retry simply queues behind it.
+**Cause.** A migration that needs `ACCESS EXCLUSIVE` (any `ALTER TABLE`) queues behind a lock
+held by the running apps, and in Postgres a *queued* exclusive lock blocks **every new
+reader** of that table. Stopping the job does not stop its Postgres backend: it stays queued
+and blocking, and a retry queues behind it.
 
 **Remediation, in order:**
 
 ```bash
-# 1. Confirm it: anything waiting, and what holds the lock it wants.
+# 1. Confirm it: what is waiting, and what holds the lock it wants.
 psql "$DATABASE_URL" -c "
   SELECT pid, state, wait_event_type, left(query, 60) AS query, age(clock_timestamp(), query_start) AS age
   FROM pg_stat_activity WHERE state <> 'idle' ORDER BY query_start;"
 
-# 2. Stop the migrate job execution (does NOT clear the backend).
-az containerapp job execution list -n dataq-app-migrate -g dataq-rg -o table
-az containerapp job stop -n dataq-app-migrate -g dataq-rg --job-execution-name <name>
+# 2. Stop the migration (this does NOT clear its backend).
+az containerapp job execution list -n dataq-app-migrate -g <rg> -o table
+az containerapp job stop -n dataq-app-migrate -g <rg> --job-execution-name <name>
+#    AWS: aws ecs stop-task --cluster <cluster> --task <migrate-task-arn>
 
-# 3. Clear the zombie backend. Terminate the specific pid…
+# 3. Clear the stuck backend…
 psql "$DATABASE_URL" -c "SELECT pg_terminate_backend(<pid>);"
-# …or, if that is not enough, restart the server (what actually recovered it):
-az postgres flexible-server restart -n <server> -g dataq-rg
+# …or, if that is not enough, restart the server.
+az postgres flexible-server restart -n <server> -g <rg>
+#    AWS: aws rds reboot-db-instance --db-instance-identifier <instance>
 
-# 4. Re-run migrate. It took 16s once unblocked.
+# 4. Re-run the deploy.
 ```
 
-**What is in place now, so this should fail fast instead:**
+**What makes it fail fast instead:**
 
-- `lock_timeout = 15s` on the migration engine (`backend/alembic/env.py`). A
-  contended migration now aborts loudly rather than queueing and degrading
-  readers. Longer than the app's 5s because a migration is rarer and more
-  important, and may legitimately wait out a brush.
-- `GET /readyz` exercises a real DB read with a 2s `statement_timeout`, so a read
-  degradation is *visible*. `/healthz` stays liveness-only on purpose — a
-  liveness probe that fails on a DB blip gets the container killed, which cannot
-  fix a database and turns degradation into an outage.
-- `transaction_per_migration` in `env.py`, so a revision can set
-  `transactional_ddl = False` and use `CREATE INDEX CONCURRENTLY` rather than
-  taking a write-blocking lock on a hot table.
-
-**Still your judgement:** migrations touching hot tables (`connections`, `runs`,
-`results`, `checks`) deserve an off-peak window or a quiesce. `lock_timeout` turns
-a hang into a failed deploy — better, but still a failed deploy.
+- `lock_timeout = 15s` on the migration engine (`backend/alembic/env.py`): a contended
+  migration aborts loudly instead of queueing and stalling readers. A failed deploy is better
+  than a hang, but still a failed deploy, so hot-table migrations still want an off-peak window.
+- `GET /readyz` runs a real database read under a 2 s `statement_timeout`, so read
+  degradation is visible. `/healthz` is liveness only, on purpose: a liveness probe that fails
+  on a database problem gets containers killed, which turns degradation into an outage.
+- `transaction_per_migration`, so one revision can step out with
+  `op.get_context().autocommit_block()` and run `CREATE INDEX CONCURRENTLY` instead of taking
+  a write-blocking lock on a hot table.
 
 ## AWS deployment
 
-DataQ runs as a **fully independent, live deployment on AWS** (since 2026-08-15) —
-a peer to the Azure deployment above, not a fallback or a secondary copy of it.
-Everything Azure-specific above has an AWS counterpart behind the same app seams
-(ADR 0010/0013/0028) — no app code differs between the clouds.
+The AWS stack is a peer of the Azure one, behind the same app seams (ADR 0010/0013/0028).
 
-- **Infra runbook:** [`deploy/terraform/aws/README.md`](terraform/aws/README.md) —
-  the OpenTofu stack (ECS Fargate api/worker/beat/frontend + migrate task, RDS,
-  ElastiCache, Cognito, Secrets Manager, CloudFront→ALB ingress, SES alerts, ADOT
-  sidecars → X-Ray), the apply recipe, the state-encryption rules, and the
-  `-replace` procedure for rolling task-definition changes.
-- **Deploy workflow:** [`deploy-aws.yml`](../.github/workflows/deploy-aws.yml)
-  (`workflow_dispatch`) — build → GHCR (`aws-<sha>` tags) → migrate RunTask gated
-  on exit 0 → ECS rolls verified against the primary deployment's image → optional
-  CloudFront smoke.
+- **Infra runbook:** [`terraform/aws/README.md`](terraform/aws/README.md) — the stack (ECS
+  Fargate api/worker/beat/frontend + migrate task, RDS, ElastiCache, Cognito, Secrets Manager,
+  CloudFront → ALB, WAF, SES, ADOT sidecars → X-Ray), the apply recipe, state encryption, and
+  the `-replace` procedure for task-definition changes.
+- **Deploy workflow:** [`deploy-aws.yml`](../.github/workflows/deploy-aws.yml) — build to GHCR
+  (`aws-<sha>`) → migrate `run-task` gated on exit 0 → ECS rolls verified against the primary
+  deployment's image → the optional public-surface smoke.
 
-The AWS-shaped values for the production-prerequisites table above (all set by the
-Terraform, listed here so the table's Azure values aren't mistaken for the only shape):
+The AWS values for the prerequisites table, all set by the stack:
 
 | Setting | AWS value |
 |---|---|
-| `SECRET_STORE` | `aws_secrets_manager` + `AWS_SECRETS_MANAGER_PREFIX` (default `dataq/`) — reads/writes Secrets Manager under the prefix via the **ECS task role**; no stored credential. Datasource credentials land as `<prefix>/conn-<type>-<qualifier>-<env>-<shortid>`, same naming convention as Key Vault. |
-| OIDC (backend) | `OIDC_ISSUER` = the Cognito pool issuer, `OIDC_AUDIENCE` = the SPA client id — the provider-neutral `OidcBearerScheme` (ADR 0026 amendment); Cognito access tokens carry no `email`, resolved via the userinfo endpoint (#1346). |
-| OIDC access gate | `OIDC_ALLOWED_EMAILS` / `OIDC_ALLOWED_DOMAINS` (#1386) — who may hold a DataQ account on the generic-OIDC path. Empty = **no app-side gate**: every identity the issuer will mint a token for is auto-provisioned, so the IdP's registration policy becomes DataQ's. That state is logged at WARNING (`auth_oidc_no_signup_allowlist`) on every boot. Checked on every request, so removing an address also revokes an existing account. Unlike the OTP allowlist it defaults to open, because a fail-closed default would lock an existing workspace out on a routine image bump — the primary gate is the IdP (`allow_admin_create_user_only` on the Cognito pool). |
-| Frontend auth | `DATAQ_AUTH_SCOPE="openid email profile"` (#1347 — Cognito rejects `offline_access`) and `DATAQ_AUTH_LOGOUT_STYLE=cognito` (#1364 — Cognito's non-conformant `/logout`). |
-| `REDIS_URL` | `rediss://…?ssl_cert_reqs=required` (ElastiCache TLS; the app also defaults the parameter when absent — #1363). |
-| `RATE_LIMIT_XFF_TRUSTED_HOPS` | `3` (CloudFront → ALB → nginx each append to `X-Forwarded-For`). |
-| Email alerts | SES via `alert_email` (sender) / `alert_email_to` (recipients) Terraform vars — sandbox identities need a one-time verification click each (#1368). |
-| Observability | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` → ADOT sidecar → X-Ray traces + CloudWatch OTel logs (#1369); container logs in CloudWatch `/dataq-app/*`. |
+| `SECRET_STORE` | `aws_secrets_manager` + `AWS_SECRETS_MANAGER_PREFIX` (default `dataq/`), through the **ECS task role**; no stored credential. Datasource credentials land as `<prefix>/conn-<type>-<qualifier>-<env>-<shortid>`, the same naming as Key Vault. |
+| OIDC (backend) | `OIDC_ISSUER` = the Cognito pool issuer, `OIDC_AUDIENCE` = the SPA client id (`OidcBearerScheme`, ADR 0026 amendment). Cognito access tokens carry no `email`; it comes from the userinfo endpoint. |
+| OIDC access gate | `OIDC_ALLOWED_EMAILS` / `OIDC_ALLOWED_DOMAINS` from the stack's variables. The primary gate is the IdP: the pool sets `allow_admin_create_user_only`. |
+| Frontend auth | `DATAQ_AUTH_SCOPE="openid email profile"` and `DATAQ_AUTH_LOGOUT_STYLE=cognito`. |
+| `REDIS_URL` | `rediss://…?ssl_cert_reqs=required` (ElastiCache TLS). |
+| `RATE_LIMIT_XFF_TRUSTED_HOPS` | `3` (CloudFront → ALB → nginx). |
+| Email alerts | SES, from the `alert_email` (sender) and `alert_email_to` (recipients) variables. A sandboxed SES account needs each identity verified once. |
+| Observability | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` → ADOT sidecar → X-Ray traces and CloudWatch logs; container logs in CloudWatch `/dataq-app/*`. |
 
 ## Operational notes
 
@@ -618,53 +487,43 @@ Terraform, listed here so the table's Azure values aren't mistaken for the only 
   Persistent LLM-call latency behind long suites is a case for a second worker replica or a
   dedicated `llm` worker, not for raising the pool back.
 - **The OpenTofu state passphrase is a data-at-rest key, not a credential (#1087).** State is
-  encrypted (AES-GCM / PBKDF2); the passphrase lives in the gitignored
-  `deploy/terraform/azure/terraform.tfvars`. It **cannot be revoked and cannot be re-minted** —
-  losing it makes `terraform.tfstate` unrecoverable, which is worse than the plaintext exposure
-  encryption removes. **Keep a second copy off the machine.** Full note, including what this does
-  and does not protect against, in [terraform/azure/README.md](terraform/azure/README.md).
-- **Env vars set out-of-band must be reconciled back into the stack (#1086).** The Deploy
-  workflow is `az`-only — it never runs `tofu` — so it is easy to set a container env var
-  with `az containerapp update` and never land it in `containerapps.tf`. When that happens
-  the stack silently stops describing production, and **the next `tofu apply`, for any
-  unrelated reason, deletes the var.** This has already bitten once: `LINEAGE_PROVIDER`,
-  `MARQUEZ_URL` and `WAREHOUSE_LINEAGE_ENABLED` were live but absent from the stack.
-  - Treat `az containerapp update --set-env-vars` as a **temporary** measure only, and
-    land the same change in `containerapps.tf` in the same session.
-  - Before any apply, read the plan with `tofu show -json` and diff the env **name sets** —
-    the azurerm provider renders the `env` block **positionally**, so the human-readable
-    plan looks like a large shuffle and hides what actually changes. Rendered plans have
-    misread this drift before.
-  - `tofu plan` returning `No changes` is the check that the stack is still truthful. Run
-    it periodically, not only when you intend to apply.
-- **Restart dependent Container Apps after a shared-Postgres delete/recreate** —
-  the DB host is injected as a start-time secret snapshot, so every dependent
-  revision must be restarted or it keeps resolving the old/dead host.
-- The resource group, Container Apps environment and Postgres server are **referenced,
-  never destroyed** by the stack (free/trial caps one of each — ADR 0024).
-- `key_vault_purge_protection` is off by default (so a destroy/re-apply can reuse the vault
-  name); set it **true** for a hardened production deployment (irreversible). Every secret the
-  vault holds (PATs, SAS tokens, webhook secrets) is rotatable, so with it off,
-  accidental-delete recovery is a re-mint, not data loss.
-- **Azure CLI is pre-authorized on the API scope** (`azuread_application_pre_authorized.azure_cli_on_api`
-  in `terraform/azure/sso.tf`): operators mint API bearers non-interactively with
-  `az account get-access-token --resource api://<api-client-id>` (live smoke,
-  `e2e_smoke.py` `DATAQ_BEARER` mode, MCP clients). The signed-in Azure user must
-  still exist in DataQ's user model to see anything (suite-scoped authz applies as
-  normal — a token for an unknown/unshared user reads an empty workspace). The
-  grant was first applied manually via Graph on 2026-07-03; if your state predates
-  it, `tofu import` the existing grant instead of recreating:
-  `tofu import azuread_application_pre_authorized.azure_cli_on_api <api-application-object-id>/preAuthorizedApplication/04b07795-8ddb-461a-bbee-02f9e1bf7b46`.
-  Interim posture per [ADR 0026](../docs/site/adr/0026-auth-api-keys-and-principal-seam.md)
-  (DataQ-issued API keys) — build deferred to post-v1 (decided 2026-07-03).
-- **Workspace-admins are superusers over every suite** ([ADR 0027](../docs/site/adr/0027-suite-permission-model-workspace-admin.md) / #482):
-  anyone in `WORKSPACE_ADMIN_EMAILS` can read **all** suites' results — including
-  failing-row samples (`results.sample_failures`), the one place PII/PHI lands —
-  and manage/delete any suite. **Keep the allowlist minimal.** For a **PHI / regulated
-  deployment**, treat the data-access audit trail (`GET /api/v1/admin/audit-events`,
-  documented in [Security & data handling](../docs/site/security/overview.md#authentication--access))
-  as a **prerequisite before granting broad workspace-admin** — this access breadth
-  raises the bar.
+  encrypted (AES-GCM / PBKDF2), and the passphrase lives in each stack's gitignored
+  `terraform.tfvars`. It **cannot be revoked and cannot be re-minted**: losing it makes
+  `terraform.tfstate` unrecoverable. **Keep a second copy off the machine.** What it does and
+  does not protect against is in [terraform/azure/README.md](terraform/azure/README.md).
+- **Env set out-of-band must go back into the stack.** The Deploy workflows never run `tofu`,
+  so an env var set with `az containerapp update --set-env-vars` exists only on the live app,
+  and **the next `tofu apply`, for any reason, deletes it.** Treat such a change as temporary
+  and land it in `containerapps.tf` in the same session. Before an apply, diff the env **name
+  sets** from `tofu show -json`: the azurerm provider renders `env` positionally, so the
+  readable plan looks like a reshuffle and hides what changes. A periodic `tofu plan` showing
+  `No changes` is the check that the stack still describes production. (On AWS an env change
+  goes through the `-replace` procedure above.)
+- **Restart dependent services after an infrastructure secret changes** — a recreated Postgres
+  server, a rotated database or Redis password. Both clouds inject these at start, so running
+  revisions keep the old value until restarted. Datasource credentials are read at run time and
+  need no restart.
+- **Shared resources.** With `create_shared_resources = false` the resource group, Container
+  Apps environment and Postgres server are read as data sources and never destroyed by the
+  stack. With the default, the stack owns them, and `tofu destroy` removes them.
+- `key_vault_purge_protection` is off by default, so a destroy and re-apply can reuse the vault
+  name; set it **true** for a hardened production vault (irreversible). Every secret in the vault
+  (webhook secrets, connection credentials) can be re-entered or rotated, so with it off an
+  accidental delete costs a re-mint, not data.
+- **The Azure CLI is pre-authorized on the API scope**
+  (`azuread_application_pre_authorized.azure_cli_on_api` in `terraform/azure/sso.tf`), so an
+  operator can mint a bearer non-interactively with
+  `az account get-access-token --resource api://<api-client-id>` for the live smoke,
+  `e2e_smoke.py` or a quick API call. The signed-in user still needs a DataQ account, and
+  suite-level authorization applies as usual. Personal access tokens (`dq_live_…`, ADR 0026)
+  are the standing credential for API and MCP clients on every deployment.
+- **Workspace admins see every suite** ([ADR 0027](../docs/site/adr/0027-suite-permission-model-workspace-admin.md),
+  [ADR 0033](../docs/site/adr/0033-workspace-roles-rbac.md)): an admin reads **all** suites' results,
+  including failing-row samples (`results.sample_failures`, where PII lands), and can manage or
+  delete any suite. **Keep admins few.** For a PHI or otherwise regulated deployment, put the
+  data-access audit trail (`GET /api/v1/admin/audit-events`, see
+  [Security & data handling](../docs/site/security/overview.md#authentication--access)) in place
+  before granting admin broadly.
 
 ## Upgrading the Redis server
 
@@ -686,4 +545,5 @@ then `VREM` / `VLINKS`). Before moving to 8.x:
 5. Update the pin test in the same PR.
 
 This is the **server**. The unrelated `redis-py` client pin (8.x ignored in `dependabot.yml`,
-because `kombu[redis]` caps `redis<6.5`) is a different thing.
+because `kombu[redis]` caps `redis<6.5`) is a different thing. The Helm chart brings no Redis:
+it uses the one you point it at, so apply the same checks to that server.

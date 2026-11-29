@@ -430,8 +430,8 @@ class Settings(BaseSettings):
     auth_email_from: str | None = None
     # SecretStore *key* holding the SMTP password — never the password.
     auth_email_password_secret_name: str | None = None
-    # Short: runs INSIDE the sign-in request, so a hung relay must fail fast rather than hold a
-    # worker thread for the connect default (minutes).
+    # Short: the send runs on a Celery worker (send_otp_code), so a hung relay must fail fast
+    # rather than hold a worker slot for the connect default (minutes).
     auth_email_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
 
     # SMTP transport variant (#1146). "implicit" = SMTPS (:465, TLS from first byte — calling

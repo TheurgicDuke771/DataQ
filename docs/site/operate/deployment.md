@@ -71,14 +71,14 @@ Deploys are manual GitHub Actions workflows: **Deploy** (`deploy.yml`, Azure) an
 | Migration | Container Apps job, polled until `Succeeded` | `run-task` with the api's network configuration, gated on exit 0 |
 | Roll | `az containerapp update` per app, then a revision check | `scripts/ci/ecs_roll.sh`: `update-service`, `wait services-stable`, then a check that the primary deployment runs the new image, so a circuit-breaker rollback fails the run |
 | Smoke in the workflow | none | the public surface, against `AWS_FRONTEND_URL` |
-| Changing env or sidecars | the workflow | task definitions ignore container-definition changes: use a targeted `tofu apply -replace`, then `update-service` |
+| Changing env or sidecars | edit `containerapps.tf` and `tofu apply`; the workflow only moves the image | task definitions ignore container-definition changes: use a targeted `tofu apply -replace`, then `update-service` |
 
 ## Verify
 
 Run the **pre-deploy** and **post-deploy smoke** checklists in `deploy/README.md` around every
 deploy. After a deploy, at minimum:
 
-- `/healthz` returns `200`; the api, worker and frontend run the new tag; the migration
+- `/healthz` returns `200`; the api, worker, beat and frontend run the new tag; the migration
   succeeded.
 - `/api/v1/me` and `/mcp/` return `401` without a token (`421` on `/mcp/` means the proxied
   host is not allow-listed).
