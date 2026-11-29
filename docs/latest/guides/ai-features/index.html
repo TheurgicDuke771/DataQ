@@ -2808,6 +2808,12 @@ suggestion), and a column-scoped one a <code>lineage</code> object — <code>ori
 <li><strong>Every call is a row in <code>llm_invocations</code></strong> — kind, requester, suite, token counts,
   duration, the validated response or the reason it failed. The Admin <strong>Test</strong> probe is
   recorded too. Your own invocations are readable by you; all of them by an Admin.</li>
+<li><strong>The content is kept for less time than the record.</strong> What the model returned, and the
+  free text of a SQL-generation request, is cleared after 90 days
+  (<code>LLM_CONTENT_RETENTION_DAYS</code>). A narrative is kept while its incident is open or
+  acknowledged. The row itself is deleted with the audit log (<code>AUDIT_RETENTION_DAYS</code>).
+  A cleared narrative shows as cleared on the incident; <strong>Explain this failure</strong> writes a
+  new one.</li>
 <li><strong>Permissions follow the suite.</strong> SQL generation and check suggestions need <code>edit</code> on the
   suite; the narrative needs <code>view</code> on the incident's suite. There is no LLM tool over MCP
   and no Admin-only feature — an assistant holding your token can do exactly what you can.</li>

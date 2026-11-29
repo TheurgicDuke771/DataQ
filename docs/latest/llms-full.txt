@@ -1879,6 +1879,12 @@ incomplete.
 - **Every call is a row in `llm_invocations`** — kind, requester, suite, token counts,
   duration, the validated response or the reason it failed. The Admin **Test** probe is
   recorded too. Your own invocations are readable by you; all of them by an Admin.
+- **The content is kept for less time than the record.** What the model returned, and the
+  free text of a SQL-generation request, is cleared after 90 days
+  (`LLM_CONTENT_RETENTION_DAYS`). A narrative is kept while its incident is open or
+  acknowledged. The row itself is deleted with the audit log (`AUDIT_RETENTION_DAYS`).
+  A cleared narrative shows as cleared on the incident; **Explain this failure** writes a
+  new one.
 - **Permissions follow the suite.** SQL generation and check suggestions need `edit` on the
   suite; the narrative needs `view` on the incident's suite. There is no LLM tool over MCP
   and no Admin-only feature — an assistant holding your token can do exactly what you can.
@@ -4869,6 +4875,7 @@ section below.
 - **Connection errors no longer cite internal project history.** Choosing `managed_identity` on ADLS or `iam_role` on S3 now says the option is not supported yet and names the supported ones.
 - **The admin data-transfer disclosure states what check suggestions send.** It said only masked aggregate statistics; check-suggestion prompts also include each column's minimum, maximum and most frequent values, masked on columns classified as sensitive.
 - **Ended sign-in sessions are deleted after a week.** A daily sweep removes sessions that expired or were signed out more than `AUTH_SESSIONS_RETENTION_DAYS` (default 7) ago; until now they were kept indefinitely.
+- **LLM output is no longer kept indefinitely.** A daily sweep clears what a model returned, and the free text of a SQL-generation request, after `LLM_CONTENT_RETENTION_DAYS` (default 90). A root-cause narrative is kept while its incident is open or acknowledged. The record of each call (requester, kind, suite, token counts) is deleted with the audit log, after `AUDIT_RETENTION_DAYS`. The incident page shows a cleared narrative as cleared, and the narrative API has a new `content_cleared` field.
 - **Exporting a v3.0 data contract that uses a legacy rule spelling works.** A contract imported with `rule: validValues` (or another v3.0 rule name) failed export validation; the export now writes the current `metric` form.
 
 ## v1.3.0 — 2026-11-28
@@ -10601,10 +10608,11 @@ Daily sweeps delete or scrub data past these windows:
 | Email sign-in codes | 24 hours | `OTP_CODES_RETENTION_HOURS` |
 | Sign-in sessions, after they expire or are revoked | 7 days | `AUTH_SESSIONS_RETENTION_DAYS` |
 | In-app notifications | 90 days | `NOTIFICATIONS_RETENTION_DAYS` |
+| What an LLM returned, and the free text of a SQL-generation request | 90 days; a narrative waits while its incident is open or acknowledged | `LLM_CONTENT_RETENTION_DAYS` |
+| LLM invocation records (requester, kind, suite, token counts) | Same as audit events | `AUDIT_RETENTION_DAYS` |
 | Assets no longer seen | 30 days | `ASSET_ORPHAN_RETENTION_DAYS` |
 
-Not swept: incident evidence snapshots (a data-subject erasure does reach them) and LLM
-invocation records.
+Not swept: incident evidence snapshots (a data-subject erasure does reach them).
 Deleting a suite deletes its checks, runs, results and incidents.
 
 ## Encryption

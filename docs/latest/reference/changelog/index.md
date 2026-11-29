@@ -29,6 +29,7 @@ section below.
 - **Connection errors no longer cite internal project history.** Choosing `managed_identity` on ADLS or `iam_role` on S3 now says the option is not supported yet and names the supported ones.
 - **The admin data-transfer disclosure states what check suggestions send.** It said only masked aggregate statistics; check-suggestion prompts also include each column's minimum, maximum and most frequent values, masked on columns classified as sensitive.
 - **Ended sign-in sessions are deleted after a week.** A daily sweep removes sessions that expired or were signed out more than `AUTH_SESSIONS_RETENTION_DAYS` (default 7) ago; until now they were kept indefinitely.
+- **LLM output is no longer kept indefinitely.** A daily sweep clears what a model returned, and the free text of a SQL-generation request, after `LLM_CONTENT_RETENTION_DAYS` (default 90). A root-cause narrative is kept while its incident is open or acknowledged. The record of each call (requester, kind, suite, token counts) is deleted with the audit log, after `AUDIT_RETENTION_DAYS`. The incident page shows a cleared narrative as cleared, and the narrative API has a new `content_cleared` field.
 - **Exporting a v3.0 data contract that uses a legacy rule spelling works.** A contract imported with `rule: validValues` (or another v3.0 rule name) failed export validation; the export now writes the current `metric` form.
 
 ## v1.3.0 — 2026-11-28

@@ -3575,14 +3575,23 @@ records who did it and when.</p>
 <td><code>NOTIFICATIONS_RETENTION_DAYS</code></td>
 </tr>
 <tr>
+<td>What an LLM returned, and the free text of a SQL-generation request</td>
+<td>90 days; a narrative waits while its incident is open or acknowledged</td>
+<td><code>LLM_CONTENT_RETENTION_DAYS</code></td>
+</tr>
+<tr>
+<td>LLM invocation records (requester, kind, suite, token counts)</td>
+<td>Same as audit events</td>
+<td><code>AUDIT_RETENTION_DAYS</code></td>
+</tr>
+<tr>
 <td>Assets no longer seen</td>
 <td>30 days</td>
 <td><code>ASSET_ORPHAN_RETENTION_DAYS</code></td>
 </tr>
 </tbody>
 </table>
-<p>Not swept: incident evidence snapshots (a data-subject erasure does reach them) and LLM
-invocation records.
+<p>Not swept: incident evidence snapshots (a data-subject erasure does reach them).
 Deleting a suite deletes its checks, runs, results and incidents.</p>
 <h2 id="encryption">Encryption<a class="headerlink" href="#encryption" title="Permanent link">¶</a></h2>
 <p><strong>In transit.</strong></p>
