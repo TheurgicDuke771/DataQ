@@ -14863,7 +14863,7 @@ To enable the v1.1 swap cleanly:
 
 ## Related
 
-- v1.1 streaming/DLT entry in `context/DataQ_platform_roadmap.md` "Deferred to v1.1".
+- v1.1 streaming/DLT entry in [the original v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/DataQ_platform_roadmap.md) "Deferred to v1.1".
 - `UnityCatalogCheckRunner` interface (Week 3 deliverable).
 
 
@@ -15099,7 +15099,7 @@ with two of four tiers unused.
 
 - ADR 0012 — monitor-kind seam (`check.kind` + `metric_value` / `duration_ms`);
   **rides the same Week-3 migration** as the threshold/status columns.
-- `context/DataQ_platform_roadmap.md` — Week 3 severity tiers; post-v1 Theme A
+- [The original v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/DataQ_platform_roadmap.md) — Week 3 severity tiers; post-v1 Theme A
   (auto-monitors emit the same tiers over `metric_value`).
 - CLAUDE.md §9 (decision table), §5 (monitor-kind seam).
 
@@ -15318,7 +15318,7 @@ Week 7 calls for a FastMCP server exposing 8 curated tools at `/mcp`, reachable 
 ## Amendment — Tier 1 expansion to 19 tools (2026-08-17)
 
 The original 8 tools were deliberately the smallest set that answered the roadmap's canonical
-NL queries. [`context/post-v1-roadmap.md`](https://github.com/TheurgicDuke771/DataQ/blob/main/context/post-v1-roadmap.md) Theme 13 catalogued
+NL queries. [The post-v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/post-v1-roadmap.md) Theme 13 catalogued
 the rest of the REST surface as MCP candidates, tiered by risk. This amendment ships **Tier 1 —
 high-value safe reads** in full: `list_checks`, `get_check`, `get_check_history`, `list_runs`,
 `get_run_results`, `list_connections`, `list_schedules`, `list_trigger_bindings`,
@@ -15997,7 +15997,7 @@ monitor on Unity Catalog are the same `kind`, different `CheckRunner`.
   the SQL-aggregation discipline (`status` rollup ↔ `metric_value` trends).
 - ADR 0011 — datasource extensibility seams (`CheckRunner` by `connection.type`);
   the dispatch this composes with. `kind` ⟂ datasource.
-- `context/DataQ_platform_roadmap.md` — post-v1 Theme A (auto-monitors).
+- [The original v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/DataQ_platform_roadmap.md) — post-v1 Theme A (auto-monitors).
 - CLAUDE.md §5 (monitor-kind seam), §10 (Week-3 one-shot migration).
 
 

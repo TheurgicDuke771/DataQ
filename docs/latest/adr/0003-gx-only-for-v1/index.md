@@ -47,5 +47,5 @@ To enable the v1.1 swap cleanly:
 
 ## Related
 
-- v1.1 streaming/DLT entry in `context/DataQ_platform_roadmap.md` "Deferred to v1.1".
+- v1.1 streaming/DLT entry in [the original v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/DataQ_platform_roadmap.md) "Deferred to v1.1".
 - `UnityCatalogCheckRunner` interface (Week 3 deliverable).
