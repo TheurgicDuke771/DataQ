@@ -191,28 +191,30 @@ def refresh_from_profile(session: Session, suite: Suite, *, secret_store: Secret
     target = suite.target or {}
     if connection is None or not target.get("table"):
         return 0
-    _classify_before_proposing(session, suite, connection, secret_store=secret_store)
-    profile = profile_service.profile_connection(
-        connection,
-        session=session,
-        columns=profile_service.list_columns(
+    # One warehouse login for the classification read, the column list and the profile (#2674).
+    with profile_service.shared_connection():
+        _classify_before_proposing(session, suite, connection, secret_store=secret_store)
+        profile = profile_service.profile_connection(
             connection,
             session=session,
+            columns=profile_service.list_columns(
+                connection,
+                session=session,
+                table=target["table"],
+                schema=target.get("schema"),
+                catalog=target.get("catalog"),
+                secret_store=secret_store,
+            ),
+            top_n=_TOP_N,
             table=target["table"],
             schema=target.get("schema"),
             catalog=target.get("catalog"),
             secret_store=secret_store,
-        ),
-        top_n=_TOP_N,
-        table=target["table"],
-        schema=target.get("schema"),
-        catalog=target.get("catalog"),
-        secret_store=secret_store,
-        # The suite's own target, every column — a full profile for the classification source
-        # (ADR 0049).
-        asset=_resolve_asset(session, suite),
-        full_profile=True,
-    )
+            # The suite's own target, every column — a full profile for the classification
+            # source (ADR 0049).
+            asset=_resolve_asset(session, suite),
+            full_profile=True,
+        )
     created = sum(
         propose(session, suite, source="profile", **rule)
         for rule in rules_from_profile(profile, sensitive=value_set_is_sensitive(session, suite))
