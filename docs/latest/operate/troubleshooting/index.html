@@ -13,8 +13,6 @@
         <link rel="prev" href="../observability/">
       
       
-        <link rel="next" href="../runbook-faq/">
-      
       
         
       
@@ -2153,12 +2151,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2251,34 +2243,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../deployment-parity/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deployment parity (Azure · AWS · Local)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../kubernetes/" class="md-nav__link">
         
   
@@ -2307,34 +2271,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../upgrading/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrading
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../backup-restore-upgrade/" class="md-nav__link">
         
   
@@ -2342,7 +2278,7 @@
   <span class="md-ellipsis">
     
   
-    Backup, restore &amp; rollback
+    Upgrade, back up &amp; roll back
   
 
     
@@ -2462,10 +2398,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#runs" class="md-nav__link">
+  <a href="#runs-and-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Runs
+        Runs and checks
       
     </span>
   </a>
@@ -2484,10 +2420,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#triggers-orchestration" class="md-nav__link">
+  <a href="#orchestration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Triggers / orchestration
+        Orchestration
       
     </span>
   </a>
@@ -2506,10 +2442,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sign-in-api" class="md-nav__link">
+  <a href="#sign-in-api-and-mcp" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sign-in &amp; API
+        Sign-in, API and MCP
       
     </span>
   </a>
@@ -2517,21 +2453,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ai-assistants-mcp" class="md-nav__link">
+  <a href="#known-limitations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AI assistants (MCP)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#still-stuck" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Still stuck?
+        Known limitations
       
     </span>
   </a>
@@ -2542,34 +2467,6 @@
   
 </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../runbook-faq/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Runbook &amp; FAQ
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -2620,10 +2517,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#runs" class="md-nav__link">
+  <a href="#runs-and-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Runs
+        Runs and checks
       
     </span>
   </a>
@@ -2642,10 +2539,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#triggers-orchestration" class="md-nav__link">
+  <a href="#orchestration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Triggers / orchestration
+        Orchestration
       
     </span>
   </a>
@@ -2664,10 +2561,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sign-in-api" class="md-nav__link">
+  <a href="#sign-in-api-and-mcp" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sign-in &amp; API
+        Sign-in, API and MCP
       
     </span>
   </a>
@@ -2675,21 +2572,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ai-assistants-mcp" class="md-nav__link">
+  <a href="#known-limitations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AI assistants (MCP)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#still-stuck" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Still stuck?
+        Known limitations
       
     </span>
   </a>
@@ -2744,128 +2630,114 @@
 
 
 <h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¶</a></h1>
-<p>Common problems and where to look. For deeper telemetry (logs, traces, where they land) see
-<a href="../observability/">Observability</a>; for deploy-time issues see the
-<a href="../deployment/">Deployment</a> checklists.</p>
+<p>Symptom first. For where logs and traces land, see <a href="../observability/">Observability</a>.</p>
 <h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">¶</a></h2>
-<p><strong>"Test" fails on a connection.</strong></p>
-<ul>
-<li>Re-check the credential and that the account/host/warehouse names are exact.</li>
-<li>The credential must be reachable <strong>from where DataQ runs</strong> (network / firewall), not just
-  from your laptop.</li>
-<li>Use <strong>Rotate credential</strong> (re-auth) if the secret expired.</li>
-<li>A missing/expired warehouse or role usually shows as a config/permission error.</li>
-</ul>
-<p><strong>Saving a connection returns <code>422 credential_redirect</code>, or the edit form suddenly asks for
-the credential again.</strong></p>
-<p>You changed a field that decides where the credential is sent — a host, URL, or URI
-(Snowflake <code>account</code>, ADLS <code>account_url</code> / <code>auth_type</code> / <code>tenant_id</code> / <code>client_id</code>, S3/dbt <code>endpoint_url</code>, Unity Catalog
-<code>workspace_url</code>, BigQuery <code>endpoint_url</code> / <code>auth_type</code>, Iceberg <code>catalog_uri</code> / <code>warehouse</code> / <code>properties</code> / <code>secret_property</code>,
-PostgreSQL / MySQL / Redshift <code>host</code> / <code>port</code>, Trino <code>host</code> / <code>port</code> / <code>sslmode</code> / <code>ca_bundle</code> /
-<code>auth_type</code>, SQL Server <code>host</code> / <code>port</code> / <code>auth_type</code> / <code>tenant_id</code> / <code>client_id</code> / <code>ca_bundle</code> /
-<code>driver</code>, Athena <code>host</code> / <code>region</code> / <code>work_group</code> / <code>s3_staging_dir</code>, Airflow <code>base_url</code>, dbt
-<code>artifacts_uri</code> / <code>endpoint_url</code> / <code>account_url</code> / <code>auth_type</code> / <code>tenant_id</code> / <code>client_id</code>). Re-enter the credential in the same save and it will go through;
-<code>detail.required</code> on the API error names exactly what to send. See
-<a href="../../guides/datasources-checks/#moving-a-connection-to-a-new-host">Datasources &amp; checks</a>.</p>
-<p><strong>Creating or editing a connection returns <code>403</code>.</strong></p>
-<p>Connection management is <strong>Admin-only</strong> (ADR <a href="../../adr/0033-workspace-roles-rbac/">0033</a>). Ask a
-workspace Admin, or have them promote you under <strong>Admin → Members</strong>. A role change applies on
-your next request, including on API keys you already hold — no need to re-mint one.</p>
-<p><strong>A connection card shows "credential expires in Nd" / "credential expired".</strong></p>
-<p>Some credentials state their own expiry — an Azure SAS carries it in the token — so DataQ
-reads it and warns while there is still time to act. Rotate the credential (<strong>Rotate
-credential</strong> / re-auth) and the badge clears on the same request.</p>
-<p>The badge is <strong>absent</strong> for most credential types, and absence is not a clean bill of
-health: an S3 access key, a Snowflake key-pair, and a Databricks PAT carry no readable
-lifetime, so DataQ says nothing rather than guessing a date. Track those expiries wherever
-you issue them. DataQ PATs get the same warning on the <strong>Profile → Personal access tokens</strong> panel,
-where they are stored with a known expiry.</p>
-<p>The date is re-read daily, so a credential rotated outside DataQ (in the Azure portal, say)
-updates within a day rather than needing a re-save here.</p>
-<h2 id="runs">Runs<a class="headerlink" href="#runs" title="Permanent link">¶</a></h2>
-<p><strong>A run shows <code>failed</code> (not just failing checks).</strong></p>
-<p><code>failed</code> means the run couldn't <em>execute</em> (distinct from a check failing). The run detail now
-shows a <strong>redaction-safe reason</strong> — one of:</p>
-<ul>
-<li><em>config</em> — the connection or run target looks misconfigured (missing warehouse/role, or a
-  table/path that doesn't exist). Fix the connection or the suite's target.</li>
-<li><em>connectivity</em> — the datasource couldn't be reached (network/DNS/TLS/timeout).</li>
-<li><em>permission</em> — credentials rejected or a grant is missing. Rotate the credential / add the
-  grant.</li>
-</ul>
-<p><strong>A check is <code>error</code> or <code>skip</code>, not pass/fail.</strong> These are <em>operational</em> statuses, kept
-distinct from data failures: <code>error</code> = the check couldn't be evaluated (e.g. a missing
-column); <code>skip</code> = a precondition wasn't met (e.g. a batch file hasn't landed yet).</p>
-<p><strong>A check reports "A query ran longer than the datasource query limit".</strong> Every query DataQ
-sends a SQL datasource carries a wall-clock limit, <code>DATASOURCE_QUERY_TIMEOUT_S</code> (default 1800
-seconds), applied through the engine's own setting, and this one hit it and was cancelled.
-Narrow the check or the run target (a sample, a smaller table), or raise the setting if the
-query legitimately needs longer. Keep it under <code>STUCK_RUN_THRESHOLD_MINUTES</code>. A lower limit
-the datasource already gives DataQ's user (a role, user, account, warehouse or workspace
-setting) is kept and can be the one that fired. On Snowflake and Unity Catalog, a warehouse
-that refuses the setting is logged as <code>query_limit_not_applied</code> and its queries run without it.</p>
-<p><strong>A run reads <em>Nothing evaluated</em>.</strong> Every check in the suite was disabled or skipped, so the
-run verified nothing. It is not counted as a pass: the pipeline gate answers <code>error</code> for it,
-and it does not count toward the dashboard's <em>Assets watched</em>. Enable a check, or fix what made
-them skip (for example a batch file that has not landed).</p>
-<p><strong>A run says some results were removed.</strong> Checks were deleted after the run finished, which
-deletes their results. The outcome shown (checks passed, worst severity) is the one recorded
-when the run finished, so it still counts them; the API returns the count as
-<code>results_removed</code>.</p>
-<p><strong><code>checks_total</code> reads 0 / <code>—</code>.</strong> A run that failed before any check executed evaluated
-nothing, so its data-quality outcome is empty — that's truthful, distinct from the suite's
-defined check count shown on the progress view.</p>
-<p><strong>Dry-run returns a 502.</strong> The datasource couldn't be reached or the query couldn't run; the
-error detail carries a safe <em>reason</em> (config / connectivity / permission). The raw adapter
-error is never echoed (it can carry credential fragments) — check the server logs for detail.</p>
-<p><strong>Worker crash-loops at boot with <code>ValueError: A rediss:// URL must have parameter
-ssl_cert_reqs</code>.</strong> Your <code>REDIS_URL</code> points at a TLS redis (<code>rediss://</code> — ElastiCache, Azure
-Cache, most managed offerings) and you're on a DataQ build that predates the fix for this.
-Upgrade, or append <code>?ssl_cert_reqs=required</code> to the URL yourself. Current builds default the parameter
-to <code>required</code> (full certificate verification) whenever it's absent; an explicit value is
-respected as-is.</p>
+<p><strong>Test fails on a connection.</strong> Check the credential and that account, host and warehouse
+names are exact. The datasource must be reachable from where DataQ runs (network, firewall),
+not just from your laptop. If the secret expired, use <strong>Re-authenticate</strong>. A missing
+warehouse or role usually shows as a configuration or permission error.</p>
+<p><strong>Saving a connection returns <code>422 credential_redirect</code>, or the form asks for the credential
+again.</strong> You changed a field that decides where the credential is sent: a host, port, URL,
+URI, region, auth type, tenant or client id, CA bundle or driver. Re-enter the credential in
+the same save; <code>detail.required</code> on the error names exactly what to send. See
+<a href="../../guides/datasources-checks/#moving-a-connection-to-a-new-host">Moving a connection to a new host</a>.</p>
+<p><strong>Creating or editing a connection returns <code>403</code>.</strong> Connection management is admin-only. Ask
+an admin, or have them promote you under <strong>Admin → Members</strong>. A role change applies on your
+next request, API keys included.</p>
+<p><strong>A connection shows "credential expires in N days" or "credential expired".</strong> Some
+credentials carry their own expiry (an Azure SAS, for example), which DataQ reads daily.
+Re-authenticate and the badge clears. Most types carry no readable lifetime — S3 access keys,
+Snowflake key pairs, Databricks PATs — so no badge is not a clean bill of health: track those
+expiries where you issue them. DataQ's own PATs show their expiry on <strong>Profile → Personal
+access tokens</strong>.</p>
+<h2 id="runs-and-checks">Runs and checks<a class="headerlink" href="#runs-and-checks" title="Permanent link">¶</a></h2>
+<p><strong>A run is <code>failed</code>, not just failing checks.</strong> It could not execute. The run shows a
+redaction-safe reason: <em>config</em> (the connection or target is misconfigured, for example a
+table that does not exist), <em>connectivity</em> (network, DNS, TLS, timeout) or <em>permission</em>
+(credential rejected or a grant missing).</p>
+<p><strong>A run stays <code>queued</code>.</strong> The broker (Redis) was unreachable or no worker picked the task up.
+The stuck-run reaper fails runs left non-terminal past <code>STUCK_RUN_THRESHOLD_MINUTES</code>
+(default 60); re-run once the worker and broker are healthy.</p>
+<p><strong>A check is <code>error</code> or <code>skip</code>.</strong> Operational statuses, kept apart from data failures: <code>error</code>
+means the check could not be evaluated (a missing column, a cast failure, a SQL error), so fix
+the check or the schema; <code>skip</code> means a precondition was not met (a batch file has not landed
+yet), and the run still succeeds.</p>
+<p><strong>"A query ran longer than the datasource query limit".</strong> Every SQL query carries
+<code>DATASOURCE_QUERY_TIMEOUT_S</code> (default 1800 s) through the engine's own setting, and this one
+was cancelled. Narrow the check or target, or raise the setting, keeping it under
+<code>STUCK_RUN_THRESHOLD_MINUTES</code>. A lower limit the database already gives DataQ's user is kept
+and may be the one that fired (Redshift is the exception: DataQ's limit replaces it). On
+Snowflake and Unity Catalog, a warehouse that refuses the setting logs
+<code>query_limit_not_applied</code> and runs without it.</p>
+<p><strong>A run reads <em>Nothing evaluated</em>.</strong> Every check was disabled or skipped. It does not count as
+a pass: the pipeline gate answers <code>error</code>, and the run does not count toward <em>Assets watched</em>.</p>
+<p><strong>A run says some results were removed.</strong> Checks were deleted after the run, which deletes
+their results. The recorded outcome still counts them; the API returns <code>results_removed</code>.</p>
+<p><strong><code>checks_total</code> is 0.</strong> The run failed before any check executed, so its outcome is empty —
+distinct from the suite's check count on the progress view.</p>
+<p><strong>Dry-run returns <code>502</code>.</strong> The datasource could not be reached or the query failed. The error
+carries a safe reason; the raw adapter error is never echoed (it can contain credential
+fragments), so check the server logs.</p>
+<p><strong>A check type is missing from the editor.</strong> Freshness and volume run on every datasource; on a
+flat file without a timestamp column, freshness measures the file's arrival time. Custom SQL
+and anomaly monitors need a SQL datasource: Snowflake, Unity Catalog or one of the generic SQL
+engines, not flat files or Iceberg. The <a href="../../reference/feature-matrix/">feature matrix</a> has
+the full grid. The DMF engine is
+Snowflake-only and DQX is Unity Catalog-only.</p>
+<p><strong>The worker crash-loops with <code>A rediss:// URL must have parameter ssl_cert_reqs</code>.</strong> An older
+build on a TLS Redis. Upgrade, or append <code>?ssl_cert_reqs=required</code> to <code>REDIS_URL</code>.</p>
 <h2 id="schedules">Schedules<a class="headerlink" href="#schedules" title="Permanent link">¶</a></h2>
-<p><strong>A scheduled run didn't fire.</strong> Confirm the schedule is <strong>enabled</strong>, the cron + timezone are
-right, and remember DataQ does <strong>no backfill</strong> — a missed window isn't retried, the next one
-runs. See <a href="../../guides/scheduling/">Scheduling</a>.</p>
-<h2 id="triggers-orchestration">Triggers / orchestration<a class="headerlink" href="#triggers-orchestration" title="Permanent link">¶</a></h2>
-<p><strong>A pipeline succeeded but no suite ran.</strong> Check there's an <strong>enabled trigger binding</strong> matching
-<code>(provider, pipeline/DAG/job, env)</code> exactly, and that the webhook is configured (or the
-10-minute poll fallback can reach the artifacts/REST API). Failure events <strong>alert but never
-trigger</strong> a run — by design. See <a href="../../guides/orchestration/">Orchestration</a>.</p>
-<p><strong>An ADF alert arrived but started no poll.</strong> A fired Azure Monitor alert older than
-<code>ORCHESTRATION_ALERT_MAX_AGE_MINUTES</code> (default 60), dated in the future, or without a fired time
-is acknowledged and ignored, so a replayed or stale alert cannot start work. The regular
-ten-minute poll still records the pipeline run.</p>
+<p><strong>A scheduled run did not fire.</strong> Check the schedule is enabled, the cron expression and its
+<strong>timezone</strong>, and whether the platform was down over the tick: a missed tick is not
+backfilled; the next one runs. See <a href="../../guides/scheduling/">Scheduling</a>.</p>
+<h2 id="orchestration">Orchestration<a class="headerlink" href="#orchestration" title="Permanent link">¶</a></h2>
+<p><strong>A pipeline succeeded but no suite ran.</strong> Check for an <strong>enabled</strong> trigger binding matching
+<code>(provider, pipeline/DAG/job, env)</code> exactly (ids are case-sensitive), and that the webhook is
+configured or the 10-minute poll can reach the provider. Failure events alert but never
+trigger a run.</p>
+<p><strong>Events do not arrive.</strong> A webhook secret or HMAC mismatch. Copy the URL and secret from
+<strong>Admin → Integrations</strong> rather than assembling them; the poll is the fallback meanwhile.</p>
+<p><strong>An ADF alert arrived but started no poll.</strong> An alert older than
+<code>ORCHESTRATION_ALERT_MAX_AGE_MINUTES</code> (default 60), dated in the future or without a fired time
+is acknowledged and ignored, so a replayed alert cannot start work. The regular poll still
+records the run.</p>
+<p><strong>An asset shows no lineage.</strong> It may truly have no upstreams, or DataQ cannot read your dbt
+artifacts. Check the connection badge and the lineage panel warning, and test the dbt
+connection: its secret is the artifact store's read credential, which can expire while your
+builds keep succeeding. Fixing it does not backfill — the poll looks back 15 minutes — so
+re-run the dbt build. See <a href="../../guides/orchestration/#when-lineage-is-empty-check-the-poll-before-you-check-the-graph">When lineage is empty</a>.</p>
 <h2 id="alerts">Alerts<a class="headerlink" href="#alerts" title="Permanent link">¶</a></h2>
-<p><strong>No alert arrived for a failing run.</strong></p>
+<p><strong>No alert for a failing run.</strong> Check, in order: the suite's alert threshold (the default is
+warn and worse; <code>fail-only</code> suppresses warnings); dedup (you are alerted on the first breach
+and on escalation, not every run — the <strong>Results</strong> page is the ground truth); a snooze on the
+check; and the channel's webhook or secret. More in
+<a href="../../guides/notifications/#troubleshooting">Notifications</a>.</p>
+<h2 id="sign-in-api-and-mcp">Sign-in, API and MCP<a class="headerlink" href="#sign-in-api-and-mcp" title="Permanent link">¶</a></h2>
 <ul>
-<li>Check the suite's <strong>Alerting</strong> threshold — the default is warn-and-worse; <code>fail-only</code>
-  suppresses warns.</li>
-<li><strong>Dedup</strong> is intentional: you're alerted on the first breach (and on escalation), not on
-  every run. A red suite that's "quiet" is usually dedup working — the <strong>Results</strong> page is the
-  ground truth.</li>
-<li>Check the channel isn't <strong>snoozed</strong> for that check.</li>
-<li>Confirm the channel secret/webhook is set (Admin → Integrations / per-suite config).</li>
-</ul>
-<h2 id="sign-in-api">Sign-in &amp; API<a class="headerlink" href="#sign-in-api" title="Permanent link">¶</a></h2>
-<ul>
-<li><strong>401 on the API or MCP</strong> = no/invalid token. For scripts, mint a fresh <a href="../../guides/api-keys/">PAT</a>;
-  it expires and can be revoked.</li>
-<li><strong>SSO won't complete</strong> — confirm the IdP app registration + redirect URIs match the deployed
+<li><strong><code>401</code> on the API or <code>/mcp/</code></strong> — no valid token. For scripts, mint a new
+  <a href="../../guides/api-keys/">PAT</a>.</li>
+<li><strong>SSO does not complete</strong> — the app registration's redirect URIs must match the deployed
   frontend URL.</li>
+<li><strong><code>307</code> on <code>/mcp</code></strong> — add the trailing slash: <code>/mcp/</code>.</li>
+<li><strong><code>421 Misdirected Request</code> on <code>/mcp/</code></strong> — the deployment does not allow-list the proxied
+  host. A deployment setting; a client cannot fix it.</li>
 </ul>
-<h2 id="ai-assistants-mcp">AI assistants (MCP)<a class="headerlink" href="#ai-assistants-mcp" title="Permanent link">¶</a></h2>
+<h2 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>401 on <code>/mcp/</code></strong> = auth (expected without a token) — see <a href="../../guides/mcp-setup/">MCP setup</a>.</li>
-<li><strong>307</strong> = missing trailing slash; use <code>/mcp/</code>.</li>
-<li><strong>421 Misdirected Request</strong> = the transport's DNS-rebind Host guard rejecting the proxied
-  Host — a deployment-side config issue (the server allow-lists the proxied hosts); it is not
-  something a client can fix.</li>
+<li><strong>Engines:</strong> Great Expectations by default; a Snowflake connection also offers DMF (system
+  metrics, your custom DMFs, freshness) and a Unity Catalog connection offers DQX (row rules,
+  run as a serverless job in your workspace, optionally on newly appended rows only). Runs
+  are scheduled or triggered, not continuous.</li>
+<li><strong>Tenancy:</strong> single tenant, with per-suite sharing and a workspace role (admin, member,
+  viewer). <code>WORKSPACE_ADMIN_EMAILS</code> is a bootstrap seed and lockout break-glass.</li>
+<li><strong>Browsing a datasource</strong> lists one level at a time, up to 200 names; past that, type the
+  target. JSON flat files (JSON Lines or an array of flat objects) are read; nested JSON is
+  refused.</li>
+<li><strong>Sign-in</strong> is OIDC SSO or email OTP, plus PATs for headless clients. There is no
+  username/password login and no separate service-account principal.</li>
+<li><strong>Failed-row samples</strong> are stored with the result, redacted, purged after the retention
+  window, and never logged.</li>
 </ul>
-<h2 id="still-stuck">Still stuck?<a class="headerlink" href="#still-stuck" title="Permanent link">¶</a></h2>
-<p>Check <a href="../observability/">Observability</a> for where logs/traces land, and the
-<a href="../runbook-faq/">Runbook &amp; FAQ</a> for known limitations.</p>
 
 
 
@@ -2919,22 +2791,6 @@ ten-minute poll still records the pipeline run.</p>
             </div>
           </a>
         
-        
-          
-          <a href="../runbook-faq/" class="md-footer__link md-footer__link--next" aria-label="Next: Runbook &amp; FAQ">
-            <div class="md-footer__title">
-              <span class="md-footer__direction">
-                Next
-              </span>
-              <div class="md-ellipsis">
-                Runbook &amp; FAQ
-              </div>
-            </div>
-            <div class="md-footer__button md-icon">
-              
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
-            </div>
-          </a>
         
       </nav>
     

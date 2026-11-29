@@ -2153,12 +2153,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2251,34 +2245,6 @@
   
   
     <li class="md-nav__item">
-      <a href="deployment-parity/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deployment parity (Azure · AWS · Local)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="kubernetes/" class="md-nav__link">
         
   
@@ -2307,34 +2273,6 @@
   
   
     <li class="md-nav__item">
-      <a href="upgrading/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrading
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="backup-restore-upgrade/" class="md-nav__link">
         
   
@@ -2342,7 +2280,7 @@
   <span class="md-ellipsis">
     
   
-    Backup, restore &amp; rollback
+    Upgrade, back up &amp; roll back
   
 
     
@@ -2399,34 +2337,6 @@
     
   
     Troubleshooting
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="runbook-faq/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Runbook &amp; FAQ
   
 
     
@@ -2513,7 +2423,7 @@
 
 
 <h1 id="operate">Operate<a class="headerlink" href="#operate" title="Permanent link">¶</a></h1>
-<p>Running DataQ for real: deploying it, watching it, and fixing it.</p>
+<p>Running DataQ: deploying it, upgrading it, watching it and fixing it.</p>
 <table>
 <thead>
 <tr>
@@ -2524,35 +2434,23 @@
 <tbody>
 <tr>
 <td><a href="deployment/">Deployment</a></td>
-<td>Azure Container Apps and AWS ECS reference deployments, the local Docker stack, where every environment variable is listed, and the Azure-free path.</td>
-</tr>
-<tr>
-<td><a href="deployment-parity/">Deployment parity</a></td>
-<td>What is identical and what differs across Azure, AWS and local, service by service.</td>
+<td>Choosing a target, the topology, the deploy workflows, how Azure, AWS and local differ, and hardening options.</td>
 </tr>
 <tr>
 <td><a href="kubernetes/">Install on Kubernetes (Helm)</a></td>
-<td>The Helm chart for your own cluster: what it installs, the Secret it reads, values, upgrade and rollback, and a kind test.</td>
+<td>The Helm chart: what it installs, the Secret it reads, values, upgrade and rollback.</td>
 </tr>
 <tr>
-<td><a href="upgrading/">Upgrading</a></td>
-<td>Moving to a newer release: the steps per deployment.</td>
-</tr>
-<tr>
-<td><a href="backup-restore-upgrade/">Backup, restore &amp; rollback</a></td>
-<td>What to back up and how, restoring with a verification step, what a restore loses, and the rollback doctrine behind each release's <strong>Rollback</strong> line.</td>
+<td><a href="backup-restore-upgrade/">Upgrade, back up &amp; roll back</a></td>
+<td>What to back up, upgrading per deployment, rolling back a release, and restoring.</td>
 </tr>
 <tr>
 <td><a href="observability/">Observability</a></td>
-<td>Structured logs, request and task spans, and where to find them on each cloud.</td>
+<td>Logs, traces, where they land, and the signals worth alerting on.</td>
 </tr>
 <tr>
 <td><a href="troubleshooting/">Troubleshooting</a></td>
-<td>Symptom-first fixes for the failures operators actually hit.</td>
-</tr>
-<tr>
-<td><a href="runbook-faq/">Runbook &amp; FAQ</a></td>
-<td>Routine operations — credential rotation, retention, upgrades — and the questions that come up.</td>
+<td>Symptom-first fixes, and the known limitations.</td>
 </tr>
 </tbody>
 </table>

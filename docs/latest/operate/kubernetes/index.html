@@ -10,10 +10,10 @@
         <link rel="canonical" href="https://theurgicduke771.github.io/DataQ/docs/latest/operate/kubernetes/">
       
       
-        <link rel="prev" href="../deployment-parity/">
+        <link rel="prev" href="../deployment/">
       
       
-        <link rel="next" href="../upgrading/">
+        <link rel="next" href="../backup-restore-upgrade/">
       
       
         
@@ -2153,12 +2153,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2231,34 +2225,6 @@
     
   
     Deployment
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../deployment-parity/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deployment parity (Azure · AWS · Local)
   
 
     
@@ -2431,34 +2397,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../upgrading/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrading
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../backup-restore-upgrade/" class="md-nav__link">
         
   
@@ -2466,7 +2404,7 @@
   <span class="md-ellipsis">
     
   
-    Backup, restore &amp; rollback
+    Upgrade, back up &amp; roll back
   
 
     
@@ -2523,34 +2461,6 @@
     
   
     Troubleshooting
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../runbook-faq/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Runbook &amp; FAQ
   
 
     
@@ -2896,7 +2806,7 @@ completes.</p>
 <p><code>values.schema.json</code> checks every value at <code>helm install</code> time, so a typo or an unknown key
 fails before anything is created. <code>helm show values deploy/helm/dataq</code> lists them all.</p>
 <h2 id="upgrade">Upgrade<a class="headerlink" href="#upgrade" title="Permanent link">¶</a></h2>
-<p>The <a href="../backup-restore-upgrade/#upgrading">upgrade procedure</a> applies; on Kubernetes the steps
+<p>The <a href="../backup-restore-upgrade/#upgrade">upgrade procedure</a> applies; on Kubernetes the steps
 are:</p>
 <ol>
 <li><strong>Back up</strong> the database.</li>
@@ -2915,7 +2825,7 @@ next attempt.
 <h2 id="roll-back">Roll back<a class="headerlink" href="#roll-back" title="Permanent link">¶</a></h2>
 <p><code>helm rollback</code> re-deploys the previous images but does <strong>not</strong> downgrade the schema, and the
 previous release's migration job cannot read a schema newer than itself. Follow the release's
-<strong>Rollback</strong> line (<a href="../backup-restore-upgrade/#rolling-back">the doctrine</a>):</p>
+<strong>Rollback</strong> line (<a href="../backup-restore-upgrade/#roll-back">the doctrine</a>):</p>
 <ol>
 <li>
 <p>Downgrade the schema with the <strong>new</strong> release's image, while it is still installed:</p>
@@ -2980,7 +2890,7 @@ check rather than a CI job; CI lints and renders the chart on every change.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer">
         
           
-          <a href="../deployment-parity/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Deployment parity (Azure · AWS · Local)">
+          <a href="../deployment/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Deployment">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
@@ -2990,20 +2900,20 @@ check rather than a CI job; CI lints and renders the chart on every change.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Deployment parity (Azure · AWS · Local)
+                Deployment
               </div>
             </div>
           </a>
         
         
           
-          <a href="../upgrading/" class="md-footer__link md-footer__link--next" aria-label="Next: Upgrading">
+          <a href="../backup-restore-upgrade/" class="md-footer__link md-footer__link--next" aria-label="Next: Upgrade, back up &amp; roll back">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Upgrading
+                Upgrade, back up &amp; roll back
               </div>
             </div>
             <div class="md-footer__button md-icon">

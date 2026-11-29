@@ -1541,6 +1541,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1578,7 +1595,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1672,7 +1689,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -2369,12 +2386,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2464,34 +2475,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/deployment-parity/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deployment parity (Azure · AWS · Local)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../operate/kubernetes/" class="md-nav__link">
         
   
@@ -2520,34 +2503,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/upgrading/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrading
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../operate/backup-restore-upgrade/" class="md-nav__link">
         
   
@@ -2555,7 +2510,7 @@
   <span class="md-ellipsis">
     
   
-    Backup, restore &amp; rollback
+    Upgrade, back up &amp; roll back
   
 
     
@@ -2625,34 +2580,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/runbook-faq/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Runbook &amp; FAQ
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -2695,6 +2622,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2732,7 +2676,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -2826,7 +2770,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -2908,7 +2852,10 @@ section below.</p>
 <!-- changelog.d:unreleased -->
 
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
-<p><em>No changes recorded since the last release.</em></p>
+<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">¶</a></h3>
+<ul>
+<li><strong>The Operate docs are reorganised into five pages.</strong> Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.</li>
+</ul>
 <h2 id="v130-2026-11-28">v1.3.0 — 2026-11-28<a class="headerlink" href="#v130-2026-11-28" title="Permanent link">¶</a></h2>
 <p>Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
 <code>49bd96efd9fc</code></p>
@@ -3086,7 +3033,7 @@ section below.</p>
   the settings page, and the deployment-posture endpoint reports the setting whether it is on or
   off. Nothing is ever sent to DataQ's authors.</li>
 <li><strong>Backup, restore, upgrade and rollback runbook.</strong> The docs site now has a
-  <a href="../../operate/backup-restore-upgrade/">Backup, restore &amp; rollback</a> page: what to back up
+  <a href="../../operate/backup-restore-upgrade/">Upgrade, back up &amp; roll back</a> page: what to back up
   for each secret-store mode (the database, the OpenBao data and the CA for the prebuilt-image
   stack, only the secret names for a managed vault), a <code>pg_dump</code> / <code>pg_restore</code> procedure with
   a verification step, what a restore loses, and the rollback doctrine — a release whose
@@ -3202,7 +3149,7 @@ section below.</p>
   the binding and chains capped at five hops. The downstream run is labelled <em>Suite — <upstream></upstream></em>
   and the usage event's <code>trigger</code> vocabulary gains <code>suite</code>. ADR 0051.</li>
 </ul>
-<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">¶</a></h3>
+<h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>The task queue runs on Celery 5.7 and redis-py 7.4.</strong> Celery 5.7 needs a newer Redis client
   than the 5.x line DataQ pinned, so the two move together. Nothing changes for the API, the
@@ -3497,7 +3444,7 @@ section below.</p>
 </ul>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">¶</a></h3>
 <ul>
-<li><strong>An upgrade guide and a support policy.</strong> <a href="../../operate/upgrading/">Upgrading</a> covers what to
+<li><strong>An upgrade guide and a support policy.</strong> <a href="../../operate/backup-restore-upgrade/">Upgrade, back up &amp; roll back</a> covers what to
   back up, the steps for the prebuilt-image stack and a cloud deployment, and rolling back.
   <code>SUPPORT.md</code> says where to ask for help. The security page now states outright that DataQ
   sends nothing to its authors.</li>
@@ -3772,7 +3719,7 @@ section below.</p>
   turned off from the app. <code>GET /admin/deployment</code> now says which of the two is in force.</p>
 </li>
 </ul>
-<h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">¶</a></h3>
+<h3 id="changed_2">Changed<a class="headerlink" href="#changed_2" title="Permanent link">¶</a></h3>
 <ul>
 <li>
 <p>⚠️ <strong>Suites alert through admin-configured channels only.</strong> The per-suite Notifications

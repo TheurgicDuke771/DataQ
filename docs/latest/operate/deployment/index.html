@@ -13,7 +13,7 @@
         <link rel="prev" href="../">
       
       
-        <link rel="next" href="../deployment-parity/">
+        <link rel="next" href="../kubernetes/">
       
       
         
@@ -87,7 +87,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#production-deployment" class="md-skip">
+        <a href="#deployment" class="md-skip">
           Skip to content
         </a>
       
@@ -2153,12 +2153,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2294,10 +2288,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#prerequisites" class="md-nav__link">
+  <a href="#what-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Prerequisites
+        What you need
       
     </span>
   </a>
@@ -2305,10 +2299,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#1-provision" class="md-nav__link">
+  <a href="#provision-and-deploy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Provision
+        Provision and deploy
       
     </span>
   </a>
@@ -2316,10 +2310,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-deploy" class="md-nav__link">
+  <a href="#verify" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Deploy
+        Verify
       
     </span>
   </a>
@@ -2327,10 +2321,49 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-verify" class="md-nav__link">
+  <a href="#azure-and-aws-compared" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Verify
+        Azure and AWS compared
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Azure and AWS compared">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#backend-settings-that-differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backend settings that differ
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#frontend-settings-that-differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend settings that differ
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hardening-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hardening options
       
     </span>
   </a>
@@ -2338,21 +2371,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#aws-reference-deployment" class="md-nav__link">
+  <a href="#running-without-a-cloud" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AWS reference deployment
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#running-dataq-without-azure" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Running DataQ without Azure
+        Running without a cloud
       
     </span>
   </a>
@@ -2374,34 +2396,6 @@
   
 </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../deployment-parity/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deployment parity (Azure · AWS · Local)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -2442,34 +2436,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../upgrading/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrading
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../backup-restore-upgrade/" class="md-nav__link">
         
   
@@ -2477,7 +2443,7 @@
   <span class="md-ellipsis">
     
   
-    Backup, restore &amp; rollback
+    Upgrade, back up &amp; roll back
   
 
     
@@ -2547,34 +2513,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../runbook-faq/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Runbook &amp; FAQ
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -2620,10 +2558,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#prerequisites" class="md-nav__link">
+  <a href="#what-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Prerequisites
+        What you need
       
     </span>
   </a>
@@ -2631,10 +2569,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#1-provision" class="md-nav__link">
+  <a href="#provision-and-deploy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Provision
+        Provision and deploy
       
     </span>
   </a>
@@ -2642,10 +2580,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-deploy" class="md-nav__link">
+  <a href="#verify" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Deploy
+        Verify
       
     </span>
   </a>
@@ -2653,10 +2591,49 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-verify" class="md-nav__link">
+  <a href="#azure-and-aws-compared" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Verify
+        Azure and AWS compared
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Azure and AWS compared">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#backend-settings-that-differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backend settings that differ
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#frontend-settings-that-differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend settings that differ
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hardening-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hardening options
       
     </span>
   </a>
@@ -2664,21 +2641,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#aws-reference-deployment" class="md-nav__link">
+  <a href="#running-without-a-cloud" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AWS reference deployment
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#running-dataq-without-azure" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Running DataQ without Azure
+        Running without a cloud
       
     </span>
   </a>
@@ -2743,209 +2709,374 @@
   
 
 
-<h1 id="production-deployment">Production deployment<a class="headerlink" href="#production-deployment" title="Permanent link">¶</a></h1>
-<p>How to stand DataQ up in production. This is the operator's overview; the exhaustive
-provisioning runbook and the OpenTofu stack live in the repository's <code>deploy/README.md</code> and
-<a href="https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/azure"><code>deploy/terraform/azure/</code></a>.
-<strong>Azure and AWS are both supported, at the same level</strong> — deploy on either; each has a
-reference OpenTofu stack
-(<a href="https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/aws"><code>deploy/terraform/aws/</code></a> —
-see <a href="#aws-reference-deployment">AWS reference deployment</a> below). On your own Kubernetes
-cluster, use the <a href="../kubernetes/">Helm chart</a>. GCP is planned behind the same seams.</p>
+<h1 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">¶</a></h1>
+<p>DataQ runs the same container images everywhere. What differs between installations is
+configuration, never code (ADR 0010, 0028).</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Use it for</th>
+<th>Start here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prebuilt-image stack (<code>docker-compose.ghcr.yml</code>)</td>
+<td>Evaluation and single-host use: HTTPS from a generated CA, TLS on every hop, persistent data directory</td>
+<td><a href="../../get-started/install/">Install</a></td>
+</tr>
+<tr>
+<td>Azure Container Apps</td>
+<td>Production on Azure</td>
+<td>this page, then the repository's <code>deploy/README.md</code> and <a href="https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/azure"><code>deploy/terraform/azure/</code></a></td>
+</tr>
+<tr>
+<td>AWS ECS Fargate</td>
+<td>Production on AWS</td>
+<td>this page, then <a href="https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/aws"><code>deploy/terraform/aws/</code></a></td>
+</tr>
+<tr>
+<td>Any Kubernetes cluster</td>
+<td>Production on your own cluster</td>
+<td><a href="../kubernetes/">Install on Kubernetes</a></td>
+</tr>
+</tbody>
+</table>
+<p>Azure and AWS are supported at the same level, each with a reference OpenTofu stack.</p>
 <h2 id="topology">Topology<a class="headerlink" href="#topology" title="Permanent link">¶</a></h2>
-<div class="highlight"><pre><span></span><code>Browser ──HTTPS──► Frontend Container App (nginx + SPA — the ONLY public ingress)
-AI clients ─MCP──► │  proxies /api + /mcp + /healthz same-origin
-                   ▼
-              FastAPI (internal ingress) ──► PostgreSQL
-                   │  ├──► Celery worker ──► GX execution ──► your datasources
-                   │  ├──► Celery beat (the scheduler — its own process, never runs a task)
-                   │  ├──► Redis (task queue)
-                   │  ├──► Key Vault (secrets)
-                   │  └──► App Insights / OTLP (observability)
+<p>Four services — <strong>api</strong>, <strong>worker</strong>, <strong>beat</strong> (the scheduler, its own process; it never runs
+a task) and <strong>frontend</strong> — plus a one-shot <strong>migrate</strong> job, PostgreSQL, Redis and a secret
+store. The frontend is the only public surface: it serves the SPA and proxies <code>/api</code>, <code>/mcp</code>
+and <code>/healthz</code> to the internal api.</p>
+<div class="highlight"><pre><span></span><code>Browser / AI clients ──HTTPS──► frontend (nginx + SPA)
+                                   │ proxies /api /mcp /healthz
+                                   ▼
+                     api (internal) ──► PostgreSQL
+                         │   ├──► secret store
+                         │   └──► OTLP / Application Insights
+                         ├──► Redis ──► worker ──► your datasources
+                         └──► beat
 </code></pre></div>
-<p>The frontend is the sole public surface; the API is internal and reached only through the
-frontend proxy (ADR 0028 §5).</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">¶</a></h2>
+<p>On AWS, CloudFront and an ALB sit in front of the frontend; nginx rejects any request without
+the origin-secret header CloudFront adds, so another distribution cannot point at the ALB.</p>
+<h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">¶</a></h2>
 <ul>
-<li>A <strong>container platform</strong> — Azure Container Apps in the reference deploy (API + worker +
-  beat + frontend apps, a one-shot migrate <strong>job</strong>, and Redis).</li>
-<li><strong>PostgreSQL</strong> (a dedicated database + a least-privilege app role).</li>
-<li>A <strong>secret store</strong> — Azure Key Vault, reached via a managed identity.</li>
-<li>An <strong>OIDC identity provider</strong> — app registrations for the API (audience) and the SPA.</li>
-<li><strong>Observability</strong> — Application Insights and/or a generic OTLP endpoint.</li>
-<li>A container registry the platform can pull from (GHCR in the reference).</li>
+<li>A container platform that can pull from GHCR.</li>
+<li><strong>PostgreSQL</strong>: a dedicated database and a least-privilege application role.</li>
+<li><strong>Redis</strong> for the task queue. It holds no state you need to keep.</li>
+<li>A <strong>secret store</strong>: Azure Key Vault, AWS Secrets Manager, or OpenBao / Vault (KV v2).</li>
+<li><strong>Sign-in</strong>: an OIDC identity provider (an app registration for the API audience and one for
+  the SPA), or email OTP with an SMTP relay.</li>
+<li>Optionally, an <strong>OTLP</strong> endpoint or Application Insights for telemetry.</li>
 </ul>
-<h2 id="1-provision">1. Provision<a class="headerlink" href="#1-provision" title="Permanent link">¶</a></h2>
-<p>Use the in-repo OpenTofu stack (<a href="https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/azure"><code>deploy/terraform/azure/</code></a>,
-ADR 0024) to stand up the app stack — the Container Apps, the migrate job, Redis, Key Vault +
-managed identity, App Insights, and the SSO app registrations — plus a dedicated database and
-least-priv role on your Postgres server. Set the required <strong>GitHub environment variables and
-Key Vault secrets</strong> (full list in the deploy README) — never ship the eval/dev defaults.</p>
-<h2 id="2-deploy">2. Deploy<a class="headerlink" href="#2-deploy" title="Permanent link">¶</a></h2>
-<p>Deployment is a <strong>manual GitHub Actions workflow</strong> (<code>workflow_dispatch</code> → <strong>Deploy</strong>). Each
-run, in order:</p>
+<p>Every setting the app reads, with its default, is in
+<a href="https://github.com/TheurgicDuke771/DataQ/blob/main/.env.app.example"><code>.env.app.example</code></a>.
+Never ship the evaluation defaults.</p>
+<h2 id="provision-and-deploy">Provision and deploy<a class="headerlink" href="#provision-and-deploy" title="Permanent link">¶</a></h2>
+<p>Provision with the OpenTofu stack for your cloud (ADR 0024). It creates the services, the
+migrate job, Redis, the secret store and its identity, telemetry and the SSO app
+registrations; you supply the Postgres database and role. The full provisioning runbook,
+including the GitHub variables and secrets the workflows read, is the repository's
+<code>deploy/README.md</code>.</p>
+<p>Deploys are manual GitHub Actions workflows: <strong>Deploy</strong> (<code>deploy.yml</code>, Azure) and
+<strong>Deploy (AWS)</strong> (<code>deploy-aws.yml</code>). Both run the same sequence:</p>
 <ol>
-<li><strong>Builds + pushes</strong> the backend and frontend images (tag defaults to the immutable commit
-   SHA).</li>
-<li><strong>Runs migrations</strong> — a Container Apps job runs <code>alembic upgrade head</code> and the workflow
-   <strong>waits for it to succeed</strong> <em>before</em> rolling anything. Migrations are additive/
-   backward-compatible, so the still-running old code tolerates the new schema.</li>
-<li><strong>Rolls</strong> the API + worker + beat, then the frontend (gated on the backend succeeding — no partial
-   deploys).</li>
+<li>Build and push the images with an immutable tag (the commit SHA by default).</li>
+<li>Run the migration and <strong>wait for it to succeed</strong> before rolling anything. Migrations are
+   additive, so the running release keeps working on the new schema.</li>
+<li>Roll api, worker and beat, then the frontend. If the backend fails, the frontend is not
+   rolled.</li>
 </ol>
-<p>Use an immutable image tag per release; push-on-merge is intentionally off.</p>
-<h2 id="3-verify">3. Verify<a class="headerlink" href="#3-verify" title="Permanent link">¶</a></h2>
-<p>Run the <strong>pre-deploy</strong> and <strong>post-deploy smoke</strong> checklists in the repository's
-<code>deploy/README.md</code> around every deploy. In short:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Azure</th>
+<th>AWS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cloud login</td>
+<td>OIDC federated credential</td>
+<td>OIDC role trusting <code>repo:…:environment:production</code></td>
+</tr>
+<tr>
+<td>Image tag</td>
+<td><code>&lt;sha&gt;</code></td>
+<td><code>aws-&lt;sha&gt;</code></td>
+</tr>
+<tr>
+<td>Migration</td>
+<td>Container Apps job, polled until <code>Succeeded</code></td>
+<td><code>run-task</code> with the api's network configuration, gated on exit 0</td>
+</tr>
+<tr>
+<td>Roll</td>
+<td><code>az containerapp update</code> per app, then a revision check</td>
+<td><code>scripts/ci/ecs_roll.sh</code>: <code>update-service</code>, <code>wait services-stable</code>, then a check that the primary deployment runs the new image, so a circuit-breaker rollback fails the run</td>
+</tr>
+<tr>
+<td>Smoke in the workflow</td>
+<td>none</td>
+<td>the public surface, against <code>AWS_FRONTEND_URL</code></td>
+</tr>
+<tr>
+<td>Changing env or sidecars</td>
+<td>the workflow</td>
+<td>task definitions ignore container-definition changes: use a targeted <code>tofu apply -replace</code>, then <code>update-service</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="verify">Verify<a class="headerlink" href="#verify" title="Permanent link">¶</a></h2>
+<p>Run the <strong>pre-deploy</strong> and <strong>post-deploy smoke</strong> checklists in <code>deploy/README.md</code> around every
+deploy. After a deploy, at minimum:</p>
 <ul>
-<li><strong>Before:</strong> CI green on the SHA, docs up to date, migrations safe, secrets/config in place.</li>
-<li><strong>After:</strong> <code>/healthz</code> → 200; a user can <strong>sign in</strong>; the <strong>UI renders</strong> (key pages, desktop</li>
-<li>mobile); <strong>every high-level flow works</strong> end-to-end; auth is enforced (<code>401</code> on the API
-  and MCP — MCP must be <code>401</code>, <strong>not</strong> <code>421</code>); prod docs are gated (<code>404</code>); and the api /
-  worker / frontend are on the deployed tag with the migrate job <code>Succeeded</code>.</li>
+<li><code>/healthz</code> returns <code>200</code>; the api, worker and frontend run the new tag; the migration
+  succeeded.</li>
+<li><code>/api/v1/me</code> and <code>/mcp/</code> return <code>401</code> without a token (<code>421</code> on <code>/mcp/</code> means the proxied
+  host is not allow-listed).</li>
+<li>A user can sign in, the main pages render, and one suite run completes. That exercises the
+  worker, the secret store and a datasource together.</li>
+<li>A forced failure sends an alert, and a repeat is deduplicated.</li>
+<li>A pipeline with a trigger binding succeeds, its suite runs, and the run correlates on
+  <strong>Results → Pipelines</strong>.</li>
+<li>An MCP client on <code>https://&lt;frontend-host&gt;/mcp/</code> answers the four canonical questions: what
+  failed today, run suite X, why did pipeline Y fail, add a null check.</li>
 </ul>
-<blockquote>
-<p>A side-by-side comparison of the three installations — hosting, features,
-workflow and config differences — lives on the
-<a href="../deployment-parity/">Deployment parity</a> page.</p>
-</blockquote>
-<h2 id="aws-reference-deployment">AWS reference deployment<a class="headerlink" href="#aws-reference-deployment" title="Permanent link">¶</a></h2>
-<p>The same product deploys to AWS from the in-repo OpenTofu stack
-(<a href="https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/aws"><code>deploy/terraform/aws/</code></a>) —
-identical images, identical topology, each seam pointed at the AWS implementation:</p>
-<div class="highlight"><pre><span></span><code>Browser ──HTTPS──► CloudFront (public surface, origin secret verified at nginx)
-                   ▼
-              ALB ──► frontend (ECS Fargate, nginx + SPA) ──proxies──► api (ECS Fargate)
-                   │  api/worker sidecars: ADOT collector → X-Ray traces + CloudWatch logs
-                   ├──► RDS PostgreSQL          ├──► ElastiCache Redis (TLS)
-                   ├──► AWS Secrets Manager     └──► SES (email alerts)
-              Cognito (OIDC issuer for the SPA + API)
-</code></pre></div>
+<p>Two opt-in smoke suites exercise a live deployment (never run in CI):
+<code>DATAQ_API=https://&lt;frontend-host&gt; DATAQ_BEARER=&lt;token&gt; python -m backend.scripts.e2e_smoke</code>
+for the API, and <code>E2E_LIVE_BASE_URL=https://&lt;frontend-host&gt; pnpm e2e</code> in <code>frontend/</code> for the
+browser (read-only specs after a one-time sign-in; see the repository's <code>frontend/e2e/README.md</code>).
+Scale limits per datasource are in <a href="../../architecture/perf-baseline/">Performance baseline</a>.</p>
+<h2 id="azure-and-aws-compared">Azure and AWS compared<a class="headerlink" href="#azure-and-aws-compared" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Azure</th>
+<th>AWS</th>
+<th>Local (compose)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compute</td>
+<td>Container Apps + migrate job</td>
+<td>ECS Fargate + migrate <code>run-task</code></td>
+<td>compose services</td>
+</tr>
+<tr>
+<td>Public surface</td>
+<td>frontend Container App</td>
+<td>CloudFront → ALB → frontend</td>
+<td><code>localhost</code></td>
+</tr>
+<tr>
+<td>Database</td>
+<td>PostgreSQL Flexible Server</td>
+<td>RDS PostgreSQL</td>
+<td>Postgres container</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>Redis with password auth</td>
+<td>ElastiCache (TLS, <code>rediss://</code>)</td>
+<td>Redis container</td>
+</tr>
+<tr>
+<td>Secret store</td>
+<td>Key Vault via a managed identity</td>
+<td>Secrets Manager via the task role</td>
+<td>OpenBao (or <code>env</code> for host-only dev)</td>
+</tr>
+<tr>
+<td>Human sign-in</td>
+<td>Entra ID through the generic OIDC contract</td>
+<td>Cognito through the same contract</td>
+<td>email OTP (bundled Mailpit)</td>
+</tr>
+<tr>
+<td>Machine sign-in</td>
+<td>personal access tokens (<code>dq_live_</code>)</td>
+<td>same</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Telemetry</td>
+<td>Application Insights via OTel</td>
+<td>ADOT sidecar → X-Ray + CloudWatch</td>
+<td>off; the contributor stack starts Jaeger with <code>--profile telemetry</code></td>
+</tr>
+<tr>
+<td>Email</td>
+<td>any SMTP relay</td>
+<td>SES (a sandboxed account mails only verified addresses)</td>
+<td>Mailpit</td>
+</tr>
+<tr>
+<td>Edge rate limit</td>
+<td>none: the in-app limiter is the only layer</td>
+<td>CloudFront WAF per-IP ceiling (<code>waf_enabled</code>)</td>
+<td>n/a</td>
+</tr>
+</tbody>
+</table>
+<p>The in-app rate limiter fails open when Redis is unwell, so on Azure a flood that also
+stresses Redis meets no limiter. Front Door with WAF is the Azure equivalent; the reference
+stack does not include it. Neither stack autoscales by default.</p>
+<h3 id="backend-settings-that-differ">Backend settings that differ<a class="headerlink" href="#backend-settings-that-differ" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Azure</th>
+<th>AWS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Secret store</td>
+<td><code>SECRET_STORE=azure_key_vault</code>, <code>AZURE_KEY_VAULT_URL</code>, <code>AZURE_CLIENT_ID</code> (without the identity's client id every Key Vault read fails)</td>
+<td><code>SECRET_STORE=aws_secrets_manager</code>, <code>AWS_SECRETS_MANAGER_PREFIX</code>; no credential env, the task role carries access</td>
+</tr>
+<tr>
+<td>Token validation</td>
+<td>Azure validator: <code>AZURE_TENANT_ID</code>, <code>AZURE_API_CLIENT_ID</code>, <code>AZURE_SPA_CLIENT_ID</code>, <code>AZURE_API_SCOPE</code>, <code>AZURE_ALLOW_GUEST_USERS</code></td>
+<td>generic OIDC: <code>OIDC_ISSUER</code>, <code>OIDC_AUDIENCE</code>; the profile comes from the userinfo endpoint, because Cognito access tokens carry neither <code>email</code> nor <code>aud</code></td>
+</tr>
+<tr>
+<td>Secret injection</td>
+<td>Container Apps secret references</td>
+<td>ECS <code>valueFrom</code> ARNs</td>
+</tr>
+<tr>
+<td>Telemetry</td>
+<td><code>APPLICATIONINSIGHTS_CONNECTION_STRING</code></td>
+<td><code>OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318</code> (the ADOT sidecar)</td>
+</tr>
+<tr>
+<td>Email</td>
+<td>SMTP relay settings</td>
+<td>SES SMTP host and an IAM-derived SMTP password</td>
+</tr>
+</tbody>
+</table>
+<p>Both clouds inject secrets at start, so a rotated infrastructure secret (the database
+password, for example) needs the dependent services restarted. Datasource credentials are
+read from the store at run time and rotate without a restart.</p>
+<p>Usage telemetry (ADR 0050) is off on both (<code>TELEMETRY_SINK=off</code>). With <code>otlp</code> or <code>file</code> it
+sends the <code>dataq.usage.*</code> counter and events only after an admin also opts in;
+<code>GET /admin/deployment</code> reports it as <code>usage_telemetry</code> either way.</p>
+<h3 id="frontend-settings-that-differ">Frontend settings that differ<a class="headerlink" href="#frontend-settings-that-differ" title="Permanent link">¶</a></h3>
+<p>The frontend is one nginx image configured at start from <code>DATAQ_*</code> variables. Both clouds set
+<code>DATAQ_API_UPSTREAM</code>, <code>DATAQ_AUTH_MODE=oidc</code>, <code>DATAQ_AUTH_AUTHORITY</code> and
+<code>DATAQ_AUTH_CLIENT_ID</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Azure</th>
+<th>AWS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scope</td>
+<td><code>DATAQ_AUTH_API_SCOPE</code></td>
+<td><code>DATAQ_AUTH_SCOPE="openid email profile"</code></td>
+</tr>
+<tr>
+<td>Sign-out</td>
+<td>standard RP-initiated logout</td>
+<td><code>DATAQ_AUTH_LOGOUT_STYLE=cognito</code></td>
+</tr>
+<tr>
+<td>Origin guard</td>
+<td>unset</td>
+<td><code>DATAQ_ORIGIN_SECRET</code>: nginx returns 403 without CloudFront's header (<code>/_alb-health</code> exempt)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hardening-options">Hardening options<a class="headerlink" href="#hardening-options" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>Secrets:</strong> <code>SECRET_STORE=aws_secrets_manager</code> (fourth store behind the seam).</li>
-<li><strong>Auth:</strong> Amazon Cognito through the same generic OIDC contract (<code>DATAQ_AUTH_*</code>,
-  <code>AUTH_OIDC_*</code>) — the second issuer validated in a real deployment after Azure AD. Cognito
-  needs <code>DATAQ_AUTH_LOGOUT_STYLE=cognito</code> (its <code>/logout</code> is not RP-Initiated-Logout
-  conformant) and resolves the user profile via the <strong>userinfo endpoint</strong> (its access tokens
-  carry neither <code>email</code> nor <code>aud</code>).</li>
-<li><strong>Who can sign up — set this deliberately.</strong> A Cognito pool allows <strong>self-service
-  registration by default</strong>, and DataQ provisions an account for anyone the issuer vouches
-  for, so the pool's registration setting effectively <em>is</em> your access policy. This stack
-  sets <code>allow_admin_create_user_only = true</code>; pair it with <code>OIDC_ALLOWED_EMAILS</code> /
-  <code>OIDC_ALLOWED_DOMAINS</code> (enforced on every request, on REST and MCP, so it revokes as well
-  as admits). Leaving the allowlist empty is permitted and logs
-  <code>auth_oidc_no_signup_allowlist</code> at WARNING on every boot.</li>
-<li><strong>Edge protection:</strong> a WAF per-IP rate ceiling on the distribution, in front of the in-app
-  limiter (which fails open by design), plus edge caching of the fingerprinted bundle. Set
-  <code>waf_enabled = false</code> to opt out of the ~$7/month.</li>
-<li><strong>Browser security headers</strong> ship with the frontend image on every deployment. Narrow the
-  CSP's <code>connect-src</code> to your identity provider's origins with <code>DATAQ_CSP_CONNECT_SRC</code> — for
-  Cognito that is <strong>two</strong> hosts (the issuer for discovery/JWKS, the hosted-UI domain for the
-  token exchange); the permissive <code>https:</code> default keeps sign-in working if you don't.
-  <code>DATAQ_HSTS</code> holds the <code>Strict-Transport-Security</code> value (default one year with
-  subdomains); set it empty to omit the header.</li>
-<li><strong>TLS at the frontend container (optional).</strong> Both reference deployments end TLS at the
-  cloud edge, so the image listens on plain HTTP by default. Where nothing sits in front,
-  set <code>DATAQ_TLS_CERT</code> and <code>DATAQ_TLS_KEY</code> to PEM files mounted into the container and it
-  serves HTTPS on the same port, redirecting plain HTTP. Setting only one, or naming a
-  file it cannot read, stops the container at start with the reason. The local
-  prebuilt-image stack runs this way.</li>
-<li><strong>Verifying an HTTPS API upstream (optional).</strong> With <code>DATAQ_API_UPSTREAM</code> set to an
-  <code>https://</code> address, the frontend's proxy encrypts but does not verify the upstream
-  certificate unless <code>DATAQ_API_UPSTREAM_CA</code> names a PEM file to verify it against.</li>
+<li><strong>Who can sign up.</strong> DataQ provisions an account for anyone the identity provider vouches
+  for, so the provider's registration setting is your access policy. A Cognito pool allows
+  self-registration by default; the AWS stack sets <code>allow_admin_create_user_only = true</code>.
+  Pair it with <code>OIDC_ALLOWED_EMAILS</code> or <code>OIDC_ALLOWED_DOMAINS</code>, which are checked on every
+  request on REST and MCP, so removing an address revokes access. An empty allowlist is
+  allowed and logs <code>auth_oidc_no_signup_allowlist</code> at every start.</li>
+<li><strong>Browser security headers</strong> ship with the frontend image. Narrow the CSP's <code>connect-src</code>
+  to your identity provider with <code>DATAQ_CSP_CONNECT_SRC</code> (for Cognito, two hosts: the issuer
+  and the hosted-UI domain); the default <code>https:</code> keeps sign-in working. <code>DATAQ_HSTS</code> sets
+  <code>Strict-Transport-Security</code> (default one year with subdomains; empty omits it).</li>
+<li><strong>TLS at the frontend container.</strong> The cloud stacks end TLS at the edge, so the image serves
+  plain HTTP by default. Set <code>DATAQ_TLS_CERT</code> and <code>DATAQ_TLS_KEY</code> to mounted PEM files and it
+  serves HTTPS on the same port and redirects HTTP. Setting only one, or an unreadable file,
+  stops the container at start with the reason.</li>
+<li><strong>Verified upstream.</strong> With an <code>https://</code> <code>DATAQ_API_UPSTREAM</code>, the proxy verifies the api's
+  certificate only when <code>DATAQ_API_UPSTREAM_CA</code> names a PEM file.</li>
 <li><strong>A vault behind a private CA.</strong> <code>OPENBAO_CA_BUNDLE</code> is the PEM file an <code>https://</code>
-  <code>OPENBAO_ADDR</code> is verified against, used instead of the system trust store. A path
-  that names no file stops the API at start.</li>
-<li><strong>Observability:</strong> the app's vendor-neutral OTLP export feeds an <strong>ADOT collector sidecar</strong>
-  → X-Ray traces + OpenTelemetry logs in CloudWatch with matching trace ids.</li>
-<li><strong>Deploy:</strong> a parallel <strong>Deploy (AWS)</strong> workflow (<code>deploy-aws.yml</code>) — GitHub OIDC role
-  login, immutable <code>aws-&lt;sha&gt;</code> tags, migrate run-task gated on exit 0, then ECS service
-  rolls and a CloudFront smoke.</li>
-<li><strong>Gotchas</strong> (full list in the repository's <code>deploy/terraform/aws/README.md</code>):
-  a <code>rediss://</code> broker URL needs <code>ssl_cert_reqs</code> (the app now defaults it to <code>required</code>);
-  task definitions are under <code>ignore_changes</code>, so env/sidecar edits need a targeted
-  <code>tofu apply -replace</code>; CloudFront sends an <strong>origin secret header</strong> that nginx enforces,
-  so a third-party distribution cannot origin-point at the ALB.</li>
+  <code>OPENBAO_ADDR</code> is verified against. A path that names no file stops the api at start.</li>
+<li><strong>A <code>rediss://</code> broker</strong> needs <code>ssl_cert_reqs</code>; DataQ defaults it to <code>required</code> when the
+  URL omits it.</li>
 </ul>
-<h2 id="running-dataq-without-azure">Running DataQ without Azure<a class="headerlink" href="#running-dataq-without-azure" title="Permanent link">¶</a></h2>
-<p>Azure is <strong>one implementation behind each seam, never the architecture</strong> (ADR
-<a href="https://github.com/TheurgicDuke771/DataQ/blob/main/docs/site/adr/0010-provider-agnostic-infrastructure-seams.md">0010</a>).
-Every seam has a working non-Azure implementation, so a fresh clone runs the
-whole product — API, worker, scheduler, UI, checks — with <strong>zero Azure
-configuration</strong>:</p>
+<h2 id="running-without-a-cloud">Running without a cloud<a class="headerlink" href="#running-without-a-cloud" title="Permanent link">¶</a></h2>
+<p>Every seam has a non-cloud implementation, so a fresh clone runs the whole product with no
+cloud configuration:</p>
 <table>
 <thead>
 <tr>
 <th>Seam</th>
-<th>Cloud implementation</th>
-<th>Local / non-cloud implementation</th>
+<th>Cloud</th>
+<th>Local</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Secrets</td>
-<td>Key Vault (<code>SECRET_STORE=azure_key_vault</code>) · AWS Secrets Manager (<code>SECRET_STORE=aws_secrets_manager</code>)</td>
-<td><code>SECRET_STORE=openbao</code> — OpenBao in compose (the default in <code>.env.app.example</code>), or <code>env</code> for host-only dev. ADR <a href="../../adr/0039-openbao-self-hosted-secret-backend/">0039</a>; the store speaks the KV v2 API, so the same mode also serves Vault or HCP</td>
+<td>Key Vault · Secrets Manager</td>
+<td><code>SECRET_STORE=openbao</code>: OpenBao in compose (the default; any KV v2 server such as Vault or HCP works the same), or <code>env</code> for host-only dev (ADR 0039)</td>
 </tr>
 <tr>
-<td>Auth</td>
-<td>Entra SSO (<code>AZURE_*</code>) · any OIDC issuer via <code>AUTH_OIDC_*</code> (Cognito validated live)</td>
-<td><strong>Email OTP</strong> for humans (<code>AUTH_EMAIL_*</code> + an allowlist — ADR <a href="../../adr/0032-email-otp-signin/">0032</a>); <strong>PATs</strong> (<code>dq_live_…</code>) for headless REST/MCP — see <a href="../../guides/api-keys/">API keys</a>. <code>/mcp</code> is served in every one of these modes; under OTP it accepts <strong>PATs only</strong> (no IdP ⇒ no bearer token to validate)</td>
+<td>Sign-in</td>
+<td>any OIDC issuer</td>
+<td>email OTP with an allowlist (ADR 0032); PATs for REST and MCP. Under OTP, <code>/mcp</code> accepts PATs only</td>
 </tr>
 <tr>
-<td>Observability</td>
-<td>App Insights connection string</td>
-<td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code> → any OTLP consumer; <code>docker-compose --profile telemetry up</code> starts a local Jaeger (UI on <code>:16686</code>). Unset ⇒ telemetry off, which is a supported posture, not a degraded one</td>
+<td>Telemetry</td>
+<td>Application Insights · OTLP</td>
+<td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code> to any OTLP consumer; in the contributor stack (<code>docker-compose.yml</code>), <code>--profile telemetry</code> starts Jaeger (<code>:16686</code>). Unset means off, a supported posture</td>
 </tr>
 <tr>
-<td>Queue / cache</td>
-<td>—</td>
-<td>Redis in compose (same image as prod)</td>
-</tr>
-<tr>
-<td>Database</td>
-<td>Shared Azure Postgres</td>
-<td>Postgres in compose</td>
+<td>Queue, database</td>
+<td>managed services</td>
+<td>Redis and Postgres containers</td>
 </tr>
 <tr>
 <td>Lineage catalog</td>
-<td>—</td>
-<td><code>docker-compose --profile lineage up</code> starts Marquez (dev-only reference consumer, ADR 0034)</td>
+<td>your catalog</td>
+<td><code>--profile lineage</code> starts Marquez (ADR 0034)</td>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>&lt;repo&gt;<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>DataQ
-./scripts/setup.sh<span class="w">          </span><span class="c1"># conda env, hooks, images, migrations, seed data</span>
-docker-compose<span class="w"> </span>up<span class="w">           </span><span class="c1"># postgres + redis + openbao + mailpit + api + worker + beat + frontend</span>
-</code></pre></div>
-<p><code>.env.app.example</code> ships with the local-first values already selected
-(<code>SECRET_STORE=openbao</code>, email OTP against the bundled catcher as the sign-in, both telemetry endpoints blank);
-every <code>AZURE_*</code> key may stay empty. Nothing in the app reads an Azure SDK unless
-the corresponding seam is explicitly pointed at Azure.</p>
-<p><strong>What is not available locally</strong> is <em>datasources</em>, not the platform: a
-Snowflake, Athena or Redshift <strong>connection</strong> needs the live service to run against. ADLS Gen2,
-Google Cloud Storage and BigQuery also run against their emulators (Azurite, <code>fake-gcs-server</code>,
-<code>goccy/bigquery-emulator</code>), which is enough to evaluate them. The local-first path keeps flat
-files (local, S3 and S3-compatible stores such as MinIO), Unity Catalog (Databricks Free
-Edition), Iceberg, and PostgreSQL / MySQL / MariaDB / Trino / SQL Server containers; <code>docker-compose --profile demo up</code> adds a seeded sample warehouse
-to run against. The test suite is unaffected either way — its
-datasource reads are stubbed, so <code>pytest</code> is green with no cloud credentials of
-any kind.</p>
+<p><code>.env.app.example</code> already selects the local values. Nothing loads a cloud SDK unless its seam
+points at that cloud.</p>
+<p>What needs the real service is a <strong>datasource</strong>: Snowflake, Athena and Redshift connections
+need the live service. ADLS Gen2, Google Cloud Storage and BigQuery also run against emulators
+(Azurite, <code>fake-gcs-server</code>, <code>goccy/bigquery-emulator</code>). Flat files (local, S3, MinIO), Unity
+Catalog (Databricks Free Edition), Iceberg and the PostgreSQL, MySQL/MariaDB, Trino and SQL
+Server containers all run locally; <code>--profile demo</code> adds a seeded sample warehouse.</p>
 <h2 id="operating-notes">Operating notes<a class="headerlink" href="#operating-notes" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>Backward-compatible migrations only</strong> — no <code>DROP</code>/rename/<code>NOT NULL</code>-without-default in the
-  same release as the code that needs it. An <code>ALTER</code> on a hot table can briefly block on a
-  live-worker lock; recovery + hardening are documented in the deploy README.</li>
-<li><strong>Secrets rotate</strong> without a redeploy (they're read from the store at runtime); restart the
-  dependent apps after a shared-Postgres recreate (start-time secret snapshot).</li>
-<li>A deployment used for evaluation may carry <strong>demo/test fixtures</strong> (the local
-  bootstrap seeds them, and they can reach a deployment from a restored database or a
-  seeded environment). Remove them before any customer-facing use — see the deploy
-  README's operational notes.</li>
+<li><strong>Migrations are additive only</strong>: no drop, rename or <code>NOT NULL</code> without a default in the
+  release whose code needs it. An <code>ALTER</code> on a hot table can wait on a worker's lock; the
+  recovery is in <code>deploy/README.md</code>.</li>
+<li><strong>Remove demo fixtures</strong> before customer-facing use. The local bootstrap seeds them, and a
+  restored database or seeded environment can carry them into a deployment.</li>
+<li>Upgrades, backups and rollback: <a href="../backup-restore-upgrade/">Upgrade, back up &amp; roll back</a>.</li>
 </ul>
-<p>For the full runbook — one-time provisioning, SSO setup, and the checklists — see the
-repository's <code>deploy/README.md</code>. Every setting the app reads, with its default, is listed in
-<a href="https://github.com/TheurgicDuke771/DataQ/blob/main/.env.app.example"><code>.env.app.example</code></a>.</p>
 
 
 
@@ -3001,13 +3132,13 @@ repository's <code>deploy/README.md</code>. Every setting the app reads, with it
         
         
           
-          <a href="../deployment-parity/" class="md-footer__link md-footer__link--next" aria-label="Next: Deployment parity (Azure · AWS · Local)">
+          <a href="../kubernetes/" class="md-footer__link md-footer__link--next" aria-label="Next: Install on Kubernetes (Helm)">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Deployment parity (Azure · AWS · Local)
+                Install on Kubernetes (Helm)
               </div>
             </div>
             <div class="md-footer__button md-icon">

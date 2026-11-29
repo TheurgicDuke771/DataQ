@@ -87,7 +87,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#observability-troubleshooting" class="md-skip">
+        <a href="#observability" class="md-skip">
           Skip to content
         </a>
       
@@ -2153,12 +2153,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2251,34 +2245,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../deployment-parity/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deployment parity (Azure · AWS · Local)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../kubernetes/" class="md-nav__link">
         
   
@@ -2307,34 +2273,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../upgrading/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrading
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../backup-restore-upgrade/" class="md-nav__link">
         
   
@@ -2342,7 +2280,7 @@
   <span class="md-ellipsis">
     
   
-    Backup, restore &amp; rollback
+    Upgrade, back up &amp; roll back
   
 
     
@@ -2423,10 +2361,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
       
         <li class="md-nav__item">
-  <a href="#logs-telemetry" class="md-nav__link">
+  <a href="#logs-and-traces" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Logs &amp; telemetry
+        Logs and traces
       
     </span>
   </a>
@@ -2434,10 +2372,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-to-look" class="md-nav__link">
+  <a href="#in-the-product" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Where to look
+        In the product
       
     </span>
   </a>
@@ -2445,21 +2383,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#common-failures" class="md-nav__link">
+  <a href="#signals-worth-alerting-on" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Common failures
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#operating-notes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Operating notes
+        Signals worth alerting on
       
     </span>
   </a>
@@ -2490,34 +2417,6 @@
     
   
     Troubleshooting
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../runbook-faq/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Runbook &amp; FAQ
   
 
     
@@ -2565,10 +2464,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
       
         <li class="md-nav__item">
-  <a href="#logs-telemetry" class="md-nav__link">
+  <a href="#logs-and-traces" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Logs &amp; telemetry
+        Logs and traces
       
     </span>
   </a>
@@ -2576,10 +2475,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-to-look" class="md-nav__link">
+  <a href="#in-the-product" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Where to look
+        In the product
       
     </span>
   </a>
@@ -2587,21 +2486,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#common-failures" class="md-nav__link">
+  <a href="#signals-worth-alerting-on" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Common failures
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#operating-notes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Operating notes
+        Signals worth alerting on
       
     </span>
   </a>
@@ -2655,88 +2543,63 @@
   
 
 
-<h1 id="observability-troubleshooting">Observability &amp; troubleshooting<a class="headerlink" href="#observability-troubleshooting" title="Permanent link">¶</a></h1>
-<h2 id="logs-telemetry">Logs &amp; telemetry<a class="headerlink" href="#logs-telemetry" title="Permanent link">¶</a></h2>
+<h1 id="observability">Observability<a class="headerlink" href="#observability" title="Permanent link">¶</a></h1>
+<h2 id="logs-and-traces">Logs and traces<a class="headerlink" href="#logs-and-traces" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>Structured JSON logs</strong> (structlog) everywhere, with a <code>request_id</code> correlated across
-  FastAPI → Celery → Great Expectations. <strong>PII is redacted at the logger level</strong>, so
-  failed-check sample rows can't leak into logs.</li>
-<li><strong>Azure Application Insights</strong> captures logs + exceptions in deployed environments
-  (gated on the connection string; off locally).</li>
-<li><strong>Request + task spans</strong> (OpenTelemetry) in deployed environments: every API request and
-  Celery task run is a trace, linked request → task, with a <code>dataq.request_id</code> attribute
-  joining spans to the log lines. Health probes and the secret-bearing webhook URLs are
-  excluded by design. Exported to App Insights on Azure; on the AWS stack the same
-  vendor-neutral OTLP export feeds an ADOT sidecar → <strong>X-Ray traces + CloudWatch logs</strong>
-  with matching trace ids; any generic OTLP endpoint works too.</li>
+<li><strong>Logs</strong> are structured JSON (structlog), with a <code>request_id</code> carried from the API through
+  Celery to Great Expectations. Personal data and secrets are redacted at the logger, so
+  failed-row samples never reach a log.</li>
+<li><strong>Traces</strong> (OpenTelemetry): every API request and Celery task is a span, linked request →
+  task, with a <code>dataq.request_id</code> attribute that joins spans to log lines. Health probes and the
+  secret-bearing webhook URLs are excluded.</li>
+<li><strong>Export</strong> is vendor-neutral OTLP from one place (<code>core/otel.py</code>):</li>
+<li>Azure: Application Insights (<code>APPLICATIONINSIGHTS_CONNECTION_STRING</code>);</li>
+<li>AWS: the ADOT sidecar → X-Ray traces and CloudWatch logs with matching trace ids;</li>
+<li>anywhere else: <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>. In the contributor stack,
+    <code>docker compose --profile telemetry up</code> starts Jaeger on <code>:16686</code>. With neither set, telemetry is off, which is supported.</li>
 </ul>
-<h2 id="where-to-look">Where to look<a class="headerlink" href="#where-to-look" title="Permanent link">¶</a></h2>
+<h2 id="in-the-product">In the product<a class="headerlink" href="#in-the-product" title="Permanent link">¶</a></h2>
 <ul>
-<li><strong>Dashboard</strong> — workspace health score, pass-rate, run counts, and trends.</li>
-<li><strong>Results</strong> — every run, drill into per-check pass/fail with observed-vs-expected and
-  (PII-redacted) sample failing rows; a <strong>Pipelines</strong> tab correlates orchestration runs.</li>
-<li><strong>Run progress</strong> — live check-by-check status for an in-flight run.</li>
+<li><strong>Dashboard</strong> — workspace health, pass rate, run counts and trends.</li>
+<li><strong>Results</strong> — every run, per-check outcome with observed and expected values and redacted
+  failing rows; the <strong>Pipelines</strong> tab correlates orchestration runs.</li>
+<li><strong>Run progress</strong> — check-by-check status of a run in flight.</li>
+<li><strong>Admin → Overview</strong>, <em>Workspace health</em> — the scheduler's heartbeat, broker queue depths,
+  per-connection poll staleness and the audit chain.</li>
 </ul>
-<h2 id="common-failures">Common failures<a class="headerlink" href="#common-failures" title="Permanent link">¶</a></h2>
+<h2 id="signals-worth-alerting-on">Signals worth alerting on<a class="headerlink" href="#signals-worth-alerting-on" title="Permanent link">¶</a></h2>
 <table>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Likely cause / fix</th>
+<th>Log event or condition</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Run stuck <code>queued</code></td>
-<td>Broker (Redis) unreachable at dispatch. A beat <strong>reaper</strong> fails runs left non-terminal past a threshold; re-run once the worker/broker is healthy.</td>
+<td>Runs failed by the stuck-run reaper</td>
+<td>a worker died or the queue lost a task; see <a href="../troubleshooting/#runs-and-checks">Troubleshooting</a></td>
 </tr>
 <tr>
-<td>Connection <strong>Test</strong> fails</td>
-<td>Bad/expired credential or network egress — re-authenticate the connection; check the secret store.</td>
+<td><code>result_rollup_drift_repaired</code> (warning)</td>
+<td>the dashboard's pre-counted result histogram had drifted from the results and was repaired</td>
 </tr>
 <tr>
-<td>Pipeline didn't trigger a suite</td>
-<td>Only <strong>successful</strong> runs trigger; confirm an <strong>enabled trigger binding</strong> matches <code>(provider, pipeline/DAG, env)</code> exactly (the DAG/pipeline id is case-sensitive).</td>
+<td><code>auth_oidc_no_signup_allowlist</code> (warning, at start)</td>
+<td>OIDC is on with no email or domain allowlist</td>
 </tr>
 <tr>
-<td>Checks all <code>skip</code> on a flat-file suite</td>
-<td>The batch hasn't landed yet (no matching file) — expected; the run succeeds with skips.</td>
-</tr>
-<tr>
-<td>Orchestration events not arriving</td>
-<td>Webhook secret/HMAC mismatch — the 10-min poll is the fallback; verify the connection's secret, and copy the URL from <strong>Admin → Integrations</strong> instead of assembling it.</td>
-</tr>
-<tr>
-<td>A check reports <code>error</code>, not <code>fail</code></td>
-<td>Its evaluation threw (cast failure, missing column, SQL error) — an operational problem with the check/target, not a data breach. Fix the check config or the schema drift.</td>
-</tr>
-<tr>
-<td>Scheduled run didn't happen at 9:00</td>
-<td>Check the schedule's <strong>timezone</strong> (9:00 in which zone?), whether it's <strong>paused</strong>, and whether the platform was down over the tick — missed ticks are <a href="../../guides/scheduling/">not backfilled</a>.</td>
-</tr>
-<tr>
-<td>No alert for a red run</td>
-<td>See the <a href="../../guides/notifications/#troubleshooting">notifications troubleshooting table</a> — threshold, dedup, and snooze all gate delivery.</td>
-</tr>
-<tr>
-<td>Freshness/volume check missing in the editor</td>
-<td>Freshness and volume now run on <strong>every</strong> datasource including ADLS Gen2 / S3 flat files — on a flat file, omitting the timestamp column measures the file's <strong>arrival time</strong> instead. <strong>Custom SQL</strong> and <strong>anomaly</strong> monitors need a SQL datasource (Snowflake, Unity Catalog, PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Athena, Redshift — not flat files or Iceberg); the <strong>Snowflake DMF</strong> engine is Snowflake-only and <strong>Databricks DQX</strong> is Unity Catalog-only.</td>
+<td><code>query_limit_not_applied</code></td>
+<td>a Snowflake or Unity Catalog warehouse refused the per-query time limit</td>
 </tr>
 </tbody>
 </table>
-<h2 id="operating-notes">Operating notes<a class="headerlink" href="#operating-notes" title="Permanent link">¶</a></h2>
-<p><strong>Alert on <code>result_rollup_drift_repaired</code>.</strong> The dashboard's result-status histogram is read
-from a pre-counted table that every write keeps equal to the results it summarises. Once a day
-(02:23 UTC) the worker recounts the last 48 hours from the results themselves and repairs any
-hour that differs. A repair is logged as a <code>result_rollup_drift_repaired</code> warning with
-<code>buckets</code> (how many suite, hour and status counts were wrong), <code>results_off</code> (by how many
-results in total) and the first 20 of them with what each held and what it should have held.
-The figures shown afterwards are correct again, but a repair means some path changed results
-without updating the table, so any occurrence is worth a look: a manual edit or restore of
-the database is the usual cause.</p>
-<p>After a shared-Postgres delete/recreate, <strong>restart dependent Container Apps</strong> (the DB host
-is a start-time secret snapshot). Full deploy + ops runbook: the repository's
-<code>deploy/README.md</code>.</p>
+<p><strong><code>result_rollup_drift_repaired</code>.</strong> Every write keeps the dashboard's histogram table equal to
+the results it summarises. Daily at 02:23 UTC the worker recounts the last 48 hours and repairs
+any hour that differs, logging <code>buckets</code> (how many suite, hour and status counts were wrong),
+<code>results_off</code> (by how many results) and up to 20 examples. The figures are correct afterwards,
+but a repair means something changed results without updating the table; a manual edit or a
+restore of the database is the usual cause.</p>
 
 
 
@@ -2775,7 +2638,7 @@ is a start-time secret snapshot). Full deploy + ops runbook: the repository's
       <nav class="md-footer__inner md-grid" aria-label="Footer">
         
           
-          <a href="../backup-restore-upgrade/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Backup, restore &amp; rollback">
+          <a href="../backup-restore-upgrade/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Upgrade, back up &amp; roll back">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
@@ -2785,7 +2648,7 @@ is a start-time secret snapshot). Full deploy + ops runbook: the repository's
                 Previous
               </span>
               <div class="md-ellipsis">
-                Backup, restore &amp; rollback
+                Upgrade, back up &amp; roll back
               </div>
             </div>
           </a>

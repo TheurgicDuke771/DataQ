@@ -4325,8 +4325,7 @@ two independent deployments of the same images (API + worker + frontend; the fro
 the sole public surface on each). Every cloud dependency sits behind a seam — OIDC auth, the secret
 store, observability export, and the orchestration providers are each swappable behind a
 provider-agnostic interface, which is what let AWS ship as a second target with zero app
-code differing between clouds ([Architecture](../architecture/overview.md), [deployment
-parity](../operate/deployment-parity.md)).
+code differing between clouds ([Architecture](../architecture/overview.md), [Deployment](../operate/deployment.md)).
 
 
 ---
@@ -5616,7 +5615,9 @@ section below.
 
 ## Unreleased
 
-_No changes recorded since the last release._
+### Changed
+
+- **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
 
 ## v1.3.0 — 2026-11-28
 
@@ -5799,7 +5800,7 @@ Rollback: previous images on this schema — yes · DB restore needed — no · 
   the settings page, and the deployment-posture endpoint reports the setting whether it is on or
   off. Nothing is ever sent to DataQ's authors.
 - **Backup, restore, upgrade and rollback runbook.** The docs site now has a
-  [Backup, restore & rollback](../operate/backup-restore-upgrade.md) page: what to back up
+  [Upgrade, back up & roll back](../operate/backup-restore-upgrade.md) page: what to back up
   for each secret-store mode (the database, the OpenBao data and the CA for the prebuilt-image
   stack, only the secret names for a managed vault), a `pg_dump` / `pg_restore` procedure with
   a verification step, what a restore loses, and the rollback doctrine — a release whose
@@ -6207,7 +6208,7 @@ Rollback: previous images on this schema — yes · DB restore needed — no · 
 
 ### Added
 
-- **An upgrade guide and a support policy.** [Upgrading](../operate/upgrading.md) covers what to
+- **An upgrade guide and a support policy.** [Upgrade, back up & roll back](../operate/backup-restore-upgrade.md) covers what to
   back up, the steps for the prebuilt-image stack and a cloud deployment, and rolling back.
   `SUPPORT.md` says where to ask for help. The security page now states outright that DataQ
   sends nothing to its authors.
@@ -9085,7 +9086,7 @@ rather than leaving that to be discovered from a wrong answer.
 
 > Keep these diagrams in sync with the code. When a new component, datasource, integration, or DB table is added, update the relevant diagram in the same PR.
 >
-> ☁️ **These diagrams are drawn using Azure's component names** (Container Apps, Key Vault, App Insights, Azure AD) because that's the concrete deployment they trace through. DataQ is equally supported on **AWS** (ECS Fargate, Secrets Manager, CloudWatch+X-Ray, Cognito) behind the exact same seams — see [deployment parity](../operate/deployment-parity.md) for the side-by-side. Neither cloud is primary; read "Key Vault" / "App Insights" / "Azure AD" below as "the secret store" / "the observability backend" / "the OIDC authority" and substitute the AWS equivalent where relevant.
+> ☁️ **These diagrams are drawn using Azure's component names** (Container Apps, Key Vault, App Insights, Azure AD) because that's the concrete deployment they trace through. DataQ is equally supported on **AWS** (ECS Fargate, Secrets Manager, CloudWatch+X-Ray, Cognito) behind the exact same seams — see [Azure and AWS compared](../operate/deployment.md#azure-and-aws-compared) for the side-by-side. Neither cloud is primary; read "Key Vault" / "App Insights" / "Azure AD" below as "the secret store" / "the observability backend" / "the OIDC authority" and substitute the AWS equivalent where relevant.
 
 ```mermaid
 %%{init: {'flowchart': {'curve': 'linear'}}}%%
@@ -13472,553 +13473,402 @@ licence; that would need an architecture-decision-level exception.
 
 # Operate
 
-Running DataQ for real: deploying it, watching it, and fixing it.
+Running DataQ: deploying it, upgrading it, watching it and fixing it.
 
 | Page | What it covers |
 |---|---|
-| [Deployment](deployment.md) | Azure Container Apps and AWS ECS reference deployments, the local Docker stack, where every environment variable is listed, and the Azure-free path. |
-| [Deployment parity](deployment-parity.md) | What is identical and what differs across Azure, AWS and local, service by service. |
-| [Install on Kubernetes (Helm)](kubernetes.md) | The Helm chart for your own cluster: what it installs, the Secret it reads, values, upgrade and rollback, and a kind test. |
-| [Upgrading](upgrading.md) | Moving to a newer release: the steps per deployment. |
-| [Backup, restore & rollback](backup-restore-upgrade.md) | What to back up and how, restoring with a verification step, what a restore loses, and the rollback doctrine behind each release's **Rollback** line. |
-| [Observability](observability.md) | Structured logs, request and task spans, and where to find them on each cloud. |
-| [Troubleshooting](troubleshooting.md) | Symptom-first fixes for the failures operators actually hit. |
-| [Runbook & FAQ](runbook-faq.md) | Routine operations — credential rotation, retention, upgrades — and the questions that come up. |
+| [Deployment](deployment.md) | Choosing a target, the topology, the deploy workflows, how Azure, AWS and local differ, and hardening options. |
+| [Install on Kubernetes (Helm)](kubernetes.md) | The Helm chart: what it installs, the Secret it reads, values, upgrade and rollback. |
+| [Upgrade, back up & roll back](backup-restore-upgrade.md) | What to back up, upgrading per deployment, rolling back a release, and restoring. |
+| [Observability](observability.md) | Logs, traces, where they land, and the signals worth alerting on. |
+| [Troubleshooting](troubleshooting.md) | Symptom-first fixes, and the known limitations. |
 
 
 ---
 
 <!-- https://theurgicduke771.github.io/DataQ/docs/latest/operate/backup-restore-upgrade/ -->
 
-# Backup, restore & rollback
+# Upgrade, back up & roll back
 
-DataQ's own PostgreSQL database holds every connection, suite, check, run, result, incident
-and audit event you have. This page is how to keep a copy of it, how to put that copy back,
-how to move between releases on it, and how to undo a release that went wrong.
+DataQ's PostgreSQL database holds every connection, suite, check, run, result, incident and
+audit event. This page covers keeping a copy of it, moving between releases on it, undoing a
+release, and restoring the copy.
+
+## How releases work
+
+- Releases are tagged `vX.Y.Z` ([Semantic Versioning](https://semver.org/)); the backend and
+  frontend images carry the same tag. Pin a tag; never run `latest`.
+- The [changelog](../reference/changelog.md) lists every change. Read every **Breaking** entry
+  between the version you run and the target, and note any one-time step an entry names.
+- Each release states one **Rollback** line:
+  ```
+  Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target 49bd96efd9fc
+  ```
+  *Yes / no* is the default. A release that breaks either half says so with the other answer
+  and a **Breaking** entry explaining what a downgrade loses.
+- Migrations only add to the schema (a nullable column, a default, a table, an index). A column
+  is removed in a later release than the code that stopped reading it. So **the previous
+  release's images run correctly on the new schema**, which is what makes upgrades and
+  rollbacks cheap.
 
 ## What to back up
 
 | Deployment | Database | Stored credentials | Also |
 |---|---|---|---|
-| Prebuilt-image stack (`docker-compose.ghcr.yml`) | `pg_dump` of the `dataq` database, **or** the `postgres/` directory under `DATAQ_DATA_DIR` with the stack stopped | the `openbao/` directory under `DATAQ_DATA_DIR` — the vault's raft data **and** its seal key live there together | the compose file and `.env` you started it with. The generated CA is **not** in `DATAQ_DATA_DIR`: it lives in the `ghcr_local_ca` (certificate) and `ghcr_local_ca_key` (private key) Docker volumes, and the stack keeps it only when **both** are present — otherwise it mints a new CA and new service certificates, and every client that trusted the old one must trust the new one (`scripts/local-ca.sh`). Back up both volumes, or plan to re-trust |
-| Cloud deployment with Azure Key Vault, AWS Secrets Manager or a managed OpenBao / Vault | a Postgres snapshot or `pg_dump` | **nothing to dump** — the vault is the system of record, with its own backup. What you must keep is the **list of secret names** DataQ wrote (every connection stores its `*_secret_name`, so a database restore and the vault must agree) | the OpenTofu state and the environment variables of the api, worker and beat |
-| `SECRET_STORE=env` (evaluation only) | `pg_dump` | the environment itself — it is the secret store | — |
+| Prebuilt-image stack (`docker-compose.ghcr.yml`) | `pg_dump` of `dataq`, or the `postgres/` directory under `DATAQ_DATA_DIR` with the stack stopped | the `openbao/` directory under `DATAQ_DATA_DIR`: the vault's raft data and its seal key, together | the compose file and `.env`; the generated CA in the `ghcr_local_ca` and `ghcr_local_ca_key` volumes (without **both**, the stack mints a new CA and every client must trust it again — `scripts/local-ca.sh`) |
+| Cloud, with Key Vault, Secrets Manager or a managed OpenBao/Vault | a Postgres snapshot or `pg_dump` | nothing to dump: the vault is the system of record with its own backup. Keep the vault and the database in step — every connection stores its `*_secret_name` | the OpenTofu state and the api, worker and beat environment |
+| `SECRET_STORE=env` (evaluation only) | `pg_dump` | the environment itself | — |
 
-A database backup without the matching secret store restores every connection as
-**un-credentialed**: the rows come back, the credential they point at does not. Re-enter
-them with **Re-authenticate** on each connection. The reverse — a vault without the database
-— is a set of secrets nothing refers to.
+A database restored without its secret store brings every connection back **without a
+credential**; re-enter each one with **Re-authenticate**.
 
 ### The database: `pg_dump -Fc`
 
-Use the custom format: it restores selectively, in parallel, and carries the schema version
-with the data.
+The custom format restores selectively and in parallel, and carries the schema version with
+the data.
 
 ```bash
-# As the database owner (the role DataQ connects as, or a superuser). The custom
-# format is compressed; one file per backup.
 pg_dump --format=custom --no-owner --no-privileges \
   --dbname "postgresql://dataq@<host>:5432/dataq" \
   --file "dataq-$(date -u +%Y%m%dT%H%MZ).dump"
-```
 
-`--no-owner --no-privileges` keeps the dump restorable into a database owned by a different
-role, which is what a new environment or a managed Postgres gives you. The application role
-needs no more than it already has: `pg_dump` reads.
-
-On the prebuilt-image stack, run it inside the Postgres container so the client matches
-the server:
-
-```bash
+# prebuilt-image stack: inside the container, so the client matches the server
 docker compose -f docker-compose.ghcr.yml exec -T postgres \
   pg_dump -U dataq --format=custom --no-owner --no-privileges dataq > dataq.dump
 ```
 
-Take the backup **before** every upgrade, and on a schedule that matches how much history
-you are prepared to re-create: a nightly dump loses at most a day of runs. A managed
-Postgres (Azure Database for PostgreSQL, Amazon RDS) has point-in-time recovery; turn it on
-and keep the logical dump as well, because point-in-time recovery does not leave the
-account, and a dump does.
+`--no-owner --no-privileges` lets the dump restore into a database owned by another role, which
+is what a new environment or a managed Postgres gives you. The dump holds personal data
+(members' emails, failed-row samples): keep it `0600` and encrypt it before it leaves the host.
 
-### What a dump contains, and does not
+Back up **before every upgrade**, and on a schedule that matches how much history you can
+re-create (a nightly dump loses at most a day). On a managed Postgres, turn on point-in-time
+recovery **and** keep a logical dump: PITR never leaves the cloud account; a dump does.
 
-A dump is one consistent snapshot: every table as of the instant `pg_dump` started, including
-`alembic_version` (which schema revision the data is at) and the audit hash chain's head.
+A dump is one consistent snapshot, including `alembic_version` and the audit chain's head. It
+does not contain:
 
-It does **not** contain:
+- **runs in flight** — restored as `running` with no worker; the stuck-run reaper fails them;
+- **queued work** — the queue lives in Redis, which is not backed up. Schedules are rows and
+  come back; the next due slot fires;
+- **rate-limit and admission counters** (Redis) — they reset, harmlessly;
+- **stored credentials** — see the table.
 
-- **Runs in flight.** A run that was executing at the snapshot is restored as `running`
-  with no worker behind it. The stuck-run reaper marks it failed after its timeout; trigger
-  it again if you need the result.
-- **Queued work.** The Celery queue lives in Redis, which is not backed up: a scheduled or
-  triggered run that was queued but not started is gone. Schedules themselves are rows and
-  come back; the next due slot fires normally.
-- **Rate-limit and admission counters** (Redis) — they reset, which is harmless.
-- **Stored credentials** — see the table above.
+## Upgrade
 
-## Restore
+1. **Back up.** It is also the rollback of last resort.
+2. **Read the changelog** for every release between yours and the target, including any you
+   skip. You can skip versions: the migration step applies every migration in order.
+3. **Pull the target's images, pinned to its tag**, and run the migration before rolling
+   anything:
+   - **Prebuilt-image stack** — the compose file and images change together, so take both
+     from the target release:
+     ```bash
+     curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/docker-compose.ghcr.yml
+     export DATAQ_BACKEND_TAG=vX.Y.Z DATAQ_FRONTEND_TAG=vX.Y.Z
+     docker compose -f docker-compose.ghcr.yml pull
+     docker compose -f docker-compose.ghcr.yml up -d
+     ```
+     The `migrate` service upgrades the schema first; the api and worker do not start if it
+     fails. Everything in the data directory is kept.
+   - **Cloud** — run the Deploy workflow on the tag ([Deployment](deployment.md)). It runs
+     the migration, waits for success, then rolls api, worker, beat and frontend. If the
+     changelog says the OpenTofu stack changed, `tofu plan` and `tofu apply` it first.
+   - **Kubernetes** — `helm upgrade`; migrations run as a pre-upgrade hook
+     ([Install on Kubernetes](kubernetes.md)).
+4. **Run any one-time step** the changelog names (backfill scripts under `backend/scripts/`).
+5. **Verify:** `/healthz` returns `200`, you can sign in, and one suite run completes.
+   Hard-refresh an open browser tab: it keeps the bundle it already loaded.
 
-1. **Stop writers.** Stop the api, worker and beat (`docker compose stop api worker beat`, or
-   scale the three services to zero). A restore under a running worker produces a database
-   that disagrees with what the worker believes it is doing.
-2. **Restore into an empty database.** Keep the broken one until the restored one is verified.
-   ```bash
-   createdb --owner dataq dataq_restored
-   pg_restore --no-owner --no-privileges --dbname dataq_restored dataq-<stamp>.dump
-   ```
-   On the prebuilt-image stack the equivalent is `docker compose exec -T postgres
-   pg_restore -U dataq --no-owner --no-privileges -d dataq_restored < dataq.dump`.
-3. **Point DataQ at it** (`DATABASE_URL`, or rename the databases) and make sure the secret
-   store is the one the dump was taken beside.
-4. **Verify before you start the worker.**
-    - The schema revision matches the images you are about to run:
-      `cd backend && alembic current` prints one revision and no error. `alembic heads` on
-      the same tree is the revision these images expect; if `current` is behind it, run
-      `alembic upgrade head` (the migrate job does this for you); if `alembic current` fails
-      with *Can't locate revision*, the dump is from a **newer** release than the images —
-      see [Rolling back](#rolling-back).
-    - `GET /healthz` returns 200 with the api up.
-    - Sign in; connections, suites and run history are what you expect.
-    - As a workspace admin, `GET /api/v1/admin/audit-events/verify` returns `status: ok`
-      (`empty` is also fine: a workspace that has not written a chained event yet; `broken`
-      is the failure). The chain restores intact — the head pointer and the events are in
-      the same snapshot — and events written after the restore chain on from the restored
-      head.
-5. **Start the worker and beat**, then **run one suite** end to end. That exercises the secret
-   store, the datasource and the results path together; a restore whose credentials are
-   missing fails here, not at 03:00 when the first schedule fires.
-
-### What a restore loses
-
-Everything written after the snapshot: runs, results, incidents opened or resolved, checks
-edited, members added, audit events. Decide quickly whether to restore — the older the
-backup relative to the failure, the more you re-create by hand.
-
-The **audit chain** deserves one note. The chain itself verifies clean after a restore. If
-you publish the chain head to an external anchor (`TAMPER_ANCHOR=webhook` or
-`object_lock`), the anchor holds heads that the restored database never reaches: that is
-the restore, visible from outside, which is exactly what the anchor is for. With the
-object-lock anchor, **Verify now** on the admin Compliance page (or
-`GET /api/v1/admin/audit-events/verify`) reads those heads back and reports each one the
-restored chain no longer contains as *missing*. Record the restore (when, from which
-backup) where you keep the anchor, so a later audit can tell a restore from tampering.
-
-## Upgrading
-
-The sequence, for any deployment:
-
-1. **Back up** (above). The backup is also the rollback of last resort.
-2. **Read the release notes** for every release between yours and the target. Each release
-   states its **Rollback** line (below), any one-time backfill script, and any migration
-   that needs a step **before** it runs.
-3. **Pull the release's images** — pinned to the tag, never `latest`.
-4. **Run the migration job.** On the prebuilt-image stack the `migrate` service runs
-   `alembic upgrade head` before the api and the worker start; on a cloud deployment the
-   Deploy workflow runs the migrate job and rolls nothing until it has succeeded.
-5. **Roll the images** — api, worker, beat, frontend — and check each one is on the new tag.
-6. **Run the release's one-time steps** (backfill scripts named in the notes).
-7. **Verify** as after a restore: `/healthz`, sign-in, one suite run.
-
-### The guarantee behind it
-
-Every migration is **additive**: it adds a nullable column, a column with a default, a
-table or an index, and never drops or renames something the previous release reads. The
-code that depends on a new column ships in a release *after* the migration that adds it.
-
-So at any moment during step 4 and step 5, the **previous release's images run correctly
-against the new schema** — the migration runs first, under old code, by design. The same
-property is what makes rollback cheap.
-
-The upgrade path is tested, not assumed: on every change, CI builds a database at the
-previous release's schema, fills it with that release's own demo data, upgrades it to the
-current head, adds what the new release writes, downgrades it back to the previous release
-and upgrades it again. A migration that cannot do that round trip does not merge. You can
-run the same check against your own Postgres server before an upgrade:
+The upgrade path is tested on every change: CI builds a database at the previous release's
+schema, fills it with that release's demo data, upgrades it, adds what the new release
+writes, downgrades and upgrades again. To run the same check against your own Postgres server:
 
 ```bash
 UPGRADE_PATH_DATABASE_URL="postgresql+psycopg2://<role with CREATEDB>:<password>@<host>:5432/dataq_upgrade_check" \
   python -m backend.scripts.upgrade_path --tag <your current release>
 ```
 
-It creates and drops the named scratch database (`DROP DATABASE … WITH (FORCE)`), so the
-role needs `CREATEDB` and access to the `postgres` maintenance database — more than the
-application role has. As a guard, the scratch name must contain `upgrade` and must differ
-from the database `DATABASE_URL` names; anything else is refused before any statement runs.
+It creates and drops the named scratch database, so the role needs `CREATEDB` and access to
+the `postgres` database. The name must contain `upgrade` and differ from the one in
+`DATABASE_URL`; anything else is refused before any statement runs.
 
-## Rolling back
+## Roll back
 
-Two different situations, and the release notes say which one you are in.
+Read the release's **Rollback** line first.
 
 ### Image rollback — the normal case
 
-If the release's **Rollback** line reads *previous images on this schema — yes · DB restore
-needed — no*, the data written since the upgrade is kept:
+*Previous images on this schema — yes · DB restore needed — no.* Nothing written since the
+upgrade is lost.
 
-1. **Downgrade the schema to the previous release's head** using the **new** release's
-   tree (it is the one that knows both revisions):
+1. **Downgrade the schema** to the previous head, using the **new** release's tree (it knows
+   both revisions):
    ```bash
-   cd backend && alembic downgrade <previous head>     # the revision the Rollback line names
+   cd backend && alembic downgrade <previous head>   # the revision the Rollback line names
+   # prebuilt-image stack:
+   docker compose -f docker-compose.ghcr.yml run --rm migrate sh -c "cd backend && alembic downgrade <previous head>"
    ```
-   On the prebuilt-image stack: `docker compose -f docker-compose.ghcr.yml run --rm migrate
-   sh -c "cd backend && alembic downgrade <previous head>"`.
-2. **Re-pin the previous tag** (compose file and images from that release) and start.
-3. Verify: `/healthz`, sign-in, one suite run.
+2. **Re-pin the previous tag** (its images and compose file) and start.
+3. **Verify:** `/healthz`, sign-in, one suite run.
 
-Step 1 is not optional. The previous release's migrate step reads `alembic_version`, finds
-a revision its tree has never heard of, fails with *Can't locate revision*, and the api and
-worker — which wait for it — never start. Re-pinning the old images on an upgraded schema
-therefore looks like an outage, not a rollback. The downgrade drops only what the newer
-migrations added (a column or table the old release never read), so everything the old
-release knows about survives, including the runs that happened on the new release.
+Step 1 is not optional once a migration has run: the older release's migrate step finds a
+revision it has never heard of, fails with *Can't locate revision*, and the api and worker
+never start. The downgrade drops only what the newer migrations added. If the release added no
+migration, re-pinning alone is enough.
 
-### Restore rollback — when a release says so
+### Restore rollback
 
-A release whose Rollback line reads *DB restore needed — yes* changed data in a way its
-downgrade cannot undo (a backfill that rewrote rows, a type change). The notes say why.
-Roll back by [restoring the backup from step 1](#restore) and starting the previous
-release on it; everything since the upgrade is lost, which is the cost the notes warned
-about.
+*DB restore needed — yes.* The release changed data in a way a downgrade cannot undo; its notes
+say why. [Restore](#restore) the backup from before the upgrade and start the previous release
+on it. Everything since the upgrade is lost, so decide quickly. Without that backup, do not
+downgrade: keep the new release and fix forward.
 
-If you did not take the backup, do not downgrade: keep the new release running and fix
-forward.
+## Restore
 
-### How a release says so
+1. **Stop writers:** api, worker and beat (`docker compose stop api worker beat`, or scale them
+   to zero).
+2. **Restore into an empty database**, and keep the broken one until the new one is verified:
+   ```bash
+   createdb --owner dataq dataq_restored
+   pg_restore --no-owner --no-privileges --dbname dataq_restored dataq-<stamp>.dump
+   # prebuilt-image stack:
+   docker compose -f docker-compose.ghcr.yml exec -T postgres pg_restore -U dataq --no-owner --no-privileges -d dataq_restored < dataq.dump
+   ```
+3. **Point DataQ at it** (`DATABASE_URL`, or rename the databases) beside the secret store the
+   dump was taken with.
+4. **Verify before starting the worker:**
+   - `cd backend && alembic current` prints one revision. If it is behind `alembic heads`, run
+     `alembic upgrade head` (the migrate job does). *Can't locate revision* means the dump is
+     from a newer release than the images.
+   - `GET /healthz` returns `200`; sign-in works; connections, suites and history look right.
+   - As an admin, `GET /api/v1/admin/audit-events/verify` returns `status: ok` (`empty` is
+     fine for a workspace with no chained events; `broken` is the failure).
+5. **Start the worker and beat and run one suite.** That proves the credentials, the
+   datasource and the results path together.
 
-Each release's notes carry one line:
+### What a restore loses
 
-```
-Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target 49bd96efd9fc
-```
+Everything after the snapshot: runs, results, incident changes, check edits, members, audit
+events. If you publish the audit chain's head to an external anchor (`TAMPER_ANCHOR=webhook`
+or `object_lock`), the anchor holds heads the restored database never reaches. With the
+object-lock anchor, **Verify now** on the admin Compliance page reports each as *missing*.
+Record the restore (when, from which backup) beside the anchor, so a later audit can tell a
+restore from tampering.
 
-*Yes / no* is the default and the tested path. A release that breaks either half carries the
-line with the other answer **and** an entry under **Breaking** explaining what the downgrade
-loses, so the decision is in front of you before the upgrade, not after.
+### Which backup to restore
 
-## Point-in-time: which backup to restore
-
-- **A bad release** — the backup from immediately before the upgrade, unless image rollback
-  (above) applies, which loses nothing.
-- **Deleted or corrupted data** (a suite deleted by mistake, an import that overwrote checks)
-  — the most recent backup from before the change. Restoring into a *separate* database and
-  copying the rows you need across, rather than replacing the live one, keeps everything
-  else that happened since.
-- **A lost host** — the latest backup, onto a new host, with the secret store restored or
-  reconnected beside it, then the verification list above.
-
-Related: [Upgrading](upgrading.md) for the per-deployment commands,
-[Deployment](deployment.md) for the environment variables named here.
-
-
----
-
-<!-- https://theurgicduke771.github.io/DataQ/docs/latest/operate/deployment-parity/ -->
-
-# Deployment parity — Azure · AWS · Local
-
-How the three reference installations compare, as of 2026-08-16 (both clouds deployed from
-the same commit). The design intent (ADR
-[0010](../adr/0010-provider-agnostic-infrastructure-seams.md) /
-[0028](../adr/0028-cloud-neutral-image-runtime-config-generic-oidc.md))
-is that **every difference lives in deploy-time configuration — there are zero
-cloud-conditional code paths**, and the same container images run everywhere.
-
-## Hosting
-
-| Concern | Azure (reference stack) | AWS (reference stack) | Local (compose) |
-|---|---|---|---|
-| Compute | Container Apps: api / worker / beat / frontend + migrate **job** | ECS Fargate: same four services + migrate **run-task** | docker-compose services |
-| Public surface | Frontend Container App (sole public ingress; api internal-only) | CloudFront → ALB → frontend (the ALB security group admits only the CloudFront managed prefix list; nginx re-verifies an origin-secret header) | `localhost` |
-| Images | One generic GHCR image set, tag `<sha>` | Same images, tag `aws-<sha>` | Same images |
-| Database | PostgreSQL (dedicated database + least-privilege app role) | RDS PostgreSQL | Postgres container |
-| Queue / cache | Redis (password auth) | ElastiCache Redis (TLS `rediss://`) | Redis container |
-| Secret store | Key Vault (`SECRET_STORE=azure_key_vault`, managed identity) | Secrets Manager (`SECRET_STORE=aws_secrets_manager`, task IAM role) | OpenBao (`openbao`), or `env` for host-only dev |
-| Identity — humans | Entra ID through the generic OIDC contract | Cognito through the same contract | Email OTP (bundled Mailpit) by default |
-| Identity — machines | PATs (`dq_live_`) — identical everywhere | ← same | ← same |
-| Observability | App Insights via OTel | ADOT collector sidecar → X-Ray + CloudWatch | Off by default; Jaeger via `--profile telemetry` |
-| Email transport | Any SMTP relay | SES (note: a sandboxed SES account can only mail verified addresses) | Mailpit catcher |
-| IaC | [`deploy/terraform/azure/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/azure) | [`deploy/terraform/aws/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/aws) | `scripts/setup.sh` + compose |
-| Your own Kubernetes (AKS / EKS / any) | The [Helm chart](kubernetes.md) runs the same images and the same four services, with migrations as a pre-upgrade hook; you bring PostgreSQL, Redis and the secret store | ← same chart | ← same chart, smoke-tested on kind |
-
-## Features
-
-The application feature set — suites/checks across all thirteen datasource types, every monitor kind,
-assets/lineage/incidents, alerting, scheduling, the 59-tool MCP server, PATs, rate limiting —
-is the **same code everywhere**. Where the installations genuinely differ (the *live-verified* and
-*deployed* notes record what was exercised on the project's reference deployments as of the date
-above; both cloud stacks are supported for your own deployment):
-
-| Capability | Azure | AWS | Local |
-|---|---|---|---|
-| Datasource runs | live-verified: Snowflake, Unity Catalog, ADLS, S3/S3-compatible, Iceberg | live-verified: Snowflake, Unity Catalog, native S3 | flat files, MinIO, Unity Catalog (Free Edition), Iceberg, PostgreSQL / MySQL / MariaDB / Trino containers; no live warehouse required |
-| PostgreSQL, MySQL/MariaDB, Trino, SQL Server, OneLake, Athena, Redshift, BigQuery | ✅ | ✅ | ✅ (SQL Server's optional ODBC lane needs the driver installed by the operator; OneLake, Athena, Redshift and BigQuery need the cloud service itself — BigQuery also runs against an emulator) |
-| Assets / lineage / incidents / DQ scorecard | live-verified (Snowflake full-tier lineage, UC dbt lineage, inventory sync) | deployed — same code; warehouse-lineage sweep enabled but not yet exercised against that account's grants | ✅ (Marquez reference consumer via `--profile lineage`) |
-| Alerting — Teams / Slack | live-verified | deployed, unexercised | pointable anywhere |
-| Alerting — email | configured | live-verified (SES) | Mailpit |
-| MCP | E2E-verified (48-tool surface) | E2E-verified (PAT, 48-tool surface) | works; PAT-only under OTP (no IdP ⇒ no bearer) |
-| Rate limiting | on (`RATE_LIMIT_XFF_TRUSTED_HOPS=3`, verified against a live XFF) | on (same setting; verified through CloudFront — a spoofed `X-Forwarded-For` cannot escape the bucket, since hops=3 selects the edge-appended viewer IP) | off by design |
-| Browser security headers (CSP/HSTS/nosniff/frame-ancestors) | on — `connect-src` narrowed to the Azure AD origin | on — `connect-src` narrowed to both Cognito origins (issuer + hosted UI) | on, permissive `connect-src` default |
-| Edge rate limiting (WAF) | **none** — no Front Door/WAF in front of the Container App; the in-app limiter is the only layer | on — CloudFront WAF per-IP ceiling **in front of** the in-app limiter | n/a |
-| Edge caching | n/a | fingerprinted `/assets/*.<ext>` cached at the edge; `/api`, `/mcp`, `index.html` always reach the origin | n/a |
-| Sign-up gating | invite-only by nature (AAD tenant) | Cognito pool is admin-create-only + `OIDC_ALLOWED_EMAILS` | OTP allowlist (mandatory) |
-| Orchestration — ADF | ✅ (Azure-only by nature) | n/a | n/a |
-| Orchestration — Airflow / dbt | live-verified | **deployed but never fired** — the receivers are live, but no event source exists on that stack | local Airflow |
-
-The Airflow/dbt row is the one real capability gap: the code is identical and deployed, but
-the orchestration slice has never been exercised against the AWS installation. The cheapest
-closure is pointing an external Airflow's callbacks at the AWS public URL.
-
-The **edge rate-limiting row now runs the other way**: AWS has a WAF ceiling in front of the
-application and Azure has nothing equivalent. The in-app limiter (identical on both) fails
-open when its Redis store is unwell, so on Azure a flood that also stresses Redis meets no
-limiter at all. Front Door + WAF is the analogous Azure change and has not been made. Neither
-deployment autoscales: `desired_count = 1` / `max_replicas = 3`.
-
-## Deploying: Azure vs AWS
-
-Both deploy workflows are `workflow_dispatch`-only with the same shape — backend job first
-(build → **migrate, gated on success** → roll api + worker + beat), then the frontend job gated on
-the backend; a blank `image_tag` input defaults to the immutable commit SHA. The real
-differences:
-
-| | Azure `deploy.yml` | AWS `deploy-aws.yml` |
-|---|---|---|
-| Cloud login | Azure OIDC federated credential | AWS OIDC role, trusting `repo:…:environment:production` |
-| Tag namespace | `<sha>` | `aws-<sha>` (parallel deploys from one registry never collide) |
-| Migrations | Container Apps job start + poll until `Succeeded` | Register a migrate task-def revision + `run-task` with the api service's live network config, gated on container exit 0 |
-| Roll + verify | `az containerapp update` per app + revision verify | Shared `scripts/ci/ecs_roll.sh`: register → `update-service` → `wait services-stable` → verify the **primary deployment's image**, so an ECS circuit-breaker rollback fails the run instead of reporting success |
-| In-workflow smoke | none (the deploy README checklists are run manually) | final public-surface smoke against the `AWS_FRONTEND_URL` repo variable |
-| Sidecars | n/a | the roll script swaps/verifies the *essential* container (api/worker task defs also carry the ADOT sidecar) |
-| Rollout gotcha | — | task definitions are under `ignore_changes[container_definitions]`: env/sidecar changes need a targeted `tofu apply -replace` + `update-service`; the workflow only ever moves the image |
-
-## Configuration: what actually differs
-
-Most backend env is **identical in shape on both clouds** (`ENVIRONMENT`, `DATABASE_URL`,
-`REDIS_URL`, `WORKSPACE_ADMIN_EMAILS`,
-`RATE_LIMIT_XFF_TRUSTED_HOPS=3`, `CORS_ALLOW_ORIGINS=""`, `PUBLIC_BASE_URL`, the
-`*_WEBHOOK_SECRET_NAME`s, the `EMAIL_*` block, `WAREHOUSE_LINEAGE_ENABLED`). The genuine
-differences:
-
-### Backend (api + worker + beat)
-
-| Concern | Azure | AWS |
-|---|---|---|
-| Secret store | `SECRET_STORE=azure_key_vault` + `AZURE_KEY_VAULT_URL` + `AZURE_CLIENT_ID` (the user-assigned identity must be *selected* — without it every Key Vault read fails) | `SECRET_STORE=aws_secrets_manager` + `AWS_SECRETS_MANAGER_PREFIX` — no credential env at all; the task IAM role carries access |
-| Token validation | Azure-native validator: `AZURE_TENANT_ID`, `AZURE_API_CLIENT_ID`, `AZURE_SPA_CLIENT_ID`, `AZURE_API_SCOPE`, `AZURE_ALLOW_GUEST_USERS` | Generic `OidcBearerScheme`: just `OIDC_ISSUER` + `OIDC_AUDIENCE`. The user profile resolves via the **userinfo endpoint**, because Cognito access tokens carry neither `email` nor `aud` |
-| Secret injection | Container Apps secret refs | ECS `valueFrom` Secrets Manager ARNs — start-time snapshots, so a rotated infra secret needs a service bounce |
-| Telemetry | `APPLICATIONINSIGHTS_CONNECTION_STRING` | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` (loopback into the ADOT sidecar) |
-| Usage telemetry ([ADR 0050](../adr/0050-usage-telemetry.md)) | `TELEMETRY_SINK=off` by default on both; set `otlp` to send the `dataq.usage.*` counter and events to App Insights / the OTLP endpoint above, or `file` with `TELEMETRY_FILE_PATH`. Nothing is recorded until an admin also opts in, and `GET /admin/deployment` lists it as `usage_telemetry` either way | same |
-| Email | Any SMTP relay + tfvars-sourced addresses | SES SMTP host + an IAM-derived SMTP password secret + `alert_email` / `alert_email_to` variables |
-
-### Frontend (runtime `DATAQ_*` contract — one nginx image, envsubst at startup)
-
-Both set `DATAQ_API_UPSTREAM`, `DATAQ_AUTH_MODE=oidc`, `DATAQ_AUTH_AUTHORITY`,
-`DATAQ_AUTH_CLIENT_ID`. The differences:
-
-| | Azure | AWS |
-|---|---|---|
-| Scope | `DATAQ_AUTH_API_SCOPE` (Entra wants the API scope requested) | `DATAQ_AUTH_SCOPE="openid email profile"` |
-| Sign-out | standard RP-initiated logout | `DATAQ_AUTH_LOGOUT_STYLE=cognito` (Cognito's `/logout` wants `client_id` + `logout_uri`) |
-| Origin guard | unset — open (Container Apps ingress is the only route in) | `DATAQ_ORIGIN_SECRET` (Secrets-Manager-injected; nginx 403s any request without the CloudFront-stamped header, `/_alb-health` exempt) |
-
-For the local stack's configuration, see
-[Running DataQ without Azure](deployment.md#running-dataq-without-azure) — the same seams,
-pointed at compose services.
+- **A bad release:** the backup from just before the upgrade, unless an image rollback applies.
+- **Deleted or corrupted data:** the latest backup from before the change. Restore it into a
+  separate database and copy the rows you need across, so everything since is kept.
+- **A lost host:** the latest backup, on a new host, with the secret store restored or
+  reconnected beside it.
 
 
 ---
 
 <!-- https://theurgicduke771.github.io/DataQ/docs/latest/operate/deployment/ -->
 
-# Production deployment
+# Deployment
 
-How to stand DataQ up in production. This is the operator's overview; the exhaustive
-provisioning runbook and the OpenTofu stack live in the repository's `deploy/README.md` and
-[`deploy/terraform/azure/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/azure).
-**Azure and AWS are both supported, at the same level** — deploy on either; each has a
-reference OpenTofu stack
-([`deploy/terraform/aws/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/aws) —
-see [AWS reference deployment](#aws-reference-deployment) below). On your own Kubernetes
-cluster, use the [Helm chart](kubernetes.md). GCP is planned behind the same seams.
+DataQ runs the same container images everywhere. What differs between installations is
+configuration, never code (ADR 0010, 0028).
+
+| Target | Use it for | Start here |
+|---|---|---|
+| Prebuilt-image stack (`docker-compose.ghcr.yml`) | Evaluation and single-host use: HTTPS from a generated CA, TLS on every hop, persistent data directory | [Install](../get-started/install.md) |
+| Azure Container Apps | Production on Azure | this page, then the repository's `deploy/README.md` and [`deploy/terraform/azure/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/azure) |
+| AWS ECS Fargate | Production on AWS | this page, then [`deploy/terraform/aws/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/aws) |
+| Any Kubernetes cluster | Production on your own cluster | [Install on Kubernetes](kubernetes.md) |
+
+Azure and AWS are supported at the same level, each with a reference OpenTofu stack.
 
 ## Topology
 
-```
-Browser ──HTTPS──► Frontend Container App (nginx + SPA — the ONLY public ingress)
-AI clients ─MCP──► │  proxies /api + /mcp + /healthz same-origin
-                   ▼
-              FastAPI (internal ingress) ──► PostgreSQL
-                   │  ├──► Celery worker ──► GX execution ──► your datasources
-                   │  ├──► Celery beat (the scheduler — its own process, never runs a task)
-                   │  ├──► Redis (task queue)
-                   │  ├──► Key Vault (secrets)
-                   │  └──► App Insights / OTLP (observability)
-```
-
-The frontend is the sole public surface; the API is internal and reached only through the
-frontend proxy (ADR 0028 §5).
-
-## Prerequisites
-
-- A **container platform** — Azure Container Apps in the reference deploy (API + worker +
-  beat + frontend apps, a one-shot migrate **job**, and Redis).
-- **PostgreSQL** (a dedicated database + a least-privilege app role).
-- A **secret store** — Azure Key Vault, reached via a managed identity.
-- An **OIDC identity provider** — app registrations for the API (audience) and the SPA.
-- **Observability** — Application Insights and/or a generic OTLP endpoint.
-- A container registry the platform can pull from (GHCR in the reference).
-
-## 1. Provision
-
-Use the in-repo OpenTofu stack ([`deploy/terraform/azure/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/azure),
-ADR 0024) to stand up the app stack — the Container Apps, the migrate job, Redis, Key Vault +
-managed identity, App Insights, and the SSO app registrations — plus a dedicated database and
-least-priv role on your Postgres server. Set the required **GitHub environment variables and
-Key Vault secrets** (full list in the deploy README) — never ship the eval/dev defaults.
-
-## 2. Deploy
-
-Deployment is a **manual GitHub Actions workflow** (`workflow_dispatch` → **Deploy**). Each
-run, in order:
-
-1. **Builds + pushes** the backend and frontend images (tag defaults to the immutable commit
-   SHA).
-2. **Runs migrations** — a Container Apps job runs `alembic upgrade head` and the workflow
-   **waits for it to succeed** *before* rolling anything. Migrations are additive/
-   backward-compatible, so the still-running old code tolerates the new schema.
-3. **Rolls** the API + worker + beat, then the frontend (gated on the backend succeeding — no partial
-   deploys).
-
-Use an immutable image tag per release; push-on-merge is intentionally off.
-
-## 3. Verify
-
-Run the **pre-deploy** and **post-deploy smoke** checklists in the repository's
-`deploy/README.md` around every deploy. In short:
-
-- **Before:** CI green on the SHA, docs up to date, migrations safe, secrets/config in place.
-- **After:** `/healthz` → 200; a user can **sign in**; the **UI renders** (key pages, desktop
-  + mobile); **every high-level flow works** end-to-end; auth is enforced (`401` on the API
-  and MCP — MCP must be `401`, **not** `421`); prod docs are gated (`404`); and the api /
-  worker / frontend are on the deployed tag with the migrate job `Succeeded`.
-
-> A side-by-side comparison of the three installations — hosting, features,
-> workflow and config differences — lives on the
-> [Deployment parity](deployment-parity.md) page.
-
-## AWS reference deployment
-
-The same product deploys to AWS from the in-repo OpenTofu stack
-([`deploy/terraform/aws/`](https://github.com/TheurgicDuke771/DataQ/tree/main/deploy/terraform/aws)) —
-identical images, identical topology, each seam pointed at the AWS implementation:
+Four services — **api**, **worker**, **beat** (the scheduler, its own process; it never runs
+a task) and **frontend** — plus a one-shot **migrate** job, PostgreSQL, Redis and a secret
+store. The frontend is the only public surface: it serves the SPA and proxies `/api`, `/mcp`
+and `/healthz` to the internal api.
 
 ```
-Browser ──HTTPS──► CloudFront (public surface, origin secret verified at nginx)
-                   ▼
-              ALB ──► frontend (ECS Fargate, nginx + SPA) ──proxies──► api (ECS Fargate)
-                   │  api/worker sidecars: ADOT collector → X-Ray traces + CloudWatch logs
-                   ├──► RDS PostgreSQL          ├──► ElastiCache Redis (TLS)
-                   ├──► AWS Secrets Manager     └──► SES (email alerts)
-              Cognito (OIDC issuer for the SPA + API)
+Browser / AI clients ──HTTPS──► frontend (nginx + SPA)
+                                   │ proxies /api /mcp /healthz
+                                   ▼
+                     api (internal) ──► PostgreSQL
+                         │   ├──► secret store
+                         │   └──► OTLP / Application Insights
+                         ├──► Redis ──► worker ──► your datasources
+                         └──► beat
 ```
 
-- **Secrets:** `SECRET_STORE=aws_secrets_manager` (fourth store behind the seam).
-- **Auth:** Amazon Cognito through the same generic OIDC contract (`DATAQ_AUTH_*`,
-  `AUTH_OIDC_*`) — the second issuer validated in a real deployment after Azure AD. Cognito
-  needs `DATAQ_AUTH_LOGOUT_STYLE=cognito` (its `/logout` is not RP-Initiated-Logout
-  conformant) and resolves the user profile via the **userinfo endpoint** (its access tokens
-  carry neither `email` nor `aud`).
-- **Who can sign up — set this deliberately.** A Cognito pool allows **self-service
-  registration by default**, and DataQ provisions an account for anyone the issuer vouches
-  for, so the pool's registration setting effectively *is* your access policy. This stack
-  sets `allow_admin_create_user_only = true`; pair it with `OIDC_ALLOWED_EMAILS` /
-  `OIDC_ALLOWED_DOMAINS` (enforced on every request, on REST and MCP, so it revokes as well
-  as admits). Leaving the allowlist empty is permitted and logs
-  `auth_oidc_no_signup_allowlist` at WARNING on every boot.
-- **Edge protection:** a WAF per-IP rate ceiling on the distribution, in front of the in-app
-  limiter (which fails open by design), plus edge caching of the fingerprinted bundle. Set
-  `waf_enabled = false` to opt out of the ~$7/month.
-- **Browser security headers** ship with the frontend image on every deployment. Narrow the
-  CSP's `connect-src` to your identity provider's origins with `DATAQ_CSP_CONNECT_SRC` — for
-  Cognito that is **two** hosts (the issuer for discovery/JWKS, the hosted-UI domain for the
-  token exchange); the permissive `https:` default keeps sign-in working if you don't.
-  `DATAQ_HSTS` holds the `Strict-Transport-Security` value (default one year with
-  subdomains); set it empty to omit the header.
-- **TLS at the frontend container (optional).** Both reference deployments end TLS at the
-  cloud edge, so the image listens on plain HTTP by default. Where nothing sits in front,
-  set `DATAQ_TLS_CERT` and `DATAQ_TLS_KEY` to PEM files mounted into the container and it
-  serves HTTPS on the same port, redirecting plain HTTP. Setting only one, or naming a
-  file it cannot read, stops the container at start with the reason. The local
-  prebuilt-image stack runs this way.
-- **Verifying an HTTPS API upstream (optional).** With `DATAQ_API_UPSTREAM` set to an
-  `https://` address, the frontend's proxy encrypts but does not verify the upstream
-  certificate unless `DATAQ_API_UPSTREAM_CA` names a PEM file to verify it against.
-- **A vault behind a private CA.** `OPENBAO_CA_BUNDLE` is the PEM file an `https://`
-  `OPENBAO_ADDR` is verified against, used instead of the system trust store. A path
-  that names no file stops the API at start.
-- **Observability:** the app's vendor-neutral OTLP export feeds an **ADOT collector sidecar**
-  → X-Ray traces + OpenTelemetry logs in CloudWatch with matching trace ids.
-- **Deploy:** a parallel **Deploy (AWS)** workflow (`deploy-aws.yml`) — GitHub OIDC role
-  login, immutable `aws-<sha>` tags, migrate run-task gated on exit 0, then ECS service
-  rolls and a CloudFront smoke.
-- **Gotchas** (full list in the repository's `deploy/terraform/aws/README.md`):
-  a `rediss://` broker URL needs `ssl_cert_reqs` (the app now defaults it to `required`);
-  task definitions are under `ignore_changes`, so env/sidecar edits need a targeted
-  `tofu apply -replace`; CloudFront sends an **origin secret header** that nginx enforces,
-  so a third-party distribution cannot origin-point at the ALB.
+On AWS, CloudFront and an ALB sit in front of the frontend; nginx rejects any request without
+the origin-secret header CloudFront adds, so another distribution cannot point at the ALB.
 
-## Running DataQ without Azure
+## What you need
 
-Azure is **one implementation behind each seam, never the architecture** (ADR
-[0010](https://github.com/TheurgicDuke771/DataQ/blob/main/docs/site/adr/0010-provider-agnostic-infrastructure-seams.md)).
-Every seam has a working non-Azure implementation, so a fresh clone runs the
-whole product — API, worker, scheduler, UI, checks — with **zero Azure
-configuration**:
+- A container platform that can pull from GHCR.
+- **PostgreSQL**: a dedicated database and a least-privilege application role.
+- **Redis** for the task queue. It holds no state you need to keep.
+- A **secret store**: Azure Key Vault, AWS Secrets Manager, or OpenBao / Vault (KV v2).
+- **Sign-in**: an OIDC identity provider (an app registration for the API audience and one for
+  the SPA), or email OTP with an SMTP relay.
+- Optionally, an **OTLP** endpoint or Application Insights for telemetry.
 
-| Seam | Cloud implementation | Local / non-cloud implementation |
+Every setting the app reads, with its default, is in
+[`.env.app.example`](https://github.com/TheurgicDuke771/DataQ/blob/main/.env.app.example).
+Never ship the evaluation defaults.
+
+## Provision and deploy
+
+Provision with the OpenTofu stack for your cloud (ADR 0024). It creates the services, the
+migrate job, Redis, the secret store and its identity, telemetry and the SSO app
+registrations; you supply the Postgres database and role. The full provisioning runbook,
+including the GitHub variables and secrets the workflows read, is the repository's
+`deploy/README.md`.
+
+Deploys are manual GitHub Actions workflows: **Deploy** (`deploy.yml`, Azure) and
+**Deploy (AWS)** (`deploy-aws.yml`). Both run the same sequence:
+
+1. Build and push the images with an immutable tag (the commit SHA by default).
+2. Run the migration and **wait for it to succeed** before rolling anything. Migrations are
+   additive, so the running release keeps working on the new schema.
+3. Roll api, worker and beat, then the frontend. If the backend fails, the frontend is not
+   rolled.
+
+| | Azure | AWS |
 |---|---|---|
-| Secrets | Key Vault (`SECRET_STORE=azure_key_vault`) · AWS Secrets Manager (`SECRET_STORE=aws_secrets_manager`) | `SECRET_STORE=openbao` — OpenBao in compose (the default in `.env.app.example`), or `env` for host-only dev. ADR [0039](../adr/0039-openbao-self-hosted-secret-backend.md); the store speaks the KV v2 API, so the same mode also serves Vault or HCP |
-| Auth | Entra SSO (`AZURE_*`) · any OIDC issuer via `AUTH_OIDC_*` (Cognito validated live) | **Email OTP** for humans (`AUTH_EMAIL_*` + an allowlist — ADR [0032](../adr/0032-email-otp-signin.md)); **PATs** (`dq_live_…`) for headless REST/MCP — see [API keys](../guides/api-keys.md). `/mcp` is served in every one of these modes; under OTP it accepts **PATs only** (no IdP ⇒ no bearer token to validate) |
-| Observability | App Insights connection string | `OTEL_EXPORTER_OTLP_ENDPOINT` → any OTLP consumer; `docker-compose --profile telemetry up` starts a local Jaeger (UI on `:16686`). Unset ⇒ telemetry off, which is a supported posture, not a degraded one |
-| Queue / cache | — | Redis in compose (same image as prod) |
-| Database | Shared Azure Postgres | Postgres in compose |
-| Lineage catalog | — | `docker-compose --profile lineage up` starts Marquez (dev-only reference consumer, ADR 0034) |
+| Cloud login | OIDC federated credential | OIDC role trusting `repo:…:environment:production` |
+| Image tag | `<sha>` | `aws-<sha>` |
+| Migration | Container Apps job, polled until `Succeeded` | `run-task` with the api's network configuration, gated on exit 0 |
+| Roll | `az containerapp update` per app, then a revision check | `scripts/ci/ecs_roll.sh`: `update-service`, `wait services-stable`, then a check that the primary deployment runs the new image, so a circuit-breaker rollback fails the run |
+| Smoke in the workflow | none | the public surface, against `AWS_FRONTEND_URL` |
+| Changing env or sidecars | the workflow | task definitions ignore container-definition changes: use a targeted `tofu apply -replace`, then `update-service` |
 
-```bash
-git clone <repo> && cd DataQ
-./scripts/setup.sh          # conda env, hooks, images, migrations, seed data
-docker-compose up           # postgres + redis + openbao + mailpit + api + worker + beat + frontend
-```
+## Verify
 
-`.env.app.example` ships with the local-first values already selected
-(`SECRET_STORE=openbao`, email OTP against the bundled catcher as the sign-in, both telemetry endpoints blank);
-every `AZURE_*` key may stay empty. Nothing in the app reads an Azure SDK unless
-the corresponding seam is explicitly pointed at Azure.
+Run the **pre-deploy** and **post-deploy smoke** checklists in `deploy/README.md` around every
+deploy. After a deploy, at minimum:
 
-**What is not available locally** is *datasources*, not the platform: a
-Snowflake, Athena or Redshift **connection** needs the live service to run against. ADLS Gen2,
-Google Cloud Storage and BigQuery also run against their emulators (Azurite, `fake-gcs-server`,
-`goccy/bigquery-emulator`), which is enough to evaluate them. The local-first path keeps flat
-files (local, S3 and S3-compatible stores such as MinIO), Unity Catalog (Databricks Free
-Edition), Iceberg, and PostgreSQL / MySQL / MariaDB / Trino / SQL Server containers; `docker-compose --profile demo up` adds a seeded sample warehouse
-to run against. The test suite is unaffected either way — its
-datasource reads are stubbed, so `pytest` is green with no cloud credentials of
-any kind.
+- `/healthz` returns `200`; the api, worker and frontend run the new tag; the migration
+  succeeded.
+- `/api/v1/me` and `/mcp/` return `401` without a token (`421` on `/mcp/` means the proxied
+  host is not allow-listed).
+- A user can sign in, the main pages render, and one suite run completes. That exercises the
+  worker, the secret store and a datasource together.
+- A forced failure sends an alert, and a repeat is deduplicated.
+- A pipeline with a trigger binding succeeds, its suite runs, and the run correlates on
+  **Results → Pipelines**.
+- An MCP client on `https://<frontend-host>/mcp/` answers the four canonical questions: what
+  failed today, run suite X, why did pipeline Y fail, add a null check.
+
+Two opt-in smoke suites exercise a live deployment (never run in CI):
+`DATAQ_API=https://<frontend-host> DATAQ_BEARER=<token> python -m backend.scripts.e2e_smoke`
+for the API, and `E2E_LIVE_BASE_URL=https://<frontend-host> pnpm e2e` in `frontend/` for the
+browser (read-only specs after a one-time sign-in; see the repository's `frontend/e2e/README.md`).
+Scale limits per datasource are in [Performance baseline](../architecture/perf-baseline.md).
+
+## Azure and AWS compared
+
+| Concern | Azure | AWS | Local (compose) |
+|---|---|---|---|
+| Compute | Container Apps + migrate job | ECS Fargate + migrate `run-task` | compose services |
+| Public surface | frontend Container App | CloudFront → ALB → frontend | `localhost` |
+| Database | PostgreSQL Flexible Server | RDS PostgreSQL | Postgres container |
+| Redis | Redis with password auth | ElastiCache (TLS, `rediss://`) | Redis container |
+| Secret store | Key Vault via a managed identity | Secrets Manager via the task role | OpenBao (or `env` for host-only dev) |
+| Human sign-in | Entra ID through the generic OIDC contract | Cognito through the same contract | email OTP (bundled Mailpit) |
+| Machine sign-in | personal access tokens (`dq_live_`) | same | same |
+| Telemetry | Application Insights via OTel | ADOT sidecar → X-Ray + CloudWatch | off; the contributor stack starts Jaeger with `--profile telemetry` |
+| Email | any SMTP relay | SES (a sandboxed account mails only verified addresses) | Mailpit |
+| Edge rate limit | none: the in-app limiter is the only layer | CloudFront WAF per-IP ceiling (`waf_enabled`) | n/a |
+
+The in-app rate limiter fails open when Redis is unwell, so on Azure a flood that also
+stresses Redis meets no limiter. Front Door with WAF is the Azure equivalent; the reference
+stack does not include it. Neither stack autoscales by default.
+
+### Backend settings that differ
+
+| Concern | Azure | AWS |
+|---|---|---|
+| Secret store | `SECRET_STORE=azure_key_vault`, `AZURE_KEY_VAULT_URL`, `AZURE_CLIENT_ID` (without the identity's client id every Key Vault read fails) | `SECRET_STORE=aws_secrets_manager`, `AWS_SECRETS_MANAGER_PREFIX`; no credential env, the task role carries access |
+| Token validation | Azure validator: `AZURE_TENANT_ID`, `AZURE_API_CLIENT_ID`, `AZURE_SPA_CLIENT_ID`, `AZURE_API_SCOPE`, `AZURE_ALLOW_GUEST_USERS` | generic OIDC: `OIDC_ISSUER`, `OIDC_AUDIENCE`; the profile comes from the userinfo endpoint, because Cognito access tokens carry neither `email` nor `aud` |
+| Secret injection | Container Apps secret references | ECS `valueFrom` ARNs |
+| Telemetry | `APPLICATIONINSIGHTS_CONNECTION_STRING` | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` (the ADOT sidecar) |
+| Email | SMTP relay settings | SES SMTP host and an IAM-derived SMTP password |
+
+Both clouds inject secrets at start, so a rotated infrastructure secret (the database
+password, for example) needs the dependent services restarted. Datasource credentials are
+read from the store at run time and rotate without a restart.
+
+Usage telemetry (ADR 0050) is off on both (`TELEMETRY_SINK=off`). With `otlp` or `file` it
+sends the `dataq.usage.*` counter and events only after an admin also opts in;
+`GET /admin/deployment` reports it as `usage_telemetry` either way.
+
+### Frontend settings that differ
+
+The frontend is one nginx image configured at start from `DATAQ_*` variables. Both clouds set
+`DATAQ_API_UPSTREAM`, `DATAQ_AUTH_MODE=oidc`, `DATAQ_AUTH_AUTHORITY` and
+`DATAQ_AUTH_CLIENT_ID`.
+
+| | Azure | AWS |
+|---|---|---|
+| Scope | `DATAQ_AUTH_API_SCOPE` | `DATAQ_AUTH_SCOPE="openid email profile"` |
+| Sign-out | standard RP-initiated logout | `DATAQ_AUTH_LOGOUT_STYLE=cognito` |
+| Origin guard | unset | `DATAQ_ORIGIN_SECRET`: nginx returns 403 without CloudFront's header (`/_alb-health` exempt) |
+
+## Hardening options
+
+- **Who can sign up.** DataQ provisions an account for anyone the identity provider vouches
+  for, so the provider's registration setting is your access policy. A Cognito pool allows
+  self-registration by default; the AWS stack sets `allow_admin_create_user_only = true`.
+  Pair it with `OIDC_ALLOWED_EMAILS` or `OIDC_ALLOWED_DOMAINS`, which are checked on every
+  request on REST and MCP, so removing an address revokes access. An empty allowlist is
+  allowed and logs `auth_oidc_no_signup_allowlist` at every start.
+- **Browser security headers** ship with the frontend image. Narrow the CSP's `connect-src`
+  to your identity provider with `DATAQ_CSP_CONNECT_SRC` (for Cognito, two hosts: the issuer
+  and the hosted-UI domain); the default `https:` keeps sign-in working. `DATAQ_HSTS` sets
+  `Strict-Transport-Security` (default one year with subdomains; empty omits it).
+- **TLS at the frontend container.** The cloud stacks end TLS at the edge, so the image serves
+  plain HTTP by default. Set `DATAQ_TLS_CERT` and `DATAQ_TLS_KEY` to mounted PEM files and it
+  serves HTTPS on the same port and redirects HTTP. Setting only one, or an unreadable file,
+  stops the container at start with the reason.
+- **Verified upstream.** With an `https://` `DATAQ_API_UPSTREAM`, the proxy verifies the api's
+  certificate only when `DATAQ_API_UPSTREAM_CA` names a PEM file.
+- **A vault behind a private CA.** `OPENBAO_CA_BUNDLE` is the PEM file an `https://`
+  `OPENBAO_ADDR` is verified against. A path that names no file stops the api at start.
+- **A `rediss://` broker** needs `ssl_cert_reqs`; DataQ defaults it to `required` when the
+  URL omits it.
+
+## Running without a cloud
+
+Every seam has a non-cloud implementation, so a fresh clone runs the whole product with no
+cloud configuration:
+
+| Seam | Cloud | Local |
+|---|---|---|
+| Secrets | Key Vault · Secrets Manager | `SECRET_STORE=openbao`: OpenBao in compose (the default; any KV v2 server such as Vault or HCP works the same), or `env` for host-only dev (ADR 0039) |
+| Sign-in | any OIDC issuer | email OTP with an allowlist (ADR 0032); PATs for REST and MCP. Under OTP, `/mcp` accepts PATs only |
+| Telemetry | Application Insights · OTLP | `OTEL_EXPORTER_OTLP_ENDPOINT` to any OTLP consumer; in the contributor stack (`docker-compose.yml`), `--profile telemetry` starts Jaeger (`:16686`). Unset means off, a supported posture |
+| Queue, database | managed services | Redis and Postgres containers |
+| Lineage catalog | your catalog | `--profile lineage` starts Marquez (ADR 0034) |
+
+`.env.app.example` already selects the local values. Nothing loads a cloud SDK unless its seam
+points at that cloud.
+
+What needs the real service is a **datasource**: Snowflake, Athena and Redshift connections
+need the live service. ADLS Gen2, Google Cloud Storage and BigQuery also run against emulators
+(Azurite, `fake-gcs-server`, `goccy/bigquery-emulator`). Flat files (local, S3, MinIO), Unity
+Catalog (Databricks Free Edition), Iceberg and the PostgreSQL, MySQL/MariaDB, Trino and SQL
+Server containers all run locally; `--profile demo` adds a seeded sample warehouse.
 
 ## Operating notes
 
-- **Backward-compatible migrations only** — no `DROP`/rename/`NOT NULL`-without-default in the
-  same release as the code that needs it. An `ALTER` on a hot table can briefly block on a
-  live-worker lock; recovery + hardening are documented in the deploy README.
-- **Secrets rotate** without a redeploy (they're read from the store at runtime); restart the
-  dependent apps after a shared-Postgres recreate (start-time secret snapshot).
-- A deployment used for evaluation may carry **demo/test fixtures** (the local
-  bootstrap seeds them, and they can reach a deployment from a restored database or a
-  seeded environment). Remove them before any customer-facing use — see the deploy
-  README's operational notes.
-
-For the full runbook — one-time provisioning, SSO setup, and the checklists — see the
-repository's `deploy/README.md`. Every setting the app reads, with its default, is listed in
-[`.env.app.example`](https://github.com/TheurgicDuke771/DataQ/blob/main/.env.app.example).
+- **Migrations are additive only**: no drop, rename or `NOT NULL` without a default in the
+  release whose code needs it. An `ALTER` on a hot table can wait on a worker's lock; the
+  recovery is in `deploy/README.md`.
+- **Remove demo fixtures** before customer-facing use. The local bootstrap seeds them, and a
+  restored database or seeded environment can carry them into a deployment.
+- Upgrades, backups and rollback: [Upgrade, back up & roll back](backup-restore-upgrade.md).
 
 
 ---
@@ -14143,7 +13993,7 @@ fails before anything is created. `helm show values deploy/helm/dataq` lists the
 
 ## Upgrade
 
-The [upgrade procedure](backup-restore-upgrade.md#upgrading) applies; on Kubernetes the steps
+The [upgrade procedure](backup-restore-upgrade.md#upgrade) applies; on Kubernetes the steps
 are:
 
 1. **Back up** the database.
@@ -14164,7 +14014,7 @@ are:
 
 `helm rollback` re-deploys the previous images but does **not** downgrade the schema, and the
 previous release's migration job cannot read a schema newer than itself. Follow the release's
-**Rollback** line ([the doctrine](backup-restore-upgrade.md#rolling-back)):
+**Rollback** line ([the doctrine](backup-restore-upgrade.md#roll-back)):
 
 1. Downgrade the schema with the **new** release's image, while it is still installed:
 
@@ -14200,169 +14050,46 @@ deploy/helm/kind-smoke/smoke.sh          # KEEP=1 keeps the cluster afterwards
 
 <!-- https://theurgicduke771.github.io/DataQ/docs/latest/operate/observability/ -->
 
-# Observability & troubleshooting
+# Observability
 
-## Logs & telemetry
+## Logs and traces
 
-- **Structured JSON logs** (structlog) everywhere, with a `request_id` correlated across
-  FastAPI → Celery → Great Expectations. **PII is redacted at the logger level**, so
-  failed-check sample rows can't leak into logs.
-- **Azure Application Insights** captures logs + exceptions in deployed environments
-  (gated on the connection string; off locally).
-- **Request + task spans** (OpenTelemetry) in deployed environments: every API request and
-  Celery task run is a trace, linked request → task, with a `dataq.request_id` attribute
-  joining spans to the log lines. Health probes and the secret-bearing webhook URLs are
-  excluded by design. Exported to App Insights on Azure; on the AWS stack the same
-  vendor-neutral OTLP export feeds an ADOT sidecar → **X-Ray traces + CloudWatch logs**
-  with matching trace ids; any generic OTLP endpoint works too.
+- **Logs** are structured JSON (structlog), with a `request_id` carried from the API through
+  Celery to Great Expectations. Personal data and secrets are redacted at the logger, so
+  failed-row samples never reach a log.
+- **Traces** (OpenTelemetry): every API request and Celery task is a span, linked request →
+  task, with a `dataq.request_id` attribute that joins spans to log lines. Health probes and the
+  secret-bearing webhook URLs are excluded.
+- **Export** is vendor-neutral OTLP from one place (`core/otel.py`):
+  - Azure: Application Insights (`APPLICATIONINSIGHTS_CONNECTION_STRING`);
+  - AWS: the ADOT sidecar → X-Ray traces and CloudWatch logs with matching trace ids;
+  - anywhere else: `OTEL_EXPORTER_OTLP_ENDPOINT`. In the contributor stack,
+    `docker compose --profile telemetry up` starts Jaeger on `:16686`. With neither set, telemetry is off, which is supported.
 
-## Where to look
+## In the product
 
-- **Dashboard** — workspace health score, pass-rate, run counts, and trends.
-- **Results** — every run, drill into per-check pass/fail with observed-vs-expected and
-  (PII-redacted) sample failing rows; a **Pipelines** tab correlates orchestration runs.
-- **Run progress** — live check-by-check status for an in-flight run.
+- **Dashboard** — workspace health, pass rate, run counts and trends.
+- **Results** — every run, per-check outcome with observed and expected values and redacted
+  failing rows; the **Pipelines** tab correlates orchestration runs.
+- **Run progress** — check-by-check status of a run in flight.
+- **Admin → Overview**, *Workspace health* — the scheduler's heartbeat, broker queue depths,
+  per-connection poll staleness and the audit chain.
 
-## Common failures
+## Signals worth alerting on
 
-| Symptom | Likely cause / fix |
+| Log event or condition | Meaning |
 |---|---|
-| Run stuck `queued` | Broker (Redis) unreachable at dispatch. A beat **reaper** fails runs left non-terminal past a threshold; re-run once the worker/broker is healthy. |
-| Connection **Test** fails | Bad/expired credential or network egress — re-authenticate the connection; check the secret store. |
-| Pipeline didn't trigger a suite | Only **successful** runs trigger; confirm an **enabled trigger binding** matches `(provider, pipeline/DAG, env)` exactly (the DAG/pipeline id is case-sensitive). |
-| Checks all `skip` on a flat-file suite | The batch hasn't landed yet (no matching file) — expected; the run succeeds with skips. |
-| Orchestration events not arriving | Webhook secret/HMAC mismatch — the 10-min poll is the fallback; verify the connection's secret, and copy the URL from **Admin → Integrations** instead of assembling it. |
-| A check reports `error`, not `fail` | Its evaluation threw (cast failure, missing column, SQL error) — an operational problem with the check/target, not a data breach. Fix the check config or the schema drift. |
-| Scheduled run didn't happen at 9:00 | Check the schedule's **timezone** (9:00 in which zone?), whether it's **paused**, and whether the platform was down over the tick — missed ticks are [not backfilled](../guides/scheduling.md). |
-| No alert for a red run | See the [notifications troubleshooting table](../guides/notifications.md#troubleshooting) — threshold, dedup, and snooze all gate delivery. |
-| Freshness/volume check missing in the editor | Freshness and volume now run on **every** datasource including ADLS Gen2 / S3 flat files — on a flat file, omitting the timestamp column measures the file's **arrival time** instead. **Custom SQL** and **anomaly** monitors need a SQL datasource (Snowflake, Unity Catalog, PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Athena, Redshift — not flat files or Iceberg); the **Snowflake DMF** engine is Snowflake-only and **Databricks DQX** is Unity Catalog-only. |
+| Runs failed by the stuck-run reaper | a worker died or the queue lost a task; see [Troubleshooting](troubleshooting.md#runs-and-checks) |
+| `result_rollup_drift_repaired` (warning) | the dashboard's pre-counted result histogram had drifted from the results and was repaired |
+| `auth_oidc_no_signup_allowlist` (warning, at start) | OIDC is on with no email or domain allowlist |
+| `query_limit_not_applied` | a Snowflake or Unity Catalog warehouse refused the per-query time limit |
 
-## Operating notes
-
-**Alert on `result_rollup_drift_repaired`.** The dashboard's result-status histogram is read
-from a pre-counted table that every write keeps equal to the results it summarises. Once a day
-(02:23 UTC) the worker recounts the last 48 hours from the results themselves and repairs any
-hour that differs. A repair is logged as a `result_rollup_drift_repaired` warning with
-`buckets` (how many suite, hour and status counts were wrong), `results_off` (by how many
-results in total) and the first 20 of them with what each held and what it should have held.
-The figures shown afterwards are correct again, but a repair means some path changed results
-without updating the table, so any occurrence is worth a look: a manual edit or restore of
-the database is the usual cause.
-
-After a shared-Postgres delete/recreate, **restart dependent Container Apps** (the DB host
-is a start-time secret snapshot). Full deploy + ops runbook: the repository's
-`deploy/README.md`.
-
-
----
-
-<!-- https://theurgicduke771.github.io/DataQ/docs/latest/operate/runbook-faq/ -->
-
-# Runbook & FAQ
-
-## Release checklist
-
-- All CI gates green on `main`; no open release-blocking issues on the current milestone.
-- **Assemble the changelog fragments.** On a branch off `main`, run
-  `python scripts/changelog.py assemble --version X.Y.Z --date YYYY-MM-DD`: it moves every
-  file in `changelog.d/` into a new `vX.Y.Z` section at the top of the docs changelog
-  (Breaking, Security, Added, Changed, Fixed) and deletes the fragments. Read the section
-  once as a whole, then open the PR (it needs no fragment of its own — label it
-  `no-changelog`) and merge it **before** the tag, so the tag's docs build publishes the
-  release section and an empty Unreleased.
-- **CHANGELOG updated at tag time** (minor/major releases; patch only if user-visible or
-  security-relevant — see the policy in
-  [CHANGELOG.md](https://github.com/TheurgicDuke771/DataQ/blob/main/CHANGELOG.md)):
-  curate `git log v<prev>..HEAD --oneline` down to what a deployer/user acts on, and
-  mirror the entry into the GitHub Release body.
-- **The Python client ships with the release.** `packages/dataq-client/pyproject.toml`'s
-  version equals the tag before you push it (the workflow refuses a mismatch). The tag's
-  workflow attaches the client wheel and sdist to the release; if you had not created the
-  release yet it makes a **draft** — add the curated notes there and publish it rather than
-  creating a second one.
-- Backend image built + pushed to GHCR with an **immutable** tag (not `latest`).
-- DB migrations are backward-compatible; the migrate job runs `alembic upgrade head`
-  **before** the app rolls.
-- Deploy via the **Deploy** workflow (`workflow_dispatch`); verify `/healthz` 200,
-  `/api/v1/me` 401 (auth enforced), SPA + deep links load.
-- Docs site published (this site) and linked from the README: after the tag, `/docs/<tag>/`
-  and `/docs/latest/` both load. If the **Docs** workflow run sits in *pending*, an older run
-  is holding the queue; cancel that one. A tag's Docs run that was *cancelled* while it
-  waited did not publish: re-run it.
-
-Full deploy steps + verification: the repository's **`deploy/README.md`**.
-
-## Live smoke (after a deploy)
-
-> Scale numbers are in [perf-baseline.md](../architecture/perf-baseline.md).
-
-Automated, opt-in (never CI):
-
-1. **API-level:** `DATAQ_API=https://<frontend-host> DATAQ_BEARER=<AAD token> python -m
-   backend.scripts.e2e_smoke` — read + authoring round-trips against the live API
-   (12 checks).
-2. **Browser-level:** `E2E_LIVE_BASE_URL=https://<frontend-host> pnpm e2e` in
-   `frontend/` — a headed one-time OIDC sign-in, then read-only specs (dashboard KPIs,
-   live suite + checks, run-detail). See the repository's `frontend/e2e/README.md`.
-
-Manual checklist (the mutating tail):
-
-- Trigger a run (**Run now**) on one of your suites → it completes against the real
-  warehouse or file data.
-- Let a pipeline with a trigger binding (ADF, Airflow or dbt) succeed → the bound suite
-  runs and correlates on **Results → Pipelines**.
-- Force a failing run → the Teams/Slack/email alert arrives with the right severity;
-  a repeat failure is deduped.
-- MCP: point Claude Desktop at `https://<frontend-host>/mcp/` (trailing slash — see
-  [AI assistants (MCP setup)](../guides/mcp-setup.md)) and run the 4 canonical queries
-  (what failed today / run suite X / why did pipeline Y fail / add a null check).
-
-## Known limitations
-
-- **GX by default**, with platform-native engines connection-anchored per ADR 0036 — a
-  Snowflake connection additionally offers the **DMF** engine (seven system metrics, your own
-  custom DMFs, and freshness), and a Unity Catalog connection offers **Databricks DQX** (eight
-  row rules, run as a serverless job in your own workspace; a stream mode evaluates only newly
-  appended rows). Dataplex is trigger-gated and not yet built. Runs are scheduled or
-  triggered, not continuous.
-- **Single tenant**, suite-level access sharing **plus a stored workspace role** — Admin / Member / Viewer (ADR 0033); connection management is Admin-only. `WORKSPACE_ADMIN_EMAILS` is a bootstrap seed and lockout break-glass, not the day-to-day mechanism.
-- **Datasource browsing** lists one bounded level at a time (up to 200 names); past that,
-  type the target. See [Browsing for a run target](../guides/datasources-checks.md#browsing-for-a-run-target).
-  JSON flat files (JSON Lines or an array of
-  flat objects) are read beside CSV/Parquet; nested JSON is refused.
-- Auth is one of **OIDC SSO (Azure AD or Cognito) or email OTP (ADR 0032, IdP-less)**,
-  plus **PATs** (`dq_live_…`, ADR 0026) for headless/API/MCP clients — no
-  username/password login, and no separate service-account principal yet (ADR 0026
-  phase 2, deferred).
-
-## FAQ
-
-**Is ADF, Airflow or dbt a datasource?** No — they're orchestration providers DataQ monitors
-and can trigger from. You never write checks against them. See **[Concepts](../get-started/concepts.md)**.
-
-**Do I need Azure to run it locally?** No. The compose stacks sign you in with an emailed
-one-time code and bundle the mailbox too (a local Mailpit inbox at `localhost:8025`), so
-there is no IdP *and* no SMTP relay to bring — `scripts/setup.sh` just asks which address
-may sign in.
-For production, deploy on Azure or AWS: both are supported at the same level, each with a
-reference OpenTofu stack behind the app's seams (ADR 0010/0013), and neither is primary. The
-[Helm chart](kubernetes.md) runs it on any Kubernetes cluster.
-
-**Where do failed-row samples go?** Stored with the result, **PII-redacted**, and purged
-after a retention window — never written to logs.
-
-**Can an AI assistant use DataQ?** Yes — 59 MCP tools at `/mcp` (Claude Desktop / Claude.ai
-/ Copilot / Cursor), OIDC-authenticated (Azure AD or Cognito) or via a PAT. See [AI assistants (MCP setup)](../guides/mcp-setup.md).
-
-**An asset shows no lineage — is that right?** Maybe not. "No lineage recorded" can mean an
-asset genuinely has no upstreams, or that DataQ has been unable to read your dbt artifacts —
-check the connections list badge and the lineage panel warning before trusting an empty graph.
-Test the dbt connection first: its secret is the artifacts-store read credential, and when it
-expires the poll fails while your dbt builds keep succeeding. Note that fixing the credential
-alone will **not** backfill — the poll's 15-minute lookback means every build produced during
-the outage is already stranded, so you must re-run the dbt build to get a fresh artifact into
-the window.
-Full detail in [Orchestration → When lineage is empty](../guides/orchestration.md#when-lineage-is-empty-check-the-poll-before-you-check-the-graph).
+**`result_rollup_drift_repaired`.** Every write keeps the dashboard's histogram table equal to
+the results it summarises. Daily at 02:23 UTC the worker recounts the last 48 hours and repairs
+any hour that differs, logging `buckets` (how many suite, hour and status counts were wrong),
+`results_off` (by how many results) and up to 20 examples. The figures are correct afterwards,
+but a repair means something changed results without updating the table; a manual edit or a
+restore of the database is the usual cause.
 
 
 ---
@@ -14371,242 +14098,139 @@ Full detail in [Orchestration → When lineage is empty](../guides/orchestration
 
 # Troubleshooting
 
-Common problems and where to look. For deeper telemetry (logs, traces, where they land) see
-[Observability](observability.md); for deploy-time issues see the
-[Deployment](deployment.md) checklists.
+Symptom first. For where logs and traces land, see [Observability](observability.md).
 
 ## Connections
 
-**"Test" fails on a connection.**
+**Test fails on a connection.** Check the credential and that account, host and warehouse
+names are exact. The datasource must be reachable from where DataQ runs (network, firewall),
+not just from your laptop. If the secret expired, use **Re-authenticate**. A missing
+warehouse or role usually shows as a configuration or permission error.
 
-- Re-check the credential and that the account/host/warehouse names are exact.
-- The credential must be reachable **from where DataQ runs** (network / firewall), not just
-  from your laptop.
-- Use **Rotate credential** (re-auth) if the secret expired.
-- A missing/expired warehouse or role usually shows as a config/permission error.
+**Saving a connection returns `422 credential_redirect`, or the form asks for the credential
+again.** You changed a field that decides where the credential is sent: a host, port, URL,
+URI, region, auth type, tenant or client id, CA bundle or driver. Re-enter the credential in
+the same save; `detail.required` on the error names exactly what to send. See
+[Moving a connection to a new host](../guides/datasources-checks.md#moving-a-connection-to-a-new-host).
 
-**Saving a connection returns `422 credential_redirect`, or the edit form suddenly asks for
-the credential again.**
+**Creating or editing a connection returns `403`.** Connection management is admin-only. Ask
+an admin, or have them promote you under **Admin → Members**. A role change applies on your
+next request, API keys included.
 
-You changed a field that decides where the credential is sent — a host, URL, or URI
-(Snowflake `account`, ADLS `account_url` / `auth_type` / `tenant_id` / `client_id`, S3/dbt `endpoint_url`, Unity Catalog
-`workspace_url`, BigQuery `endpoint_url` / `auth_type`, Iceberg `catalog_uri` / `warehouse` / `properties` / `secret_property`,
-PostgreSQL / MySQL / Redshift `host` / `port`, Trino `host` / `port` / `sslmode` / `ca_bundle` /
-`auth_type`, SQL Server `host` / `port` / `auth_type` / `tenant_id` / `client_id` / `ca_bundle` /
-`driver`, Athena `host` / `region` / `work_group` / `s3_staging_dir`, Airflow `base_url`, dbt
-`artifacts_uri` / `endpoint_url` / `account_url` / `auth_type` / `tenant_id` / `client_id`). Re-enter the credential in the same save and it will go through;
-`detail.required` on the API error names exactly what to send. See
-[Datasources & checks](../guides/datasources-checks.md#moving-a-connection-to-a-new-host).
+**A connection shows "credential expires in N days" or "credential expired".** Some
+credentials carry their own expiry (an Azure SAS, for example), which DataQ reads daily.
+Re-authenticate and the badge clears. Most types carry no readable lifetime — S3 access keys,
+Snowflake key pairs, Databricks PATs — so no badge is not a clean bill of health: track those
+expiries where you issue them. DataQ's own PATs show their expiry on **Profile → Personal
+access tokens**.
 
-**Creating or editing a connection returns `403`.**
+## Runs and checks
 
-Connection management is **Admin-only** (ADR [0033](../adr/0033-workspace-roles-rbac.md)). Ask a
-workspace Admin, or have them promote you under **Admin → Members**. A role change applies on
-your next request, including on API keys you already hold — no need to re-mint one.
+**A run is `failed`, not just failing checks.** It could not execute. The run shows a
+redaction-safe reason: *config* (the connection or target is misconfigured, for example a
+table that does not exist), *connectivity* (network, DNS, TLS, timeout) or *permission*
+(credential rejected or a grant missing).
 
-**A connection card shows "credential expires in Nd" / "credential expired".**
+**A run stays `queued`.** The broker (Redis) was unreachable or no worker picked the task up.
+The stuck-run reaper fails runs left non-terminal past `STUCK_RUN_THRESHOLD_MINUTES`
+(default 60); re-run once the worker and broker are healthy.
 
-Some credentials state their own expiry — an Azure SAS carries it in the token — so DataQ
-reads it and warns while there is still time to act. Rotate the credential (**Rotate
-credential** / re-auth) and the badge clears on the same request.
+**A check is `error` or `skip`.** Operational statuses, kept apart from data failures: `error`
+means the check could not be evaluated (a missing column, a cast failure, a SQL error), so fix
+the check or the schema; `skip` means a precondition was not met (a batch file has not landed
+yet), and the run still succeeds.
 
-The badge is **absent** for most credential types, and absence is not a clean bill of
-health: an S3 access key, a Snowflake key-pair, and a Databricks PAT carry no readable
-lifetime, so DataQ says nothing rather than guessing a date. Track those expiries wherever
-you issue them. DataQ PATs get the same warning on the **Profile → Personal access tokens** panel,
-where they are stored with a known expiry.
+**"A query ran longer than the datasource query limit".** Every SQL query carries
+`DATASOURCE_QUERY_TIMEOUT_S` (default 1800 s) through the engine's own setting, and this one
+was cancelled. Narrow the check or target, or raise the setting, keeping it under
+`STUCK_RUN_THRESHOLD_MINUTES`. A lower limit the database already gives DataQ's user is kept
+and may be the one that fired (Redshift is the exception: DataQ's limit replaces it). On
+Snowflake and Unity Catalog, a warehouse that refuses the setting logs
+`query_limit_not_applied` and runs without it.
 
-The date is re-read daily, so a credential rotated outside DataQ (in the Azure portal, say)
-updates within a day rather than needing a re-save here.
+**A run reads *Nothing evaluated*.** Every check was disabled or skipped. It does not count as
+a pass: the pipeline gate answers `error`, and the run does not count toward *Assets watched*.
 
-## Runs
+**A run says some results were removed.** Checks were deleted after the run, which deletes
+their results. The recorded outcome still counts them; the API returns `results_removed`.
 
-**A run shows `failed` (not just failing checks).**
+**`checks_total` is 0.** The run failed before any check executed, so its outcome is empty —
+distinct from the suite's check count on the progress view.
 
-`failed` means the run couldn't *execute* (distinct from a check failing). The run detail now
-shows a **redaction-safe reason** — one of:
+**Dry-run returns `502`.** The datasource could not be reached or the query failed. The error
+carries a safe reason; the raw adapter error is never echoed (it can contain credential
+fragments), so check the server logs.
 
-- *config* — the connection or run target looks misconfigured (missing warehouse/role, or a
-  table/path that doesn't exist). Fix the connection or the suite's target.
-- *connectivity* — the datasource couldn't be reached (network/DNS/TLS/timeout).
-- *permission* — credentials rejected or a grant is missing. Rotate the credential / add the
-  grant.
+**A check type is missing from the editor.** Freshness and volume run on every datasource; on a
+flat file without a timestamp column, freshness measures the file's arrival time. Custom SQL
+and anomaly monitors need a SQL datasource: Snowflake, Unity Catalog or one of the generic SQL
+engines, not flat files or Iceberg. The [feature matrix](../reference/feature-matrix.md) has
+the full grid. The DMF engine is
+Snowflake-only and DQX is Unity Catalog-only.
 
-**A check is `error` or `skip`, not pass/fail.** These are *operational* statuses, kept
-distinct from data failures: `error` = the check couldn't be evaluated (e.g. a missing
-column); `skip` = a precondition wasn't met (e.g. a batch file hasn't landed yet).
-
-**A check reports "A query ran longer than the datasource query limit".** Every query DataQ
-sends a SQL datasource carries a wall-clock limit, `DATASOURCE_QUERY_TIMEOUT_S` (default 1800
-seconds), applied through the engine's own setting, and this one hit it and was cancelled.
-Narrow the check or the run target (a sample, a smaller table), or raise the setting if the
-query legitimately needs longer. Keep it under `STUCK_RUN_THRESHOLD_MINUTES`. A lower limit
-the datasource already gives DataQ's user (a role, user, account, warehouse or workspace
-setting) is kept and can be the one that fired. On Snowflake and Unity Catalog, a warehouse
-that refuses the setting is logged as `query_limit_not_applied` and its queries run without it.
-
-**A run reads *Nothing evaluated*.** Every check in the suite was disabled or skipped, so the
-run verified nothing. It is not counted as a pass: the pipeline gate answers `error` for it,
-and it does not count toward the dashboard's *Assets watched*. Enable a check, or fix what made
-them skip (for example a batch file that has not landed).
-
-**A run says some results were removed.** Checks were deleted after the run finished, which
-deletes their results. The outcome shown (checks passed, worst severity) is the one recorded
-when the run finished, so it still counts them; the API returns the count as
-`results_removed`.
-
-**`checks_total` reads 0 / `—`.** A run that failed before any check executed evaluated
-nothing, so its data-quality outcome is empty — that's truthful, distinct from the suite's
-defined check count shown on the progress view.
-
-**Dry-run returns a 502.** The datasource couldn't be reached or the query couldn't run; the
-error detail carries a safe *reason* (config / connectivity / permission). The raw adapter
-error is never echoed (it can carry credential fragments) — check the server logs for detail.
-
-**Worker crash-loops at boot with `ValueError: A rediss:// URL must have parameter
-ssl_cert_reqs`.** Your `REDIS_URL` points at a TLS redis (`rediss://` — ElastiCache, Azure
-Cache, most managed offerings) and you're on a DataQ build that predates the fix for this.
-Upgrade, or append `?ssl_cert_reqs=required` to the URL yourself. Current builds default the parameter
-to `required` (full certificate verification) whenever it's absent; an explicit value is
-respected as-is.
+**The worker crash-loops with `A rediss:// URL must have parameter ssl_cert_reqs`.** An older
+build on a TLS Redis. Upgrade, or append `?ssl_cert_reqs=required` to `REDIS_URL`.
 
 ## Schedules
 
-**A scheduled run didn't fire.** Confirm the schedule is **enabled**, the cron + timezone are
-right, and remember DataQ does **no backfill** — a missed window isn't retried, the next one
-runs. See [Scheduling](../guides/scheduling.md).
+**A scheduled run did not fire.** Check the schedule is enabled, the cron expression and its
+**timezone**, and whether the platform was down over the tick: a missed tick is not
+backfilled; the next one runs. See [Scheduling](../guides/scheduling.md).
 
-## Triggers / orchestration
+## Orchestration
 
-**A pipeline succeeded but no suite ran.** Check there's an **enabled trigger binding** matching
-`(provider, pipeline/DAG/job, env)` exactly, and that the webhook is configured (or the
-10-minute poll fallback can reach the artifacts/REST API). Failure events **alert but never
-trigger** a run — by design. See [Orchestration](../guides/orchestration.md).
+**A pipeline succeeded but no suite ran.** Check for an **enabled** trigger binding matching
+`(provider, pipeline/DAG/job, env)` exactly (ids are case-sensitive), and that the webhook is
+configured or the 10-minute poll can reach the provider. Failure events alert but never
+trigger a run.
 
-**An ADF alert arrived but started no poll.** A fired Azure Monitor alert older than
-`ORCHESTRATION_ALERT_MAX_AGE_MINUTES` (default 60), dated in the future, or without a fired time
-is acknowledged and ignored, so a replayed or stale alert cannot start work. The regular
-ten-minute poll still records the pipeline run.
+**Events do not arrive.** A webhook secret or HMAC mismatch. Copy the URL and secret from
+**Admin → Integrations** rather than assembling them; the poll is the fallback meanwhile.
+
+**An ADF alert arrived but started no poll.** An alert older than
+`ORCHESTRATION_ALERT_MAX_AGE_MINUTES` (default 60), dated in the future or without a fired time
+is acknowledged and ignored, so a replayed alert cannot start work. The regular poll still
+records the run.
+
+**An asset shows no lineage.** It may truly have no upstreams, or DataQ cannot read your dbt
+artifacts. Check the connection badge and the lineage panel warning, and test the dbt
+connection: its secret is the artifact store's read credential, which can expire while your
+builds keep succeeding. Fixing it does not backfill — the poll looks back 15 minutes — so
+re-run the dbt build. See [When lineage is empty](../guides/orchestration.md#when-lineage-is-empty-check-the-poll-before-you-check-the-graph).
 
 ## Alerts
 
-**No alert arrived for a failing run.**
+**No alert for a failing run.** Check, in order: the suite's alert threshold (the default is
+warn and worse; `fail-only` suppresses warnings); dedup (you are alerted on the first breach
+and on escalation, not every run — the **Results** page is the ground truth); a snooze on the
+check; and the channel's webhook or secret. More in
+[Notifications](../guides/notifications.md#troubleshooting).
 
-- Check the suite's **Alerting** threshold — the default is warn-and-worse; `fail-only`
-  suppresses warns.
-- **Dedup** is intentional: you're alerted on the first breach (and on escalation), not on
-  every run. A red suite that's "quiet" is usually dedup working — the **Results** page is the
-  ground truth.
-- Check the channel isn't **snoozed** for that check.
-- Confirm the channel secret/webhook is set (Admin → Integrations / per-suite config).
+## Sign-in, API and MCP
 
-## Sign-in & API
-
-- **401 on the API or MCP** = no/invalid token. For scripts, mint a fresh [PAT](../guides/api-keys.md);
-  it expires and can be revoked.
-- **SSO won't complete** — confirm the IdP app registration + redirect URIs match the deployed
+- **`401` on the API or `/mcp/`** — no valid token. For scripts, mint a new
+  [PAT](../guides/api-keys.md).
+- **SSO does not complete** — the app registration's redirect URIs must match the deployed
   frontend URL.
+- **`307` on `/mcp`** — add the trailing slash: `/mcp/`.
+- **`421 Misdirected Request` on `/mcp/`** — the deployment does not allow-list the proxied
+  host. A deployment setting; a client cannot fix it.
 
-## AI assistants (MCP)
+## Known limitations
 
-- **401 on `/mcp/`** = auth (expected without a token) — see [MCP setup](../guides/mcp-setup.md).
-- **307** = missing trailing slash; use `/mcp/`.
-- **421 Misdirected Request** = the transport's DNS-rebind Host guard rejecting the proxied
-  Host — a deployment-side config issue (the server allow-lists the proxied hosts); it is not
-  something a client can fix.
-
-## Still stuck?
-
-Check [Observability](observability.md) for where logs/traces land, and the
-[Runbook & FAQ](runbook-faq.md) for known limitations.
-
-
----
-
-<!-- https://theurgicduke771.github.io/DataQ/docs/latest/operate/upgrading/ -->
-
-# Upgrading
-
-How to move a running DataQ to a newer release without losing data.
-
-## How releases work
-
-- Releases are tagged `vX.Y.Z` and follow [Semantic Versioning](https://semver.org/). The
-  backend and frontend images carry the same tag.
-- The [changelog](../reference/changelog.md) lists what changed in each release. An entry
-  marked **⚠️ breaking** needs action from you; read every such entry between the version you
-  run and the one you are moving to.
-- Database migrations only add to the schema in the release that needs them. A column or
-  table is removed in a later release than the code that stopped using it, so the previous
-  release keeps working while a new one rolls out.
-
-## Before you upgrade
-
-1. **Read the changelog** from your version to the target version. Note any one-time step an
-   entry asks for.
-2. **Back up the database** — see [Backup, restore & rollback](backup-restore-upgrade.md)
-   for what to include beside it (the vault data on the prebuilt-image stack) and the exact
-   `pg_dump` command. For the prebuilt-image stack, stopping the stack and copying the data
-   directory (`./dataq-data`, or the path in `DATAQ_DATA_DIR`) also works.
-3. **Pin the target version.** Do not upgrade onto the moving `latest` tag.
-
-## The prebuilt-image stack
-
-The compose file and the images change together, so take the compose file from the release
-you are moving to and pin both images to it:
-
-```bash
-curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/docker-compose.ghcr.yml
-export DATAQ_BACKEND_TAG=vX.Y.Z DATAQ_FRONTEND_TAG=vX.Y.Z
-docker compose -f docker-compose.ghcr.yml pull
-docker compose -f docker-compose.ghcr.yml up -d
-```
-
-The `migrate` service brings the database to the new schema before the API and the worker
-start; they do not start if it fails. Your connections, suites, results and stored
-credentials are in the data directory and are kept.
-
-## A cloud deployment
-
-Run the **Deploy** workflow on the release tag (see [Deployment](deployment.md)). It builds
-the images, runs the migration job and waits for it to succeed, and only then rolls the API,
-the worker, the scheduler (beat) and the frontend. If the migration fails, nothing is rolled.
-
-Infrastructure changes are separate: if the changelog says the OpenTofu stack changed, run
-`tofu plan` and `tofu apply` on it first.
-
-## After you upgrade
-
-- `/healthz` returns `200` and you can sign in.
-- A suite run completes. This exercises the worker, the secret store and a datasource
-  together.
-- Run any one-time step the changelog asked for.
-- Hard-refresh the browser if the app looks unchanged. The entry page is revalidated on every
-  load, but an open tab keeps the bundle it already loaded.
-
-## Rolling back
-
-Read the release's **Rollback** line first; the full procedure for both cases is in
-[Backup, restore & rollback](backup-restore-upgrade.md#rolling-back). In short:
-
-- **Normal case** (*previous images on this schema — yes · DB restore needed — no*): with the
-  new release's tree, `alembic downgrade <previous head>` (the revision the line names), then
-  re-pin the previous tag with its compose file and start. Nothing written since the upgrade
-  is lost.
-- **Restore case** (*DB restore needed — yes*): stop the stack, restore the backup from before
-  the upgrade, re-pin the previous tag and start. Everything written since the upgrade is
-  lost, so decide quickly.
-
-Re-pinning the previous tag **without** either step does not work once a migration has
-applied: the older release's migration step does not know the newer schema revision and
-stops, so the API and the worker never start. If the release added no migration, re-pinning
-alone is enough.
-
-## Skipping versions
-
-You can upgrade straight to the latest release: the migration step applies every migration
-between your schema and the new one, in order. Read the changelog for every release you
-skip.
+- **Engines:** Great Expectations by default; a Snowflake connection also offers DMF (system
+  metrics, your custom DMFs, freshness) and a Unity Catalog connection offers DQX (row rules,
+  run as a serverless job in your workspace, optionally on newly appended rows only). Runs
+  are scheduled or triggered, not continuous.
+- **Tenancy:** single tenant, with per-suite sharing and a workspace role (admin, member,
+  viewer). `WORKSPACE_ADMIN_EMAILS` is a bootstrap seed and lockout break-glass.
+- **Browsing a datasource** lists one level at a time, up to 200 names; past that, type the
+  target. JSON flat files (JSON Lines or an array of flat objects) are read; nested JSON is
+  refused.
+- **Sign-in** is OIDC SSO or email OTP, plus PATs for headless clients. There is no
+  username/password login and no separate service-account principal.
+- **Failed-row samples** are stored with the result, redacted, purged after the retention
+  window, and never logged.
 
 
 ---

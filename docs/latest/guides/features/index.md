@@ -360,5 +360,4 @@ two independent deployments of the same images (API + worker + frontend; the fro
 the sole public surface on each). Every cloud dependency sits behind a seam — OIDC auth, the secret
 store, observability export, and the orchestration providers are each swappable behind a
 provider-agnostic interface, which is what let AWS ship as a second target with zero app
-code differing between clouds ([Architecture](../architecture/overview.md), [deployment
-parity](../operate/deployment-parity.md)).
+code differing between clouds ([Architecture](../architecture/overview.md), [Deployment](../operate/deployment.md)).
