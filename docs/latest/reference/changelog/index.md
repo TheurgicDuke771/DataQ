@@ -19,6 +19,10 @@ section below.
 - **Recommended usage and Best practices are one guide.** It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.
 - **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
 
+### Fixed
+
+- **Connection errors no longer cite internal project history.** Choosing `managed_identity` on ADLS or `iam_role` on S3 now says the option is not supported yet and names the supported ones.
+
 ## v1.3.0 — 2026-11-28
 
 Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target

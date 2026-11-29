@@ -1525,6 +1525,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1576,7 +1587,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1626,7 +1637,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2606,6 +2617,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2657,7 +2679,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2707,7 +2729,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2830,6 +2852,10 @@ section below.</p>
 <li><strong>The performance baseline is organised by topic.</strong> It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.</li>
 <li><strong>Recommended usage and Best practices are one guide.</strong> It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.</li>
 <li><strong>The Operate docs are reorganised into five pages.</strong> Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.</li>
+</ul>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
+<ul>
+<li><strong>Connection errors no longer cite internal project history.</strong> Choosing <code>managed_identity</code> on ADLS or <code>iam_role</code> on S3 now says the option is not supported yet and names the supported ones.</li>
 </ul>
 <h2 id="v130-2026-11-28">v1.3.0 — 2026-11-28<a class="headerlink" href="#v130-2026-11-28" title="Permanent link">¶</a></h2>
 <p>Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
@@ -3211,7 +3237,7 @@ section below.</p>
   "no destructive actions" notice is replaced by a card pointing each destructive action at
   where it lives.</li>
 </ul>
-<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
+<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>A column-profile anomaly's incident card now says which column changed.</strong> The evidence card's
   <code>kind_detail</code> showed <code>mean</code> and <code>stddev</code> as null for every anomaly check on <code>column_profile</code>,
@@ -3509,7 +3535,7 @@ section below.</p>
   can now be dry-run from the editor too. See
   <a href="../../guides/datasources-checks/#snowflake-dmf-adr-0036">Datasources &amp; checks</a>.</li>
 </ul>
-<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">¶</a></h3>
+<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>An imported suite keeps its checks in the order of the file.</strong> Checks created together (an
   import, the demo data) were listed in an arbitrary, though stable, order. Checks now carry
