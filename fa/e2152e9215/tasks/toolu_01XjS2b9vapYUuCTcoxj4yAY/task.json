@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01XjS2b9vapYUuCTcoxj4yAY",
+  "agent_id": "a7b66c145ad22adc7",
+  "subagent_type": "docs-consistency-guard",
+  "task_description": "Audit guides/reference rewrite",
+  "token_usage": {
+    "input_tokens": 112,
+    "cache_creation_tokens": 191931,
+    "cache_read_tokens": 6330842,
+    "output_tokens": 25746,
+    "api_call_count": 56
+  },
+  "started_at": "2026-11-29T14:46:59.49159+05:30",
+  "completed_at": "2026-11-29T14:51:02.267627+05:30"
+}

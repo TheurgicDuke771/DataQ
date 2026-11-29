@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "fae2152e9215",
+  "strategy": "manual-commit",
+  "branch": "chore/agents-skills-consistency",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "CONTRIBUTING.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/fa/e2152e9215/0/metadata.json",
+      "transcript": "/fa/e2152e9215/0/full.jsonl",
+      "compact_transcript": "/fa/e2152e9215/0/transcript.jsonl",
+      "content_hash": "/fa/e2152e9215/0/content_hash.txt",
+      "prompt": "/fa/e2152e9215/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 48,
+    "cache_creation_tokens": 32465,
+    "cache_read_tokens": 11932756,
+    "output_tokens": 13695,
+    "api_call_count": 24,
+    "subagent_tokens": {
+      "input_tokens": 334,
+      "cache_creation_tokens": 789410,
+      "cache_read_tokens": 22513685,
+      "output_tokens": 98412,
+      "api_call_count": 167
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 16,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 10,
+      "key_context": 6,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
