@@ -237,7 +237,7 @@ def odbc_lane_problem(config: MssqlConfig) -> str | None:
 
 
 FABRIC_PYTDS_LIMITATION = (
-    "Microsoft Fabric SQL endpoints cannot be reached with the default python-tds driver yet: "
+    "Microsoft Fabric SQL endpoints cannot be reached with the default python-tds driver: "
     "Fabric rejects its routed login (a known incompatibility in that driver). Use the ODBC "
     "driver lane instead — install Microsoft ODBC Driver 18 and pyodbc in a derived DataQ image "
     "and set this connection's driver to odbc (see the SQL Server section of the datasources "
