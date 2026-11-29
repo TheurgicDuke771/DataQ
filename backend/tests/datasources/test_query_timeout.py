@@ -306,6 +306,8 @@ _ENGINE_ERRORS = [
         "execution was cancelled due to exceeding the timeout (2s). You can increase the limit "
         "in seconds by setting STATEMENT_TIMEOUT. SQLSTATE: 57KD0"
     ),
+    # Verbatim from a serverless SQL warehouse, 2026-11-29 (#2856).
+    "(databricks.sql.exc.ServerOperationError) Statement has timed out after 5 seconds.",
 ]
 
 

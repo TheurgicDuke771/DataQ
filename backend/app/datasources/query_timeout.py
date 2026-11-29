@@ -42,6 +42,8 @@ _MARKERS: tuple[str, ...] = (
     # Databricks SQL QUERY_EXECUTION_TIMEOUT_EXCEEDED (`STATEMENT_TIMEOUT`).
     "query_execution_timeout_exceeded",
     "query execution was cancelled due to exceeding the timeout",
+    # What a serverless SQL warehouse returns for `STATEMENT_TIMEOUT` (seen live, #2856).
+    "statement has timed out after",
     # DataQ-raised: the Athena poll limit.
     SETTING.lower(),
 )
