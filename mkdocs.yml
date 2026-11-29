@@ -75,7 +75,8 @@ plugins:
         notifications.md: guides/notifications.md
         mcp-setup.md: guides/mcp-setup.md
         api-keys.md: guides/api-keys.md
-        recommended-usage.md: guides/recommended-usage.md
+        recommended-usage.md: guides/best-practices.md
+        guides/recommended-usage.md: guides/best-practices.md # merged 2026-11
         best-practices.md: guides/best-practices.md
         feature-matrix.md: reference/feature-matrix.md
         rest-api.md: reference/rest-api.md
@@ -160,7 +161,6 @@ nav:
       - API keys (PATs): guides/api-keys.md
       - Python client & CLI: guides/python-client.md
       - Admin control centre: guides/admin.md
-      - Recommended usage: guides/recommended-usage.md
       - Best practices: guides/best-practices.md
   - Reference:
       - reference/index.md

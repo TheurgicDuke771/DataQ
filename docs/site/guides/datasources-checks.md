@@ -1687,4 +1687,4 @@ page and the **Dashboard** (health score + trends); failures alert per the suite
 
 Severity comes from thresholds banding the observed unexpected-percentage
 (warn < fail < critical); see ADR 0005 / 0016 for the model, and
-**[Best practices](best-practices.md)** for how to pick the bands.
+**[Best practices](best-practices.md#5-make-severity-tiers-mean-something)** for how to pick the bands.
