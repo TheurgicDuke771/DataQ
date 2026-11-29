@@ -26,7 +26,7 @@ lists which).
 - [Admin control centre](https://theurgicduke771.github.io/DataQ/docs/latest/guides/admin/index.md): The admin area is where a **workspace Admin** sees the whole workspace and manages the
 - [AI features (LLM)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/ai-features/index.md): DataQ can call a language model **you choose** for three jobs: turn a sentence into a
 - [API keys (PATs)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/api-keys/index.md): DataQ can mint you a **personal access token (PAT)** — a long-lived, revocable
-- [Best practices](https://theurgicduke771.github.io/DataQ/docs/latest/guides/best-practices/index.md): Field-tested guidance for getting signal (not noise) out of DataQ. Everything here is
+- [Best practices](https://theurgicduke771.github.io/DataQ/docs/latest/guides/best-practices/index.md): How to set up a workspace so its alerts mean something, in the order you set it up. Each
 - [Data contracts (ODCS)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/data-contracts/index.md): A data contract is a team's written promise about a dataset: its columns, the quality rules it
 - [Datasources & checks](https://theurgicduke771.github.io/DataQ/docs/latest/guides/datasources-checks/index.md): Adding, editing, deleting or re-credentialing a connection requires the **Admin** workspace
 - [Features overview](https://theurgicduke771.github.io/DataQ/docs/latest/guides/features/index.md): Everything DataQ offers, by area. This is the readable tour — for the terse
@@ -34,7 +34,6 @@ lists which).
 - [Notifications & alerting](https://theurgicduke771.github.io/DataQ/docs/latest/guides/notifications/index.md): DataQ alerts on run outcomes over **Microsoft Teams**, **Slack**, **email** and generic
 - [Orchestration](https://theurgicduke771.github.io/DataQ/docs/latest/guides/orchestration/index.md): DataQ **observes** your pipelines and can **run check suites when they finish** — it does
 - [Python client & CLI](https://theurgicduke771.github.io/DataQ/docs/latest/guides/python-client/index.md): `dataq-client` is a Python package and a `dataq` command for driving DataQ from scripts, CI
-- [Recommended usage](https://theurgicduke771.github.io/DataQ/docs/latest/guides/recommended-usage/index.md): How to **activate** each DataQ feature and the **recommended** way to configure it. This is
 - [Scheduling](https://theurgicduke771.github.io/DataQ/docs/latest/guides/scheduling/index.md): Three ways to run a suite: **manually** (Run now), on a **cron schedule** (this page),
 
 ## Reference

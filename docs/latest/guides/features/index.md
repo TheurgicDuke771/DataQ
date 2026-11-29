@@ -1,8 +1,8 @@
 # Features
 
 Everything DataQ offers, by area. This is the readable tour — for the terse
-what-runs-where lookup see the [feature matrix](../reference/feature-matrix.md), and for how to turn
-each feature on the recommended way see [Recommended usage](recommended-usage.md).
+what-runs-where lookup see the [feature matrix](../reference/feature-matrix.md), and for how to set
+each one up well see [Best practices](best-practices.md).
 
 DataQ is a single-tenant **data-quality control plane**: it connects quality checks to the
 pipelines that load the data, the assets it lands in, the incidents a failure opens and the AI
