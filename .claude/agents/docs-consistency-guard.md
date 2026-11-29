@@ -47,23 +47,21 @@ Use `gh pr diff <N>` if a PR number is provided. Otherwise read the files direct
 
 2. **Publication location vs intent.** The site is rooted at `docs/site/` (`docs_dir` in `mkdocs.yml`) — a page publishes iff it lives there, and internal planning docs stay directly under `docs/`. Flag an internal-looking file (progress/retro/ops-log/posture/notes) sitting under `docs/site/`, a reference-looking page sitting outside it, or a page added under `docs/site/` that is in neither `nav:` nor `scripts/check-docs-publication.py`'s `PUBLISHED_UNLINKED` (CI's docs-publication gate will fail on that last one).
 
-3. **`context/DataQ_platform_roadmap.md` preamble missing or stale.** The preamble should note where the roadmap has been superseded by ADR decisions (ADF is orchestration not a datasource; Airflow was added post-roadmap; native engines are connection-anchored per ADR 0036 — DMF first, DQX trigger-gated). If the roadmap is modified without updating the preamble, flag it.
 
-4. **ADR status inconsistency.** `docs/site/adr/README.md` is the **single** ADR index — CLAUDE.md §9 only links to it. For every ADR file, the index must have a row and its status must agree with the ADR's own `Status:` line; flag missing rows and disagreements. Also flag any re-grown decision table in CLAUDE.md §9 (it was deliberately reduced to a pointer — duplication is the drift vector).
+3. **ADR status inconsistency.** `docs/site/adr/README.md` is the **single** ADR index — CLAUDE.md §9 only links to it. For every ADR file, the index must have a row and its status must agree with the ADR's own `Status:` line; flag missing rows and disagreements. Also flag any re-grown decision table in CLAUDE.md §9 (it was deliberately reduced to a pointer — duplication is the drift vector).
 
-5. **Dead working-agreement references.** CLAUDE.md and agent/skill files reference specific working-agreement numbers (e.g., "working-agreement #3", "working-agreement #24"). If `CONTRIBUTING.md` doesn't contain those numbered rules, flag the mismatch.
+4. **Dead working-agreement references.** CLAUDE.md and agent/skill files reference specific working-agreement numbers (e.g., "working-agreement #3", "working-agreement #24"). If `CONTRIBUTING.md` doesn't contain those numbered rules, flag the mismatch.
 
-6. **Section numbering drift in CLAUDE.md.** Agent and skill files hard-link to CLAUDE.md sections (e.g., `CLAUDE.md §11`). If sections are renumbered, those external links go stale.
+5. **Section numbering drift in CLAUDE.md.** Agent and skill files hard-link to CLAUDE.md sections (e.g., `CLAUDE.md §11`). If sections are renumbered, those external links go stale.
 
-7. **Duplicate or drifted rule numbers in CONTRIBUTING.md.** The numbered working agreements must be strictly increasing with no duplicates (this has happened: two rules were numbered 32, fixed in #547). Duplicates make every "working-agreement #N" reference ambiguous; flag them with a renumbering suggestion (and note that renumbering requires updating every doc/agent/skill that cites a rule by number — grep for `rule ?#?N` and `agreement ?#?N` first).
+6. **Duplicate or drifted rule numbers in CONTRIBUTING.md.** The numbered working agreements must be strictly increasing with no duplicates (this has happened: two rules were numbered 32, fixed in #547). Duplicates make every "working-agreement #N" reference ambiguous; flag them with a renumbering suggestion (and note that renumbering requires updating every doc/agent/skill that cites a rule by number — grep for `rule ?#?N` and `agreement ?#?N` first).
 
-8. **`docs/progress.md` headline vs CLAUDE.md §13.** progress.md is the per-PR task ledger; §13 carries only the headline. If progress.md shows a week's tasks complete but §13 still calls that week in-progress (or vice versa), flag it.
+7. **`docs/progress.md` headline vs CLAUDE.md §13.** progress.md is the per-PR task ledger; §13 carries only the headline. If progress.md shows a week's tasks complete but §13 still calls that week in-progress (or vice versa), flag it.
 
 ### 🟢 Acceptable patterns
 
 - An ADR file whose Status is "Proposed" — a decision drafted ahead of acceptance, not an error.
 - ADR index rows whose Status carries an "(amended by NNNN — …)" note — that is the documented amendment convention, not drift.
-- Preamble notes in `context/DataQ_platform_roadmap.md` listing superseding decisions.
 - CLAUDE.md §13 correctly describing current in-progress work.
 
 ---
@@ -148,13 +146,9 @@ When asked to add or update a working agreement:
 
 ### Maintain the deferred-work registers
 
-`docs/TODO.md` was never adopted. Deferred work lives in three real homes — route items to the right one:
+Deferred work is a GitHub issue, filed via `/gh-issue-from-finding` (working-agreement #3), with a label and a milestone. A week-blocking issue is also named in CLAUDE.md §13 "Active blockers".
 
-1. **Concrete, actionable items** → a GitHub issue via `/gh-issue-from-finding` (working-agreement #3). This is the default.
-2. **Post-v1 / roadmap-scale items** → [context/post-v1-roadmap.md](../../context/post-v1-roadmap.md), the single post-v1 home (themes + candidate tasks; input to the week-wise task generator).
-3. **Open follow-ups by issue number** → the follow-ups register in [docs/progress.md](../../docs/progress.md) (and the "Active blockers" list in CLAUDE.md §13 if week-blocking).
-
-When asked to "add a TODO item": file it in the most appropriate home above, cross-link (issue ↔ roadmap entry where both exist), stage, do not commit. Do not create `docs/TODO.md` unless the user explicitly asks for that file.
+When asked to "add a TODO item": file the issue, stage any doc change, do not commit. Do not create `docs/TODO.md` unless the user explicitly asks for that file.
 
 ### Scaffold or update a README
 
@@ -195,7 +189,7 @@ When a new subsystem is planned but not yet built (e.g., `backend/app/mcp/`, `ba
 - Create the stub at the expected path — and pick the location deliberately: `docs/site/<name>.md` **iff** it should publish (then it must also be added to `nav:` in `mkdocs.yml`, or CI's docs-publication gate fails); `docs/<name>.md` for an internal planning doc (never built).
 - Mark it clearly at the top: `> **Stub — to be filled in Week N.**`
 - Include the section headings the document will eventually need, left empty.
-- Track it: file a GitHub issue (or add it to `context/post-v1-roadmap.md` if post-v1).
+- Track it: file a GitHub issue.
 - Stage the change; do not commit.
 
 ---
@@ -219,6 +213,5 @@ If a finding warrants a deferred GitHub issue, say so explicitly — the enginee
 - [CLAUDE.md](../../CLAUDE.md)
 - [CONTRIBUTING.md](../../CONTRIBUTING.md)
 - [docs/site/adr/README.md](../../docs/site/adr/README.md)
-- [docs/progress.md](../../docs/progress.md) — live per-PR task ledger + follow-ups register
-- [context/post-v1-roadmap.md](../../context/post-v1-roadmap.md) — single post-v1 home
+- [docs/progress.md](../../docs/progress.md) — live per-cycle task tracker
 - [.github/pull_request_template.md](../../.github/pull_request_template.md)

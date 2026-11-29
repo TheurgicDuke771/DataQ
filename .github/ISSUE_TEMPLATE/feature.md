@@ -24,7 +24,7 @@ assignees: []
 
 ## Roadmap alignment
 
-<!-- Does this map to a post-v1 roadmap theme (context/post-v1-roadmap.md), the forward roadmap (context/roadmap-v1.2-v1.3.md) or an existing cycle milestone, or is it net-new? -->
+<!-- Does this map to the roadmap (context/) or an existing cycle milestone, or is it net-new? -->
 
 
 ## Acceptance criteria
