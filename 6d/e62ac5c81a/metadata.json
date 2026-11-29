@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "6de62ac5c81a",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2826-llm-disclosure",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "backend/app/api/v1/admin.py",
+    "backend/app/db/models.py",
+    "backend/tests/api/test_admin_llm.py",
+    "docs/site/security/compliance/dpia-input-sheet.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/6d/e62ac5c81a/0/metadata.json",
+      "transcript": "/6d/e62ac5c81a/0/full.jsonl",
+      "compact_transcript": "/6d/e62ac5c81a/0/transcript.jsonl",
+      "content_hash": "/6d/e62ac5c81a/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 10220,
+    "cache_read_tokens": 5622975,
+    "output_tokens": 4964,
+    "api_call_count": 10
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
