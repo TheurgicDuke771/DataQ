@@ -4853,6 +4853,7 @@ section below.
 ### Changed
 
 - **The datasources guide, features tour and feature matrix are rewritten and shorter.** Corrected: every Snowflake connection needs a role, sampling is available on flat files and Unity Catalog only, and batch file patterns are regular expressions.
+- **The security and architecture overviews describe the current system.** Corrected: the OIDC sign-up allowlist applies to generic OIDC only, the page lists every plaintext internal hop, personal access tokens always expire, and warehouse tags are re-read at most every 15 minutes.
 - **The performance baseline is organised by topic.** It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.
 - **Recommended usage and Best practices are one guide.** It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.
 - **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
@@ -8175,9 +8176,14 @@ rather than leaving that to be discovered from a wrong answer.
 
 # DataQ — System Architecture
 
-> Keep these diagrams in sync with the code. When a new component, datasource, integration, or DB table is added, update the relevant diagram in the same PR.
+> Keep these diagrams in sync with the code. A new component, datasource, integration or
+> table updates the matching diagram in the same change; a test fails when the ER diagram
+> and the models disagree.
 >
-> ☁️ **These diagrams are drawn using Azure's component names** (Container Apps, Key Vault, App Insights, Azure AD) because that's the concrete deployment they trace through. DataQ is equally supported on **AWS** (ECS Fargate, Secrets Manager, CloudWatch+X-Ray, Cognito) behind the exact same seams — see [Azure and AWS compared](../operate/deployment.md#azure-and-aws-compared) for the side-by-side. Neither cloud is primary; read "Key Vault" / "App Insights" / "Azure AD" below as "the secret store" / "the observability backend" / "the OIDC authority" and substitute the AWS equivalent where relevant.
+> The diagrams use Azure component names (Container Apps, Key Vault, App Insights, Azure AD).
+> Read them as "the secret store", "the observability backend" and "the OIDC authority": AWS
+> (Secrets Manager, CloudWatch and X-Ray, Cognito) and Kubernetes sit behind the same seams.
+> See [Azure and AWS compared](../operate/deployment.md#azure-and-aws-compared).
 
 ```mermaid
 %%{init: {'flowchart': {'curve': 'linear'}}}%%
@@ -8192,34 +8198,35 @@ flowchart LR
         Web["Web UI · React SPA"]
     end
     subgraph platform["🟦 DataQ Platform · Azure Container Apps"]
-        Frontend["Frontend · nginx + React SPA<br/>sole public ingress · runtime OIDC config"]
-        API["FastAPI · internal ingress<br/>REST /api/v1 + /mcp · OIDC JWT"]
-        Worker["Celery worker<br/>GX Core execution"]
+        Frontend["Frontend · nginx + React SPA<br/>sole public ingress · runtime auth config"]
+        API["FastAPI · internal ingress<br/>REST /api/v1 + /mcp"]
+        Worker["Celery worker<br/>GX Core execution · queues celery + llm"]
         Beat["Celery beat · own process<br/>schedules only, never executes"]
-        Infra["PostgreSQL · Redis · Key Vault · App Insights<br/>suites·runs·results·pipeline_runs · queue · secrets · traces"]
+        Infra["PostgreSQL · Redis · Key Vault · App Insights<br/>state · queue · secrets · traces"]
     end
     subgraph alerts["🔔 Alerts · ResultPublisher seam"]
         Teams["Teams · Slack"]
         Email["Email · SMTP"]
+        Hook["Generic webhook"]
     end
-    subgraph ds["📊 Datasources — GX checks execute here"]
-        SF["Snowflake · DEV/QA/UAT"]
+    subgraph ds["📊 Datasources — checks execute here"]
+        SF["Snowflake"]
         Files["ADLS Gen2 · S3 · GCS · flat files"]
         UC["Unity Catalog · Databricks"]
-        Iceberg["Apache Iceberg · native pyiceberg read<br/>object storage + catalog"]
+        Iceberg["Apache Iceberg · native pyiceberg read"]
         PGDS["PostgreSQL · MySQL / MariaDB · Trino · SQL Server · Athena · Redshift · BigQuery<br/>generic SQL base, pushdown"]
     end
 
     Web -->|HTTPS| Frontend
     AICli -->|MCP · HTTP| Frontend
-    orch -->|"webhook / HMAC callback<br/>+ 10-min REST poll fallback"| Frontend
+    orch -->|"webhook / HMAC callback · gate request<br/>+ 10-min poll fallback"| Frontend
     Frontend -->|"same-origin proxy<br/>/api + /mcp + /healthz"| API
     API -->|enqueue run| Worker
     API -.-> Infra
     Worker -.-> Infra
     Beat -.->|schedule tick, enqueue| Infra
     Worker -->|run outcome| alerts
-    Worker -->|GX checks| ds
+    Worker -->|checks| ds
 
     classDef hub fill:#E6F1FB,stroke:#185FA5,color:#0C449C
     classDef src fill:#E1F5EE,stroke:#0F6E56,color:#085041
@@ -8227,9 +8234,9 @@ flowchart LR
     classDef notify fill:#FAECE7,stroke:#993C1D,color:#712B13
     classDef client fill:#F1EFE8,stroke:#5F5E5A,color:#444441
     class API,Worker,Beat,Infra,Frontend hub
-    class SF,Files,UC,Iceberg src
+    class SF,Files,UC,Iceberg,PGDS src
     class ADF,AF,DBT integ
-    class Teams,Email notify
+    class Teams,Email,Hook notify
     class Web,AICli client
     style platform fill:#F4F9FE,stroke:#185FA5
     style ds fill:#F0FBF7,stroke:#0F6E56
@@ -8239,38 +8246,40 @@ flowchart LR
     linkStyle default stroke:#5B6B7B,stroke-width:1.5px
 ```
 
-The flow reads left → right: **inputs** (Clients, Orchestration) drive the **DataQ platform** in the centre, which acts on its **targets** on the right (runs GX checks against datasources, publishes outcomes to alert channels).
+Inputs (clients, orchestrators) on the left drive the platform in the centre, which runs
+checks against datasources and publishes outcomes to alert channels on the right.
 
 ## Legend
 
 | Colour | Group |
 |---|---|
-| Grey | Clients — browser web UI + AI clients (over MCP) |
-| Orange | Orchestration — ADF · Airflow · dbt (monitor + trigger only, **never** datasources) |
-| Blue | DataQ platform — Frontend (nginx SPA) · FastAPI · Celery worker · Celery beat (own process) · PostgreSQL · Redis · Key Vault · App Insights |
-| Green | Datasources — GX checks run against these |
-| Red | Alert channels — Teams · Slack · Email (the `ResultPublisher` seam) |
+| Grey | Clients: the web UI and AI clients over MCP |
+| Orange | Orchestration: ADF, Airflow, dbt. Monitored and able to trigger runs; **never** datasources |
+| Blue | The platform: frontend, API, worker, beat, and the backing services |
+| Green | Datasources: checks run against these |
+| Red | Alert channels (the `ResultPublisher` seam) |
 
 ## Data model (ER diagram)
 
-> Source of truth: [`backend/app/db/models.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/db/models.py) (32 tables). Update this diagram in the same PR as any model/migration change.
+> Source of truth: [`backend/app/db/models.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/db/models.py).
+> Every table appears below; columns are the ones that explain the design, not the full list.
 
 ```mermaid
 erDiagram
     users {
         uuid id PK
-        string aad_object_id UK "nullable — NULL for non-AAD (email-OTP) identities"
-        string oidc_issuer "issuer that vouched for aad_object_id (provider-neutral OIDC)"
+        string aad_object_id UK "nullable — NULL for email-code identities"
+        string oidc_issuer "issuer that vouched for aad_object_id"
         string email UK "unique on lower(email) — the cross-authenticator identity key"
         string display_name
         bool display_name_override "user-set name survives IdP re-sync"
-        string role "admin | member | viewer — CHECK-constrained, ADR 0033"
+        string role "admin | member | viewer (ADR 0033)"
         timestamptz last_seen_at
     }
     workspace_members {
         uuid id PK
         string email UK "unique on lower(email) - who is admitted to the workspace"
-        string initial_role "seeds the users row on first sign-in only - ADR 0043"
+        string initial_role "seeds the users row on first sign-in only (ADR 0043)"
         string source "admin | auto_import - auto_import rows await review"
         uuid invited_by FK "SET NULL - the membership outlives the inviter"
         timestamptz created_at
@@ -8281,47 +8290,51 @@ erDiagram
         string name "label, e.g. ci-smoke"
         string key_prefix "dq_live_ + 4 — identifies without revealing"
         string key_hash UK "sha256 hex; plaintext never stored"
-        timestamptz expires_at "mandatory expiry"
-        timestamptz revoked_at "soft revocation"
-        timestamptz last_used_at "throttled telemetry"
+        timestamptz expires_at "mandatory, at most 365 days"
+        timestamptz revoked_at
+        timestamptz last_used_at "throttled"
     }
     sessions {
         uuid id PK
         uuid user_id FK "CASCADE"
         string token_hash UK "sha256 hex of the dq_sess_ cookie token"
-        timestamptz expires_at "fixed horizon — no refresh pair"
+        timestamptz expires_at "fixed horizon — no refresh"
         timestamptz revoked_at "logout"
     }
     otp_codes {
         uuid id PK
-        string email "normalized (strip+lower); deliberately NOT FK'd to users"
+        string email "normalized; deliberately not FK'd to users"
         string code_hash "sha256 hex of the 6-digit code"
         timestamptz expires_at "10-minute TTL"
-        timestamptz consumed_at "redeemed OR superseded by a re-request"
-        int attempts "atomically incremented before each compare; capped"
+        timestamptz consumed_at "redeemed or superseded"
+        int attempts "incremented before each compare; capped"
     }
     connections {
         uuid id PK
         string name "unique per env"
         string type "snowflake / adls_gen2 / s3 / gcs / unity_catalog / iceberg / postgres / mysql / trino / mssql / athena / redshift / bigquery / adf / airflow / dbt"
         string env "dev / qa / uat / prod"
-        jsonb config "non-secret datasource config"
+        jsonb config "non-secret settings"
         string secret_ref "SecretStore key, never the credential"
-        uuid created_by FK
-        timestamptz last_polled_at "orchestration poll health: + last_poll_error, consecutive_poll_failures, health_alerted_at"
-        timestamptz credential_expires_at "readable credential lifetime: + credential_expiry_checked_at — NULL = unknown, never 'does not expire'"
-        timestamptz lineage_last_refresh_at "lineage pull state (ADR 0034): + lineage_watermark, lineage_last_tier, lineage_degraded_reason, lineage_last_error"
-        timestamptz inventory_sync_last_attempted_at "inventory sync state (ADR 0040): + inventory_sync_last_error, _failing_since, _last_table_count, _zero_since"
+        jsonb engine_capabilities "native engines this connection offers (ADR 0036)"
+        uuid created_by FK "SET NULL"
+        timestamptz last_polled_at "orchestrator poll health: + last_poll_error, consecutive_poll_failures, health_alerted_at"
+        timestamptz last_auth_failure_at "datasource auth health: + last_auth_success_at, consecutive_auth_failures, last_auth_error"
+        timestamptz credential_expires_at "+ credential_expiry_checked_at — NULL = unknown, never 'does not expire'"
+        timestamptz lineage_last_refresh_at "lineage pull state (ADR 0034): + watermark, tier, degraded reason, last error"
+        timestamptz inventory_sync_last_attempted_at "inventory sync state (ADR 0040): + last error, failing since, table count"
     }
     connection_versions {
         uuid id PK
-        uuid connection_id FK
+        uuid connection_id FK "CASCADE"
         int version_no "per-connection sequence"
         string name
         string type
         string env
-        jsonb config
+        jsonb config "never a credential"
         uuid changed_by FK "SET NULL"
+        timestamptz redacted_at "config emptied by an admin"
+        uuid redacted_by FK "SET NULL"
     }
     assets {
         uuid id PK
@@ -8329,27 +8342,27 @@ erDiagram
         string name "OpenLineage dataset name — (namespace,name) unique"
         string env "metadata, not identity"
         uuid connection_id FK "provenance hint (SET NULL)"
-        uuid owner_user_id FK "incident-routing hop (SET NULL — reserved for future routing use)"
-        string description "workspace-Admin-set (ADR 0034 §4)"
-        jsonb column_tags "warehouse governance classifications, cached per read"
+        uuid owner_user_id FK "SET NULL"
+        string description "workspace-Admin-set"
+        jsonb column_tags "warehouse classifications, cached"
         timestamptz column_tags_refreshed_at "'never looked' vs 'looked, found none'"
-        timestamptz detected_classifications_refreshed_at "last profile that fed the profiler classification source (ADR 0049)"
-        bool auto_coverage_excluded "left out of its connection's automatic coverage (ADR 0047)"
-        jsonb auto_coverage_config "this table's sensitivity for its automatic baselines; NULL = workspace setting"
+        timestamptz detected_classifications_refreshed_at "last full profile that fed the profiler source (ADR 0049)"
+        bool auto_coverage_excluded "left out of automatic coverage (ADR 0047)"
+        jsonb auto_coverage_config "per-table baseline sensitivity; NULL = workspace setting"
         timestamptz first_seen
         timestamptz last_seen
     }
     asset_column_classifications {
         uuid id PK
-        uuid asset_id FK "CASCADE — a classification is a fact about this asset (ADR 0049)"
-        string column_name "case-folded unique per (asset, source)"
-        string source "profiler today; the governance-catalog pull next"
-        string verdict "always sensitive — additive only, never a clearance"
+        uuid asset_id FK "CASCADE (ADR 0049)"
+        string column_name "case-folded, unique per (asset, source)"
+        string source "profiler"
+        string verdict "always sensitive — never a clearance"
         string detector "email / encoded"
         jsonb evidence "detector counts, never a value"
         timestamptz first_detected_at
-        timestamptz last_detected_at "keeps moving after a dismissal, so the page can say 'still detected'"
-        timestamptz dismissed_at "cleared by a workspace Admin, never by a re-profile"
+        timestamptz last_detected_at "keeps moving after a dismissal"
+        timestamptz dismissed_at "cleared by a workspace Admin only"
         uuid dismissed_by FK "SET NULL on erasure"
         timestamptz created_at
     }
@@ -8358,8 +8371,9 @@ erDiagram
         uuid upstream_asset_id FK "CASCADE (ADR 0034)"
         uuid downstream_asset_id FK "CASCADE"
         string source "lineage source, e.g. 'dbt'"
-        uuid connection_id FK "CASCADE — refreshing conn (provenance + prune scope); (up,down,source,connection_id) unique"
-        jsonb columns "column-level mapping when the source provides one (none_as_null)"
+        uuid connection_id FK "CASCADE — the refreshing connection; (up,down,source,connection) unique"
+        jsonb columns "column-level mapping when the source provides one"
+        string column_grain "whether column detail was recorded"
         timestamptz first_seen
         timestamptz last_seen
     }
@@ -8367,100 +8381,107 @@ erDiagram
         uuid id PK
         string name
         string description
-        uuid connection_id FK
-        uuid asset_id FK "resolved target asset (SET NULL, fail-soft)"
+        uuid connection_id FK "NO ACTION — a connection with suites cannot be deleted"
+        uuid asset_id FK "resolved target asset (SET NULL)"
         jsonb target "table / path / UC name the checks run against"
         jsonb column_policy "failing-sample redaction policy"
-        string origin "user / auto — auto = owned by the coverage loop, one per asset (ADR 0047)"
-        jsonb auto_state "coverage-loop bookkeeping: deleted checks, recorded gaps"
+        string origin "user / auto — auto = owned by the coverage loop (ADR 0047)"
+        jsonb auto_state "coverage-loop bookkeeping"
         uuid contract_id FK "the data contract it enforces (ADR 0052; SET NULL)"
-        string contract_object "the ODCS schema object — set and cleared with contract_id"
-        uuid created_by FK
+        string contract_object "the ODCS schema object"
+        uuid created_by FK "SET NULL"
     }
     contracts {
         uuid id PK
         string odcs_id "the document's own id — identity with version (ADR 0052)"
         string version
         string name "display only"
-        string api_version "the ODCS apiVersion the document declared"
+        string status
+        string api_version "the ODCS apiVersion declared"
         jsonb spec "the ODCS document, verbatim"
         jsonb unmapped "clauses no check enforces, with the reason"
-        uuid created_by FK
+        uuid created_by FK "SET NULL"
     }
     checks {
         uuid id PK
-        uuid suite_id FK
+        uuid suite_id FK "CASCADE"
         string name
-        string kind "expectation / freshness / volume / schema_drift / anomaly / comparison (ADR 0012/0015)"
+        string kind "expectation / freshness / volume / schema_drift / anomaly / comparison / aggregate / pii_drift (ADR 0012)"
         string expectation_type
-        string origin "user / auto / suggestion (ADR 0047) / contract (ADR 0052)"
+        string origin "user / auto / suggestion / contract"
         jsonb contract_ref "the contract clause a contract-origin check enforces"
-        string engine "gx / dmf / dqx / dataplex — per-check evaluator, default gx (ADR 0036)"
-        string dimension "DQ dimension (ADR 0038) — nullable; NULL = unclassified"
-        uuid source_connection_id FK "comparison baseline datasource (ADR 0015; RESTRICT) — set iff kind='comparison'"
+        string engine "gx / dmf / dqx / dataplex — default gx (ADR 0036)"
+        string dimension "DQ dimension (ADR 0038); NULL = unclassified"
+        uuid source_connection_id FK "comparison baseline (ADR 0015; RESTRICT)"
+        int ordinal "display and run order"
         numeric warn_threshold
         numeric fail_threshold
         numeric critical_threshold
-        jsonb config "GX expectation kwargs"
+        jsonb config "expectation kwargs"
         timestamptz alert_snoozed_until
         bool enabled "false = kept with its history, left out of runs"
     }
     monitor_baselines {
         uuid id PK
-        uuid check_id FK "UNIQUE - one current baseline"
+        uuid check_id FK "CASCADE — UNIQUE, one current baseline"
         string kind "denormalized from check"
-        jsonb baseline "kind-shaped: schema snapshot / anomaly params"
+        jsonb baseline "schema snapshot / anomaly params"
         timestamptz captured_at
-        uuid captured_by FK "NULL = run-captured"
+        uuid captured_by FK "SET NULL; NULL = run-captured"
     }
     check_suggestions {
         uuid id PK
-        uuid suite_id FK "CASCADE — the queue belongs to its automatic suite (ADR 0047)"
+        uuid suite_id FK "CASCADE (ADR 0047)"
         string source "profile / llm"
-        string status "pending / accepted / rejected — (suite_id, fingerprint) unique, so a rejection is remembered"
+        string status "pending / accepted / rejected — (suite, fingerprint) unique, so a rejection is remembered"
         string fingerprint "sha256 of expectation type + canonical config"
         string expectation_type
         jsonb config
+        string rationale
         uuid check_id FK "SET NULL — the check created on accept"
         uuid decided_by FK "SET NULL"
         timestamptz decided_at
     }
     check_versions {
         uuid id PK
-        uuid check_id FK
+        uuid check_id FK "CASCADE"
         int version_no "per-check sequence"
         string name
         string kind
+        string engine
         string expectation_type
-        string dimension "DQ dimension (ADR 0038) — nullable; NULL = unclassified"
-        uuid source_connection_id "snapshot — plain UUID, deliberately no FK"
+        string dimension
+        uuid source_connection_id "snapshot — plain UUID, no FK"
         jsonb config
         numeric warn_threshold
         numeric fail_threshold
         numeric critical_threshold
         bool enabled
         uuid changed_by FK "SET NULL"
+        timestamptz redacted_at "config emptied down to the tested column"
+        uuid redacted_by FK "SET NULL"
     }
     audit_events {
         uuid id PK
         timestamptz occurred_at
-        string action_class "config (ADR 0041 phase 1) / access (phase 2)"
-        string action "check.update / share.grant / connection.reauth / …"
+        string action_class "config / access (ADR 0041)"
+        string action "check.update / share.grant / run_results.read / …"
         string entity_type
-        uuid entity_id "NO FK — the audit row must outlive the entity"
+        uuid entity_id "no FK — the audit row outlives the entity"
         uuid actor_user_id FK "SET NULL"
-        string actor_kind "user / pat / webhook — deliberately no 'system'"
+        string actor_kind "user / pat / webhook — no 'system'"
         string actor_label "denormalized, survives the SET NULL"
         jsonb before
         jsonb after
         string request_id
-        string prev_hash "hash chain (ADR 0041 §9)"
-        string row_hash "NULL = written before the chain shipped, not backfilled"
+        string prev_hash "hash chain"
+        string row_hash
+        timestamptz scrubbed_at "set by an audited scrub only"
     }
     audit_chain_state {
         int id PK "singleton — always 1"
-        string head_hash "locked via FOR UPDATE at commit time"
-        uuid head_event_id "NO FK — see audit_events.entity_id"
+        string head_hash "locked FOR UPDATE at commit"
+        uuid head_event_id "no FK"
         timestamptz updated_at
     }
     audit_chain_checkpoints {
@@ -8468,55 +8489,54 @@ erDiagram
         timestamptz created_at
         timestamptz cutoff "the retention cutoff this purge ran against"
         int deleted_count
-        uuid last_deleted_event_id "NO FK — about to be deleted"
+        uuid last_deleted_event_id "no FK — about to be deleted"
         string last_deleted_row_hash
-        uuid first_surviving_event_id "NO FK — nullable if the purge deleted everything"
+        uuid first_surviving_event_id "no FK; NULL if the purge deleted everything"
         boolean anchored "whether the external anchor publish succeeded"
     }
     runs {
         uuid id PK
-        uuid suite_id FK
-        uuid asset_id FK "stamped at dispatch (SET NULL) — targets change; history shouldn't rewrite"
+        uuid suite_id FK "CASCADE"
+        uuid asset_id FK "stamped at dispatch (SET NULL)"
         string status "queued / running / succeeded / failed / cancelled"
-        string triggered_by "manual / schedule / provider:pipeline:run_id"
+        string triggered_by "manual:user / mcp:user / schedule:id / provider:pipeline:run_id / suite:suite_id:run_id"
         string celery_task_id
         string failure_reason "operational failure classification"
-        int recorded_results_total "outcome as of completion; NULL = not recorded"
-        int recorded_checks_total
-        int recorded_checks_passed
+        string queued_reason "e.g. awaiting_worker_memory"
+        int recorded_results_total "outcome at completion: + checks total, checks passed"
         string recorded_worst_severity "warn / fail / critical"
-        timestamptz results_rolled_up_at "when its results joined result_status_hourly; NULL = not yet"
+        timestamptz results_rolled_up_at "when its results joined result_status_hourly"
         timestamptz started_at
         timestamptz finished_at
     }
     result_status_hourly {
-        uuid suite_id PK,FK
+        uuid suite_id PK,FK "CASCADE"
         timestamptz hour PK "results.created_at truncated to the UTC hour"
         string status PK "pass warn fail critical + skip error"
-        bigint n "results of succeeded runs; a summary of results, never a second source"
+        bigint n "a summary of results, never a second source"
     }
     results {
         uuid id PK
-        uuid run_id FK
-        uuid check_id FK
+        uuid run_id FK "CASCADE"
+        uuid check_id FK "CASCADE"
         string status "pass warn fail critical + skip error"
         numeric metric_value "SQL-aggregatable scalar (ADR 0012)"
         int duration_ms
         jsonb observed_value
         jsonb expected_value
-        jsonb sample_failures "redacted failing rows"
+        jsonb sample_failures "redacted failing rows, at most 20"
         timestamptz sample_failures_purged_at
-        jsonb sampling "scale-aware read strategy + counts — NULL = full read"
+        jsonb sampling "read strategy + counts — NULL = full read"
     }
     shares {
         uuid id PK
-        uuid suite_id FK
-        uuid user_id FK
-        string permission "view / edit (admin schema-legal, never granted)"
+        uuid suite_id FK "CASCADE"
+        uuid user_id FK "CASCADE"
+        string permission "view / edit (admin is schema-legal, never granted)"
     }
     tags {
         uuid id PK
-        string name "unique; normalized lower-case label (a key:value form fits inside it)"
+        string name "unique, lower-case label"
     }
     suite_tags {
         uuid suite_id PK,FK "CASCADE"
@@ -8537,7 +8557,7 @@ erDiagram
     pipeline_runs {
         uuid id PK
         string provider "adf / airflow / dbt"
-        uuid connection_id FK
+        uuid connection_id FK "CASCADE"
         string provider_run_id "unique per provider"
         string pipeline_or_dag_id
         string env
@@ -8549,38 +8569,39 @@ erDiagram
     }
     trigger_bindings {
         uuid id PK
-        string provider
-        string pipeline_or_dag_id
+        string provider "adf / airflow / dbt / suite (ADR 0051)"
+        string pipeline_or_dag_id "or the upstream suite id"
         string env
-        uuid suite_id FK
+        uuid suite_id FK "CASCADE"
         bool enabled
     }
     schedules {
         uuid id PK
-        uuid suite_id FK
+        uuid suite_id FK "CASCADE"
         string cron "5-field, evaluated in timezone"
         string timezone "IANA name, default UTC"
         bool enabled
         timestamptz next_run_at "precomputed next fire"
         timestamptz last_run_at
-        uuid created_by FK
+        uuid created_by FK "SET NULL"
     }
     suite_notifications {
         uuid id PK
-        uuid suite_id FK "unique - one row per suite"
+        uuid suite_id FK "CASCADE — unique, one row per suite"
         bool enabled
         string alert_on "fail / warn / always"
         string webhook_secret_ref "per-suite Teams webhook, SecretStore key"
-        string slack_webhook_secret_ref "per-suite Slack webhook ref (NULL → workspace webhook)"
-        string email_recipients "comma-separated addresses (not secret; NULL → workspace EMAIL_TO)"
-        bool auto_resolve_incidents "auto-resolve on pass (default true, ADR 0034)"
+        string slack_webhook_secret_ref "per-suite Slack webhook ref"
+        string email_recipients "not secret"
+        bool auto_resolve_incidents "default true (ADR 0034)"
     }
     notification_channels {
         uuid id PK
         string name "admin-chosen label"
-        string type "teams / slack / email"
-        string webhook_secret_ref "teams/slack - SecretStore key"
-        string email_recipients "email type - comma-separated addresses, not secret"
+        string type "teams / slack / email / webhook"
+        string webhook_secret_ref "teams / slack — SecretStore key"
+        string email_recipients "email — not secret"
+        string webhook_url "webhook — plus hmac_secret_ref, payload_template, auth_header_name, auth_header_secret_ref"
         uuid created_by FK "SET NULL"
     }
     suite_notification_channels {
@@ -8589,121 +8610,125 @@ erDiagram
     }
     workspace_health {
         string key PK "signal name, e.g. orchestration_poll_staleness"
-        timestamptz alerted_at "delivered-first flag - set only after a publish succeeded"
+        timestamptz alerted_at "set only after a publish succeeded"
+        jsonb payload
     }
     privacy_settings {
-        int id PK "always 1 - singleton zero-sample privacy switch"
-        bool zero_sample_mode "default false - effective state is the env floor OR this"
-        uuid updated_by FK "the admin who last changed it; SET NULL on erasure"
+        int id PK "singleton — zero-sample switch"
+        bool zero_sample_mode "effective state is the env floor OR this"
+        uuid updated_by FK "SET NULL on erasure"
     }
     scoring_settings {
-        int id PK "always 1 - singleton health-score weights (ADR 0005 amendment)"
-        numeric warn_weight "0 <= warn <= fail <= critical, critical > 0 (table CHECK)"
-        numeric fail_weight
-        numeric critical_weight "also the normaliser - all-critical scores 0"
-        uuid updated_by FK "the admin who last changed it; SET NULL on erasure"
+        int id PK "singleton — health-score weights"
+        numeric warn_weight "default 0.5; 0 <= warn <= fail <= critical, critical > 0"
+        numeric fail_weight "default 1.0"
+        numeric critical_weight "default 2.0, also the normaliser"
+        uuid updated_by FK "SET NULL on erasure"
     }
     coverage_settings {
-        int id PK "always 1 - singleton sensitivity for automatic baselines (ADR 0047)"
-        jsonb config "per-baseline thresholds + baseline shape; absent row = built-in defaults"
-        uuid updated_by FK "the admin who last changed it; SET NULL on erasure"
+        int id PK "singleton — automatic baseline sensitivity (ADR 0047)"
+        jsonb config "absent row = built-in defaults"
+        uuid updated_by FK "SET NULL on erasure"
     }
     telemetry_settings {
-        int id PK "always 1 - singleton usage-telemetry opt-in (ADR 0050)"
-        bool enabled "default false - absent row = off"
-        uuid updated_by FK "the admin who last changed it; SET NULL on erasure"
+        int id PK "singleton — usage-telemetry opt-in (ADR 0050)"
+        bool enabled "default false"
+        uuid updated_by FK "SET NULL on erasure"
     }
     seasonal_periods {
         uuid id PK
-        string name "unique case-insensitively (lower(name) index)"
-        string kind "recurring (month-and-day range every year, may wrap the year end) / dated"
+        string name "unique case-insensitively"
+        string kind "recurring (month-day range, may wrap the year) / dated"
         smallint start_month "recurring only, with start_day / end_month / end_day"
-        date start_date "dated only, with end_date >= start_date"
-        string series "dated only - entries sharing one are occurrences of one period (ADR 0048)"
+        date start_date "dated only, with end_date"
+        string series "dated only — occurrences of one period (ADR 0048)"
         uuid created_by FK "SET NULL on erasure"
         uuid updated_by FK "SET NULL on erasure"
     }
     llm_settings {
-        int id PK "always 1 - singleton provider config (ADR 0042)"
-        string provider "anthropic / openai_compatible"
-        string base_url "required for openai_compatible; the credential's destination"
+        int id PK "singleton — provider config (ADR 0042)"
+        string provider "anthropic / openai_compatible / snowflake_cortex"
+        string base_url "openai_compatible only — the credential's destination"
         string model
-        string api_key_secret_ref "SecretStore ref - the key itself is never stored"
+        string api_key_secret_ref "SecretStore ref; none for snowflake_cortex"
+        uuid connection_id FK "snowflake_cortex only — runs under that connection (SET NULL)"
         string structured_output "native / prompt_json"
-        bool enabled "default false - no row or disabled means no LLM features"
+        bool enabled "default false — no row or disabled means no LLM features"
     }
     llm_invocations {
         uuid id PK
         string kind "ping / sql_generation / check_suggestion / rca_narrative"
         string status "pending / running / succeeded / failed"
-        uuid requested_by_user_id FK "SET NULL - record outlives requester"
+        uuid requested_by_user_id FK "SET NULL - the record outlives the requester"
         uuid suite_id FK "SET NULL - the cost record outlives its scope"
-        jsonb request "caller ask - never warehouse values"
+        jsonb request "the caller's ask — never warehouse values"
         string context_fingerprint "sha256 of the assembled prompt"
         jsonb response
         string error
-        int input_tokens "+ output_tokens, duration_ms - the cost record"
+        int input_tokens "+ output_tokens, duration_ms"
     }
     notifications {
         uuid id PK
-        uuid user_id FK "CASCADE — the recipient's own feed state dies with the recipient"
-        uuid suite_id FK "CASCADE — feed entries die with the suite, like its runs"
-        uuid run_id FK "SET NULL — the entry outlives the run; the API then withholds the link"
+        uuid user_id FK "CASCADE — the recipient's own feed"
+        uuid suite_id FK "CASCADE"
+        uuid run_id FK "SET NULL — the entry outlives the run"
         uuid incident_id FK "SET NULL"
-        string severity "pass / warn / fail / critical / error (the run's worst tier)"
+        string severity "pass / warn / fail / critical / error"
         string title
-        text body "built from the redacted RunReport — check names only, never an observed value"
+        text body "check names only, never an observed value"
         string deep_link "/results/<run_id>"
-        timestamptz read_at "NULL = unread; per user"
+        timestamptz read_at "NULL = unread"
     }
     incidents {
         uuid id PK
         uuid asset_id FK "CASCADE (ADR 0034)"
-        uuid check_id FK "CASCADE — (asset,check) anchor; ≤1 active per pair (partial unique index)"
+        uuid check_id FK "CASCADE — at most one active per (asset, check)"
         uuid suite_id FK "CASCADE — authz + routing"
         string status "open / acknowledged / resolved"
-        string resolved_by "user / auto (NULL until resolved)"
-        string resolution "fixed / expected_change / false_positive (ADR 0047) — nullable"
+        string resolved_by "user / auto"
+        string resolution "fixed / expected_change / false_positive"
         int occurrence_count "repeat failures attach, not duplicate"
         timestamptz last_seen_at
-        timestamptz acknowledged_at "+ acknowledge_note — lifecycle transition record"
+        timestamptz acknowledged_at "+ acknowledge_note"
         uuid acknowledged_by FK "SET NULL"
         timestamptz resolved_at "+ resolution_note"
         uuid resolved_by_user_id FK "SET NULL"
         uuid prior_incident_id FK "SET NULL — reopen chain"
-        jsonb evidence "deterministic layer-1 card (no sample rows — PII)"
+        jsonb evidence "deterministic evidence card, no sample rows"
     }
 
-    users ||--o{ api_keys : "PATs (CASCADE — keys die with the user)"
+    users ||--o{ api_keys : "PATs (CASCADE)"
     users |o--o{ workspace_members : "invited_by (SET NULL)"
-    users ||--o{ sessions : "OTP browser sessions (CASCADE)"
-    users ||--o{ connections : "created_by"
-    users ||--o{ suites : "created_by"
-    users ||--o{ schedules : "created_by"
+    users ||--o{ sessions : "browser sessions (CASCADE)"
+    users |o--o{ connections : "created_by (SET NULL)"
+    users |o--o{ suites : "created_by (SET NULL)"
+    users |o--o{ contracts : "created_by (SET NULL)"
+    users |o--o{ schedules : "created_by (SET NULL)"
     users ||--o{ shares : "grantee (CASCADE)"
     users |o--o{ connection_versions : "changed_by (SET NULL)"
     users |o--o{ check_versions : "changed_by (SET NULL)"
     users |o--o{ audit_events : "actor_user_id (SET NULL)"
     users |o--o{ llm_invocations : "requested_by (SET NULL)"
     suites |o--o{ llm_invocations : "context scope (SET NULL)"
+    connections |o--o| llm_settings : "Cortex connection (SET NULL)"
 
     connections ||--o{ connection_versions : "config history (CASCADE)"
-    connections ||--o{ suites : "datasource for"
-    connections ||--o{ pipeline_runs : "orchestrator connection"
+    connections ||--o{ suites : "datasource for (NO ACTION)"
+    connections ||--o{ pipeline_runs : "orchestrator connection (CASCADE)"
     connections |o--o{ assets : "provenance hint (SET NULL)"
 
     users |o--o{ assets : "owner_user_id (SET NULL)"
     assets |o--o{ suites : "resolved target (SET NULL)"
     assets |o--o{ runs : "stamped at dispatch (SET NULL)"
-    assets ||--o{ asset_column_classifications : "detected on (CASCADE, ADR 0049)"
+    assets ||--o{ asset_column_classifications : "detected on (CASCADE)"
     users |o--o{ asset_column_classifications : "dismissed_by (SET NULL)"
     assets ||--o{ lineage_edges : "upstream (CASCADE)"
     assets ||--o{ lineage_edges : "downstream (CASCADE)"
-    connections ||--o{ lineage_edges : "refreshed by (CASCADE)"
+    connections |o--o{ lineage_edges : "refreshed by (CASCADE)"
 
     suites ||--o{ checks : "contains (CASCADE)"
     contracts |o--o{ suites : "enforced by (SET NULL)"
-    connections |o--o{ checks : "comparison source (ADR 0015, RESTRICT)"
+    connections |o--o{ checks : "comparison source (RESTRICT)"
     suites ||--o{ runs : "executed as (CASCADE)"
     suites ||--o{ result_status_hourly : "summarised as (CASCADE)"
     suites ||--o{ shares : "shared via (CASCADE)"
@@ -8731,7 +8756,7 @@ erDiagram
     checks ||--o{ results : "evaluated as (CASCADE)"
     runs ||--o{ results : "produces (CASCADE)"
 
-    assets ||--o{ incidents : "anchored to (CASCADE, ADR 0034)"
+    assets ||--o{ incidents : "anchored to (CASCADE)"
     checks ||--o{ incidents : "anchored to (CASCADE)"
     suites ||--o{ incidents : "authz + routing (CASCADE)"
     incidents |o--o| incidents : "reopen chain — prior_incident_id (SET NULL)"
@@ -8746,98 +8771,120 @@ erDiagram
 
 ### Reading notes
 
-- **Conventions (elided from the diagram for noise):** every table has a `gen_random_uuid()` UUID PK and `created_at`; user-editable entities also carry `updated_at` (`runs`/`results` deliberately don't — they are engine-mutated event rows whose lifecycle lives in `started_at`/`finished_at`/`sample_failures_purged_at`). Status/type columns are `TEXT` + `CHECK` constraints, **not** native PG enums (migration ergonomics).
-- **`shares.permission` grants are `view`/`edit` only.** `admin` is legal in the DB `CHECK` but never granted (`share_service.GRANTABLE_PERMISSIONS`): workspace-admin is *implicit* on every suite (a stored `users.role = 'admin'`, or the `WORKSPACE_ADMIN_EMAILS` bootstrap/break-glass allowlist — ADR [0033](../adr/0033-workspace-roles-rbac.md), amending ADR [0027](../adr/0027-suite-permission-model-workspace-admin.md)) and `owner` is `suites.created_by`, not a share. **Authorization is two axes:** the stored workspace role gates whole resource classes (connection mutations are Admin-only), the per-suite grant gates individual suites; neither replaces the other.
-- **Cascade posture (ADR [0020](../adr/0020-history-and-audit-strategy.md)):** deleting a suite cascades its checks, runs, results, shares, trigger bindings, schedules, and notification config; deleting a connection cascades its version history. History is not retained past entity deletion — accepted. Version snapshots survive their *author* (`changed_by` is `SET NULL`), not their entity.
-- **`pipeline_runs` ≠ `runs` — no FK between them.** Orchestrator pipeline executions correlate to the DQ suite runs they trigger only via the string marker `runs.triggered_by = '<provider>:<pipeline_or_dag_id>:<provider_run_id>'` (dotted lines above); `trigger_bindings` matches pipeline runs by `(provider, pipeline_or_dag_id, env)`, also without an FK. A partial unique index on `runs (suite_id, triggered_by)` dedupes orchestration-triggered runs.
-- **Singleton constraints:** at most one orchestrator connection per `(type, env)` (partial unique index over `adf`/`airflow`/`dbt` only — datasources may repeat); one `suite_notifications` row per suite; one live `shares` row per `(suite, user)`.
-- **Secrets are never in these tables.** `connections.secret_ref` / `suite_notifications.webhook_secret_ref` hold SecretStore *keys*; version snapshots deliberately omit credentials, so a credential rotation records no version.
+- **Conventions left out of the diagram:** every table has a UUID primary key and
+  `created_at`; editable entities also carry `updated_at`. Status and type columns are
+  `TEXT` with `CHECK` constraints, not native enums.
+- **Authorization is two axes.** The stored workspace role (`users.role`) gates whole classes
+  of action, such as connection changes (Admin only). The per-suite grant (`shares`) gates
+  individual suites. Grants are `view` or `edit`; `admin` is legal in the `CHECK` but never
+  granted, because Admins see every suite implicitly. A suite's owner is
+  `suites.created_by`, not a share. See ADR [0033](../adr/0033-workspace-roles-rbac.md).
+- **Deletes.** Deleting a suite deletes its checks, runs, results, shares, bindings,
+  schedules, notification config and incidents. Deleting a connection deletes its version
+  history and pipeline runs, and is refused while suites use it. Version snapshots survive
+  their author (`SET NULL`), not their entity (ADR [0020](../adr/0020-history-and-audit-strategy.md)).
+- **`pipeline_runs` ≠ `runs`, with no FK between them.** A triggered run carries the marker
+  `runs.triggered_by = '<provider>:<pipeline_or_dag_id>:<provider_run_id>'`, or
+  `suite:<suite_id>:<run_id>` when another suite triggered it (ADR 0051). Readers reconstruct
+  the marker and compare, and fail closed when more than one pipeline run matches. A partial
+  unique index on `runs (suite_id, triggered_by)` makes triggering idempotent per event.
+- **Uniqueness:** one orchestrator connection per `(type, env)` (datasources may repeat); one
+  `suite_notifications` row per suite; one share per `(suite, user)`.
+- **No secret is stored in these tables.** `*_secret_ref` columns hold SecretStore keys.
 
 ## Runtime flows
 
-The diagrams above show *structure* (who talks to whom, what is stored); these two show *ordering* for the flows that cross the most components.
-
 ### Suite run lifecycle
 
-Every run — manual (`POST /suites/{id}/run`), scheduled (the 60s beat dispatcher), or orchestration-triggered — converges on the same path once the `Run` row exists:
+A run is created by the API (manual or MCP), by beat (a schedule, checked every minute), by
+an orchestration event, by a gate request, or by another suite's passing run. From there
+every run takes the same path:
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Trig as Trigger<br/>(manual API · schedule beat · pipeline event)
-    participant API as FastAPI / beat dispatcher
+    participant Trig as Trigger<br/>(API · beat · pipeline event · upstream suite)
+    participant API as FastAPI / beat
     participant PG as PostgreSQL
     participant BR as Redis broker
     participant W as Celery worker (run_suite)
     participant KV as SecretStore (Key Vault)
     participant DS as Datasource
-    participant Pub as ResultPublisher (Teams · Slack · email)
+    participant Pub as ResultPublisher
 
     Trig->>API: trigger suite run
-    API->>PG: INSERT runs (status=queued, triggered_by marker)
+    API->>PG: INSERT runs (status=queued, triggered_by)
     API->>BR: send_task run_suite(run_id)
-    Note over API,BR: broker down → run marked terminal failed,<br/>never left stuck queued
-    API->>PG: store celery_task_id (enables cancel/revoke)
+    Note over API,BR: broker down → run marked failed,<br/>never left queued
+    API->>PG: store celery_task_id (for cancel)
 
     BR->>W: deliver task
-    W->>PG: load run — already cancelled? stop (cooperative cancel)
-    W->>PG: load suite + connection + checks, resolve target
+    W->>PG: cancelled? stop. Reserve worker memory,<br/>or re-queue (queued_reason = awaiting_worker_memory)
+    W->>PG: load suite, connection, checks, target
     W->>KV: get connection credential (secret_ref)
-    W->>W: build CheckRunner by connection.type (registry, ADR 0011)
-    Note over W,KV: any setup failure → run terminal failed
-    W->>DS: materialize flat-file batch path
-    Note over W,DS: batch absent → every check skip,<br/>run still succeeds
+    W->>W: CheckRunner for connection.type (ADR 0011)
+    Note over W,KV: any setup failure → run failed
     W->>PG: UPDATE runs SET status=running
-    W->>DS: execute by check.kind (ADR 0012) —<br/>expectation → GX validate · freshness/volume → monitor SQL
-    DS-->>W: one CheckOutcome per check
-    W->>W: severity.resolve_status — band unexpected-% against<br/>warn/fail/critical thresholds (ADR 0005/0016)
-    W->>PG: INSERT results (status, metric_value, redacted sample_failures)
-    W->>PG: UPDATE runs SET status=succeeded<br/>(failed = the adapter raised)
-    W->>Pub: publish_run_outcome — snooze suppression → dedup →<br/>publish (severity/alert_on routing inside the publisher)
-    Note over W,Pub: best-effort — a publish failure never<br/>affects the persisted run
+    W->>DS: execute each check by kind (ADR 0012)
+    Note over W,DS: flat-file batch absent → checks skip,<br/>run still succeeds
+    DS-->>W: one outcome per check
+    W->>W: severity.resolve_status (ADR 0005 / 0016)
+    W->>PG: INSERT results (status, metric_value, redacted sample)
+    W->>PG: UPDATE runs SET status=succeeded<br/>(failed = the runner raised)
+    W->>PG: open, update or resolve incidents
+    W->>Pub: publish_run_outcome — snooze → dedup → route by severity
+    W->>PG: queue suites bound to this suite (ADR 0051)
+    Note over W,Pub: each post-run step is fail-soft:<br/>it never changes the stored run
 ```
 
-Key sources: [`worker/tasks.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/worker/tasks.py) (`run_suite`), [`services/run_service.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/run_service.py) (`execute_run`), [`services/run_dispatch.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/run_dispatch.py), [`services/severity.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/severity.py), [`alerting/dispatch.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/alerting/dispatch.py).
+OpenLineage start and end events bracket the execution when an emitter is configured.
+
+Key sources: [`worker/tasks.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/worker/tasks.py) (`run_suite`), [`services/run_service.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/run_service.py), [`services/run_dispatch.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/run_dispatch.py), [`services/severity.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/severity.py), [`alerting/dispatch.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/alerting/dispatch.py).
 
 ### Orchestration event flow
 
-How an ADF / Airflow / dbt pipeline outcome becomes (at most) a triggered suite run. Everything goes through the `OrchestrationProvider` seam (ADR [0004](../adr/0004-orchestration-abstraction.md)) — no provider branching:
+How an ADF, Airflow or dbt outcome becomes, at most, a triggered suite run. Every provider
+goes through the `OrchestrationProvider` seam (ADR [0004](../adr/0004-orchestration-abstraction.md)):
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant ORC as ADF / Airflow / dbt
-    participant FE as Frontend nginx (public ingress)
+    participant FE as Frontend nginx (public)
     participant API as FastAPI (internal)
     participant KV as SecretStore (Key Vault)
     participant PG as PostgreSQL
     participant BR as Redis broker
-    participant W as Celery worker
 
-    Note over ORC: pipeline / DAG / dbt build reaches a terminal state
-    ORC->>FE: POST /api/v1/orchestration/events/{provider}<br/>(ADF — Azure Monitor alert · Airflow — on_*_callback · dbt — post-build callback)
+    Note over ORC: pipeline / DAG / dbt build ends
+    ORC->>FE: POST /api/v1/orchestration/events/{provider}<br/>(ADF via Azure Monitor alert · Airflow and dbt via callback)
     FE->>API: same-origin proxy
     API->>KV: load receiver secret
-    API->>API: authenticate — ADF constant-time token query param (ADR 0006)<br/>· Airflow HMAC-SHA256 over raw body (ADR 0007)
+    API->>API: authenticate — ADF: URL token, constant-time (ADR 0006)<br/>Airflow / dbt: HMAC-SHA256 over the raw body (ADR 0007 / 0029)
     API->>API: OrchestrationProvider.parse → RunUpdate or AlertPing
 
-    alt AlertPing — run-anonymous Azure Monitor alert
-        API->>BR: enqueue targeted poll-now (provider + resource)
-        API-->>ORC: 200 (body status = reconciling)
+    alt AlertPing — an Azure Monitor alert with no run detail
+        API->>BR: enqueue a targeted poll
+        API-->>ORC: 200 (status = reconciling)
     else RunUpdate
         API->>PG: upsert pipeline_runs ON (provider, provider_run_id)
-        alt status = succeeded
+        alt succeeded
             API->>PG: match enabled trigger_bindings (provider, pipeline_or_dag_id, env)
-            API->>PG: INSERT runs, triggered_by = provider:pipeline:run_id<br/>ON CONFLICT DO NOTHING (dedup index)
-            API->>BR: dispatch run_suite per triggered run
-        else status = failed
-            API->>API: alert the user only — failures never trigger suites
+            API->>PG: INSERT runs, triggered_by marker<br/>ON CONFLICT DO NOTHING
+            API->>BR: dispatch run_suite per new run
+        else failed
+            API->>API: alert only — failures never trigger suites
         end
-        API-->>ORC: 200 (body status = recorded)
+        API-->>ORC: 200 (status = recorded)
     end
 
-    Note over W,PG: polling fallback — a 10-min beat sweeps every orchestrator connection<br/>via the provider REST API (list_recent_runs, 15-min lookback) into the SAME<br/>upsert + trigger path — a 30-min gap-recovery sweep (1-hour window) covers downtime
+    Note over API,PG: fallback — every 10 min beat polls each orchestrator (REST API,<br/>or dbt's run_results.json) over 15 min into the same path;<br/>every 30 min a sweep covers the last hour
 ```
+
+**Gate requests** (ADR 0046). A pipeline stage can call `POST /api/v1/orchestration/gate`
+with a user credential (usually a PAT) to start its bound suites for this pipeline run and poll for the verdict, or
+only read it. It uses the same bindings and markers, so it is idempotent with the event
+path. DataQ never pauses or fails the pipeline; the pipeline acts on the answer.
 
 Key sources: [`api/v1/orchestration.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/api/v1/orchestration.py), [`services/orchestration_service.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/orchestration_service.py), [`worker/tasks.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/worker/tasks.py) (`poll_orchestration_runs`, `recover_orchestration_gaps`).
 
@@ -8845,42 +8892,48 @@ Key sources: [`api/v1/orchestration.py`](https://github.com/TheurgicDuke771/Data
 
 ### Run lifecycle
 
-`runs.status` describes **execution, not data quality** — a run whose checks all failed is still `succeeded`.
+`runs.status` describes **execution, not data quality**: a run whose checks all failed is
+still `succeeded`.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> queued : created (manual · schedule · trigger)
+    [*] --> queued : created (API · schedule · trigger)
     queued --> running : worker picks up
     queued --> cancelled : user cancel
     queued --> failed : dispatch/setup failure · reaper
     running --> succeeded : execution completed
     running --> cancelled : user cancel
-    running --> failed : adapter raised · reaper
+    running --> failed : runner raised · reaper
     succeeded --> [*]
     failed --> [*]
     cancelled --> [*]
 ```
 
-- **`succeeded` means executed** — checks may still have failed; the data-quality outcome lives in `results.status`.
-- **Cancel works on any non-terminal run:** the API sets `cancelled` and best-effort revokes the Celery task; the worker also honours the status cooperatively (start-check before executing).
-- **The reaper** drives runs orphaned in `queued`/`running` past a threshold (task never published, or the worker died mid-run) to terminal `failed`.
+- **`succeeded` means executed.** The data-quality outcome is in `results.status`.
+- **Cancel works on any unfinished run.** The API sets `cancelled` and revokes the Celery
+  task where it can; the worker also checks the status before it starts.
+- **The reaper** fails runs stuck in `queued` or `running` past
+  `STUCK_RUN_THRESHOLD_MINUTES` (default 60): a task never published, or a worker that died.
 
 ### Result status derivation
 
-`results.status` has two orthogonal families: the four **severity tiers** (ADR [0005](../adr/0005-severity-tier-weights.md)) and the two **operational statuses**. Only the tiers carry health-score weight (0.5 / 1.0 / 2.0 for warn / fail / critical); `skip`/`error` **must be excluded from the health-score denominator**.
+`results.status` has two families: four **severity tiers** (ADR [0005](../adr/0005-severity-tier-weights.md))
+and two **operational statuses**. Only the tiers count toward the health score (weights
+default to 0.5 / 1.0 / 2.0 for warn / fail / critical, and an Admin can change them).
+`skip` and `error` are left out of the score.
 
 ```mermaid
 flowchart TD
     O["CheckOutcome (from the runner)"] --> E{"runner could evaluate it?"}
-    E -- "no — evaluation raised" --> ERR["error — operational<br/>no tier · no metric · error message in observed_value"]
+    E -- "no — evaluation raised" --> ERR["error — operational<br/>no tier · no metric · message in observed_value"]
     E -- yes --> S{"flat-file batch landed?<br/>(decided before execution)"}
-    S -- no --> SKIP["skip — operational<br/>not evaluated at all"]
-    S -- yes --> M{"thresholds set AND a<br/>bandable metric_value exists?"}
-    M -- "no — binary fallback (ADR 0005)" --> BIN{"GX success?"}
+    S -- no --> SKIP["skip — operational<br/>not evaluated"]
+    S -- yes --> M{"thresholds set AND a<br/>bandable metric_value?"}
+    M -- "no — binary fallback (ADR 0005)" --> BIN{"check passed?"}
     BIN -- yes --> PASS[pass]
     BIN -- no --> FAIL[fail]
-    M -- yes --> BAND["band unexpected-% (0-100, higher = worse)<br/>against warn / fail / critical thresholds (ADR 0016)"]
-    BAND --> TIER["pass / warn / fail / critical<br/>thresholds are policy — they OVERRIDE GX success"]
+    M -- yes --> BAND["band unexpected-% (0-100, higher = worse)<br/>against warn / fail / critical (ADR 0016)"]
+    BAND --> TIER["pass / warn / fail / critical<br/>thresholds override the check's own verdict"]
 
     classDef op fill:#F1EFE8,stroke:#5F5E5A,color:#444441
     classDef tier fill:#E6F1FB,stroke:#185FA5,color:#0C449C
@@ -8888,61 +8941,65 @@ flowchart TD
     class PASS,FAIL,TIER tier
 ```
 
-The single decision lives in [`services/severity.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/severity.py) (`resolve_status`), shared by run persistence and the check-editor dry-run so a preview can never disagree with the run it previews.
+The decision lives in one function, [`services/severity.py`](https://github.com/TheurgicDuke771/DataQ/blob/main/backend/app/services/severity.py)
+(`resolve_status`), shared by runs and the check-editor dry run, so a preview cannot
+disagree with the run it previews.
 
 ## Trust boundaries & authentication
 
-The one-diagram consolidation of ADRs [0006](../adr/0006-adf-webhook-authentication.md) / [0007](../adr/0007-airflow-callback-model.md) / [0008](../adr/0008-mcp-server.md) / [0028](../adr/0028-cloud-neutral-image-runtime-config-generic-oidc.md) — what crosses each boundary and what credential it carries:
+What crosses each boundary and which credential it carries. The security model behind it
+is on [Security & data handling](../security/overview.md).
 
 ```mermaid
 flowchart LR
     subgraph internet["🌍 Untrusted — public internet"]
         B["Browser (React SPA)"]
         AI["AI clients (MCP)"]
-        WH["ADF / Airflow / dbt webhooks"]
+        WH["ADF / Airflow / dbt"]
     end
-    IDP["🔑 OIDC authority<br/>(Azure AD or AWS Cognito behind the generic DATAQ_AUTH_* contract)"]
-    subgraph aca["🟦 Trust boundary — Container Apps env"]
-        FE["Frontend nginx — SOLE public ingress (TLS)<br/>serves the SPA + runtime auth config (non-secret)"]
-        API["FastAPI — internal ingress only<br/>validates EVERY request itself (no EasyAuth)"]
+    IDP["🔑 OIDC authority<br/>(Azure AD, Cognito, any OIDC issuer)"]
+    subgraph aca["🟦 Trust boundary — Container Apps environment"]
+        FE["Frontend nginx — sole public ingress (TLS)<br/>SPA + non-secret runtime auth config"]
+        API["FastAPI — internal ingress only<br/>authenticates every request itself"]
         WK["Celery worker — no ingress"]
-        BT["Celery beat — no ingress, own process"]
+        BT["Celery beat — no ingress"]
     end
     subgraph backing["🔒 Credentialed backing services"]
-        KV["Key Vault (all connection + webhook secrets)"]
-        PG[("PostgreSQL — dataq db,<br/>least-priv dataq_app role")]
+        KV["Key Vault (connection, channel, webhook secrets)"]
+        PG[("PostgreSQL — least-privilege app role")]
         RD[("Redis — password auth")]
-        APPI["App Insights (PII-redacted logs + traces)"]
+        APPI["App Insights (redacted logs + traces)"]
     end
-    subgraph egress["🌐 Outbound — credentials fetched from Key Vault per use"]
-        DS["Datasources — Snowflake · ADLS · S3 · GCS · Unity Catalog · Iceberg · PostgreSQL · MySQL · Trino · SQL Server · Athena · Redshift · BigQuery"]
-        AL["Teams / Slack webhooks · SMTP"]
-        OAPI["ADF / Airflow REST APIs (polling)"]
-        LLM["LLM provider — Anthropic / OpenAI-compat<br/>(off by default; masked profiler stats or a<br/>redacted observed_value only — never raw samples)"]
+    subgraph egress["🌐 Outbound — credentials fetched per use"]
+        DS["Datasources"]
+        AL["Teams / Slack / webhook channels · SMTP"]
+        OAPI["Orchestrator REST APIs and dbt artifacts (polling)"]
+        LLM["LLM provider — off by default<br/>(masked profile stats or a redacted observed value,<br/>never raw samples)"]
+        EXT["OpenLineage endpoint · tamper anchor<br/>(both off by default)"]
     end
 
     B -- "OIDC auth-code + PKCE" --> IDP
-    IDP -. "same bearer token, minted by the user's<br/>web-app sign-in and copied into the client<br/>(no client-driven flow — ADR 0008)" .-> AI
-    B -- "HTTPS · bearer JWT on /api" --> FE
-    AI -- "bearer JWT on /mcp" --> FE
-    WH -- "ADF: shared-secret token in URL (ADR 0006)<br/>Airflow / dbt: HMAC-SHA256 body signature (ADR 0007/0029)" --> FE
-    FE -- "same-origin proxy /api · /mcp · /healthz (HTTP/1.1)" --> API
-    API -- "JWT validated (fastapi-azure-auth / MCP JWTVerifier)<br/>+ per-suite authz + sample redaction" --> API
+    B -- "HTTPS · bearer JWT or session cookie on /api" --> FE
+    AI -- "PAT, or the OIDC bearer, on /mcp" --> FE
+    WH -- "ADF: URL token (ADR 0006)<br/>Airflow / dbt: HMAC-SHA256 signature (ADR 0007 / 0029)<br/>gate: PAT" --> FE
+    FE -- "same-origin proxy /api · /mcp · /healthz" --> API
+    API -- "JWT / PAT / session validated<br/>+ role + per-suite authz + sample redaction" --> API
     API -- "enqueue tasks" --> RD
     RD -- "deliver tasks" --> WK
     BT -- "schedule tick, enqueue tasks" --> RD
-    API -- "UAMI — no stored credential" --> KV
-    WK -- "UAMI — no stored credential" --> KV
+    API -- "managed identity" --> KV
+    WK -- "managed identity" --> KV
     API --> PG
     WK --> PG
     BT --> PG
     API --> APPI
     WK --> APPI
     BT --> APPI
-    WK -- "GX checks / monitor SQL" --> DS
-    WK -- "run-outcome alerts" --> AL
+    WK -- "checks / monitor SQL" --> DS
+    WK -- "run-outcome alerts · sign-in codes" --> AL
     WK -- "10-min poll fallback" --> OAPI
-    WK -- "sql_generation / check_suggestion / rca_narrative,<br/>via the dedicated llm Celery queue" --> LLM
+    WK -- "llm queue" --> LLM
+    WK -- "run events · chain head" --> EXT
 
     classDef hub fill:#E6F1FB,stroke:#185FA5,color:#0C449C
     classDef ext fill:#F1EFE8,stroke:#5F5E5A,color:#444441
@@ -8951,31 +9008,47 @@ flowchart LR
     class FE,API,WK,BT hub
     class B,AI,WH,IDP ext
     class KV,PG,RD,APPI sec
-    class DS,AL,OAPI,LLM out
+    class DS,AL,OAPI,LLM,EXT out
     style internet fill:#F7F6F2,stroke:#5F5E5A
     style aca fill:#F4F9FE,stroke:#185FA5
     style backing fill:#FDF7EC,stroke:#854F0B
     style egress fill:#F0FBF7,stroke:#0F6E56
 ```
 
-Boundary notes:
-
-- **Defense in depth, not perimeter trust:** the API validates every request's bearer JWT itself (`fastapi-azure-auth` for REST, `JWTVerifier` for MCP — same tenant/audience/scope) even though it is only reachable through the frontend proxy. Platform-level auth (SWA EasyAuth) is explicitly disabled.
-- **The only endpoints that bypass user JWT auth** are the three orchestration webhook receivers — ADF · Airflow · dbt, each with its own secret scheme, above — the email-OTP sign-in endpoints (`/auth/otp/request` · `/auth/otp/verify`, rate-limited, ADR 0032), `POST /auth/logout` (session cookie only) and the health/readiness probes (`/healthz` · `/readyz`). Webhook secrets live in Key Vault and are compared constant-time; they are never logged.
-- **Nothing secret is baked into images or served to the browser.** The frontend's runtime `DATAQ_AUTH_*` config is non-secret OIDC metadata (ADR 0028); all real secrets resolve at use-time from Key Vault via user-assigned managed identity.
-- **MCP is fail-closed:** without resolvable auth config the `/mcp` mount does not come up at all (ADR 0008).
+- **No perimeter trust.** The API validates every request's credential itself even though
+  only the frontend can reach it: the OIDC bearer, a PAT, or a session cookie.
+- **Requests without a user credential:** the three webhook receivers (each with its own
+  secret, compared in constant time and never logged), the email sign-in and logout
+  endpoints, and the `/healthz` and `/readyz` probes.
+- **Nothing secret is in an image or sent to the browser.** The frontend's runtime
+  `DATAQ_AUTH_*` values are public OIDC metadata (ADR [0028](../adr/0028-cloud-neutral-image-runtime-config-generic-oidc.md)).
+  Real secrets are read from the secret store when used.
+- **MCP is fail-closed.** With no sign-in mode configured, `/mcp` is not mounted (ADR [0008](../adr/0008-mcp-server.md)).
 
 ## Key invariants
 
-- **The frontend (Container App on Azure, ECS Fargate task on AWS) is the sole public surface** (ADR [0028](../adr/0028-cloud-neutral-image-runtime-config-generic-oidc.md) §5). It's one generic nginx image whose auth is injected at **runtime** (`DATAQ_AUTH_*` → generic OIDC, validated against Azure AD or AWS Cognito — no MSAL, nothing cloud-specific baked in), and it reverse-proxies `/api` + `/mcp` + `/healthz` same-origin to the **internal-ingress** API. The API is not reachable directly from the internet; external orchestrator webhooks land on the frontend and are proxied through.
-- **Orchestration providers (ADF · Airflow · dbt) are not datasources.** They live in `pipeline_runs`, not `runs`. Trigger bindings map `(provider, pipeline_id, env) → suite_id`.
-- **Scheduled/triggered suite runs are Celery-only.** FastAPI never enqueues GX itself for a full suite run; it dispatches a task. **Exception — synchronous preview paths:** the check dry-run (`POST /suites/{id}/checks/dryrun`) and the column profiler (`POST /suites/{id}/profile`) run a single GX check / a profiling query against the datasource **synchronously in a threadpool** (persisting nothing) — interactive authoring aids, not scheduled runs.
-- **The worker consumes two Celery queues.** `run_suite` and the periodic beat-dispatched tasks stay on the default `celery` queue; the three LLM intelligence tasks (`sql_generation` · `check_suggestion` · `rca_narrative`) route to a dedicated `llm` queue, so a backlog of long-running suite runs never starves an LLM request behind it. Both queues are consumed by the same worker process (`-Q celery,llm`) — this is queue separation for fair scheduling, not a second worker deployment.
-- **celery-beat is its own process/service, never embedded in the worker.** Beat only schedules — it enqueues tasks onto the broker, it never executes one — so a worker OOM (overlapping large suites under `worker_concurrency=4` and a 2 GiB hard limit) can never take the scheduler down with it. This is what stops orchestration polling, scheduled-suite dispatch, and every daily sweep from going silently dark because the process that ran them died. Exactly one beat instance may ever run (min=max=1 replica / desired_count=1) — a second would double-fire every periodic task.
-- **The outbound LLM intelligence layer is live, off by default.** An admin must configure a provider (Anthropic or an OpenAI-compatible endpoint) and credential before any call leaves the deployment. SQL generation and check suggestions send masked aggregate profiler statistics only; RCA narratives additionally send the triggering check's own `observed_value`, routed through the same column-policy/warehouse-tag redaction floor every other results surface applies, plus its `expected_value` (the check's configuration, held to the same floor: on a sensitive column the values it holds are withheld). Raw sample rows are never sent on any path. See [Security & data handling](../security/overview.md).
-- **All connection secrets via the deployment's secret store in production / staging** — Key Vault on Azure, Secrets Manager on AWS, OpenBao (KV v2) self-hosted (ADR [0039](../adr/0039-openbao-self-hosted-secret-backend.md)). Local dev may resolve secrets via `KV_SECRET_*` env vars through the `EnvSecretStore` backend (see `backend/app/core/secrets.py`). No credentials are ever hardcoded.
-- **The `/mcp` endpoint exposes the same service layer to AI clients.** The 59 FastMCP tools (35 read-only, 18 that change state, 6 live-probe tools gated like writes) are thin wrappers reusing the same services + per-suite authz + sample redaction as the REST API — no logic duplication. It mounts under **either** sign-in mode (SSO, email OTP) and stays unmounted, **fail-closed**, only when none is configured. Under SSO it validates the same OIDC bearer (Azure AD or Cognito — a `JWTVerifier` on the same tenant/audience/scope) or a PAT; **under email OTP a PAT is the only accepted credential** — a raw JWT and a session cookie are both rejected there, since there is no IdP-issued bearer to validate and a session is a browser-only credential. See [ADR 0008](../adr/0008-mcp-server.md) / [ADR 0032](../adr/0032-email-otp-signin.md).
-- **Interactive API docs are off in production.** `/docs`, `/redoc`, and `/openapi.json` are disabled when `ENVIRONMENT=prod` (the prod-docs gate); available in dev/staging.
+- **Orchestration providers are not datasources.** They write `pipeline_runs`, never `runs`
+  directly, and bindings map `(provider, pipeline_or_dag_id, env)` to suites.
+- **Suite runs execute only on the worker.** The API dispatches a task. The exceptions are
+  the interactive authoring aids, the check dry run (`POST /suites/{id}/checks/dryrun`) and
+  the column profiler (`POST /suites/{id}/profile`), which run one check or one profile
+  synchronously in a thread pool and store nothing.
+- **The worker consumes two queues** (`-Q celery,llm`). Suite runs and beat tasks use
+  `celery`. LLM calls (`llm_invoke`) and sign-in mail (`send_otp_code`) use `llm`, so a
+  backlog of suite runs never delays them. It is one worker process, not two deployments.
+- **Beat is its own process and runs exactly once.** It only enqueues tasks, so a worker
+  crash or out-of-memory kill cannot stop schedules, polling or daily sweeps. A second beat
+  would fire every periodic task twice, so every stack runs one replica.
+- **Worker memory is budgeted.** The worker runs two prefork children by default
+  (`WORKER_CONCURRENCY`) and recycles a child past `WORKER_MAX_MEMORY_PER_CHILD_KB`. A run
+  that would not fit waits as `awaiting_worker_memory` rather than failing.
+- **`/mcp` reuses the service layer.** Its 59 tools (35 read-only, 18 that change state, 6
+  live-probe tools gated like writes) wrap the same services, role checks, suite
+  authorization and redaction as REST. They add no logic of their own.
+- **Secrets come from the secret store** (Key Vault, Secrets Manager or OpenBao, ADR
+  [0039](../adr/0039-openbao-self-hosted-secret-backend.md)). Local development may use the
+  `env` backend (`KV_SECRET_*` variables). No credential is hardcoded.
+- **Interactive API docs are off in production** (`ENVIRONMENT=prod`).
 
 
 ---
@@ -10240,946 +10313,719 @@ the documents a privacy or security review will ask for.
 # Security & data handling
 
 How DataQ authenticates users, stores secrets, handles the data it sees, and what it keeps.
-This is a plain-language overview for people evaluating or operating DataQ. It is **not** a
-legal compliance certification — much of GDPR/HIPAA is organizational (DPAs, BAAs, consent,
-lawful basis) and is the deploying organization's responsibility.
+This page is for people evaluating or operating DataQ. It is **not** a legal compliance
+certification: much of GDPR or HIPAA is organizational (DPAs, BAAs, consent, lawful basis)
+and belongs to the deploying organization.
+
+## At a glance
+
+DataQ is customer-deployed. It holds check definitions, run results, and the credentials it
+uses to reach your datasources. It does not copy your tables. The data it does keep that can
+be personal is small and bounded: failing-row samples, a few observed values, and email
+addresses of its own users.
+
+The design assumes:
+
+- **The public internet is hostile.** Only the frontend is reachable. Every API request is
+  authenticated by the API itself, even behind the proxy.
+- **Users are not all equal.** A caller sees only the suites they own or are shared on. A
+  workspace role decides who may change connections and settings.
+- **Values from your warehouse are untrusted input.** They are redacted before they are
+  stored, rendered under a strict Content-Security-Policy, and never written to logs.
+- **The database operator is not fully trusted.** The audit log is hash-chained and can be
+  anchored outside the database, so an edit made outside the app can be detected.
 
 ## Authentication & access
 
-- **Single sign-on (OIDC).** Users sign in through your identity provider; DataQ is
-  provider-neutral (validated against Azure AD and AWS Cognito). The backend validates the
-  token on every request — there is no local password store.
-- **Who may hold an account is your decision, not your IdP's.** DataQ provisions a user on
-  first successful sign-in, so without a gate the identity provider's *registration* policy
-  silently becomes DataQ's *access* policy. That is fine for an invite-only tenant and wrong
-  for a provider with self-service sign-up. Two independent controls:
-  - Keep the identity provider invite-only (the AWS reference stack sets
-    `allow_admin_create_user_only` on the Cognito pool; an Azure AD tenant is invite-only by
-    nature).
-  - Set `OIDC_ALLOWED_EMAILS` / `OIDC_ALLOWED_DOMAINS` as the app-side allowlist. It is
-    checked on **every request**, not only at first sign-in, so removing an entry revokes an
-    existing account rather than merely blocking a new one.
+### Sign-in modes
 
-  Leaving the allowlist empty means "admit anyone the issuer vouches for" — deliberately, so
-  that upgrading DataQ can never lock an existing workspace out — and the API logs
-  `auth_oidc_no_signup_allowlist` at **WARNING** on every boot in that state. If you see that
-  line, confirm your IdP is invite-only.
-- **Personal access tokens (PATs).** For headless / AI-client use, users mint `dq_live_`
-  tokens ([API keys](../guides/api-keys.md)). Tokens are **hashed (SHA-256) at rest** — the plaintext is
-  shown once and never stored — and carry the **same authz as the user**, on REST and MCP.
-  They can be scoped with an expiry and revoked.
-- **Email one-time codes (OTP).** For deployments with **no identity provider**, a human can
-  sign in by proving they own a mailbox: DataQ mails a 6-digit code, and verifying it sets an
-  **HttpOnly, SameSite=Lax** session cookie (fixed lifetime, default 24 h, **no refresh
-  token** — signing in again is the refresh). Logout revokes the session server-side, and both
-  expiry and revocation are checked on every request. Sessions are hashed (SHA-256) at rest,
-  like PATs. Sign-up is **allowlist-only** — there is no open registration. MCP does **not**
-  accept a session: it is a browser credential, and PATs remain the headless credential
-  (ADR [0032](../adr/0032-email-otp-signin.md)).
-  **`Secure` is inferred, not unconditional:** by default the backend reads the
-  `X-Forwarded-Proto` the proxy forwards, and marks the cookie `Secure` only when that says
-  `https`. That is only as trustworthy as the proxy. The reference frontend nginx forwards the
-  **edge's** header and falls back to its own `$scheme` only on a direct connection
-  (it used to overwrite the
-  header with its own plaintext upstream scheme, which dropped `Secure` on live HTTPS), so
-  inference is correct on that stack. If you front DataQ with **your own** proxy, confirm it
-  forwards the real client-facing scheme — or simply set `AUTH_SESSION_COOKIE_SECURE=true`,
-  which any HTTPS deployment can do and which stops consulting the header at all. Leave it
-  unset only for genuinely plain-HTTP local dev: a hard-coded `Secure` there fails *silently*
-  (the browser accepts the `Set-Cookie` and then never sends it back).
-  **Before turning OTP on for real users**, run the admin-gated SMTP pre-flight test — `POST
-  /api/v1/admin/auth-email/test` sends a real message to the caller's own address over the
-  configured `AUTH_EMAIL_*` transport and, on failure, reports exactly which stage broke
-  (`connect` / `tls` / `auth` / `send`) rather than a generic error. It never accepts a
-  recipient argument — it can only mail the admin who called it, and that address is echoed
-  back in the response **by design** (it's the point of the check). The SMTP password never
-  appears in the response or in any log line; the recipient address never appears in a log
-  line either, only in the response, to the same admin who supplied it by calling the endpoint.
-  **Transport options:**
-  `AUTH_EMAIL_TLS_MODE` picks `starttls` (default) / `implicit` (SMTPS on :465) / `none`
-  (plaintext — test-only, loudly warned on every send, and there is no way to disable that
-  warning), and `AUTH_EMAIL_CA_BUNDLE` names a PEM the mailer trusts for a relay on a private
-  CA. The bundle is scoped to the mailer's own connection only — it never widens or replaces
-  the trust store any other TLS client in the process relies on (Key Vault, Snowflake, ADLS,
-  webhooks). There is deliberately **no** option to skip certificate verification: a private
-  CA bundle is judged to cover the legitimate case, and disabling verification was rejected as
-  a shortcut around it rather than shipped as a convenience.
-  It is **capped per admin** (`ADMIN_EMAIL_PREFLIGHT_PER_10MIN`, default 3 per 10 minutes),
-  because every call is a real
-  connection to your mail relay: admin-gating bounds *who* can open one, not *how many*, and a
-  scripted or compromised admin token could get your sending account throttled or blocked by
-  the relay — a worse outage than the misconfiguration the pre-flight exists to catch. Over the
-  cap is a plain `429`; the cap fails **open** if the counter store is unavailable, and `0`
-  disables it.
+A deployment runs one or more of these. The backend infers the mode from its settings; the
+frontend's `DATAQ_AUTH_MODE` is set separately and must match (see
+[`.env.app.example`](https://github.com/TheurgicDuke771/DataQ/blob/main/.env.app.example)).
+The backend refuses to start on a half-configured email block.
 
-### Email as the root of trust (read this before enabling OTP)
+| Mode | Credential | Notes |
+|---|---|---|
+| **OIDC single sign-on** | Bearer JWT from your identity provider | Any standards-compliant issuer (validated against Azure AD and AWS Cognito). The API validates the token on every request. DataQ stores no passwords |
+| **Email one-time code** | `dq_sess_` session cookie | For deployments with no identity provider. Opt-in. See [Email as the root of trust](#email-as-the-root-of-trust) |
 
-Under email OTP, **the mailbox is the credential**. The consequences are not subtle, and they
-are the reason this mode is opt-in rather than the default:
+SSO and email codes can run together. Personal access tokens work in every mode.
 
-- **Mailbox compromise is account compromise.** Anyone who can read the address's inbox can
-  sign in as that person and see every suite they own or are shared on. There is no second
-  factor to fall back on.
-- **Mailbox compromise of an admin is workspace compromise.** If the address is on
-  `WORKSPACE_ADMIN_EMAILS`, that access is workspace-wide — including every suite's failing-row
-  samples, the one place PII can appear.
-- **One user row per normalized email**, deliberately. An OTP sign-in whose address matches an
-  existing SSO-provisioned user resolves to **that** user, so grants, shares and PATs never
-  fragment across authenticators. The flip side: in a deployment running **both** SSO and OTP,
-  an emailed code is an alternative route into an SSO identity. If your IdP enforces MFA and
-  your mail does not, OTP is the weaker of the two doors — decide that deliberately, and
-  consider keeping the allowlist to addresses that have no SSO identity.
-- **Mitigations DataQ does apply:** codes expire in 10 minutes, are single-use, allow at most
-  5 verification attempts, and a new request invalidates the previous code; requests are capped
-  **per mailbox** as well as per IP; the sign-in endpoints return an identical response *body and
-  status* whether or not an address is known, so the response content cannot be used to enumerate
-  who has an account. The
-  code-request endpoint also holds **every** such response to a common minimum latency
-  (`AUTH_OTP_REQUEST_MIN_SECONDS`, default 1s), so the code-mint an eligible address incurs no
-  longer stands out against an ineligible one's in-memory lookup. **The mail itself is not sent
-  on the request path at all** (ADR 0032 §7 as amended): the api mints the code and hands
-  delivery to the worker, which does the SMTP password lookup and the send. A floor can pad an
-  ineligible address *up* to a slow relay but never an eligible one *down*, so a synchronous send
-  slower than the floor used to re-open the channel — a relay's latency now cannot reach the
-  response at all. A mail or broker failure is an operator log line (`otp_send_task_failed` on
-  the worker, `otp_request_dispatch_failed` on the api) and the response stays `ok`, because
-  the earlier 502/503 answered differently for members than for strangers while the relay was
-  down. Use the admin SMTP pre-flight to find a broken relay; it is still synchronous by design.
-  **What the floor does not cover, stated plainly:** a database round trip or a broker publish
-  slower than the floor still overruns it, and setting the floor to `0` removes it. **Code
-  *verification* carries the same floor on its own
-  setting** (`AUTH_OTP_VERIFY_MIN_SECONDS`, default 0.5s):
-  every rejected code answers an
-  identical 401, but an address that has a live code outstanding does more database work than one
-  that has none, so the rejection's *timing* used to reveal which — and cheaply, because a code is
-  minted only for an *allow-listed* address, so a single request-a-code call against the address
-  being probed (which answers identically either way, revealing nothing itself) is what sets that
-  difference up. Every 401 is now held to the same minimum. A *successful* verification is deliberately **not** held (a caller who knows the
-  code learns nothing from that), a database round trip slower than the floor still overruns it,
-  and `0` removes it here too. Treat both floors as raising the attacker's cost from a handful of
-  samples to a statistical exercise, not as a constant-time guarantee.
-- **Mitigations that are yours:** MFA on the mailbox, a mail domain with SPF/DKIM/DMARC, and a
-  minimal allowlist. If you have an IdP, prefer SSO — OTP exists for the case where you do not.
+**Who may hold an account is your decision, not your identity provider's.** DataQ creates a
+user on first successful sign-in, so without a gate the provider's *registration* policy
+becomes DataQ's *access* policy. Use one or more of these:
 
-- **Per-suite authorization.** Access is granted per suite (**view / edit**); a caller only
-  ever sees suites they own or are shared on. There are no ambient "see everything" reads
-  except the Admin role below.
-- **Workspace membership decides who is in at all.** An Admin admits and removes addresses
-  in **Admin → Members**. While that list is empty nothing changes: who may sign in is
-  decided entirely by the allowlist settings below, exactly as before. Once it is
-  non-empty, a person is admitted if the list names them **or** an allowlist does — the
-  allowlists are grant-only and can never remove somebody the list admits. Removing a
-  member takes effect on their **next request** for every credential kind: an identity
-  provider sign-in, a live browser session, and **every API key they hold**. Membership
-  does not create accounts at your identity provider; that stays a prerequisite.
-- **Workspace roles — Admin / Member / Viewer.** A stored `users.role` (ADR 0033), not just
-  an env allowlist. **Admin** has workspace-wide visibility over every suite, its results,
-  and schedules; can revoke any per-suite share, transfer any suite to another member or
-  admin, and delete any suite (each audited with an admin-override flag and, for delete,
-  the exact counts destroyed); and is the *only* role that can create, edit, delete or re-auth a
-  **connection** — a Member can reference, test and run against an existing connection but
-  cannot mutate or re-credential it (closes the earlier hole where any authenticated user
-  could delete or re-point the Snowflake connection every suite ran on). Testing a **saved**
-  connection is deliberately Member+ rather than Admin-only: authoring a suite against a connection you
-  cannot verify is not a workable flow, and a test reveals nothing a Member could not
-  already learn by running a suite. Testing an **unsaved draft** is Admin-only, because that
-  request carries caller-supplied config rather than config an admin stored. **Viewer** is capped at `view` everywhere, including on
-  any share it receives, and cannot test a connection — the probe opens an outbound
-  connection using stored credentials, which a read-only tier has no reason to trigger.
-  The Viewer cap is enforced at the point of use, not only when a share is granted, so
-  demoting someone to Viewer immediately downgrades any `edit` share they already hold. Because Admin visibility includes
-  failing-row samples (the one place PII can appear), **grant it sparingly** and treat a
-  data-access audit trail as a prerequisite before granting it in a regulated deployment.
-  `WORKSPACE_ADMIN_EMAILS` still resolves to Admin as a **bootstrap / break-glass** path for a
-  fresh or locked-out workspace — keep that allowlist minimal, and prefer in-app role
-  management (**Admin → Members**) once at least one Admin exists. It only ever *grants*:
-  removing an address never demotes anyone, so demotion has exactly one route, where the
-  guard runs.
-- **An env-level actor can always mint an Admin.** This is the deliberate cost of keeping a
-  break-glass path, and it is worth stating rather than leaving implicit: **anyone who can set
-  environment variables on the API container can make themselves a workspace admin**, without
-  a role change, an audit line, or anyone's approval. Treat write-access to the API's
-  environment as equivalent to workspace-admin when you do access reviews. In steady state,
-  leave the allowlist empty.
-- **You cannot remove the last Admin.** A role change must leave at least one **stored-role**
-  admin; allowlist-resolved admins deliberately do not count toward that (the env entry can
-  vanish on the next deploy, which would leave the workspace with no admin and no in-app way
-  to mint one). Promote a successor first. Role changes are **audited durably**: every change
-  writes an append-only `audit_events` row (`user.role_change`, old and new role, actor,
-  `request_id`) **inside the same transaction as the change**, queryable by a workspace
-  admin at `GET /api/v1/admin/audit-events` (ADR 0041) — alongside the structured log line.
-  Every row is hash-chained to the one before it, so a direct database edit or deletion
-  outside the app is detectable (see [Compliance](#compliance-gdpr-ccpa-cpra-hipaa)
-  below).
+- Keep the identity provider invite-only. The AWS reference stack sets
+  `allow_admin_create_user_only` on its Cognito pool; an Azure AD tenant is invite-only by
+  nature.
+- For a generic OIDC issuer, set `OIDC_ALLOWED_EMAILS` / `OIDC_ALLOWED_DOMAINS`. The list is
+  checked on **every request**, so removing an entry also locks out an existing account.
+  When both are empty, anyone the issuer vouches for is admitted, and the API logs
+  `auth_oidc_no_signup_allowlist` at WARNING on every boot. The Azure AD path has no
+  app-side allowlist: tenant membership is the gate.
+- For email codes, `AUTH_OTP_ALLOWED_EMAILS` / `AUTH_OTP_ALLOWED_DOMAINS` is required. There
+  is no open registration.
+- Use the workspace member list (below).
+
+### Personal access tokens
+
+Users mint `dq_live_` tokens for scripts and AI clients ([API keys](../guides/api-keys.md)).
+
+- The plaintext is shown once. Only a SHA-256 hash is stored.
+- Every token expires: 90 days by default, at most 365. There are no non-expiring tokens.
+- A token carries exactly its owner's access, on REST and MCP. A role change applies to
+  existing tokens on their next request.
+- Tokens can be revoked at any time.
+
+### Email one-time codes
+
+- DataQ mails a 6-digit code. A code expires in 10 minutes, is single-use, allows 5
+  attempts, and is replaced by a new request.
+- Requests are capped per mailbox and per IP.
+- A verified code sets an **HttpOnly, SameSite=Lax** session cookie. The session has a
+  fixed lifetime (`AUTH_SESSION_TTL_HOURS`, default 24) and no refresh token. Expiry and
+  revocation are checked on every request, and logout revokes the session on the server.
+  Sessions are stored as SHA-256 hashes.
+- MCP never accepts a session. It is a browser credential; PATs are the headless one.
+
+**The cookie's `Secure` flag.** By default the backend marks the cookie `Secure` only when
+the proxy's `X-Forwarded-Proto` says `https`. The reference nginx forwards the edge's header
+and uses its own scheme only on a direct connection, so this is correct on the shipped
+stacks. Behind your own proxy, either confirm it forwards the client-facing scheme or set
+`AUTH_SESSION_COOKIE_SECURE=true`, which stops consulting the header. Leave it unset only
+for plain-HTTP local use: there, a forced `Secure` cookie is silently never sent back.
+
+**Mail transport.** `AUTH_EMAIL_TLS_MODE` is `starttls` (default), `implicit` (port 465) or
+`none` (test only; every send logs a warning). `AUTH_EMAIL_CA_BUNDLE` trusts a private CA
+for the mail relay only; it does not change the trust store any other client uses. There is
+no option to skip certificate verification.
+
+**Test the relay before turning codes on.** `POST /api/v1/admin/auth-email/test` (admin
+only) sends a real message to the calling admin's own address and reports which stage
+failed: `connect`, `tls`, `auth` or `send`. It takes no recipient argument. The SMTP
+password is never returned or logged; the recipient address appears only in the response.
+Calls are capped per admin (`ADMIN_EMAIL_PREFLIGHT_PER_10MIN`, default 3 per 10 minutes;
+`0` disables the cap) so a scripted admin token cannot get your relay account blocked. Over
+the cap is a `429`; the cap fails open if its counter store is down.
+
+### Email as the root of trust
+
+Under email codes, **the mailbox is the credential**.
+
+- **Mailbox compromise is account compromise.** There is no second factor. For an admin, it
+  is workspace compromise, including every suite's failing-row samples.
+- **One user per normalized email.** An emailed code for an address that already signed in
+  through SSO signs in as that same user, so grants and tokens never split across sign-in
+  methods. In a deployment running both, a code is a second way into an SSO identity. If
+  your identity provider enforces MFA and your mail does not, the code is the weaker door;
+  consider limiting the allowlist to addresses with no SSO identity.
+- **No account enumeration from the response.** The request and verify endpoints answer
+  with the same status and body whether or not an address is known. The request endpoint
+  holds every answer to a minimum time (`AUTH_OTP_REQUEST_MIN_SECONDS`, default 1 s), and
+  the mail is sent by the worker, not on the request path, so relay latency cannot reach
+  the response. A failed send is logged (`otp_send_task_failed` on the worker,
+  `otp_request_dispatch_failed` on the API) while the response stays `ok`. A rejected code
+  is held to its own minimum (`AUTH_OTP_VERIFY_MIN_SECONDS`, default 0.5 s), because an
+  address with a live code does more database work than one without. A successful
+  verification is not held.
+- **Limits of the timing floors.** A database round trip or broker publish slower than the
+  floor still shows, and `0` removes a floor. They raise an attacker's cost; they are not a
+  constant-time guarantee.
+- **Your part:** MFA on the mailboxes, SPF/DKIM/DMARC on the mail domain, and a short
+  allowlist. If you have an identity provider, prefer SSO.
+
+### Workspace members and roles
+
+Authorization has two axes: a workspace role, and a per-suite grant.
+
+- **Per-suite grants.** A suite is shared with a person as **view** or **edit**. A caller
+  only ever sees suites they own or are shared on. Only Admins see everything.
+- **Workspace members.** An Admin admits and removes addresses in **Admin → Members**. While
+  the list is empty, the allowlist settings alone decide who may sign in. Once it has
+  entries, a person is admitted if the list **or** an allowlist names them. Removing a
+  member takes effect on their next request, for every credential they hold: SSO, browser
+  session and every PAT. Membership does not create accounts at your identity provider.
+- **Roles** are stored per user (`admin`, `member`, `viewer`):
+
+| Role | Can |
+|---|---|
+| **Admin** | See every suite, its results and failing-row samples. Revoke any share, transfer or delete any suite (audited, with the counts deleted). The only role that can create, edit, delete or re-credential a **connection**, test an unsaved connection draft, or change workspace settings |
+| **Member** | Create suites; reference, test and run against existing connections. Cannot change a connection |
+| **Viewer** | Read only, everywhere. Capped at `view` on any share, and cannot test a connection (a test opens an outbound connection with stored credentials). The cap applies at use, so demoting someone downgrades their existing `edit` shares at once |
+
+Because Admin visibility includes failing-row samples, grant it sparingly.
+
+- **Offboarding.** One admin action transfers a departing user's suites, revokes their PATs
+  and sessions, and removes their membership, in one audited transaction. Their history and
+  user row stay; erasure is the separate data-subject-rights request.
+- **Break-glass admins.** `WORKSPACE_ADMIN_EMAILS` grants Admin to the listed addresses, for
+  a new or locked-out workspace. It only grants: removing an address never demotes anyone.
+  This means **anyone who can set the API container's environment can make themselves an
+  Admin**, with no role change, audit row or approval. Treat write access to that
+  environment as Admin access in access reviews, and leave the list empty in steady state.
+- **The last Admin cannot be removed.** A role change must leave at least one Admin with a
+  stored role; allowlist Admins do not count, because the entry can vanish on the next
+  deploy. Every role change writes an audit row (`user.role_change`) in the same
+  transaction as the change.
 
 ## Network exposure
 
-- The **frontend is the only public surface**; the API runs on **internal ingress** and is
-  reached only through the frontend's same-origin `/api`, `/healthz`, and `/mcp` proxy
-  (ADR 0028 §5). All public traffic is over **HTTPS/TLS**; the internal hops that are not
-  are listed under [Encryption](#encryption).
-- The **MCP** AI-assistant endpoint is **fail-closed** — unauthenticated requests are rejected
-  (ADR 0008), and it is not mounted at all unless the deployment has a working sign-in
-  configuration. It authenticates from the `Authorization` header only and **never reads a
-  cookie**, so a signed-in browser lured to a hostile page cannot be used to drive it.
-  In an **OTP-only** deployment there is no identity provider, so a **PAT is the only
-  credential MCP accepts**: a session token is rejected by prefix before any validation, and
-  a bearer that is neither is rejected outright rather than handed to an unconfigured
-  validator — the absence of a JWT verifier is a refusal, never a skipped check.
-- **Browser security headers.** Every response from the frontend carries a
-  **Content-Security-Policy** (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`,
-  `frame-ancestors 'none'`, `base-uri 'self'`), **HSTS**, **X-Frame-Options**,
-  **X-Content-Type-Options: nosniff**, **Referrer-Policy** and **Permissions-Policy**. The CSP
-  is the backstop that matters here specifically because the UI renders values that came from
-  *your warehouse* — failing-row samples, error text, custom SQL. `connect-src` is configured
-  per deployment (`DATAQ_CSP_CONNECT_SRC`) because the sign-in flow talks directly to your
-  identity provider; the shipped default (`https:`) is permissive so that upgrading the image
-  cannot break an existing sign-in, and the reference stacks narrow it to their exact IdP
-  origins.
-- **Edge rate limiting (AWS).** In addition to the in-app limiter below, the CloudFront
-  distribution carries a WAF per-IP rate ceiling. The two are not redundant: the app limiter
-  is per-token, understands DataQ's request classes, and **fails open** if its Redis store is
-  unavailable — so it is deliberately biased toward availability. The WAF rule sheds a flood
-  *before* it reaches the application at all.
-- **CSRF.** The session cookie is `SameSite=Lax`, which blocks cross-site POSTs; that only
-  holds while every state-changing endpoint is a POST/PATCH/PUT/DELETE, so the test suite
-  audits the whole route table for a GET that mutates. Sign-in and sign-out are both POST-only,
-  and the SPA and API share an origin through the proxy, so a cross-site request can neither
-  carry nor read the cookie.
-- **Two coordinated auth-mode selectors.** The frontend's runtime `DATAQ_AUTH_MODE` and the
-  backend's inferred mode (SSO variables, or the OTP mailer + allowlist block) are separate
-  contracts — neither can derive the other. Set them together; the full table is in
-  the repository's `deploy/README.md` and
-  [`.env.app.example`](https://github.com/TheurgicDuke771/DataQ/blob/main/.env.app.example). The
-  backend refuses to start on a half-configured OTP block rather than come up unable to log
-  anybody in.
+- **The frontend is the only public surface.** The API runs on internal ingress. The
+  frontend serves the SPA and proxies `/api`, `/mcp` and `/healthz` to the API on the same
+  origin. Inbound orchestration webhooks arrive the same way.
+- **Endpoints without a user credential.** The three orchestration webhooks (each with its
+  own secret, see [Secrets](#secrets)), the email sign-in and logout endpoints, and the
+  `/healthz` and `/readyz` probes. `/readyz` never returns error text.
+- **The MCP endpoint is fail-closed.** It is not mounted unless a sign-in mode is
+  configured. It reads the `Authorization` header only and never a cookie, so a signed-in
+  browser lured to a hostile page cannot drive it. It accepts a PAT, or under SSO the same
+  OIDC bearer the API accepts. With email codes only, a PAT is the only credential: a
+  session token is rejected by prefix, and any other bearer is rejected outright.
+- **Browser security headers.** Every frontend response carries a Content-Security-Policy
+  (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`,
+  `base-uri 'self'`, `form-action 'self'`), HSTS (`DATAQ_HSTS`, default one year with
+  subdomains), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a
+  `Referrer-Policy` and a `Permissions-Policy`. The CSP matters here because the UI renders
+  values from your warehouse. `connect-src` is set per deployment (`DATAQ_CSP_CONNECT_SRC`)
+  because the browser talks to your identity provider directly. The image default is
+  `https:` so an upgrade cannot break sign-in; the reference stacks narrow it to their
+  provider's origins.
+- **CSRF.** The session cookie is `SameSite=Lax`, which blocks cross-site POSTs. That holds
+  only while no GET changes state, so a test audits the whole route table for one. Sign-in
+  and sign-out are POST-only.
+- **Rate limiting.** The API applies a 60-second fixed-window limit on every surface: per
+  token for authenticated calls (default 300/min), per client IP for anonymous calls
+  (120/min), and separate buckets for sign-in (10/min per IP), webhooks and LLM calls, plus
+  a per-IP ceiling across rotated tokens. `RATE_LIMIT_ENABLED` turns it off. The limiter uses Redis and fails open if Redis is
+  down. On AWS, a WAF per-IP rule on CloudFront sheds floods before they reach the app.
+- **Origin secret.** When `DATAQ_ORIGIN_SECRET` is set, nginx rejects any request without
+  the matching header. The AWS stack sets it so only CloudFront can reach the load balancer.
+- **Interactive API docs** (`/docs`, `/redoc`, `/openapi.json`) are off when
+  `ENVIRONMENT=prod`.
+- **Kubernetes.** The Helm chart exposes only the frontend through its ingress. It ships
+  NetworkPolicies (API accepts traffic from the frontend only; worker and beat accept none),
+  off by default (`networkPolicy.enabled`).
 
 ## Secrets
 
-- Datasource credentials, webhook signing keys, and channel secrets are held in a **secret
-  store behind a seam** — Azure Key Vault on the Azure reference stack, AWS Secrets
-  Manager on the AWS stack, OpenBao/Vault self-hosted — never in the database or in git. The
-  app reads them via a managed identity (Azure) or the task IAM role (AWS).
-- Secret **references** (names), not secret values, are stored alongside connections. Deleting
-  a connection removes its secret (soft-delete on Key Vault).
-- A reference is **server-owned**: a client may echo back the one already stored on a
-  connection, but may never introduce or repoint one. Otherwise a caller could name someone
-  else's secret and have the server resolve it on their behalf.
-- **A stored credential is never sent to a destination the caller changed.** Editing a config
-  field that decides where a credential goes — Snowflake `account`, ADLS `account_url`/`auth_type`/`tenant_id`/`client_id`,
-  S3/dbt `endpoint_url`, GCS `endpoint_url`/`auth_type`, Unity Catalog `workspace_url`, Iceberg `catalog_uri`/`warehouse`/
-  `properties`/`secret_property`, the SQL engines' `host`/`port` (plus Trino's `sslmode`/`ca_bundle`/`auth_type`,
-  SQL Server's `auth_type`/`tenant_id`/`client_id`/`ca_bundle`/`driver`, Athena's `region`/`work_group`/
-  `s3_staging_dir`), Airflow `base_url`, dbt `artifacts_uri`/`endpoint_url`/`account_url` — requires re-supplying that
-  credential in the same request, or the update is rejected (`422 credential_redirect`).
-  Moving a connection to a new host is a supported operation; doing it with a credential you
-  do not know is not. This is why an Admin, who may **rotate** a credential, still cannot
-  **read** one.
-- Inbound webhooks are authenticated: ADF by a shared secret, Airflow and dbt by an
-  **HMAC-SHA256** signature keyed on a stored signing key.
-- A daily **orphan-secret sweep** reconciles the store against every row that should own a
-  secret, reporting (never purging, unless `SECRET_ORPHAN_PURGE` is explicitly set) any entry
-  no row references. The last run — beat or an admin's on-demand `GET`/`POST
-  /admin/secret-sweep(/run)` — is recorded with secret **names** only, never values; a store
-  outage records a classified error rather than a fake "0 orphans found", and the on-demand
-  run always stays report-only regardless of the purge setting.
+- **Datasource credentials, webhook keys and channel secrets live in a secret store**, never
+  in the database or in git: Azure Key Vault, AWS Secrets Manager, or OpenBao. The app
+  reaches the store with a managed identity (Azure) or task role (AWS). A local-only `env`
+  backend exists for development.
+- **Rows store a reference (a name), not the value.** Version history never records a
+  credential, so a credential rotation creates no version. Deleting a connection deletes its
+  secret (Key Vault keeps it soft-deleted for its retention window).
+- **References are server-owned.** A client may echo back the reference already stored on a
+  connection, but cannot introduce or change one. Otherwise a caller could name someone
+  else's secret and have the server use it.
+- **A stored credential is never sent to a destination the caller changed.** Each
+  connection type declares the fields that decide where its credential goes (for example
+  host and port, a Snowflake account, an endpoint URL, a catalog URI, TLS and auth
+  settings). Changing one requires re-supplying the credential in the same request;
+  otherwise the update is rejected with `422 credential_redirect`. Notification channels
+  follow the same rule. This is why an Admin, who may rotate a credential, still cannot read
+  one.
+- **Inbound webhooks are authenticated.** ADF by a shared-secret token in the URL (compared
+  in constant time; request logs record the path only, never the query string). Airflow and
+  dbt by an HMAC-SHA256 signature over the raw body.
+- **Orphan-secret sweep.** A daily task compares the store with every row that should own a
+  secret and reports entries nothing references (after a 30-day grace period). It only
+  reports unless `SECRET_ORPHAN_PURGE=true`. The last result is visible to Admins at
+  `GET /api/v1/admin/secret-sweep`, with names only. A store outage is reported as an error,
+  not as "no orphans". An on-demand run (`POST /api/v1/admin/secret-sweep/run`) is always report-only.
 
 ## The data DataQ sees, stores, and redacts
 
-DataQ runs checks *against* your data; it is **not** a copy of your data. What it persists:
+DataQ runs checks *against* your data. It is not a copy of it. It stores:
 
-- **Metadata** — suites, checks, connection config (no secrets), schedules, trigger bindings.
-- **Results** — per-check pass/fail + a numeric `metric_value`, and for failing checks a
-  small **failing-row sample**.
-- **Failing-row samples are the one place results can carry PII/PHI.** They are **redacted at
-  the boundary, column-aware**: a suite's **column policy** (auto-derived by a classifier or
-  set by hand) keeps non-sensitive breach values debuggable while masking PII columns to
-  `<redacted>`. The numeric counts and row/column shape are kept.
-- **A metric can be a cell.** `metric_value` is normally a computed number, but an `aggregate`
-  check measuring min or max records one cell of its column. On a column the policy or the
-  warehouse tags mark sensitive, that value is withheld everywhere it is read (REST, MCP,
-  the trend view, incident evidence, alerts and webhooks): it is sent as null with a
-  `metric_value_redaction` reason.
-- **Zero-sample privacy mode** (`PRIVACY_ZERO_SAMPLE_MODE=true`) is a deployment-level
-  step past redaction: no failing-row sample is ever **persisted** at all — not full, not
-  redacted — only aggregates (`metric_value`, unexpected counts/percents). It gates the one
-  write-path choke point every check kind funnels through, so results, alerts and MCP all
-  inherit the suppression from what's actually in the database. It is also a workspace
-  setting: an admin can turn it on from **Admin → Settings → Privacy & failing samples**,
-  and the change applies on the next run with no restart, because every sample writer reads
-  one resolver per request. The environment variable is the floor, not the whole answer —
-  the effective state is the env value OR the stored toggle, so a deployment that pins it
-  on in the environment cannot be turned off from the app (the toggle is shown pinned).
-  `GET /admin/deployment` reports the effective value and which of the two turned it on.
-  Turning it on does not delete samples already stored; the retention sweep does.
-- **Logs & traces** are PII-redacted at the logger level, and secret values never enter them.
-- **Version history is append-only, with one deliberate exception.** Every connection and
-  check edit is snapshotted (name and config, never a credential) and readable in the
-  History drawer. A value pasted into a **config** field by mistake — a token, a hostname
-  with an embedded credential, a literal in custom SQL — and then edited out would otherwise
-  stay readable there indefinitely, so a version can be **redacted**: its stored config is
-  emptied (a check version keeps the column it tested, which masking and data-subject
-  searches need) and the row records who redacted it and when; the rest of the history stays, and
-  the drawer says so. Connection versions are redacted by a workspace admin (one version, or
-  every version but the current one); check versions by the suite's owner or an admin — an
-  `edit` share can restore a version but not redact one. The current version is refused — it
-  is the live config, visible on the entity itself; edit it first, then redact the old one. A
-  redacted check version cannot be restored. Each redaction is an audit event naming the
-  version numbers, never the values. Connection audit events never hold config. A check's
-  events do, so redacting a check version also **scrubs** every check event that carried the
-  same config down to the tested column. A workspace admin can scrub one check event directly,
-  for a deleted check or a version redacted before this existed. See
-  [Audit-log tamper-evidence](#audit-log-tamper-evidence) for how a scrub stays verifiable.
+- **Metadata:** suites, checks, connection settings (no secrets), schedules, trigger
+  bindings, assets and lineage.
+- **Results:** pass/fail per check, a numeric `metric_value`, and for a failing check a
+  sample of at most 20 failing rows.
+
+**Failing-row samples are the one place results can carry personal data.** They are
+redacted before they are stored, column by column (see
+[Column classification](#column-classification-from-your-warehouse)). Masked values become
+`<redacted>`; counts and the row and column shape are kept.
+
+**A metric can be a cell.** An `aggregate` check measuring min or max records one value of
+its column. On a column marked sensitive, that value is withheld on every read path (REST,
+MCP, the trend view, incident evidence, alerts and webhooks): it is sent as null with a
+`metric_value_redaction` reason.
+
+**Zero-sample mode** stores no failing-row sample at all, only aggregates. It applies at the
+single write path every check kind uses, so results, alerts and MCP all inherit it. Turn it
+on with `PRIVACY_ZERO_SAMPLE_MODE=true`, or as an Admin under **Admin → Settings → Privacy &
+failing samples** (applies from the next run, no restart). The effective setting is the
+environment value **or** the stored toggle, so a deployment that sets the variable cannot be
+turned off from the app. `GET /api/v1/admin/deployment` reports the effective value and its
+source. Turning it on does not delete samples already stored; the retention sweep does.
+
+**Logs and traces** are redacted at the logger, and secret values never enter them.
+
+**Version history.** Every connection and check edit is snapshotted (name and settings,
+never a credential) and shown in the History drawer. A value pasted into a settings field by
+mistake would otherwise stay readable there, so an old version can be **redacted**: its
+stored settings are emptied (a check version keeps the column it tested), and the row
+records who did it and when.
+
+- Connection versions: a workspace Admin, one version or all but the current one.
+- Check versions: the suite owner or an Admin. An `edit` share can restore a version but not
+  redact one. A redacted check version cannot be restored.
+- The current version cannot be redacted; edit the entity first.
+- Each redaction is audited by version number, never by value. Connection audit events never
+  hold settings. Check audit events do, so redacting a check version also scrubs the
+  matching check events (see [Audit log](#audit-log-and-tamper-evidence)).
 
 ## Retention
 
-- Failing-row **samples are purged** after a retention window (PII-minimisation), while the
-  aggregatable **`metric_value` history is kept** for trends and baselines — so you lose the
-  raw rows but keep the signal.
+Daily sweeps delete or scrub data past these windows:
+
+| Data | Default | Setting |
+|---|---|---|
+| Failing-row samples and list-shaped observed values | 30 days; the row and `metric_value` stay for trends | `SAMPLE_FAILURES_RETENTION_DAYS` |
+| Audit events | 365 days (each purge is checkpointed in the chain) | `AUDIT_RETENTION_DAYS` |
+| Email sign-in codes | 24 hours | `OTP_CODES_RETENTION_HOURS` |
+| In-app notifications | 90 days | `NOTIFICATIONS_RETENTION_DAYS` |
+| Assets no longer seen | 30 days | `ASSET_ORPHAN_RETENTION_DAYS` |
+
+Not swept: incident evidence snapshots (a data-subject erasure does reach them), LLM
+invocation records, and expired or revoked sessions (which hold only a hash and a user id).
+Deleting a suite deletes its checks, runs, results and incidents.
 
 ## Encryption
 
-- **In transit:** HTTPS/TLS on every public surface, and TLS to PostgreSQL (`sslmode=require`)
-  and to the AWS cache (`rediss://`). Two internal hops are plaintext, both deliberately and
-  both stated rather than glossed: the Azure frontend→api hop, which never leaves the
-  Container Apps environment; and — on AWS only — the **CloudFront→ALB origin hop**, because
-  that stack has no custom domain and therefore no certificate the load balancer could serve.
-  The second one does cross the AWS network, so it is a real, tracked gap rather than a
-  contained one.
-- **To your datasources:** each connection type's own transport. A **SQL Server** connection
-  (SQL Server, Azure SQL, Synapse, Fabric) is **always** encrypted and **always** verifies the
-  server certificate and its hostname — there is no setting that turns either off. The shipped
-  driver's own hostname check is broken on current pyOpenSSL, so DataQ replaces it with its own
-  (DNS subject-alternative names, a wildcard only as one whole left-most label, an IP only
-  against an IP entry, never the certificate's CN) — live-verified to refuse a connection made
-  by IP address and one whose certificate chains to an untrusted CA. PostgreSQL, MySQL and
-  Redshift connections default to `require`; on Redshift every TLS mode, `require` included,
-  checks the certificate chain against Amazon's certificate authorities. See
-  [Datasources & checks](../guides/datasources-checks.md).
-- **Datasource writes:** PostgreSQL, MySQL and Redshift sessions are read-only at the server.
-  **Trino, SQL Server, Athena and BigQuery have no equivalent session setting**, so there the protection is the
-  custom-SQL validator plus the account's own access control (on BigQuery, a service account
-  holding only `roles/bigquery.dataViewer` and `roles/bigquery.jobUser`) — on SQL Server a
-  `db_datareader`-only login, on Athena an IAM policy that can only read, as the datasource
-  guide shows.
-- **At rest:** PostgreSQL, the object stores, and the secret store (Key Vault / AWS Secrets
-  Manager) encrypt at rest in both reference deployments. The AWS cache (ElastiCache — the
-  Celery broker and rate-limit counters, not a data store) currently does **not**.
+**In transit.**
 
-### At-rest encryption per resource — the security-review evidence
+- HTTPS on every public surface, and TLS to PostgreSQL (`sslmode=require`) in both reference
+  cloud stacks.
+- Plaintext hops inside the reference cloud stacks, stated plainly:
+  - **Azure:** frontend → API and app → Redis (password-protected) inside the Container Apps
+    environment.
+  - **AWS:** CloudFront → load balancer (HTTP only; the origin secret blocks other callers)
+    and frontend → API inside the VPC. The first crosses the AWS network. Redis uses TLS
+    (`rediss://`).
+- The frontend can hold its own certificate (`DATAQ_TLS_CERT` / `DATAQ_TLS_KEY`) and verify
+  the API's (`DATAQ_API_UPSTREAM_CA`). The prebuilt local stack (`docker-compose.ghcr.yml`)
+  uses TLS on every hop, including PostgreSQL and Redis.
 
-What encrypts what, with which key, and where the vendor says so. This exists because
-"encrypted at rest" is only useful to a reviewer with the mechanism attached; each row
-below is checkable against a first-party citation rather than our assertion.
+**To your datasources.** Each connection type uses its own transport; see
+[Datasources & checks](../guides/datasources-checks.md).
 
-**Azure reference deployment**
+- **SQL Server** (SQL Server, Azure SQL, Synapse, Fabric) is always encrypted and always
+  verifies the certificate and hostname; nothing turns either off. DataQ replaces the
+  driver's hostname check with its own: DNS subject-alternative names, a wildcard only as a
+  whole left-most label, an IP only against an IP entry, never the certificate's CN.
+- **PostgreSQL, MySQL and Redshift** default to `sslmode=require`. On Redshift every mode,
+  `require` included, verifies the chain against Amazon's CAs.
 
-| Resource | Encrypted at rest | Key | Citation |
+**Writes to your datasources.** DataQ only reads, and the guard differs per engine:
+
+- PostgreSQL, MySQL and Redshift sessions are read-only at the server.
+- Snowflake, Unity Catalog, Trino, SQL Server, Athena and BigQuery have no such session
+  setting. There the guard is the custom-SQL validator (one read-only `SELECT`/`WITH`
+  statement) plus the account's own grants: a read-only role, a `db_datareader` login on SQL
+  Server, a read-only IAM policy on Athena, `roles/bigquery.dataViewer` and
+  `roles/bigquery.jobUser` on BigQuery.
+- A DQX check submits a job to your own Databricks workspace.
+
+**At rest.** PostgreSQL, the secret stores and the telemetry backends are encrypted at rest
+in both reference stacks. The AWS Redis (the Celery broker and rate-limit counters, not a
+data store) is not.
+
+### At-rest encryption per resource
+
+**Azure reference stack**
+
+| Resource | Encrypted at rest | Key | Source |
 |---|---|---|---|
-| PostgreSQL Flexible Server — user + system databases, **server logs, WAL segments and backups** | Always, unconditionally | Service-managed (Azure-managed) by default | [Data encryption at rest](https://learn.microsoft.com/azure/postgresql/security/security-data-encryption) |
-| Key Vault (the `SecretStore` — warehouse credentials, webhook URLs) | Yes | Microsoft-managed, FIPS 140-validated HSM-backed | [About keys](https://learn.microsoft.com/azure/key-vault/keys/about-keys#compliance) |
-| Container Apps images / revisions (GHCR-sourced) | Registry-side | Provider-managed | — |
-| Log Analytics + Application Insights (telemetry, PII-redacted at the logger) | Yes | Microsoft-managed by default | [Azure Monitor data security](https://learn.microsoft.com/azure/azure-monitor/logs/data-security) |
+| PostgreSQL Flexible Server, including logs, WAL and backups | Always | Service-managed | [Data encryption at rest](https://learn.microsoft.com/azure/postgresql/security/security-data-encryption) |
+| Key Vault (connection and channel secrets) | Yes | Microsoft-managed | [About keys](https://learn.microsoft.com/azure/key-vault/keys/about-keys#compliance) |
+| Log Analytics and Application Insights | Yes | Microsoft-managed | [Azure Monitor data security](https://learn.microsoft.com/azure/azure-monitor/logs/data-security) |
 
-**AWS reference deployment**
+**AWS reference stack**
 
 | Resource | Encrypted at rest | Key | Notes |
 |---|---|---|---|
-| RDS PostgreSQL | Yes — `storage_encrypted = true`, asserted in our own IaC | AWS-managed KMS | The one row our Terraform/OpenTofu actually asserts, because that stack **owns** its database |
-| Secrets Manager (`dataq/conn-*`) | Yes | AWS-managed KMS | |
-| S3 (landing bucket) | Yes | SSE-S3 default | |
-| ElastiCache (Celery broker + rate-limit counters) | **No** | — | Not a data store, but the asymmetry beside an encrypted RDS is exactly what a review flags |
+| RDS PostgreSQL | Yes | AWS-managed KMS | `storage_encrypted = true` in the stack |
+| Secrets Manager | Yes | AWS-managed KMS | |
+| ElastiCache Redis | **No** | | Broker and counters only, but flagged here because it sits beside an encrypted database |
 
 ### Customer-managed keys (CMK)
 
-Data at rest is encrypted with **service-managed keys** by default on both clouds.
-CMK — where you hold the key — is **not wired into the IaC in this repo**, and the
-reason splits into one product constraint and a set of deployment prerequisites.
+Both stacks use service-managed keys. Customer-managed keys are not wired into the reference
+IaC, because they are a deployment topology rather than a switch:
 
-**The product constraint: on Azure, CMK is creation-time-only.** Microsoft is
-explicit — *"You can select the mode only at server creation time. You can't change
-the mode from one to another for the lifetime of the server."* The only route to
-CMK on an existing server is restoring a backup onto a **new** one, so it is a data
-migration rather than a Terraform toggle, and it is one-way: reverting to
-service-managed keys requires another restore.
-([Limitations of CMK](https://learn.microsoft.com/azure/postgresql/security/security-data-encryption#limitations-of-customer-managed-keys-cmk))
-
-**The prerequisites, which a deployment either meets or does not:**
-
-- **Your IaC must own the database server from creation.** A stack that attaches to
-  a pre-existing server has no server resource to hang a key on.
-- **The key vault must be non-destroyable.** If the vault holding a CMK is deleted,
-  the server goes **Inaccessible** and denies every connection — so purge protection
-  must be on, which is irreversible once enabled. Azure additionally requires
-  90-day deleted-vault retention, a value that *cannot be changed after the vault is
-  created*: a vault set lower needs a new vault, not a setting change.
-- **You must commit to key rotation operationally.** A key that expires, is
-  disabled, or becomes unreachable takes the database offline within about an hour.
-
-Meeting all three is a deployment topology, not a feature flag — which is why CMK is
-documented here rather than shipped as an option that could be enabled unsafely. A
-stack that provisions its own server and a purge-protected vault can adopt it; the
-maintainers' reference deployment does neither, so it is out of scope there.
+- **On Azure PostgreSQL, CMK is chosen at server creation and cannot be changed.** Moving an
+  existing server to CMK means restoring a backup onto a new server
+  ([limitations](https://learn.microsoft.com/azure/postgresql/security/security-data-encryption#limitations-of-customer-managed-keys-cmk)).
+- **The IaC must own the server from creation.** A stack that attaches to an existing
+  server has nothing to attach a key to.
+- **The key vault must be undeletable.** If the vault holding the key is deleted, the server
+  refuses every connection. That needs purge protection (irreversible; the Azure stack's
+  `key_vault_purge_protection` defaults to `false`) and 90-day deleted-vault retention,
+  which is fixed when the vault is created.
+- **Key rotation is an operational commitment.** An expired, disabled or unreachable key
+  takes the database offline within about an hour.
 
 ## Column classification from your warehouse
 
-DataQ masks failing-row samples by default and surfaces only what it can justify
-showing. The strongest justification available is **your own governance**:
-if a column is classified in the warehouse, DataQ reads that classification and
-treats it as the floor — a suite-level setting cannot lift it.
+DataQ masks failing-row samples by default and shows only what it can justify. The strongest
+justification is your own governance: a column classified in the warehouse sets a floor that
+a suite setting cannot lift.
 
 ### The convention
 
-A **fixed, documented convention**, not a per-connection mapping. A mapping would
-be more flexible and worse: every deployment would express the same idea
-differently, the mapping itself would become an unreviewed security control, and a
-typo in it would silently un-mask a column.
-
-Tag your **columns** with the key **`dataq_classification`** (matched
-case-insensitively):
+Tag **columns** with the key **`dataq_classification`** (case-insensitive). This is fixed,
+not a per-connection mapping: a mapping would be a second, unreviewed security control, and
+a typo in it could un-mask a column.
 
 | Value | Effect |
 |---|---|
 | `sensitive` · `pii` · `confidential` · `restricted` · `secret` | **Always masked.** A suite policy cannot show it |
-| `public` · `non_sensitive` · `nonsensitive` | Cleared — may be shown, unless the value itself is affirmatively personal data |
-| anything else | **Ignored**, exactly as if untagged — see below |
+| `public` · `non_sensitive` · `nonsensitive` | Cleared: may be shown unless the values themselves look like personal data |
+| anything else | **Ignored**, as if untagged |
 
-**Snowflake additionally honours its own `PRIVACY_CATEGORY`**, set by Snowflake's
-built-in classification. Its values (`IDENTIFIER`, `QUASI_IDENTIFIER`,
-`SENSITIVE`) all mean personal data, so all three mask. It has no clearing side:
-Snowflake omits the tag for data it does not consider personal rather than marking
-it public, so an unexpected value means *unknown*, not *safe*.
+- **Snowflake's own `PRIVACY_CATEGORY`** is also read. Its values (`IDENTIFIER`,
+  `QUASI_IDENTIFIER`, `SENSITIVE`) all mask. It never clears: Snowflake omits the tag rather
+  than marking data public.
+- **Unknown values are ignored, not guessed.** `internal` is the example: it is often the
+  default stamp on everything, and reading it as a clearance would un-mask whole tables.
+- **Only tags on the column itself count.** A tag on a table or schema is reported against
+  every column beneath it; reading it as a per-column clearance would clear a schema from
+  one misplaced `public`.
+- **The tag name is matched without its namespace.** A tag *named* `dataq_classification`
+  is honoured wherever it lives. Do not create tags with this name for anything else.
 
-**An unrecognised value is ignored rather than guessed at.** Guessing has only two
-directions, and one of them un-masks data. `internal` is the worked example: it
-sounds like a classification and is commonly the default stamp on everything, so
-reading it as a clearance would clear whole tables in exactly the organisations
-careful enough to tag them.
+**Masking flows downstream through column lineage.** When recorded column-level lineage
+shows a column is copied or derived from a column tagged sensitive, the downstream column is
+masked too.
 
-**Inherited tags are not read.** A tag applied to a table or schema is reported by
-the warehouse against every column beneath it; DataQ accepts only tags applied to
-the **column itself**. An inherited tag is a statement about the container, and
-reading one as a per-column clearance would clear a whole schema from a single
-misplaced `public`.
+- Only `sensitive` travels. Nothing inherits a `public` clearance.
+- A column's own tag wins. A downstream column tagged `public` (for example because it is
+  hashed) is shown, but a further copy of the sensitive origin is still masked.
+- Only recorded column pairs count, and only for upstream tables whose tags DataQ has read.
+- It applies on every read path, including stored incident evidence and alert cards, which
+  are re-masked when read.
+- A lineage walk that hits its size cap logs `column_tags_propagation_truncated`.
+- `LINEAGE_CLASSIFICATION_PROPAGATION=false` turns it off.
 
-**A classification flows downstream through column lineage — masking only.** When recorded
-column-level lineage shows a column is copied or derived from an upstream column tagged
-sensitive, the downstream column is masked too, with no re-tagging and no re-profiling. The rule
-is additive-only:
-
-- Only `sensitive` travels. Nothing ever inherits a `public` clearance.
-- A column's **own** tag always wins, either way. If a steward has marked a downstream column
-  `public` (for example because it is hashed there), that decision stands for that column. It does
-  not stop the walk, though: a further copy of a sensitive origin is still masked, which is the
-  conservative reading.
-- Only *recorded* column pairs count. A table-level edge with no column detail does not carry a
-  classification, and nor does an upstream table whose tags DataQ has not read yet (tags are read
-  when a suite runs against the table).
-
-It applies on every read path, including incident evidence and alert cards. Those are stored
-snapshots, so they are re-masked when read, which means a classification that arrives after the
-snapshot was written still applies. A lineage walk that hits its size cap logs
-`column_tags_propagation_truncated`; columns beyond the cap keep only their own tags. It can
-therefore mask more than the tags alone would, but never less. Set
-`LINEAGE_CLASSIFICATION_PROPAGATION=false` to turn it off.
-
-To see why a column is masked when nobody tagged it, open the asset: **Masked through lineage**
-lists every column masked only by inheritance, each with the upstream column it inherits from.
-The same list is `inherited_classifications` on `GET /api/v1/assets/{id}` and the MCP `get_asset`
-tool. If the lineage is wrong, tag the downstream column `public` in the warehouse; its own tag
-wins.
+To see why an untagged column is masked, open the asset: **Masked through lineage** lists
+each inherited column and its source. The same list is `inherited_classifications` on
+`GET /api/v1/assets/{id}` and the MCP `get_asset` tool.
 
 ### Why a sample column was masked
 
-Every surface that lists the masked columns of a failing-row sample — `redacted_columns` on run
-detail (`GET /api/v1/runs/{id}`), the MCP `get_run_results` / `get_suite_results` tools, and the
-alert channels (Teams, Slack, email, the generic webhook) — also says **why**, per column, in
-`redaction_reasons` (same keys as `redacted_columns`). The run page shows the reason beside each
-masked column under *Failing rows*. The vocabulary is closed, ordered as the ladder consults it:
+Every surface that lists masked columns (`redacted_columns` on `GET /api/v1/runs/{id}`, the
+MCP `get_run_results` and `get_suite_results` tools, and every alert channel) also gives the
+reason per column in `redaction_reasons`. The run page shows it beside each column. The
+reasons, in the order they are consulted:
 
-| Reason | Which rung decided | What lifts it |
+| Reason | What decided | What lifts it |
 |---|---|---|
-| `own_tag` | The column's own warehouse classification | Re-tag the column in the warehouse |
-| `inherited_tag` | `sensitive` inherited through recorded column lineage | Tag the downstream column `public`; its own tag wins (see **Masked through lineage** on the asset for the source) |
+| `own_tag` | The column's own warehouse classification | Re-tag the column |
+| `inherited_tag` | `sensitive` inherited through column lineage | Tag the downstream column `public` |
 | `policy` | The suite's `pii_columns` | Edit the suite's column policy |
-| `unclassified` | Fail-closed mode (`require_classification`) and nothing cleared the column | A `public` tag or the suite's `identifier_column` |
-| `detected` | The profiler found personal-data-shaped values at profile time | A warehouse tag, or name it as the `identifier_column` if it is a false positive |
-| `classifier` | The read-time name / value heuristic affirmatively says personal data | Nothing — an `EMAIL` column or e-mail-shaped values are direct PII whatever they are designated as |
-| `default_mask` | Nobody classified the column, so it is masked as a precaution | Name it as the suite's `identifier_column`. A `public` warehouse tag does not lift it: outside fail-closed mode the ladder does not read a clearing tag on an incidental column (under fail-closed mode the same column reads `unclassified`, which a `public` tag does lift) |
+| `unclassified` | Fail-closed mode, and nothing cleared the column | A `public` tag, or the suite's `identifier_column` |
+| `detected` | The profiler found personal-data-shaped values | A warehouse tag, or name it as `identifier_column` if it is a false positive |
+| `classifier` | The name or values are personal data (for example an `EMAIL` column) | Nothing |
+| `default_mask` | Nobody classified the column, so it is masked as a precaution | Name it as `identifier_column`. Outside fail-closed mode a `public` tag does not lift it |
 
-`default_mask` is the one to read carefully: it does **not** mean the column holds personal data,
-only that DataQ cannot say it does not. A reason reports the **first** rung that masked the
-column, in the order of the table. More than one rung can mask the same column, so lifting the
-reported one can reveal the next: a column both tagged and listed in `pii_columns` reads `own_tag`,
-and stays masked by the policy after it is re-tagged.
+`default_mask` does **not** mean the column holds personal data, only that DataQ cannot say
+it does not. Only the first reason is reported, so lifting it can reveal the next one.
 
 ### Personal data the profiler detects
 
-Four datasource families have no warehouse tag at all (PostgreSQL and the other engine-generic
-SQL types, SQL Server, flat files, Iceberg), and on every datasource a column can start carrying
-personal data after it was classified. The profiler already reads every column's most frequent
-values (a row sample on files and Iceberg), and it runs two detectors that look at the **values**
-rather than the column's name: email addresses and encoded blobs. Every profile of a suite's own
-table keeps what they find as a classification of the asset, and a detected column is masked on
-every read path from then on.
+Many datasources have no warehouse tags, and on any datasource a column can start carrying
+personal data after it was classified. The profiler reads each column's most frequent values
+(a row sample on files and Iceberg) and runs two detectors on the **values**: email addresses
+and encoded blobs. A detection is saved on the asset and masks that column on every read path.
 
-The rung is **additive only**, and it sits below everything a person decided:
+Detections are additive only, and rank below every decision a person made:
 
 | Authority | Against a detection |
 |---|---|
-| The column's own warehouse tag, `sensitive` or `public` | Wins. A steward looked at this column |
-| `sensitive` inherited through column lineage | Wins |
+| The column's own warehouse tag, either way | Wins |
+| `sensitive` inherited through lineage | Wins |
 | The suite's `pii_columns` | Masks regardless |
-| The suite's `identifier_column` | **Clears it.** On a datasource with no warehouse tag this is a false positive's only exit, which is why it ranks above the detection and why a hash-like id column tripping the encoded detector costs one policy edit |
-| Fail-closed mode (`require_classification`) | A detection is never a clearance; an undetected column is not thereby cleared either |
-| The live value classifier over the failing sample | Below the detection: a persisted verdict holds even when a later sample happens to look clean |
+| The suite's `identifier_column` | **Clears it** (the only exit for a false positive where there are no tags) |
+| Fail-closed mode | A detection never clears; an undetected column is not cleared either |
+| The value classifier on the sample | Ranks below: a saved detection holds even if a later sample looks clean |
 
-A detection does **not** flow downstream through lineage; only warehouse verdicts travel. A
-profile that no longer sees the values changes nothing, because on a SQL datasource the evidence
-is the top values and their absence from a later read proves little. The only way a detection
-stops masking is a **workspace admin dismissing it** on the asset page (**Detected personal
-data**), which is recorded in the audit log with the column and both states; a dismissal survives
-a later re-detection, and the panel keeps showing "last seen" so a dismissed column that still
-carries the values stays visible. There is no MCP tool for dismissal.
-
-A suite with a **PII drift** check profiles its table during every run, and that profile can
-detect a column for the first time. Such a run publishes all its results together when it
-finishes, rather than check by check, so none of its failing samples can be read before the
-detection that masks them is saved. The run-progress view of that suite therefore shows its
-checks completing all at once, at the end.
-
-The asset detail (`GET /api/v1/assets/{id}`, MCP `get_asset`) lists every detection, dismissed
-ones included, each with its **effect**: `masks`, `overridden_by_tag` (the column's own warehouse
-tag decides instead, either way) or `dismissed`. It also carries the time a **full** profile
-(every column) last fed the source. Read an empty list against that timestamp: with no
-timestamp, no full profile of the table's own target has run yet; a one-column probe from the
-column profiler records what it saw and does not move it. A column that is not listed is not
-thereby clean: only the values a profile saw were examined, and only for those two shapes.
-
-**The tag name is matched without its namespace**, and that is a constraint on
-you rather than a feature: DataQ honours a tag *named* `dataq_classification`
-wherever it lives, because knowing which database or schema should be
-authoritative would require per-deployment configuration, and this convention is
-deliberately fixed. **Do not create tags with this name for any other purpose** —
-a same-named tag elsewhere carrying a `public`-family value would be honoured as
-a clearance.
-
-### Who can apply the tags, and what DataQ needs to read them
-
-Two different privileges, and conflating them is the usual stumbling block.
-
-**Applying** a tag is a data-steward action, and on Snowflake it needs more than
-the `CREATE TAG` grant that creates the tag object. Either:
-
-* `APPLY TAG` **on the account** — the global route; or
-* `APPLY` on the **tag** *and* `OWNERSHIP` of the **object** being tagged.
-
-A role that can create the tag but does not own the table is refused. Verified
-against a live warehouse, not inferred — though our run held both halves of the
-second route at once (the steward created the tag and owned the table), so it
-confirms the combination rather than isolating which half was doing the work.
-
-Related, if your connection uses one: a **role-scoped programmatic access token
-cannot switch to another role**, even one the underlying user holds. A PAT issued
-for a read-only role stays read-only no matter what the user is granted.
-
-**Reading** them needs nothing extra. DataQ queries
-`INFORMATION_SCHEMA.TAG_REFERENCES_ALL_COLUMNS` (Snowflake) and
-`information_schema.column_tags` (Unity Catalog) as the connection's own role —
-no `ACCOUNT_USAGE` grant, no elevated identity. That is deliberate: `ACCOUNT_USAGE`
-lags by up to two hours, and a *stale* classification is the failure this feature
-exists to prevent.
-
-**That holds for `PRIVACY_CATEGORY` too**, which is worth stating because the tag
-lives in the shared `SNOWFLAKE` database and a reasonable reader would expect it to
-need `IMPORTED PRIVILEGES`. It does not: verified live against a connection role
-holding no such grant, which nonetheless saw the tag and all three of its values.
-The check mattered because failure here would be **silent** — a role that cannot
-see a tag gets zero rows, not an error, so the column would look untagged and fall
-back to the name heuristic. If you restrict tag visibility in your own account,
-confirm your DataQ connection role can still read both tags.
-
-### Where it applies
-
-Only **Snowflake** and **Unity Catalog** have a column-tag source DataQ reads. PostgreSQL, MySQL, Trino, SQL Server, Athena, Redshift, BigQuery, ADLS,
-S3, Iceberg and flat files have no authoritative source to read, so for those the
-classification remains the suite's own policy, the name/value classifier, and
-fail-closed mode. This is a limit of the platforms, not a gap in the
-implementation, and it is stated here so nobody plans around a guarantee that
-cannot exist.
-
-**SQL Server is different, and the gap there is DataQ's.** SQL Server and Azure SQL do have
-column sensitivity classifications (`sys.sensitivity_classifications`), but DataQ does not read
-them yet: a login without the permission to see them gets an empty result rather than an error,
-which would read as "nothing is sensitive" — the silent failure the Snowflake check above guards
-against. Until that is built with the same care, SQL Server columns are classified like
-PostgreSQL's.
-
-### How fresh it is
-
-Tags are read **on each run** of a suite against that table and cached on the
-asset. So a newly-classified column takes effect from the suite's next run —
-including on samples captured *before* it was tagged, because a classification is
-a statement about the data rather than about the moment it was read.
-
-If the tags cannot be read — no permission on the tag, a warehouse that is down —
-DataQ logs it and behaves exactly as it did before the tag existed. It never
-infers a clearance from a failed lookup, because a wrong guess in that direction
-un-masks data.
+- A detection does not flow through lineage.
+- A later profile that no longer sees the values changes nothing. Only a **workspace Admin
+  dismissing it** on the asset page (**Detected personal data**) stops it masking. Dismissal
+  is audited and survives a re-detection; the panel keeps showing "last seen". There is no
+  MCP tool for dismissal.
+- A suite with a **PII drift** check profiles its table on every run. Such a run publishes
+  all its results together at the end, so no sample can be read before the detection that
+  masks it is saved.
+- The asset detail (`GET /api/v1/assets/{id}`, MCP `get_asset`) lists every detection with
+  its effect (`masks`, `overridden_by_tag` or `dismissed`) and the time of the last full
+  profile. No timestamp means no full profile has run. An unlisted column is not thereby
+  clean: only the values a profile saw were examined, and only for those two shapes.
 
 ### Fail-closed mode
 
-For a dataset where "unclassified" should mean "do not show", set
-`require_classification` on the suite's column policy. Nothing row-level is then
-surfaced unless a column is explicitly cleared — by a `public`-family tag or by
-your own `identifier_column`. The classifier is not consulted at all, which is the
-point: a column called `field_7` full of national ID numbers looks harmless to a
-name heuristic.
-
-It is off by default, and deliberately: a fully-masked failing row is
-unactionable, so this is a trade you make for a regulated dataset rather than one
-made for you.
+Set `require_classification` on a suite's column policy when "unclassified" should mean "do
+not show". Then no column is shown unless a `public`-family tag or the suite's
+`identifier_column` clears it, and the name heuristic is not consulted (a column called
+`field_7` can hold national ID numbers). It is off by default, because a fully masked
+failing row is hard to act on.
 
 ### How much of a failing column the value classifier sees
 
-When nothing above decides a column — no tag, no policy entry, no personal-data
-name, not fail-closed — the value classifier decides it from the failing values:
-mostly e-mail addresses or encoded blobs mask it. The stored sample is capped at
-20 rows, so on a check failing thousands of rows the classifier is given a
-**population signal** instead: counts taken over up to the first **5,000**
-failing rows. That signal is what keeps a column masked when its first 20 failing
-values happen to look harmless and the rows behind them do not.
+When nothing above decides a column, the value classifier decides from the failing values:
+mostly email addresses or encoded blobs mask it. The stored sample is 20 rows, so on a large
+failure the classifier also gets counts over up to the first **5,000** failing rows. That
+keeps a column masked when its first 20 values look harmless and the rest do not.
 
-| Lane | Where the population signal comes from |
+| Lane | Where the 5,000 rows come from |
 |---|---|
-| Flat files (ADLS, S3), Iceberg, the Unity Catalog DataFrame batch | The failing rows of the table already in memory (up to 5,000): from the failing-row list the check builds when an identifier column is set, otherwise read directly off the in-memory table. No extra query either way |
-| Snowflake, PostgreSQL, MySQL, Trino, SQL Server, Athena, Redshift, BigQuery, Unity Catalog SQL pushdown | One **extra, bounded query** per failing check: the check's own failing condition, selecting only the tested column and the identifier column, `LIMIT 5000` |
+| Flat files (ADLS, S3, GCS), Iceberg, Unity Catalog frame batch | The table already in memory. No extra query |
+| Snowflake, the SQL engines, Unity Catalog SQL pushdown | One extra query per failing check: the check's own failing condition, selecting only the tested and identifier columns, `LIMIT 5000` |
 
-The extra query on the warehouse lanes is issued only when all of these hold:
-the check found more than 20 unexpected rows (including a check that still
-passes under `mostly`, whose sample is kept all the same), it tests a single
-column, and the value signal could actually change the outcome for the tested or
-identifier column — a column already masked by a tag, `pii_columns`, its name or
-fail-closed mode never pays for it. Zero-sample privacy mode never issues it:
-no sample is stored, so there is nothing to classify. The decision is made with the policy and tags **as of the
-run**; if they change later, a column that was decided without the query falls
-back to its 20 stored values.
+The extra query runs only when the check found more than 20 unexpected rows, tests a single
+column, and the result could change whether a column is masked. It never runs in zero-sample
+mode. If it fails, the check result is unaffected, the column is classified from the 20
+stored values, and the worker logs `gx_value_signal_sample_failed` at WARNING.
 
-If that query fails, the check's result is unaffected and the column is
-classified from the 20 stored values, exactly as before the signal existed. The
-stored sample records that the population sample was attempted and failed, and
-the worker logs `gx_value_signal_sample_failed` at WARNING — the fallback is
-never silent.
+### Who can apply the tags, and what DataQ needs to read them
 
-With or without an identifier column, every lane classifies the same failing
-population, so the same unclassified column masks the same way whichever lane
-ran the check. On the in-memory lanes the population is always read, because it
-is free: the check has already returned the failing rows, and their values come
-straight off the table in memory.
+**Applying** a tag on Snowflake needs either `APPLY TAG` on the account, or `APPLY` on the
+tag together with `OWNERSHIP` of the object. `CREATE TAG` alone is not enough. A
+role-scoped Snowflake programmatic access token cannot switch roles, so a token issued for a
+read-only role stays read-only.
+
+**Reading** needs nothing extra. DataQ queries
+`INFORMATION_SCHEMA.TAG_REFERENCES_ALL_COLUMNS` (Snowflake) and
+`information_schema.column_tags` (Unity Catalog) as the connection's own role, not
+`ACCOUNT_USAGE`, which lags by up to two hours. `PRIVACY_CATEGORY` is visible to the
+connection role without `IMPORTED PRIVILEGES` on the `SNOWFLAKE` database. A role that
+cannot see a tag gets no rows rather than an error, so if you restrict tag visibility,
+confirm the connection role can still read both tags.
+
+### Where it applies
+
+Only **Snowflake** and **Unity Catalog** have a column-tag source DataQ reads. Every other
+datasource relies on the suite policy, the profiler detections, the classifier and
+fail-closed mode. SQL Server and Azure SQL do have sensitivity classifications
+(`sys.sensitivity_classifications`), but DataQ does not read them yet: a login without
+permission to see them gets an empty result, which would look like "nothing is sensitive".
+
+### How fresh it is
+
+Tags are re-read when a suite runs against the table, at most every 15 minutes, and cached
+on the asset. A new classification applies from that read on, including to samples stored
+before it. If tags cannot be read (no permission, warehouse down), DataQ logs it and keeps
+the last tags it read. A failed read is never treated as a clearance.
 
 ## Data residency
 
-Where data lives, and what can take it elsewhere. GDPR Ch. V asks a controller to
-answer both; this section describes **how DataQ answers them**, and
-`GET /api/v1/admin/deployment` gives the answer for *your* instance, read live from
-the running system (workspace-admin only) so it can be checked rather than
-trusted.
+GDPR Chapter V asks where data lives and what can move it elsewhere. This section describes
+how DataQ answers both. `GET /api/v1/admin/deployment` (workspace Admin only) gives the
+answer for your instance, read from the running system.
 
-**One declared jurisdiction per deployment.** The unit that matters is the
-*jurisdiction* — the country whose law applies — because that is what GDPR Ch. V
-keys on; a cloud *region* is how a provider spells a location within one.
-
-The primary region is set by a single IaC variable (`azure_location` /
+**One declared jurisdiction per deployment.** What matters for Chapter V is the country
+whose law applies. The primary region is set by one IaC variable (`azure_location` /
 `aws_region`) and declared to the app as `DEPLOYMENT_REGION`. The app's value is a
-**declaration, not a verification** — software cannot confirm which datacentre its
-database sits in — and it is reported as `null` when unset, so an auditor sees a
-gap rather than a guess.
-
-**This page deliberately does not state where any particular deployment sits.**
-DataQ is customer-deployed: your regions are yours, they are set at deploy time,
-and a region printed in a document is a snapshot that silently stops being true.
-Read the live answer from the running instance instead —
-`GET /api/v1/admin/deployment` (workspace-admin only) reports the declared region
-and the enumerated transfer vectors from the system itself. A control you can
-query beats a paragraph you have to trust.
+declaration, not a verification: software cannot confirm where its database sits. When unset
+it is reported as `null`, so a reviewer sees a gap rather than a guess. This page does not
+list any deployment's regions; read them from the running instance.
 
 ### Where each resource sits
 
-By default **every resource is in the declared region**, so the interesting rows
-are the ones that cannot be:
+Every resource is in the declared region, except where noted:
 
 | Resource | Region | Holds customer data? |
 |---|---|---|
-| PostgreSQL, secret store, compute, object storage | the declared region | **Postgres holds the data** — suites, checks, results, and the incidental personal data in failing-row samples. The secret store holds warehouse credentials; compute holds data in transit only |
-| Telemetry (App Insights / CloudWatch / OTLP) | the sink's region — **operator-chosen**, and may differ | Operational metadata; PII redacted at the logger |
-| CloudFront (AWS only) | **global edge** | **No.** Only fingerprinted static assets are cached (`/assets/*.<ext>`); every other path is pass-through, so no API response and no failing-row sample is stored at an edge location |
-| WAFv2 Web ACL (AWS only) | **`us-east-1`, unavoidably** | **No** — the ACL is rule configuration. CloudFront-scoped ACLs exist only in `us-east-1` regardless of where the stack lives |
+| PostgreSQL, secret store, compute | The declared region | **PostgreSQL holds the data**: suites, checks, results, and the incidental personal data in failing-row samples. The secret store holds credentials. Compute holds data in transit only |
+| Telemetry (Application Insights, CloudWatch, or OTLP) | The sink's region, chosen by the operator | Operational metadata, redacted at the logger |
+| CloudFront (AWS) | Global edge | **No.** Only fingerprinted static assets (`/assets/*`) are cached. No API response is stored at an edge |
+| WAF web ACL (AWS) | `us-east-1`, always | **No.** Rule configuration only. CloudFront-scoped ACLs exist only in `us-east-1` |
 
-The CloudFront and WAF rows are stated rather than omitted so that a reviewer who
-finds a `us-east-1` provider alias in an `eu-west` stack finds it explained here
-rather than having to work out whether it matters. Both are properties of the
-product, not of any one deployment.
+### Shared resources in another region
 
-### When a resource legitimately sits elsewhere
+The Azure stack can attach to an existing database server or Container Apps environment.
+Their region was then chosen by whoever created them, and the stack checks it:
 
-A deployment may attach the app to a **pre-existing** database server or Container
-Apps environment — a subscription quota, or an organisation's shared-platform
-policy, are the usual reasons. Its region was then fixed by whoever created it and
-is not something this stack chooses.
+- **A shared Container Apps environment** must be in `azure_location`. A `postcondition` in
+  `aca.tf` fails the plan otherwise, with no override, because every app and job inherits
+  the environment's region.
+- **A shared database** is compared by a `check` block in `postgres.tf`, which warns rather
+  than blocks. To record an accepted exception, set `shared_pg_expected_location`; it
+  defaults to `azure_location`, so a single-region deployment sees no warning.
 
-**The two are treated differently, on purpose.** A shared **database** in another
-region is an **accepted exception rather than drift**: declare it with
-`shared_pg_expected_location`, which turns "this server is somewhere else" from an
-unexplained mismatch into a recorded decision.
-
-A shared **Container Apps environment** has **no such escape hatch, deliberately** —
-it is compared against `azure_location` and a mismatch fails the plan outright. The
-asymmetry follows from blast radius: one out-of-region database is a single
-resource you can reason about, whereas the environment's region is inherited by
-*every* Container App and Job in the stack, so accepting a mismatch there silently
-relocates the entire deployment. Moving the app's compute to another jurisdiction
-should require changing the declaration, not setting an override.
-
-The basis on which such an exception is acceptable is the part worth checking, and
-it is **jurisdiction, not region**. Two regions inside one country engage no
-Ch. V transfer. Two regions straddling an adequacy boundary do, whatever the
-provider's console calls them — so an operator in a regime that cares about
-sub-national placement, or one deploying across an EU boundary, must consolidate
-rather than inherit somebody else's reasoning.
-
-### The assertions that catch drift
-
-The Azure stack can share a Container Apps environment, declared as a `data`
-source — so its region is set by whoever created it, and **every Container App and
-Job in the stack inherits it** (a Job must sit in its environment's region). Left
-unchecked, moving or recreating that shared environment elsewhere would relocate
-all of the app's compute with a clean `apply` and no signal.
-
-`aca.tf` therefore carries a `postcondition` comparing the shared environment's
-actual location against `var.azure_location`, so a mismatch **fails the plan**
-with a message naming both. For a Ch. V control, "we did not notice the
-jurisdiction changed" is the whole failure mode.
-
-A shared **database** gets the same comparison as a `check` block, which **warns**
-rather than blocking. A `postcondition` there would fail every apply until someone
-migrated a database, and the right response to "the DB moved" is a decision, not a
-rollback.
-
-It compares against `shared_pg_expected_location`, which **defaults to
-`azure_location`** — so for an ordinary single-region deployment the two are the
-same thing and the check is silent. Setting the variable is how a deployment
-records an accepted exception. That indirection is the difference between a check
-that still works and one that warns on every plan forever: an accepted exception
-must not cost you the detector, and it must not hand the noise to every other
-deployment either.
-
-**One drafting lesson, kept because it argues for the paragraph above.** An
-earlier version of this page tabulated a specific deployment's regions. One row
-asserted the database sat in the declared region; checking the running deployment
-showed it did not, and had not for some time. Nobody had lied — the document had
-simply been written once and the infrastructure had moved. That is the failure
-mode of publishing per-deployment facts, and it is why this page now describes the
-mechanism and points you at the live endpoint for the values.
+Judge an exception by **jurisdiction, not region**. Two regions in one country involve no
+Chapter V transfer. Two regions across an adequacy boundary do.
 
 ### What can move data out
 
 **DataQ sends nothing to its authors.** There is no licence check and no update check, and
-product-usage telemetry is off unless both the operator and a workspace admin turn it on
-(see below) — and even then it goes only to the operator's own file or collector. A
-deployment makes network calls only to the services its operator configures — its
-datasources, identity provider, orchestrators and the destinations below.
-The list below is the ones that can carry data out.
+usage telemetry is off unless both the operator and an Admin turn it on. A deployment calls
+only the services its operator configures: datasources, identity provider, orchestrators,
+and the destinations below.
 
-Enumerated at `GET /api/v1/admin/deployment` — enumerated rather than derived, so
-a vector that is switched **off** still appears and an auditor can see it was
-considered:
+`GET /api/v1/admin/deployment` lists each of these, including the ones switched off, so a
+reviewer can see each was considered:
 
-- **Alert delivery** — webhooks and email carry check names, statuses and, when a
-  failing sample is included, *redacted* sample values. The destination is
-  operator-configured and its location is outside DataQ's knowledge.
-- **Telemetry** — traces and logs to an operator-chosen sink; PII is redacted at
-  the logger, so this is operational metadata rather than warehouse values.
-- **Usage telemetry** — **off by default.** It records anything only when the operator
-  sets `TELEMETRY_SINK` (`file` or `otlp`) **and** a workspace admin opts in under Admin →
-  Settings; it is listed as `usage_telemetry` in either state. It carries event names,
-  counts and fixed-vocabulary attributes only (check kind, datasource type, page route
-  name, outcome), validated in code against a published list — never a table or column
+- **Alert delivery:** Teams, Slack, email and generic webhooks carry check names, statuses
+  and, when included, *redacted* sample values. The destination is operator-configured.
+- **Telemetry:** traces and logs to an operator-chosen sink, redacted at the logger.
+- **Usage telemetry:** off by default. Recorded only when the operator sets `TELEMETRY_SINK`
+  (`file` or `otlp`) **and** an Admin opts in under **Admin → Settings**. It carries event
+  names, counts and fixed-vocabulary attributes only (check kind, datasource type, page
+  route, outcome), validated in code against a published list. Never a table or column
   name, SQL, suite or check name, email or credential. See
-  [ADR 0050](../adr/0050-usage-telemetry.md) for the event list.
-- **MCP AI clients** — **live today.** `/mcp` serves run results, redacted failing
-  samples and check configuration to whatever AI client holds a valid PAT. The
-  model provider behind that client, and its jurisdiction, are chosen by the token
-  holder and are outside DataQ's knowledge. This is the more consequential of the
-  two LLM entries, and an earlier draft listed only the other one.
-- **LLM intelligence** — the *outbound* direction, DataQ calling a model on its
-  own behalf: **built, off by default** until an admin configures a provider and
-  credential, sent to that admin-chosen endpoint. What each feature sends
-  differs and is enumerated exactly, not summarized as one shape:
-    - **SQL generation** — the target's column names, plus each column's null
-      rate and distinct count if the caller asks for the profile. No min/max, no
-      frequent values, no cell content.
-    - **Check suggestions** — column names with null rate, distinct count,
-      min/max, and each **non-sensitive** column's five most frequent literal
-      values (masked to a placeholder on any column the column-policy or
-      warehouse-tag floor marks sensitive — an unclassified free-text column is
-      not masked, so its most common cell contents do leave the deployment).
-    - **Root-cause narratives** — the stored evidence card (check/asset
-      identifiers, statuses, metric values) plus the triggering check's own
-      observed value — routed through the same column-policy/warehouse-tag
-      floor every other results surface applies — and its expected value (the
-      check's configuration, held to the same floor: on a sensitive column the
-      values it holds, such as an accepted set or a bound, are withheld). No
-      column profile on this path.
+  [ADR 0050](../adr/0050-usage-telemetry.md).
+- **MCP AI clients:** `/mcp` serves run results, redacted samples and check configuration
+  to any AI client holding a valid PAT. The model provider behind that client is chosen by
+  the token holder, outside DataQ's knowledge.
+- **LLM features:** DataQ calling a model itself. Off until an Admin configures a provider:
+  Anthropic, an OpenAI-compatible endpoint, or Snowflake Cortex (which runs inside the
+  Snowflake account of a chosen connection, under its credential; an account with Cortex
+  cross-region inference may process the prompt in another region). What each feature
+  sends:
+    - **SQL generation:** the target's column names, plus null rate and distinct count per
+      column if the caller asks for the profile.
+    - **Check suggestions:** column names, null rate, distinct count, min and max, and the
+      five most frequent values of each column not marked sensitive. An unclassified
+      free-text column is not masked, so its most common values do leave the deployment.
+    - **Root-cause narratives:** the stored evidence card (identifiers, statuses, metric
+      values), plus the triggering check's observed and expected values, both held to the
+      same masking floor as every other results surface.
 
-  **Never raw sample rows**, on any path. Every call — feature invocation or
-  admin test probe alike — is recorded with requester and token counts.
-- **Sign-in email** — email-OTP codes to user addresses via the configured SMTP
-  relay: account identifiers rather than warehouse content, relay operator-chosen.
-- **Secret store** — warehouse credentials in Key Vault / Secrets Manager /
-  OpenBao. Not customer data, but a remote store is a location, and the
-  credentials it holds unlock the systems the customer data lives in.
-- **OpenLineage emission** — when configured, a START and a terminal RunEvent per
-  suite run to an operator-chosen catalog: dataset and job names, check names,
-  statuses and aggregate counts. Never a failing-row sample or an observed value.
-- **Tamper anchor** — when configured, the audit hash-chain head leaves the
-  database daily and before every retention purge: a SHA-256 hash, a label, the
-  hashed-event count and a timestamp, to an operator-chosen webhook or immutable
-  object store. Never an audit event's actor, action or payload.
+  **Never raw sample rows**, on any path. Every call, including the Admin test probe, is
+  recorded with the requester and token counts.
+- **Sign-in email:** sign-in codes to user addresses through the configured SMTP relay.
+- **Secret store:** credentials in Key Vault, Secrets Manager or OpenBao. Not customer
+  data, but it unlocks the systems that hold it.
+- **OpenLineage emission:** when configured, a start and an end event per suite run to an
+  operator-chosen endpoint: dataset and job names, check names, statuses and counts. Never a
+  sample or an observed value.
+- **Tamper anchor:** when configured, the audit chain head (a SHA-256 hash, a label, a count
+  and a timestamp) and scrub receipts, to an operator-chosen webhook or object store. Never
+  an event's actor, action or payload.
 
-Deploying into another jurisdiction is a variable change, not a fork: the same
-images and the same IaC take a different region. What DataQ does **not** do is
-verify the result — that remains the deploying organization's attestation, which
-is the correct split for a customer-deployed product.
+Deploying into another jurisdiction is a variable change, not a fork. DataQ does not verify
+the result; that remains the deploying organization's attestation.
 
 ## Compliance — GDPR / CCPA-CPRA / HIPAA
 
-**What this is:** a summary of how the technical controls above map onto the major
-data-protection regimes. **What this is not:** a legal compliance certification. Much of
-GDPR/HIPAA is *organizational* (DPAs, BAAs, DPIAs, consent, lawful basis, breach process)
-and is the deploying organization's responsibility, not the codebase's.
+This maps the controls above onto the main data-protection regimes. It is not a
+certification: DPAs, BAAs, DPIAs, consent, lawful basis and breach process are the deploying
+organization's.
 
 ### Roles & deployment model
 
-DataQ ships as **customer-deployed, bring-your-own-license** software, not multi-tenant
-hosted SaaS. That fixes the data-protection role split:
+DataQ is customer-deployed software, not hosted SaaS. So:
 
-- **The deploying organization is the data *controller*** (GDPR) / *covered entity* or
-  *business* (HIPAA / CCPA). It chooses the region, owns the warehouse data, holds any LLM
-  credential, and carries consent / lawful-basis / DPA / BAA obligations.
-- **DataQ (the software) is a *processor* / *business associate*.** Its job is to provide
-  the technical controls — security of processing, minimization, deletion levers,
-  auditability — the controller needs to *be* compliant.
+- **The deploying organization is the controller** (GDPR), covered entity (HIPAA) or
+  business (CCPA). It chooses the region, owns the warehouse data, holds any LLM credential,
+  and carries the consent, lawful-basis, DPA and BAA obligations.
+- **DataQ, the software, provides processor-grade technical controls:** security of
+  processing, minimization, deletion, and auditability.
 
-We do not market "DataQ is GDPR/HIPAA compliant" — no software can be. The honest claim is
-**processor-grade technical controls for GDPR / CCPA / HIPAA workloads**: an access audit
-trail, data-subject-rights tooling, authoritative PII/PHI classification, a declared and
-enforced deployment region, and encryption at rest — each covered in its own section above.
-
-Personal data / PHI appears only *incidentally* in DataQ — in failing-row samples and, for
-a set-oriented expectation's full observed-value list, in a result's `observed_value`. There
-is no core people-database; HIPAA applies only when a customer points DataQ at PHI, GDPR
-only to EU personal data.
+Personal data appears in DataQ only incidentally: in failing-row samples, and in a
+set-type check's list of observed values. There is no people database. HIPAA applies only
+when DataQ is pointed at PHI; GDPR only to EU personal data.
 
 ### Per-regulation summary
 
-| Regulation | Applies when | Controls in place |
+| Regulation | Applies when | Controls |
 |---|---|---|
-| **GDPR** | EU personal data in scope | Privacy-by-design handling (logger-level redaction, retention limits); access audit trail ([Authentication & access](#authentication-access)); data-subject-rights export/erasure (below); declared + enforced residency ([Data residency](#data-residency)) |
-| **CCPA / CPRA** | CA residents' data, "business" threshold | No sale of data; deletion via retention purge + the data-subject-rights erasure lever below; right-to-know via the export lever |
-| **HIPAA** | Customer processes **PHI** | Encryption in transit/at rest ([Encryption](#encryption)); access control (roles + suite grants); audit controls — config changes *and* data reads recorded, admin-queryable, and hash-chained for tamper-evidence (unanchored to an external log sink by default); a BAA remains the deploying organization's obligation |
+| **GDPR** | EU personal data in scope | Redaction at storage and in logs; retention limits; access audit trail; data-subject export and erasure; declared residency ([Data residency](#data-residency)) |
+| **CCPA / CPRA** | California residents' data, above the "business" threshold | No sale of data; deletion by retention and the erasure request; right to know by the export request |
+| **HIPAA** | The customer processes PHI | Encryption in transit and at rest ([Encryption](#encryption)); access control (roles and suite grants); audit controls ([Audit log](#audit-log-and-tamper-evidence)). A BAA remains the deploying organization's obligation |
 
 ### Data-subject rights (export / erasure)
 
-DataQ has no people-table of its own, so a subject is identified the same way the
-controller's own warehouse identifies them: an Admin-only `(column, value)` workflow.
-`POST /api/v1/admin/data-subject-requests/export` returns every matching failing-row-sample
-cell **unredacted** (the access/portability right) across every suite in the workspace, and
-records an access-audit event. The erasure counterpart removes only the matching row/cell —
-the rest of a result's captured sample survives. Both also reach the stored incident evidence
-snapshot, a third persisted copy of the same value that sits outside the retention clock, and
-report result and incident hits separately. Both run synchronously and are recorded in
-the audit trail. Full mechanism and a verification walkthrough are in the
-[data-subject-rights runbook](compliance/data-subject-rights-runbook.md). The controller's
-own warehouse remains their own responsibility — this covers only what DataQ itself has
-captured.
+DataQ has no table of people, so a subject is identified the way your warehouse identifies
+them: by an Admin-only `(column, value)` request.
 
-### Audit-log tamper-evidence
+- `POST /api/v1/admin/data-subject-requests/export` returns every matching sample cell
+  **unredacted**, across every suite, and writes an access audit event.
+- The erasure request removes only the matching row or cell; the rest of a sample stays.
+- Both also reach stored incident evidence, which sits outside the retention clock, and
+  report result and incident matches separately. Both run synchronously and are audited.
 
-The `REVOKE UPDATE, DELETE` on `audit_events` ([Authentication & access](#authentication-access))
-guards against **accidental** in-app mutation only — the table's owner can grant the
-privileges back, and the retention sweep does exactly that, by necessity. Every event is
-additionally **hash-chained** to the one before it: `GET /admin/audit-events/verify`
-(workspace-admin gated) recomputes the chain and reports the first break, and a daily
-scheduled task runs the same check unattended. Retention purges checkpoint the boundary
-they create before deleting, so a documented purge reads as clean rather than as tampering.
+Details and a verification walkthrough are in the
+[data-subject-rights runbook](compliance/data-subject-rights-runbook.md). Your own warehouse
+stays your responsibility; this covers only what DataQ captured.
 
-**The chain alone is not the tamper-evidence claim — an external anchor is.** An actor with
-write access to the *whole* table could recompute the chain forward from wherever they
-edited, proving nothing to that specific adversary. An optional `TamperAnchor` publishes the
-chain head outside the database, daily and before every retention purge. It is **off by
-default**; an operator whose regime requires a provably unaltered log must configure one of
-the two classes:
+### Audit log and tamper-evidence
 
-- **`TAMPER_ANCHOR=webhook`** — the head, HMAC-signed, POSTed to an operator-controlled
-  endpoint (a separate log sink, an append-only store's ingest). DataQ never reads it back,
-  which is the whole point: the anchor's value is that DataQ does not control it.
-- **`TAMPER_ANCHOR=object_lock`** — the head written as its own write-once object:
-  **S3 Object Lock** (AWS, or any S3-compatible store that implements it, such as MinIO)
-  in `COMPLIANCE` or `GOVERNANCE` mode, or an **Azure immutable blob** (a `Locked` or
-  `Unlocked` version-level immutability policy, optionally with a legal hold), each
-  retained `TAMPER_ANCHOR_OBJECT_LOCK_RETENTION_DAYS`. The bucket or container must have
-  object lock / version-level immutability enabled; the credential (S3 secret access key,
-  Azure SAS or service-principal secret) lives in the secret store under
-  `TAMPER_ANCHOR_OBJECT_LOCK_SECRET_NAME`, never in the environment, and an incomplete
-  configuration refuses to boot. Unlike the webhook, DataQ *can* read this anchor back:
-  `GET /admin/audit-events/verify` lists the published heads (every object version, so a
-  delete marker cannot hide one) and reports each as **present** in the chain, **purged**
-  (older than the last retention sweep — expected), or **missing** — the signature of a
-  database restored to before that head was published, or of a rewritten chain. A store
-  outage is reported as **unavailable**, never as "nothing published". The daily verification task runs the same check and logs a mismatch or an unreadable store at ERROR. The S3 path is
-  verified against MinIO with object lock; real AWS Object Lock and Azure immutability
-  are exercised only through the SDKs' documented call shapes, not a live account.
+**What is recorded.** Every configuration change (connections, suites, checks, schedules,
+trigger bindings, shares, API keys, roles, members, channels, settings) writes an `audit_events` row in the same transaction as the
+change, with actor, before and after, and `request_id`. Reads of regulated data are recorded
+too: run results with samples, comparison downloads, live probes, and data-subject exports.
+Read events are written best-effort, so a failed write is logged (`audit_access_write_failed`)
+rather than blocking the read. Admins query the log at `GET /api/v1/admin/audit-events`.
 
-A failed publish, in either class, is logged at ERROR and recorded on the purge
-checkpoint as not anchored — it never blocks the retention sweep.
+**Append-only, with limits.** The app's database role has `UPDATE` and `DELETE` revoked on
+`audit_events`. That stops accidental changes from the app only: the table's owner can grant
+the privileges back, and the retention sweep does so by necessity.
 
-**The one exception to append-only: the audited scrub.** A check event's `config` can be
-scrubbed to the column it tested — by a check-version redaction, or by a workspace admin for one
-event. Nothing else in any event can be scrubbed. The row keeps its hash, so the chain's links
-and every anchored head still verify. Each scrub writes its own chained `audit_event.scrub`
-event, recording the scrubbed row's hash, the hash of its content after the scrub, the reason
-and who did it. It never records the value. Verification accepts a row that no longer matches
-its own hash only against that event, and reports how many rows rely on one. Any other change
-to the row is still a break. A row that already fails verification is never scrubbed. The scrub
-grants itself `UPDATE` on the payload columns for its own statement only.
+**Hash chain.** Every event is chained to the one before it.
+`GET /api/v1/admin/audit-events/verify` (Admin only) recomputes the chain and reports the
+first break, and a daily task runs the same check. Each retention purge checkpoints the
+boundary first, so a purge reads as clean.
 
-Each scrub also publishes a **receipt** to the anchor, because a scrub event is evidence only
-if the app wrote it. With `object_lock`, verification reads the receipts back. It reports a scrub
-event with no receipt, or with one that does not match it, as a mismatch: one the app did not
-write, or a publish that failed. Which scrubs are judged is decided by their position in the
-chain, not by their stored time, so a forged scrub cannot date itself out of the check; scrubs
-chained before the anchor's first published head are not judged. With `webhook`, the sink holds the
-receipts. With no anchor, a scrub is exactly as trustworthy as the database.
+**External anchor.** Someone who can write the whole table could recompute the chain from
+their edit onward. The defence is to publish the chain head outside the database, daily and
+before every purge. This is **off by default**; a regime that needs a provably unaltered log
+must configure one:
+
+- **`TAMPER_ANCHOR=webhook`:** the head, HMAC-signed, posted to an endpoint you control.
+  DataQ never reads it back.
+- **`TAMPER_ANCHOR=object_lock`:** the head written as a write-once object, to S3 Object
+  Lock (AWS or an S3-compatible store that supports it, such as MinIO) in `COMPLIANCE` or
+  `GOVERNANCE` mode, or to an Azure immutable blob, kept for
+  `TAMPER_ANCHOR_OBJECT_LOCK_RETENTION_DAYS` (default 365). The credential lives in the
+  secret store under `TAMPER_ANCHOR_OBJECT_LOCK_SECRET_NAME`, and an incomplete
+  configuration refuses to boot. DataQ reads these back: verification reports each
+  published head as **present**, **purged** (older than the last retention sweep, expected)
+  or **missing** (a database restored to before it, or a rewritten chain). An unreadable
+  store is reported as **unavailable**, never as "nothing published", and the daily check
+  logs either at ERROR. The S3 path is tested against MinIO; AWS Object Lock and Azure
+  immutability are exercised through the SDKs' documented calls, not a live account.
+
+A failed publish is logged at ERROR and recorded on the purge checkpoint as not anchored. It
+never blocks the retention sweep.
+
+**The one exception to append-only: an audited scrub.** A check event's settings can be
+scrubbed down to the column it tested, by a check-version redaction or by an Admin for one
+event (`POST /api/v1/admin/audit-events/{id}/scrub`). Nothing else can be scrubbed.
+
+- The row keeps its hash, so the chain and every anchored head still verify.
+- Each scrub writes its own chained `audit_event.scrub` event with the row's hash, the hash
+  of its new content, the reason and the actor. Never the value.
+- Verification accepts a row that no longer matches its hash only against such an event,
+  and reports how many rows rely on one. Any other change is a break. A row that already
+  fails verification cannot be scrubbed.
+- The scrub grants itself `UPDATE` on the payload columns for its own statement only.
+- Each scrub publishes a receipt to the anchor. With `object_lock`, verification reports a
+  scrub event with no matching receipt as a mismatch. Scrubs are judged by their position in
+  the chain, not their stored time, so a forged scrub cannot date itself out of the check;
+  scrubs chained before the first published head are not judged. With `webhook`, your sink
+  holds the receipts. With no anchor, a scrub is exactly as trustworthy as the database.
 
 ### Organizational artifacts
 
-Templates and reference documents for the parts of compliance that are genuinely
-organizational, published alongside this page:
+Templates for the parts of compliance that are organizational:
 
-- [Sub-processor / third-party disclosure](compliance/sub-processors.md) — every external
+- [Sub-processor / third-party disclosure](compliance/sub-processors.md): every external
   service the software can send data to.
-- [DPIA input sheet](compliance/dpia-input-sheet.md) — the personal-data inventory only the
-  software can supply: data classes, per-location retention, and controls.
-- [Breach-notification runbook](compliance/breach-notification-runbook.md) — a
-  reference-deployment procedure plus a template for customer deployments.
-- [DPA / BAA templates](compliance/dpa-baa-templates.md) — drafted with accurate technical
-  annexes and marked **counsel-review-required**; not an engineering sign-off.
-  Consent/lawful-basis guidance stays with the deploying organization.
+- [DPIA input sheet](compliance/dpia-input-sheet.md): the personal-data inventory only the
+  software can supply.
+- [Breach-notification runbook](compliance/breach-notification-runbook.md): a procedure and
+  a template.
+- [DPA / BAA templates](compliance/dpa-baa-templates.md): with technical annexes, marked
+  **counsel review required**.
 
 ## Reporting a vulnerability
 
-Please report suspected security issues privately to the maintainers rather than opening a
-public issue.
+Report suspected security issues privately to the maintainers rather than in a public issue.
 
 
 ---
