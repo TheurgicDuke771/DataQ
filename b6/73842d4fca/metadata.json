@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "b673842d4fca",
+  "strategy": "manual-commit",
+  "branch": "fix/issue-2672-legacy-rule-export",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "changelog.d/2672.fixed.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/b6/73842d4fca/0/metadata.json",
+      "transcript": "/b6/73842d4fca/0/full.jsonl",
+      "compact_transcript": "/b6/73842d4fca/0/transcript.jsonl",
+      "content_hash": "/b6/73842d4fca/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 11,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
