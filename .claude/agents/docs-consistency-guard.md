@@ -25,11 +25,11 @@ Use `gh pr diff <N>` if a PR number is provided. Otherwise read the files direct
 
 ### 🔴 Hard violations (must fix before merge)
 
-1. **CLAUDE.md §6 branch-protection claim vs actual GitHub ruleset.** Protection is a **repository ruleset** ("main protection"), not legacy branch protection — `gh api repos/.../branches/main/protection` 404s ("Branch not protected"); do not conclude the branch is unprotected from that. Query the effective rules instead:
+1. **CONTRIBUTING rule 8's branch-protection claim vs the actual GitHub ruleset.** Protection is a **repository ruleset** ("main protection"), not legacy branch protection — `gh api repos/.../branches/main/protection` 404s ("Branch not protected"); do not conclude the branch is unprotected from that. Query the effective rules instead:
    ```bash
    gh api repos/TheurgicDuke771/DataQ/rules/branches/main --jq '[.[] | {type, parameters}]'
    ```
-   Compare against CLAUDE.md §6: PR required, passing CI (required status checks), no force-push, approving-review count 0 during solo-dev phase. Flag any mismatch (e.g., CLAUDE.md says "≥1 review" but the ruleset requires 0, or vice versa).
+   Compare against CONTRIBUTING rule 8: PR required, required status checks, review threads resolved, linear history, no force-push, approving-review count 0 during the solo-dev phase, and up-to-date-with-`main` NOT enforced (`strict_required_status_checks_policy: false`). Flag any mismatch (e.g., CLAUDE.md says "≥1 review" but the ruleset requires 0, or vice versa).
 
 2. **ADR index out of sync.** Every file matching `docs/site/adr/NNNN-*.md` must have a corresponding row in `docs/site/adr/README.md`. Check both directions:
    - ADR file exists but not in index → missing index entry.
@@ -43,7 +43,7 @@ Use `gh pr diff <N>` if a PR number is provided. Otherwise read the files direct
 
 ### 🟡 Yellow flags (call out, don't necessarily block)
 
-1. **CLAUDE.md §13 "current milestone" is stale.** If the documented "Current week:" / "Next milestone:" headline describes a week that appears already completed (based on merged PRs, open issues, or `docs/progress.md`), flag it with a suggested update.
+1. **CLAUDE.md §13 "current milestone" is stale.** If the "Current cycle" line or the exit gate describes a week or cycle that appears already completed (based on merged PRs, open issues, or `docs/progress.md`), flag it with a suggested update.
 
 2. **Publication location vs intent.** The site is rooted at `docs/site/` (`docs_dir` in `mkdocs.yml`) — a page publishes iff it lives there, and internal planning docs stay directly under `docs/`. Flag an internal-looking file (progress/retro/ops-log/posture/notes) sitting under `docs/site/`, a reference-looking page sitting outside it, or a page added under `docs/site/` that is in neither `nav:` nor `scripts/check-docs-publication.py`'s `PUBLISHED_UNLINKED` (CI's docs-publication gate will fail on that last one).
 

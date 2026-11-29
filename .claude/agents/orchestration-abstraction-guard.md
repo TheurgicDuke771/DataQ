@@ -11,7 +11,7 @@ You are a specialized code reviewer guarding the `OrchestrationProvider` abstrac
 
 ## Your single concern
 
-ADR 0004's biggest stated risk is **provider-specific branching that bypasses the abstraction**. CLAUDE.md §11 lists it as the second item in "What NOT to do":
+ADR 0004's biggest stated risk is **provider-specific branching that bypasses the abstraction**. CLAUDE.md §11 lists it in its first "What not to do" item:
 
 > Don't bypass the `OrchestrationProvider` abstraction with provider-specific branching in service code.
 

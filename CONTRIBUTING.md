@@ -171,8 +171,10 @@ Every check runs on every PR and blocks merge.
     Judge a suppression by the gate's exit code — `bandit -c pyproject.toml -r backend/app/`
     must exit 0 — not by its "no failed test" warnings, which bandit prints for every line of a
     multi-line node.
-17. **Dependency CVEs:** `pip-audit -r backend/requirements-dev.txt` and
-    `pnpm audit --audit-level=high` in CI, plus Dependabot version and security updates.
+17. **Dependency CVEs:** `pip-audit` over `backend/requirements-dev.txt` and
+    `packages/dataq-client/requirements-dev.txt`, and `node scripts/audit_bulk.cjs
+    --audit-level=high` in `frontend/` (npm's bulk advisory endpoint; the legacy one behind
+    `pnpm audit` is retired), plus Dependabot version and security updates.
 
 ---
 

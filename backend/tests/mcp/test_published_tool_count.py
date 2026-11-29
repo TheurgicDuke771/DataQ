@@ -11,7 +11,7 @@ _SITE = _ROOT / "docs" / "site"
 _MARKETING = _ROOT / "marketing" / "index.html"
 _README = _ROOT / "README.md"
 
-# "N-tool surface" is the deployment-parity wording for what a past E2E run covered.
+# "N-tool surface" is how the docs describe what a past E2E run covered.
 _TOTAL = re.compile(
     r"\b(\d+) (?:(?:curated|MCP|`/mcp`) )*tools\b|\bThe (\d+) split\b|\b(\d+)-tool (?!surface)"
 )
