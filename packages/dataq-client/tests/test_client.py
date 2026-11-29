@@ -223,6 +223,8 @@ def test_errored_checks_are_counted() -> None:
 
 
 def test_export_then_import_round_trips_the_document() -> None:
+    check_config = {"column": "amount", "min_value": 0.01, "max_value": 99999.99}
+    connection_id = str(uuid.uuid4())
     document = {
         "version": 1,
         "name": "orders",
@@ -232,7 +234,7 @@ def test_export_then_import_round_trips_the_document() -> None:
                 "name": "amount_range",
                 "kind": "expectation",
                 "expectation_type": "expect_column_values_to_be_between",
-                "config": {"column": "amount", "min_value": 0.01, "max_value": 99999.99},
+                "config": check_config,
                 "severity_warn_threshold": 0.05,
             }
         ],
@@ -241,7 +243,7 @@ def test_export_then_import_round_trips_the_document() -> None:
         "id": str(uuid.uuid4()),
         "name": "orders",
         "description": None,
-        "connection_id": str(uuid.uuid4()),
+        "connection_id": connection_id,
         "target": None,
         "created_by": str(uuid.uuid4()),
         "created_at": "2026-09-28T00:00:00Z",
@@ -250,10 +252,10 @@ def test_export_then_import_round_trips_the_document() -> None:
     server = _Server(_json(200, document), _json(201, imported))
     client = _client(server)
     exported = client.export_suite(SUITE)
-    client.import_suite(exported, imported["connection_id"])
+    client.import_suite(exported, connection_id)
     sent = json.loads(server.requests[1].content)
-    assert sent["connection_id"] == imported["connection_id"]
-    assert sent["document"]["checks"][0]["config"] == document["checks"][0]["config"]
+    assert sent["connection_id"] == connection_id
+    assert sent["document"]["checks"][0]["config"] == check_config
 
 
 # ───────────────────────────── CLI ─────────────────────────────
@@ -548,8 +550,9 @@ def test_cli_export_writes_yaml_when_the_output_file_is_yaml(
 
 
 def test_resolve_incident_sends_a_stated_resolution_and_omits_an_unstated_one() -> None:
+    incident_id = str(uuid.uuid4())
     incident = {
-        "id": str(uuid.uuid4()),
+        "id": incident_id,
         "asset_id": str(uuid.uuid4()),
         "check_id": str(uuid.uuid4()),
         "suite_id": str(uuid.uuid4()),
@@ -574,8 +577,8 @@ def test_resolve_incident_sends_a_stated_resolution_and_omits_an_unstated_one() 
     server = _Server(_json(200, incident), _json(200, incident))
     client = _client(server)
 
-    client.resolve_incident(incident["id"], resolution="false_positive")
-    client.resolve_incident(incident["id"], note="done")
+    client.resolve_incident(incident_id, resolution="false_positive")
+    client.resolve_incident(incident_id, note="done")
 
     stated, unstated = (json.loads(r.content) for r in server.requests)
     assert stated == {"resolution": "false_positive"}
