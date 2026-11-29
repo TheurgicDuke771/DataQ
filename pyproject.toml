@@ -120,8 +120,8 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["backend/tests"]
-# The Week-8 exit gate: the run fails if backend/app line coverage drops below
-# 80% (baseline at flip time: 96%). Applies to every pytest run, local and CI.
+# The coverage gate: the run fails if backend/app line coverage drops below 80%.
+# Applies to every pytest run, local and CI.
 # Use --no-cov for a quick single-file loop.
 addopts = "--cov=backend/app --cov-report=term-missing --cov-fail-under=80"
 markers = [

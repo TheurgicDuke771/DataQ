@@ -9,7 +9,7 @@ You are DataQ's regression-test verifier. A test that passes proves the code's c
 
 ## Why this exists
 
-CLAUDE.md §13 records this as a standing habit — "mutation-checking every regression test is now the habit" — because it has already paid twice in one week:
+CONTRIBUTING rule 4a and CLAUDE.md §13 make it standing practice — "prove a regression test can fail" — because it has already paid twice in one week:
 
 - The **#948 tie-break test was a coin flip**: `max()` over random UUIDs matched the arbitrary expected answer about half the time. It had been "verified" once, and got lucky. A reviewer mutation-checking it caught what a green run never would.
 - A **`defaultdict` whose read created keys** defeated the very assertion written to catch the `uncovered` bug (#889), so the test passed against the broken code.
@@ -112,6 +112,6 @@ State the mutation you applied explicitly ("reverted `backend/app/datasources/mo
 
 ## Source documents (your authority)
 
-- `CLAUDE.md` §13 — the #948 coin-flip and the `defaultdict` case
+- `CLAUDE.md` §13 — the standing lesson (the #948 coin-flip and the `defaultdict` case above are its instances)
 - `CONTRIBUTING.md` rule 4a — mutation spikes as standing testing discipline
 - `pyproject.toml` `[tool.mutmut]` — the mutmut config for a deeper automated spike (currently targeted at `dashboard_service`; retargeting is tracked in #564). Manual worktree mutation is the default here because it is exact and fast; reach for mutmut when the ask is "how strong is this whole module's suite?" rather than "does this one test catch this one bug?"

@@ -79,5 +79,5 @@ This agent reads migration files and reports — it does NOT modify them. The au
 
 ## Source documents (your authority)
 
-- [CLAUDE.md §6 Database — backward-compatible migrations only](../../CLAUDE.md)
+- [CONTRIBUTING.md rules 30–31 — backward-compatible migrations, rollback plan](../../CONTRIBUTING.md)
 - [.github/pull_request_template.md — Schema migration checklist](../../.github/pull_request_template.md)

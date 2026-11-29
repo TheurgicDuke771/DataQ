@@ -1,6 +1,6 @@
 ---
 name: security-scan
-description: Run the end-of-week security scan (CONTRIBUTING rule 36) — Dependabot + secret-scanning alerts, local pip-audit/pnpm-audit mirror of the CI gates, betterleaks sweep, OWASP spot check on endpoints added this week, Key Vault access audit, and the credential-rotation register. Use weekly, before a deploy, or when the user asks "run the security scan" / "any open vulns?".
+description: Run the end-of-week security scan (CONTRIBUTING rule 36) — Dependabot + secret-scanning alerts, local mirror of the CI dependency audits, betterleaks sweep, OWASP spot check on endpoints added this week, secret-store access audit, and credential rotation. Use weekly, before a deploy, or when the user asks "run the security scan" / "any open vulns?".
 disable-model-invocation: true
 ---
 
@@ -35,7 +35,7 @@ A 404 means the feature isn't enabled for the repo — report that as a ⚠️ f
 
 ### 3. Local dependency audit (mirror of the synchronous CI gate)
 
-Mirror CI **exactly**: read the current invocations from `.github/workflows/ci.yml` (`backend-audit` and `frontend-audit` jobs) and run them verbatim — including the pinned `pip-audit` version and any `--ignore-vuln` flags present (each `--ignore-vuln` carries a workflow comment naming the issue that removes it; an ignore without such an issue is a finding). Frontend: **not** `pnpm audit` — npm retired the legacy audit endpoints 2026-07-15 (410), so CI (and you) run `node scripts/audit_bulk.cjs --audit-level=high` from `frontend/` (#877; the job name still says "pnpm audit" because it is the pinned required-check context).
+Mirror CI **exactly**: read the current invocations from `.github/workflows/ci.yml` (`backend-audit` and `frontend-audit` jobs) and run them verbatim — including the pinned `pip-audit` version and any `--ignore-vuln` flags present (each `--ignore-vuln` carries a workflow comment naming the issue that removes it; an ignore without such an issue is a finding). Backend: `pip-audit` over `backend/requirements-dev.txt` and `packages/dataq-client/requirements-dev.txt`. Frontend: **not** `pnpm audit` — npm retired the legacy audit endpoints in 2026 (410), so CI runs `node scripts/audit_bulk.cjs --audit-level=high` from `frontend/` (the job keeps its "pnpm audit" name because it is the required-check context).
 
 Also sweep the OTHER synchronous CI security gates, not just the audits: **Bandit** (`bandit -c pyproject.toml -r backend/app/` — judge by exit code, not warnings), **betterleaks** (step 4 below), and read the latest **CodeQL** run's findings (`gh api repos/TheurgicDuke771/DataQ/code-scanning/alerts --jq '.[] | select(.state=="open")'`). A weekly scan that never looks at SAST output isn't a scan.
 
@@ -64,25 +64,29 @@ For each changed router, check (read the code, don't guess):
 - **PII:** anything returning sample rows goes through the column-aware redaction path (#417); nothing logs sample data outside the logger-level redactor.
 - **Webhook surfaces** (`/orchestration/events/*`): auth still enforced (ADF shared secret, Airflow HMAC), and payloads treated as hostile input.
 
-### 6. Key Vault access audit (needs `az login`; ⚠️ SKIP with reason if not logged in)
+### 6. Secret-store access audit
 
-> Skip while no live deployment exists (the project's own estate was retired 2026-10-03); report it as not applicable.
+> Not applicable while no live deployment exists; say so in the report.
 
-```bash
-az keyvault list --resource-group dataq-rg --query '[].name' -o tsv
-az role assignment list --scope $(az keyvault list --resource-group dataq-rg --query '[0].id' -o tsv) \
-  --query '[].{who:principalName, role:roleDefinitionName}' -o table
-```
+List who can read the deployment's secret store and flag any principal that is not the app's
+own identity, the deploy CI identity or the owner:
 
-Flag any principal that isn't the app's user-assigned managed identity, the deploy CI identity, or the owner. (KV purge-protection is a RECORDED decision — deliberately off for the demo-scoped vault, see `deploy/README.md`; don't re-litigate it, just flag if the vault's contents stop being demo-scoped.)
+- Azure Key Vault: `az role assignment list --scope <vault resource id> --query '[].{who:principalName, role:roleDefinitionName}' -o table`
+- AWS Secrets Manager: the IAM policies that grant `secretsmanager:GetSecretValue` on the
+  deployment's prefix (`aws iam list-entities-for-policy`, plus resource policies on the secrets)
+- OpenBao / Vault: the policies attached to the app's token or AppRole (`bao token lookup`,
+  `bao policy read`)
 
-### 7. Credential-rotation register
+### 7. Credential rotation
 
-> Skip while no live deployment exists (the project's own estate was retired 2026-10-03); report it as not applicable.
+> Not applicable while no live deployment exists; say so in the report.
 
-Check expiry/rotation status of the live credentials — **the source of truth is `docs/ops-log.md`** (its "Expiring soon" register + rotation entries; CLAUDE.md §12 makes it the append-only record, and the credential-expiry surfacing (#838/#1024) reads real expiry off the credential where the platform exposes one). Do NOT re-assert dates from this file: read the ops-log register, then verify the nearest expiries against the live secret-store attributes. Known standing facts: Snowflake PATs have run ~15–25-day lifetimes in practice (not 90); the register also covers the ACCOUNTADMIN PAT and the dbt-artifacts SAS. Webhook shared secret (ADF) + Airflow/dbt HMAC signing keys rotate on any suspicion of exposure (hard-cutover per ADR 0006).
-
-Flag anything expiring within 30 days or with an unconfirmed required rotation — and if a Snowflake credential is past due, say which harness legs it kills (`--adf`, `--dbt`, the Snowflake DAG) so a failed live-verify isn't misdiagnosed.
+Read the rotation entries in `docs/ops-log.md`, then check the nearest expiries against the
+secret store itself; never re-assert a date from memory. DataQ shows an expiry badge only for
+credentials that carry one (an Azure SAS, DataQ's own PATs); everything else (S3 keys,
+Snowflake key pairs, Databricks PATs) must be tracked where it was issued. The ADF webhook
+secret and the Airflow and dbt HMAC keys rotate on any suspicion of exposure (hard cutover,
+ADR 0006). Flag anything expiring within 30 days.
 
 ## How to report
 

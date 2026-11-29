@@ -133,4 +133,4 @@ with two of four tiers unused.
   **rides the same Week-3 migration** as the threshold/status columns.
 - [The original v1 roadmap](https://github.com/TheurgicDuke771/DataQ/blob/v1.3.0/context/DataQ_platform_roadmap.md) — Week 3 severity tiers; post-v1 Theme A
   (auto-monitors emit the same tiers over `metric_value`).
-- CLAUDE.md §9 (decision table), §5 (monitor-kind seam).
+- The [ADR index](../adr/README.md); CLAUDE.md §5 (monitor-kind seam).
