@@ -127,7 +127,7 @@ ADR 0029). They do exactly four things:
 
 | Provider | Event channel | Auth | Polling fallback |
 |---|---|---|---|
-| ADF | Azure Monitor alert → webhook | shared-secret header | ADF REST API |
+| ADF | Azure Monitor alert → webhook | shared-secret `token` in the webhook URL (an action group cannot set headers, ADR 0006) | ADF REST API |
 | Airflow | DAG `on_*_callback` → webhook | HMAC (key in the secret store) | Airflow REST `dagRuns` |
 | dbt | post-build callback → webhook | HMAC (app-level key) | `run_results.json` artifact (ADLS, S3, file) |
 
