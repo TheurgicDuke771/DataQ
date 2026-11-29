@@ -149,6 +149,5 @@ The short version is below; the full walk-through is [Run it automatically](conn
 
 ## Where to next
 
-- [Recommended usage](../guides/recommended-usage.md) — activate the rest of the features the right way.
-- [Best practices](../guides/best-practices.md) — the ongoing "signal, not noise" discipline.
+- [Best practices](../guides/best-practices.md) — set up the rest of the workspace so its alerts mean something.
 - [AI assistants (MCP setup)](../guides/mcp-setup.md) — drive all of this from Claude / Copilot / Cursor.
