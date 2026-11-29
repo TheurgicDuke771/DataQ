@@ -56,7 +56,7 @@ lists which).
 - [MCP tool design (honesty)](https://theurgicduke771.github.io/DataQ/docs/latest/architecture/mcp-honesty/index.md): A REST caller wrote their own query and reads it back through a UI with a row count, a
 - [System architecture](https://theurgicduke771.github.io/DataQ/docs/latest/architecture/overview/index.md): %%{init: {'flowchart': {'curve': 'linear'}}}%%
 - [Partial indexes and the driver](https://theurgicduke771.github.io/DataQ/docs/latest/architecture/partial-indexes-and-the-driver/index.md): DataQ's backend talks to PostgreSQL through **psycopg2**, which puts each bind parameter into the
-- [Performance baseline](https://theurgicduke771.github.io/DataQ/docs/latest/architecture/perf-baseline/index.md): Two sentences of conclusion:
+- [Performance baseline](https://theurgicduke771.github.io/DataQ/docs/latest/architecture/perf-baseline/index.md): This page records, per datasource, how far DataQ's run path scales, what limits it on a
 
 ## Security & compliance
 
