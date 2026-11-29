@@ -175,7 +175,7 @@ cloud configuration:
 
 | Seam | Cloud | Local |
 |---|---|---|
-| Secrets | Key Vault · Secrets Manager | OpenBao in compose (the default; any KV v2 server such as Vault or HCP works the same), or `env` for host-only dev (ADR 0039) |
+| Secrets | Key Vault · Secrets Manager | `SECRET_STORE=openbao`: OpenBao in compose (the default; any KV v2 server such as Vault or HCP works the same), or `env` for host-only dev (ADR 0039) |
 | Sign-in | any OIDC issuer | email OTP with an allowlist (ADR 0032); PATs for REST and MCP. Under OTP, `/mcp` accepts PATs only |
 | Telemetry | Application Insights · OTLP | `OTEL_EXPORTER_OTLP_ENDPOINT` to any OTLP consumer; in the contributor stack (`docker-compose.yml`), `--profile telemetry` starts Jaeger (`:16686`). Unset means off, a supported posture |
 | Queue, database | managed services | Redis and Postgres containers |
