@@ -30,40 +30,49 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Split the heavy, rarely-changing vendors into their own long-cache
         // chunks so the app chunk stays small and an app change doesn't bust the
         // whole vendor bundle. Routes are additionally lazy-split (App.tsx).
-        manualChunks(id: string) {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('/antd/') || id.includes('@ant-design/')) return 'antd';
-          if (id.includes('@azure/')) return 'msal';
-          // Monaco is huge (~4 MB) and only used by the custom-SQL editor — keep
-          // it in its own chunk so the catch-all `vendor` doesn't pull it eagerly;
-          // it's reached only via the React.lazy SqlEditorField (ADR 0019).
-          if (id.includes('monaco-editor') || id.includes('@monaco-editor/')) return 'monaco';
-          // recharts (+ its d3 deps) is only used by the dashboard chart widgets,
-          // which live on lazy routes. Keep it out of the catch-all `vendor` chunk
-          // (which loads eagerly) so it ships only when a chart route loads, like
-          // monaco above (ADR 0022).
-          if (
-            id.includes('/recharts/') ||
-            id.includes('/victory-vendor/') ||
-            id.includes('/d3-') ||
-            id.includes('/internmap/')
-          ) {
-            return 'recharts';
-          }
-          if (
-            id.includes('/react/') ||
-            id.includes('/react-dom/') ||
-            id.includes('/react-router') ||
-            id.includes('/scheduler/')
-          ) {
-            return 'react';
-          }
-          return 'vendor';
+        // One group with a `name(id)` function is what rolldown turns the old
+        // `manualChunks(id)` into, so the chunks are unchanged.
+        codeSplitting: {
+          groups: [
+            {
+              debugName: 'vendor-split',
+              name(id: string): string | null {
+                if (!id.includes('node_modules')) return null;
+                if (id.includes('/antd/') || id.includes('@ant-design/')) return 'antd';
+                if (id.includes('@azure/')) return 'msal';
+                // Monaco is huge (~4 MB) and only used by the custom-SQL editor — keep
+                // it in its own chunk so the catch-all `vendor` doesn't pull it eagerly;
+                // it's reached only via the React.lazy SqlEditorField (ADR 0019).
+                if (id.includes('monaco-editor') || id.includes('@monaco-editor/')) return 'monaco';
+                // recharts (+ its d3 deps) is only used by the dashboard chart widgets,
+                // which live on lazy routes. Keep it out of the catch-all `vendor` chunk
+                // (which loads eagerly) so it ships only when a chart route loads, like
+                // monaco above (ADR 0022).
+                if (
+                  id.includes('/recharts/') ||
+                  id.includes('/victory-vendor/') ||
+                  id.includes('/d3-') ||
+                  id.includes('/internmap/')
+                ) {
+                  return 'recharts';
+                }
+                if (
+                  id.includes('/react/') ||
+                  id.includes('/react-dom/') ||
+                  id.includes('/react-router') ||
+                  id.includes('/scheduler/')
+                ) {
+                  return 'react';
+                }
+                return 'vendor';
+              },
+            },
+          ],
         },
       },
     },
