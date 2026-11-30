@@ -21,8 +21,8 @@ history before 2026-11-29.
 | | |
 |---|---|
 | **Cycle** | v1.4 — not yet planned. Inputs: the open backlog and [context/roadmap-v1.2-v1.3.md](../context/roadmap-v1.2-v1.3.md). |
-| **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane (#2575). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 45 (2026-11-29), all in `v1.3 Backlog`. Week 0 closed 8; the live UC run and the harness wiring filed 5 (#2856, #2858–#2860, plus #2575 rescoped). |
+| **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
+| **Open issues** | 41 (2026-12-01), all in `v1.3 Backlog`. Week 0 closed 8. The live UC run and the Week 0 follow-ups filed 6 (#2856, #2858–#2860, #2871, #2875) and closed 6 (#2575, #2856, #2858, #2859, #2871, #2875). |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 
@@ -43,13 +43,20 @@ Milestone `v1.4 Week 0 — repo tidy-up`, done before v1.4 planning.
 | ✅ | Low-hanging fruit: client test types (#2809), stale error text (#2829), LLM disclosure (#2826), legacy ODCS rule export (#2672), one login per coverage profile refresh (#2674), result rollup recount (#2756), session retention (#2825), croniter 7 groundwork (#2804, partial) | [#2837](https://github.com/TheurgicDuke771/DataQ/pull/2837)–[#2844](https://github.com/TheurgicDuke771/DataQ/pull/2844) |
 | ✅ | LLM output retention: content cleared after 90 days, record kept for the audit window (#2824) | [#2855](https://github.com/TheurgicDuke771/DataQ/pull/2855) |
 | ✅ | Dependabot batch: filelock, boto3, type stubs, globals, recharts, monaco, vite 8.4 (second dev server needs `--bypass-lock`), typescript-eslint 8.74 (`rolldownOptions.codeSplitting`). Held: databricks-sql-connector 4.10 ([#2846](https://github.com/TheurgicDuke771/DataQ/pull/2846)) until the #2575 live run | #2845, #2847–#2854 |
-| 🟡 | Live Unity Catalog run on the post-teardown driver changes ([#2575](https://github.com/TheurgicDuke771/DataQ/issues/2575)): the pinned versions are green; found #2856 (fix [#2857](https://github.com/TheurgicDuke771/DataQ/pull/2857)), #2858, #2859 | — |
+| ✅ | Live Unity Catalog run on the post-teardown driver changes ([#2575](https://github.com/TheurgicDuke771/DataQ/issues/2575)): pinned versions, tag masking, warehouse lineage, `PERF_UC_*` on 1M rows on both lanes, and connector 4.10, whose output was identical to 4.8 | — |
+| ✅ | UC query-limit cancel text recognised (#2856) | [#2857](https://github.com/TheurgicDuke771/DataQ/pull/2857) |
+| ✅ | Profiling a UC ARRAY column no longer returns a 500 (#2858) | [#2872](https://github.com/TheurgicDuke771/DataQ/pull/2872) |
+| ✅ | A MAP or VARIANT column no longer fails a whole UC profile: UC declares per-column aggregate capabilities (#2859) | [#2873](https://github.com/TheurgicDuke771/DataQ/pull/2873) |
+| ✅ | `dataq-client` installs next to httpx 0.29; CI tests the built wheel in a clean environment (#2871) | [#2874](https://github.com/TheurgicDuke771/DataQ/pull/2874) |
+| ✅ | Generic-unit NumPy NaT dropped from the jsonsafe tests (#2875) | [#2876](https://github.com/TheurgicDuke771/DataQ/pull/2876) |
+| ✅ | Dependabot batch 2: mypy 2.4.1, pytest-asyncio 1.5, httpx 0.29, pydantic 2.14.4 (`openapi.json` regenerated: the Decimal string pattern is no longer emitted), databricks-sql-connector 4.10, eslint-config-prettier, eslint-plugin-react-refresh, react-router-dom, @playwright/test, @axe-core/playwright | #2846, #2862–#2870 |
 
 Findings filed rather than fixed in these PRs: #2816–#2822 (performance limitations),
 #2824–#2827 (retention, LLM disclosure, Azure plaintext hops), #2829–#2830 (stale error text,
 reserved-word targets), #2833–#2834 (image owner, Azure provider registrations). Since fixed:
 #2824, #2826, #2829. Filed later: #2856 (UC timeout text), #2858–#2859 (UC profile on ARRAY and MAP),
-#2860 (one dbt connection per environment).
+#2860 (one dbt connection per environment), #2871 (client httpx cap), #2875 (generic NumPy NaT
+in tests). Since fixed: #2856, #2858, #2859, #2871, #2875. Still open: #2860, a v1.4 planning decision.
 
 ## Carried over from v1.3
 
