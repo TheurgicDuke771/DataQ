@@ -21,8 +21,8 @@ history before 2026-11-29.
 | | |
 |---|---|
 | **Cycle** | v1.4 — not yet planned. Inputs: the open backlog and [context/roadmap-v1.2-v1.3.md](../context/roadmap-v1.2-v1.3.md). |
-| **Environment** | No live cloud environment (the test estate was retired 2026-10-03). Work is verified on the local stacks; live verification against Snowflake, Unity Catalog, Azure or AWS waits on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 49, all in `v1.3 Backlog` (2026-11-29): the 32 open at the v1.3 close plus 17 filed since, 15 of them findings from the Week 0 tidy-up. |
+| **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane (#2575). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
+| **Open issues** | 45 (2026-11-29), all in `v1.3 Backlog`. Week 0 closed 8; the live UC run and the harness wiring filed 5 (#2856, #2858–#2860, plus #2575 rescoped). |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 
@@ -40,16 +40,22 @@ Milestone `v1.4 Week 0 — repo tidy-up`, done before v1.4 planning.
 | ✅ | Datasources guide, features tour and feature matrix rewritten | [#2831](https://github.com/TheurgicDuke771/DataQ/pull/2831) |
 | ✅ | AGENTS.md points at CLAUDE.md; ADF webhook auth corrected | [#2832](https://github.com/TheurgicDuke771/DataQ/pull/2832) |
 | ✅ | Deploy runbook and settings template rewritten | [#2835](https://github.com/TheurgicDuke771/DataQ/pull/2835) |
+| ✅ | Low-hanging fruit: client test types (#2809), stale error text (#2829), LLM disclosure (#2826), legacy ODCS rule export (#2672), one login per coverage profile refresh (#2674), result rollup recount (#2756), session retention (#2825), croniter 7 groundwork (#2804, partial) | [#2837](https://github.com/TheurgicDuke771/DataQ/pull/2837)–[#2844](https://github.com/TheurgicDuke771/DataQ/pull/2844) |
+| ✅ | LLM output retention: content cleared after 90 days, record kept for the audit window (#2824) | [#2855](https://github.com/TheurgicDuke771/DataQ/pull/2855) |
+| ✅ | Dependabot batch: filelock, boto3, type stubs, globals, recharts, monaco, vite 8.4 (second dev server needs `--bypass-lock`), typescript-eslint 8.74 (`rolldownOptions.codeSplitting`). Held: databricks-sql-connector 4.10 ([#2846](https://github.com/TheurgicDuke771/DataQ/pull/2846)) until the #2575 live run | #2845, #2847–#2854 |
+| 🟡 | Live Unity Catalog run on the post-teardown driver changes ([#2575](https://github.com/TheurgicDuke771/DataQ/issues/2575)): the pinned versions are green; found #2856 (fix [#2857](https://github.com/TheurgicDuke771/DataQ/pull/2857)), #2858, #2859 | — |
 
 Findings filed rather than fixed in these PRs: #2816–#2822 (performance limitations),
 #2824–#2827 (retention, LLM disclosure, Azure plaintext hops), #2829–#2830 (stale error text,
-reserved-word targets), #2833–#2834 (image owner, Azure provider registrations).
+reserved-word targets), #2833–#2834 (image owner, Azure provider registrations). Since fixed:
+#2824, #2826, #2829. Filed later: #2856 (UC timeout text), #2858–#2859 (UC profile on ARRAY and MAP),
+#2860 (one dbt connection per environment).
 
 ## Carried over from v1.3
 
-- **Waiting on a cloud instance ([#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224)):** [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) SQLAlchemy 2.1 · [#2575](https://github.com/TheurgicDuke771/DataQ/issues/2575) UC on connector 4.8 + thrift 0.25 · [#2613](https://github.com/TheurgicDuke771/DataQ/issues/2613) Redshift statement timeout · [#505](https://github.com/TheurgicDuke771/DataQ/issues/505) AWS + GCP deploy IaC · [#2309](https://github.com/TheurgicDuke771/DataQ/issues/2309) keyless auth.
+- **Waiting on a cloud instance ([#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224)):** [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) SQLAlchemy 2.1 · [#2613](https://github.com/TheurgicDuke771/DataQ/issues/2613) Redshift statement timeout · [#505](https://github.com/TheurgicDuke771/DataQ/issues/505) AWS + GCP deploy IaC · [#2309](https://github.com/TheurgicDuke771/DataQ/issues/2309) keyless auth.
 - **Waiting on a person or a third party:** [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) manual screen-reader pass · [#1708](https://github.com/TheurgicDuke771/DataQ/issues/1708) external pen test · [#732](https://github.com/TheurgicDuke771/DataQ/issues/732) listing decisions.
-- **Decided for v1.4:** [#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit) · [#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7 (audit stored schedules first) · [#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in.
+- **Decided for v1.4:** [#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit) · [#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7 (groundwork merged in #2844; owner notification and the bump remain) · [#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in.
 - Everything else open is in `v1.3 Backlog`, to be re-homed by the v1.4 plan.
 
 ## Updating this file
