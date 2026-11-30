@@ -55,6 +55,7 @@ from backend.app.datasources.sql_engines import (
     default_schema,
 )
 from backend.app.datasources.unity_catalog import UnityCatalogConfig, build_databricks_url
+from backend.app.datasources.unity_catalog import column_caps as uc_column_caps
 from backend.app.db.models import Asset, Connection
 from backend.app.services import credential_health
 from backend.app.services.column_classification import ColumnClass, classify_column
@@ -747,11 +748,26 @@ def _fetch_top_values(
 
 
 def _column_caps(
-    connection: Connection, conn: Any, *, schema: str, table: str, columns: list[str]
+    connection: Connection,
+    conn: Any,
+    *,
+    schema: str,
+    table: str,
+    columns: list[str],
+    catalog: str | None = None,
 ) -> dict[str, ColumnCaps]:
     """Per-column aggregate capability, for engines that declare it (#1678); ``{}`` otherwise.
     Keyed by ``columns`` as the caller spelled them.
     """
+    if connection.type == "unity_catalog" and catalog is not None:
+        try:
+            uc_caps = uc_column_caps(conn, catalog=catalog, schema=schema, table=table)
+        except Exception as exc:
+            # `hive_metastore` (and any catalog without an information_schema) has no type source:
+            # profile every column, as before caps existed, rather than fail the whole profile.
+            log.warning("uc_column_caps_unavailable", error_type=type(exc).__name__)
+            return {}
+        return {column: uc_caps[column.lower()] for column in columns if column.lower() in uc_caps}
     spec = SQL_ENGINES.get(connection.type)
     if spec is None or spec.column_caps is None:
         return {}
@@ -799,7 +815,12 @@ def profile_table(
             # to quote the catalog/schema (#936).
             dialect = conn.dialect if catalog is not None else None
             caps = _column_caps(
-                connection, conn, schema=effective_schema, table=table, columns=columns
+                connection,
+                conn,
+                schema=effective_schema,
+                table=table,
+                columns=columns,
+                catalog=catalog,
             )
             unorderable = frozenset(c for c, cap in caps.items() if not cap.orderable)
             ungroupable = frozenset(c for c, cap in caps.items() if not cap.groupable)
