@@ -10,7 +10,7 @@
 
 # ── Testing ──
 pytest==9.2.0                     # CVE-2025-71176 (was 8.4.2)
-pytest-asyncio==1.4.0
+pytest-asyncio==1.5.0
 pytest-cov==7.1.0
 pytest-xdist==3.8.0               # CI runs the backend suite on parallel workers, a database each
 # httpx is the ASGI test client here too, but it is a RUNTIME dep (six app modules
