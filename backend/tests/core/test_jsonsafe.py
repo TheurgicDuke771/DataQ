@@ -82,6 +82,24 @@ def test_numpy_scalars_are_coerced_to_native() -> None:
     assert type(cleaned["unexpected_index_list"][0]["order_id"]) is int
 
 
+def test_an_ndarray_becomes_a_list_of_native_values() -> None:
+    # The Databricks connector returns an ARRAY cell as an ndarray (#2858): `.item()` on it raised.
+    assert sanitize_json(np.array([3, 1, 2], dtype=np.int64)) == [3, 1, 2]
+    assert sanitize_json(np.array([1.5, np.nan])) == [1.5, None]
+    assert sanitize_json(np.array([], dtype=np.int64)) == []
+    nested = np.array(
+        [np.array([1, 2]), np.array(["2026-11-29"], dtype="datetime64[D]")], dtype=object
+    )
+    cleaned = sanitize_json({"min_value": nested})
+    assert cleaned == {"min_value": [[1, 2], ["2026-11-29"]]}
+    json.dumps(cleaned, allow_nan=False)
+    assert type(cleaned["min_value"][0][0]) is int
+
+
+def test_a_zero_dimensional_array_is_a_scalar() -> None:
+    assert sanitize_json(np.array(7)) == 7
+
+
 def test_numpy_nan_becomes_none() -> None:
 
     assert sanitize_json(np.float64("nan")) is None

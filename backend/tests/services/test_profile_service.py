@@ -542,6 +542,28 @@ def test_assemble_sanitizes_nan_min_max() -> None:
     )
 
 
+def test_assemble_profiles_an_array_column() -> None:
+    # A UC ARRAY<INT> column: the connector returns MIN/MAX and top values as ndarrays (#2858).
+    aggregate = {
+        "row_count": 2,
+        "nulls_0": 0,
+        "distinct_0": 2,
+        "min_0": np.array([1, 2], dtype=np.int64),
+        "max_0": np.array([3], dtype=np.int64),
+    }
+    profile = assemble_profile(
+        table="t",
+        schema="s",
+        columns=["int_list"],
+        aggregate=aggregate,
+        top_values={"int_list": [{"value": np.array([1, 2], dtype=np.int64), "freq": 5}]},
+    )
+    column = profile.columns[0]
+    assert column.min_value == [1, 2]
+    assert column.max_value == [3]
+    assert column.top_values == [{"value": [1, 2], "count": 5}]
+
+
 def test_assemble_sanitizes_binary_min_max_and_top_values() -> None:
     """A Snowflake/Databricks BINARY column's MIN/MAX/top-value returns raw
     `bytes` — not JSON-serializable, and the #1719 review found the LLM

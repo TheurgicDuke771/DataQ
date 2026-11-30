@@ -28,6 +28,10 @@ def sanitize_json(value: Any) -> Any:
     # A numpy scalar (int64/float64/bool_/…) — duck-typed by `item`+`dtype` so `core` takes no numpy
     # import (matching profile_service._to_native, and keeping the slim typecheck env clean).
     if hasattr(value, "item") and hasattr(value, "dtype"):
+        # An ndarray (a UC ARRAY cell, #2858) or Series carries `item`+`dtype` too: a sequence,
+        # iterated so each element still takes the scalar branch below.
+        if getattr(value, "ndim", 0) > 0:
+            return [sanitize_json(item) for item in value]
         raw = value
         value = value.item()
         if getattr(raw.dtype, "kind", None) == "M":
