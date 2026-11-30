@@ -137,6 +137,15 @@ jobs:
       - name: Build the wheel
         run: python -m build --wheel packages/dataq-client --outdir /tmp/dist
 
+      - name: Tests against the built wheel's newest dependencies
+        # The generator pins an older httpx into the environment above. Users get whatever the
+        # wheel's range resolves to today, so install only the wheel into a clean environment.
+        run: |
+          python -m venv /tmp/wheel-env
+          /tmp/wheel-env/bin/pip install /tmp/dist/dataq_client-*.whl pytest==9.1.1
+          /tmp/wheel-env/bin/python -c "import httpx; print('httpx', httpx.__version__)"
+          /tmp/wheel-env/bin/python -m pytest -c packages/dataq-client/pyproject.toml -q -p no:cacheprovider packages/dataq-client/tests
+
   backend-audit:
     name: Backend — dependency audit (pip-audit)
     runs-on: ubuntu-latest
