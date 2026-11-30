@@ -20,7 +20,7 @@ fastapi-azure-auth==5.3.0
 fastmcp==4.2.6
 # fastmcp 4's mcp SDK depends on httpx2, not httpx, so httpx — imported directly by 11
 # backend/app modules — is no longer pulled in transitively and must be pinned here too.
-httpx==0.28.1
+httpx==0.29.0
 psycopg2-binary==2.9.13
 pydantic==2.13.5
 pydantic-settings==2.16.3
