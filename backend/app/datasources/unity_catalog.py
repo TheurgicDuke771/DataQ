@@ -185,21 +185,19 @@ def column_caps(conn: Any, *, catalog: str, schema: str, table: str) -> dict[str
     Read from the catalog's ``information_schema.columns.full_data_type``, which spells nested
     types out (``array<map<string,int>>``) where ``data_type`` says only ``ARRAY``.
     """
-    from sqlalchemy import text
+    from sqlalchemy import column, select
 
-    columns_view = qualified_sql_name(
+    view = core_table(
         table="columns", schema="information_schema", catalog=catalog, dialect=conn.dialect
     )
-    # The view name is allowlist-checked and quoted above; schema and table are bound. UC stores
-    # both lower-case in information_schema, so they are compared that way.
-    query = text(
-        f"SELECT column_name, full_data_type FROM {columns_view}"  # noqa: S608  # nosec B608
-        " WHERE table_schema = :schema AND table_name = :table"
+    # UC stores schema and table names lower-case in information_schema.
+    query: Any = (
+        select(column("column_name"), column("full_data_type"))
+        .select_from(view)
+        .where(column("table_schema") == schema.lower(), column("table_name") == table.lower())
     )
     caps: dict[str, ColumnCaps] = {}
-    for name, full_type in conn.execute(
-        query, {"schema": schema.lower(), "table": table.lower()}
-    ).all():
+    for name, full_type in conn.execute(query).all():
         comparable = _UNCOMPARABLE_TYPE.search(str(full_type)) is None
         caps[str(name).lower()] = ColumnCaps(orderable=comparable, groupable=comparable)
     return caps

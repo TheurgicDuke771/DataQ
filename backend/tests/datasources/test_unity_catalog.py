@@ -2512,9 +2512,10 @@ class _CapsConn:
         self.sql = ""
         self.params: dict[str, Any] = {}
 
-    def execute(self, statement: Any, params: dict[str, Any]) -> Any:
-        self.sql = str(statement)
-        self.params = params
+    def execute(self, statement: Any) -> Any:
+        compiled = statement.compile(dialect=self.dialect)
+        self.sql = str(compiled)
+        self.params = dict(compiled.params)
         rows = self.rows
 
         class _Result:
@@ -2543,7 +2544,7 @@ def test_maps_and_variants_are_profiled_without_min_max_or_top_values() -> None:
     )
     caps = column_caps(conn, catalog="Dataq_Live", schema="Retail", table="Complex_Types")
     assert "`Dataq_Live`.information_schema.columns" in conn.sql
-    assert conn.params == {"schema": "retail", "table": "complex_types"}
+    assert sorted(conn.params.values()) == ["complex_types", "retail"]
     aggregates = {name: cap.orderable and cap.groupable for name, cap in caps.items()}
     assert aggregates == {
         "amount": True,
