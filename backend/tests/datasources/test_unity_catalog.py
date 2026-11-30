@@ -2498,3 +2498,92 @@ def test_read_table_selects_the_qualified_target_and_releases_the_connection(
     assert statements == ["SELECT * FROM main.sales.orders"]
     assert closed == ["cursor", "connection"]
     assert frame["id"].tolist() == [1]
+
+
+# ───────────────────────────── per-column profile capability (#2859) ─────────────────────────────
+
+
+class _CapsConn:
+    def __init__(self, rows: list[tuple[str, str]]) -> None:
+        from databricks.sqlalchemy.base import DatabricksDialect
+
+        self.dialect = DatabricksDialect()
+        self.rows = rows
+        self.sql = ""
+        self.params: dict[str, Any] = {}
+
+    def execute(self, statement: Any, params: dict[str, Any]) -> Any:
+        self.sql = str(statement)
+        self.params = params
+        rows = self.rows
+
+        class _Result:
+            def all(self) -> list[tuple[str, str]]:
+                return rows
+
+        return _Result()
+
+
+def test_maps_and_variants_are_profiled_without_min_max_or_top_values() -> None:
+    from backend.app.datasources.unity_catalog import column_caps
+
+    conn = _CapsConn(
+        [
+            ("Amount", "decimal(12,2)"),
+            ("tags", "array<string>"),
+            ("rec", "struct<a:int,b:string>"),
+            ("attrs", "map<string,int>"),
+            ("ATTRS_UPPER", "MAP<STRING, INT>"),
+            ("doc", "variant"),
+            ("nested", "array<map<string,int>>"),
+            ("rec_map", "struct<a:int,m:map<string,string>>"),
+            ("rec_variant", "struct<v:variant>"),
+            ("named_like_types", "struct<map:int,variant:string>"),
+        ]
+    )
+    caps = column_caps(conn, catalog="Dataq_Live", schema="Retail", table="Complex_Types")
+    assert "`Dataq_Live`.information_schema.columns" in conn.sql
+    assert conn.params == {"schema": "retail", "table": "complex_types"}
+    aggregates = {name: cap.orderable and cap.groupable for name, cap in caps.items()}
+    assert aggregates == {
+        "amount": True,
+        "tags": True,
+        "rec": True,
+        "attrs": False,
+        "attrs_upper": False,
+        "doc": False,
+        "nested": False,
+        "rec_map": False,
+        "rec_variant": False,
+        "named_like_types": True,
+    }
+    assert all(cap.orderable == cap.groupable for cap in caps.values())
+
+
+def test_the_profiler_reads_uc_caps_from_the_target_catalog(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import uuid
+
+    from backend.app.datasources.generic_sql import ColumnCaps
+    from backend.app.db.models import Connection
+    from backend.app.services import profile_service
+
+    seen: list[tuple[str, str, str]] = []
+
+    def caps(_conn: Any, *, catalog: str, schema: str, table: str) -> dict[str, ColumnCaps]:
+        seen.append((catalog, schema, table))
+        return {"attrs": ColumnCaps(False, False), "amount": ColumnCaps()}
+
+    monkeypatch.setattr(profile_service, "uc_column_caps", caps)
+    row = Connection(id=uuid.uuid4(), name="uc", type="unity_catalog", env="dev", config={})
+    got = profile_service._column_caps(
+        row,
+        None,
+        schema="retail",
+        table="complex_types",
+        columns=["Attrs", "amount", "missing"],
+        catalog="dataq_live",
+    )
+    assert seen == [("dataq_live", "retail", "complex_types")]
+    assert got == {"Attrs": ColumnCaps(False, False), "amount": ColumnCaps()}

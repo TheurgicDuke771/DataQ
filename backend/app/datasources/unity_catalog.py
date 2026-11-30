@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
@@ -26,6 +27,7 @@ from backend.app.datasources.databricks_dqx import (
     checkpoint_root,
     run_dqx_batch,
 )
+from backend.app.datasources.generic_sql import ColumnCaps
 from backend.app.datasources.gx_runner import ephemeral_gx_context, run_expectations
 from backend.app.datasources.monitors import (
     AGGREGATE,
@@ -168,6 +170,39 @@ def build_databricks_url(
     if schema:
         url += f"&schema={quote_plus(schema)}"
     return url
+
+
+# Databricks has no comparison over a MAP or a VARIANT, nested or not (#2859): no MIN/MAX, DISTINCT
+# or GROUP BY. The profiler's top-values query also orders on the value, so such a column is
+# neither orderable nor groupable. `map<` and a bare `variant` match the type, not a struct field
+# that happens to carry the name (`struct<map:int,variant:string>`).
+_UNCOMPARABLE_TYPE = re.compile(r"\bmap\s*<|\bvariant\b(?!\s*:)", re.IGNORECASE)
+
+
+def column_caps(conn: Any, *, catalog: str, schema: str, table: str) -> dict[str, ColumnCaps]:
+    """Per-column aggregate capability of a live table, keyed by lower-cased column name.
+
+    Read from the catalog's ``information_schema.columns.full_data_type``, which spells nested
+    types out (``array<map<string,int>>``) where ``data_type`` says only ``ARRAY``.
+    """
+    from sqlalchemy import text
+
+    columns_view = qualified_sql_name(
+        table="columns", schema="information_schema", catalog=catalog, dialect=conn.dialect
+    )
+    # The view name is allowlist-checked and quoted above; schema and table are bound. UC stores
+    # both lower-case in information_schema, so they are compared that way.
+    query = text(
+        f"SELECT column_name, full_data_type FROM {columns_view}"  # noqa: S608  # nosec B608
+        " WHERE table_schema = :schema AND table_name = :table"
+    )
+    caps: dict[str, ColumnCaps] = {}
+    for name, full_type in conn.execute(
+        query, {"schema": schema.lower(), "table": table.lower()}
+    ).all():
+        comparable = _UNCOMPARABLE_TYPE.search(str(full_type)) is None
+        caps[str(name).lower()] = ColumnCaps(orderable=comparable, groupable=comparable)
+    return caps
 
 
 # The expectation types that need a SQL execution engine and therefore a SQL batch, not this
