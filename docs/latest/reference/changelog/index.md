@@ -26,6 +26,7 @@ section below.
 
 ### Fixed
 
+- **`dataq-client` installs next to httpx 0.29.** The client capped httpx below 0.29, so pip refused to install it into an environment that already had the new release. The range now allows 0.29, and CI tests the built wheel against the newest httpx that range resolves to.
 - **A MAP or VARIANT column no longer fails a whole Unity Catalog profile.** Databricks cannot compare MAP or VARIANT values, so the profile's MIN, MAX and top-values queries failed as soon as one such column was selected, and every other column lost its profile too. DataQ now reads each column's type from the catalog's `information_schema` and profiles these columns, including ones nested inside an array or struct, with null counts only, as it already does on PostgreSQL, Trino, SQL Server, Redshift and BigQuery.
 - **Profiling a Unity Catalog ARRAY column no longer fails.** The connector returns an array value as a numpy array, and DataQ tried to read it as a single number, so the profile request returned an internal error. Array values now appear as lists in the profile's minimum, maximum and top values, and in failing samples.
 - **A Unity Catalog query cut off by the query limit now reports the limit.** A serverless SQL warehouse returns "Statement has timed out after N seconds" when `STATEMENT_TIMEOUT` cancels a query. DataQ did not recognise that text, so the check showed the raw driver error instead of the `DATASOURCE_QUERY_TIMEOUT_S` message.
