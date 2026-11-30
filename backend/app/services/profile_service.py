@@ -760,7 +760,13 @@ def _column_caps(
     Keyed by ``columns`` as the caller spelled them.
     """
     if connection.type == "unity_catalog" and catalog is not None:
-        uc_caps = uc_column_caps(conn, catalog=catalog, schema=schema, table=table)
+        try:
+            uc_caps = uc_column_caps(conn, catalog=catalog, schema=schema, table=table)
+        except Exception as exc:
+            # `hive_metastore` (and any catalog without an information_schema) has no type source:
+            # profile every column, as before caps existed, rather than fail the whole profile.
+            log.warning("uc_column_caps_unavailable", error_type=type(exc).__name__)
+            return {}
         return {column: uc_caps[column.lower()] for column in columns if column.lower() in uc_caps}
     spec = SQL_ENGINES.get(connection.type)
     if spec is None or spec.column_caps is None:

@@ -2587,3 +2587,24 @@ def test_the_profiler_reads_uc_caps_from_the_target_catalog(
     )
     assert seen == [("dataq_live", "retail", "complex_types")]
     assert got == {"Attrs": ColumnCaps(False, False), "amount": ColumnCaps()}
+
+
+def test_a_catalog_without_an_information_schema_profiles_every_column(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import uuid
+
+    from backend.app.db.models import Connection
+    from backend.app.services import profile_service
+
+    def caps(_conn: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("TABLE_OR_VIEW_NOT_FOUND: hive_metastore.information_schema.columns")
+
+    monkeypatch.setattr(profile_service, "uc_column_caps", caps)
+    row = Connection(id=uuid.uuid4(), name="uc", type="unity_catalog", env="dev", config={})
+    with capture_logs() as logs:
+        got = profile_service._column_caps(
+            row, None, schema="default", table="t", columns=["a"], catalog="hive_metastore"
+        )
+    assert got == {}
+    assert [e["event"] for e in logs] == ["uc_column_caps_unavailable"]
