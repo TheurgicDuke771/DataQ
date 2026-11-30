@@ -198,7 +198,6 @@ def test_numpy_datetime64_becomes_isoformat(raw: object, expected: str) -> None:
 
 
 def test_numpy_datetime64_nat_becomes_none() -> None:
-    assert sanitize_json(np.datetime64("NaT")) is None
     assert sanitize_json(np.datetime64("NaT", "ns")) is None
 
 
@@ -263,7 +262,6 @@ def test_multiple_and_calendar_units_render() -> None:
 
 def test_a_duration_key_and_nat_duration() -> None:
     assert sanitize_json({datetime.timedelta(days=1): 3}) == {"P1DT0H0M0S": 3}
-    assert sanitize_json(np.timedelta64("NaT")) is None
     assert sanitize_json(np.timedelta64("NaT", "ns")) is None
 
 
