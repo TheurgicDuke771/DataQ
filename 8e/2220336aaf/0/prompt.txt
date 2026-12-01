@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bigfgwb8o</task-id>
+<tool-use-id>toolu_016RrDLwU99W7nrePAim6ryi</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/5f3f00cd-ed56-4588-bd8c-6e0f9d0985d4/tasks/bigfgwb8o.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for required checks on the cross-spawn PR" completed (exit code 0)</summary>
+</task-notification>
