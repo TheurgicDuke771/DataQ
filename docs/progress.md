@@ -76,6 +76,7 @@ Milestone `v1.4 Week 1 — live-found bugs, dependencies & CI`.
 | ⬜ | Frontend test hygiene: one `userEvent` setup ([#2772](https://github.com/TheurgicDuke771/DataQ/issues/2772)); axe crashing Firefox on the trend drawer ([#2759](https://github.com/TheurgicDuke771/DataQ/issues/2759)) | |
 | ⬜ | `anyio>=4.16` before pytest 10 ([#2880](https://github.com/TheurgicDuke771/DataQ/issues/2880)) | |
 | ⬜ | Docs: BigQuery live-verified on the sandbox; GCS still emulator-only | |
+| ✅ | `cross-spawn` 7.1.2 for a critical advisory published 12-01 (dev-only, Windows-only; it failed the lockfile audit on every PR) | [#2882](https://github.com/TheurgicDuke771/DataQ/pull/2882) |
 
 ## Week 2 — measure & decide, docs & release (2026-12-09 → 12-16)
 
