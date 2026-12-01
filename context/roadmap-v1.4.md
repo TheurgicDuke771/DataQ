@@ -7,9 +7,9 @@
 
 ## The thesis
 
-v1.3 closed with 41 open issues, all carried in `v1.3 Backlog`. Two more came out of the first
-live BigQuery run (#2878, #2879), so there are 43. **v1.4 adds no features.** It gives every one
-of the 43 a decision: fixed, closed with a recorded reason, moved to v1.5 by name, or parked as
+v1.3 closed with 41 open issues, all carried in `v1.3 Backlog`. Three more were filed on 12-01:
+two from the first live BigQuery run (#2878, #2879) and the anyio / pytest 10 issue (#2880). So
+there are 44. **v1.4 adds no features.** It gives every one of the 44 a decision: fixed, closed with a recorded reason, moved to v1.5 by name, or parked as
 blocked. The project's own cloud test estate is gone, so several issues cannot be verified.
 v1.4 names them and parks them instead of letting them sit in the backlog.
 
