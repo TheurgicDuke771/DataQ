@@ -1515,6 +1515,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#added" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1565,7 +1576,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -1670,7 +1681,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_1" class="md-nav__link">
+  <a href="#security_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -2618,6 +2629,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#added" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2668,7 +2690,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -2773,7 +2795,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_1" class="md-nav__link">
+  <a href="#security_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -2866,6 +2888,10 @@ section below.</p>
 <!-- changelog.d:unreleased -->
 
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
+<h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
+<ul>
+<li>Upgraded the frontend's development-only <code>cross-spawn</code> dependency to 7.1.2 for a critical advisory (command injection on Windows when spawning batch files). The built frontend and the container images never included it.</li>
+</ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>Operators can recount the dashboard's hourly result table in full.</strong> <code>python -m backend.scripts.recount_result_rollup</code> reports drift beyond the daily 48-hour recount, for example after a restore; <code>--apply</code> repairs it.</li>
@@ -2895,7 +2921,7 @@ section below.</p>
 <h2 id="v130-2026-11-28">v1.3.0 — 2026-11-28<a class="headerlink" href="#v130-2026-11-28" title="Permanent link">¶</a></h2>
 <p>Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
 <code>49bd96efd9fc</code></p>
-<h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
+<h3 id="security_1">Security<a class="headerlink" href="#security_1" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>A failed check's expected values no longer leak a sensitive column's patterns when an extra option sits beside them.</strong> Each value is now judged on its own, so an option such as how patterns combine can no longer dilute the check for personal data.</li>
 <li>Alerts (webhook, Slack, email and Teams) no longer include the values of a sensitive column in a failed check's expected values. Run results and check reads now also withhold a DQX rule's allowed values and limits, and an aggregate monitor's warning and critical bounds, on such a column. Incident evidence stored earlier is cleaned up as well.</li>
@@ -3688,7 +3714,7 @@ section below.</p>
   <a href="../../guides/datasources-checks/#sql-server-azure-sql-fabric-t-sql">Datasources &amp; checks</a>.</p>
 </li>
 </ul>
-<h3 id="security_1">Security<a class="headerlink" href="#security_1" title="Permanent link">¶</a></h3>
+<h3 id="security_2">Security<a class="headerlink" href="#security_2" title="Permanent link">¶</a></h3>
 <ul>
 <li>
 <p><strong>The custom-SQL guard now lexes each engine's own quoting.</strong> A T-SQL <code>[bracket]</code> or a

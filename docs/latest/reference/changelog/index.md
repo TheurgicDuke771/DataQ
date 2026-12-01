@@ -10,6 +10,10 @@ section below.
 
 ## Unreleased
 
+### Security
+
+- Upgraded the frontend's development-only `cross-spawn` dependency to 7.1.2 for a critical advisory (command injection on Windows when spawning batch files). The built frontend and the container images never included it.
+
 ### Added
 
 - **Operators can recount the dashboard's hourly result table in full.** `python -m backend.scripts.recount_result_rollup` reports drift beyond the daily 48-hour recount, for example after a restore; `--apply` repairs it.
