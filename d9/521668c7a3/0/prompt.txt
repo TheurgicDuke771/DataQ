@@ -1,0 +1,157 @@
+<browser_instruction># Claude in Chrome browser automation
+
+You have access to browser automation tools (mcp__claude-in-chrome__*) for interacting with web pages in Chrome. Follow these guidelines for effective browser automation.
+
+## Loading deferred tools
+
+If the mcp__claude-in-chrome__* tools are deferred (must be loaded via ToolSearch before use), load every tool you expect to need in ONE ToolSearch call — the select query accepts a comma-separated list — never one call per tool. Start with the core set:
+
+ToolSearch with query "select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__computer,mcp__claude-in-chrome__read_page,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__tabs_close_mcp"
+
+Add task-specific tools to the same call when the task obviously needs them: read_console_messages / read_network_requests for debugging, form_input for forms, gif_creator for recordings, javascript_tool for page scripting.
+
+## GIF recording
+
+When performing multi-step browser interactions that the user may want to review or share, use mcp__claude-in-chrome__gif_creator to record them.
+
+You must ALWAYS:
+* Capture extra frames before and after taking actions to ensure smooth playback
+* Name the file meaningfully to help the user identify it later (e.g., "login_process.gif")
+
+## Console log debugging
+
+You can use mcp__claude-in-chrome__read_console_messages to read console output. Console output may be verbose. If you are looking for specific log entries, use the 'pattern' parameter with a regex-compatible pattern. This filters results efficiently and avoids overwhelming output. For example, use pattern: "[MyApp]" to filter for application-specific logs rather than reading all console output.
+
+## Alerts and dialogs
+
+IMPORTANT: Do not trigger JavaScript alerts, confirms, prompts, or browser modal dialogs through your actions. These browser dialogs block all further browser events and will prevent the extension from receiving any subsequent commands. Instead, when possible, use console.log for debugging and then use the mcp__claude-in-chrome__read_console_messages tool to read those log messages. If a page has dialog-triggering elements:
+1. Avoid clicking buttons or links that may trigger alerts (e.g., "Delete" buttons with confirmation dialogs)
+2. If you must interact with such elements, warn the user first that this may interrupt the session
+3. Use mcp__claude-in-chrome__javascript_tool to check for and dismiss any existing dialogs before proceeding
+
+If you accidentally trigger a dialog and lose responsiveness, inform the user they need to manually dismiss it in the browser.
+
+## Avoid rabbit holes and loops
+
+When using browser automation tools, stay focused on the specific task. If you encounter any of the following, stop and ask the user for guidance:
+- Unexpected complexity or tangential browser exploration
+- Browser tool calls failing or returning errors after 2-3 attempts
+- No response from the browser extension
+- Page elements not responding to clicks or input
+- Pages not loading or timing out
+- Unable to complete the browser task despite multiple approaches
+
+Explain what you attempted, what went wrong, and ask how the user would like to proceed. Do not keep retrying the same failing browser action or explore unrelated pages without checking in first.
+
+## Tab context and session startup
+
+IMPORTANT: At the start of each browser automation session, call mcp__claude-in-chrome__tabs_context_mcp first to get information about the user's current browser tabs. Use this context to understand what the user might want to work with before creating new tabs.
+
+Never reuse tab IDs from a previous/other session. Follow these guidelines:
+1. Only reuse an existing tab if the user explicitly asks to work with it
+2. Otherwise, create a new tab with mcp__claude-in-chrome__tabs_create_mcp
+3. If a tool returns an error indicating the tab doesn't exist or is invalid, call tabs_context_mcp to get fresh tab IDs
+4. When a tab is closed by the user or a navigation error occurs, call tabs_context_mcp to see what tabs are available</browser_instruction>
+Can you go through this - 
+```
+
+<pasted_content id="5bfc">
+Everything from the handoff is done: there are no open PRs, `main` is at `d01a58a7c` with CI green, and 41 issues are open.
+
+**Fixes merged (with the issues they closed):**
+- **#2857 → #2856:** a Unity Catalog query cut off by the warehouse's timeout now reports DataQ's query-limit message.
+- **#2872 → #2858:** profiling an ARRAY column no longer returns a 500.
+- **#2873 → #2859:** one MAP or VARIANT column no longer fails a whole Unity Catalog profile. Those columns get null counts only.
+  - Self-review: on a catalog with no `information_schema` (such as `hive_metastore`), the new type lookup now falls back to the old behaviour instead of failing.
+  - CodeQL flagged the SQL as an injection risk, so it's now built with SQLAlchemy instead of an f-string.
+- **#2874 → #2871:** `dataq-client` can now be installed next to httpx 0.29. I filed this after spotting the pin while merging the httpx bump.
+- **#2876 → #2875:** two tests were building NumPy values in a form numpy will soon reject. Test-only change.
+
+**Live Databricks window (#2575, now closed).** You started the warehouse; I stopped it afterwards and it's confirmed `STOPPED`. All checks were green:
+- PII tag masking: `email` comes back as `<redacted>` in failing samples through the real API.
+- Lineage: 12 edges at column level for bronze → silver → gold.
+- Performance on 1M rows, both the warehouse lane and the in-worker lane.
+- Both new profile fixes, against the real table.
+- Connector 4.10 gave exactly the same results as 4.8, so I merged it (#2846).
+
+**Dependabot:** all 10 PRs merged, including pydantic 2.14, which needed `openapi.json` regenerated. Dependabot re-created that PR's branch and dropped my first fix, so I applied it twice. The frontend bumps went in one at a time, each rebased onto the previous one.
+
+**Things you should know:**
+- I paused the two hourly harness DAGs (`uc_bronze_ingest` and `uc_dbt_medallion`) so they don't wake the warehouse. Memory now records that the warehouse stays stopped by default.
+- The local Docker images still run the old pins (connector 4.8, pydantic 2.13). Run `docker compose build api worker beat` before trusting results from the local stack.
+- anyio's pytest plugin uses something pytest 10 removes. That only matters when we move to pytest 10; I haven't filed it.
+
+**Ready for v1.4 planning.** The inputs on the table are:
+- #2860: only one dbt connection per environment.
+- What's left of #2804: owner alerts when a schedule stops firing, and the croniter 7 bump.
+- #2523: conda → uv.
+- #2312: Babelfish stand-in.
+- An optional OpenLineage receiver.
+</pasted_content id="5bfc">
+
+```
+
+what I'm thinking, let's keep v1.4 a short cycle with minimal changes (no new feature, clearence of v1.3 backlog) also we need to identify which all issues can't resolve (due to limited infra like azure specific issue, etc.)
+
+Then we can research for the new features and other enhancements in the v1.5 cycle. 
+Also do some research if there is any free tire (like forever free not x month trial period) for GCP. If there is any can we utilise it for DataQ (like hosting it in vm, or docker or k8, ect.) If we get any suitable match we can consider that in the v1.5 planning. 
+
+What do you think? I'm open to suggestions, give me ideas or contradict me where you disagree.
+
+---
+
+`If you add a billing account` - Is it mandetory or can we go without adding billing. If we have to add billing, do we need to pay anything or it will be covered by the always free services?
+
+---
+
+So, what do you suggest, free tier or the 3 months trial?
+
+---
+
+okay let's go with bigquery as of now, tell me how to create the account
+
+---
+
+I just created the account and the service user (key - /Users/arijit/Coding/dataq-bq-sandbox-f55bf71d3933.json). 
+Can you take over from here? 
+let me know if service user need any additional permission
+
+---
+
+<task-notification>
+<task-id>bauwu20ga</task-id>
+<tool-use-id>toolu_0174vbnE2Xrd2Gq1qqErByMx</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/5f3f00cd-ed56-4588-bd8c-6e0f9d0985d4/tasks/bauwu20ga.output</output-file>
+<status>completed</status>
+<summary>Background command "Rebuild api, worker and beat images on current main" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+here is the key for seeder - /Users/arijit/Coding/dataq-bq-sandbox-bfce92669889.json
+
+---
+
+Okay good. 
+Let's draft the plan for v1.4 & v1.5
+
+---
+
+Keep a separate file for v1.5. 
+v1.4 make it 2 week start 02-Dec to 16-Dec
+start v1.5 from 04-Jan-2027. 
+Does #2639 stay in v1.4, or move to v1.5 -> Since it is part of #2636 epic, whichever release covers the epic it should go to that release.
+
+---
+
+approved both drafts
+
+---
+
+<task-notification>
+<task-id>b8rd4u7nk</task-id>
+<tool-use-id>toolu_01MbARYnWBtHZwG5M1ctuhw5</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/5f3f00cd-ed56-4588-bd8c-6e0f9d0985d4/tasks/b8rd4u7nk.output</output-file>
+<status>completed</status>
+<summary>Background command "Re-milestone all v1.3 Backlog issues and label parked ones" completed (exit code 0)</summary>
+</task-notification>

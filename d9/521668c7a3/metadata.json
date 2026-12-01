@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.5",
+  "checkpoint_id": "d9521668c7a3",
+  "strategy": "manual-commit",
+  "branch": "docs/roadmap-v1.4-v1.5",
+  "checkpoints_count": 9,
+  "files_touched": [
+    "context/roadmap-v1.4.md",
+    "context/roadmap-v1.5.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/d9/521668c7a3/0/metadata.json",
+      "transcript": "/d9/521668c7a3/0/full.jsonl",
+      "compact_transcript": "/d9/521668c7a3/0/transcript.jsonl",
+      "content_hash": "/d9/521668c7a3/0/content_hash.txt",
+      "prompt": "/d9/521668c7a3/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 192,
+    "cache_creation_tokens": 202875,
+    "cache_read_tokens": 12807143,
+    "output_tokens": 71511,
+    "api_call_count": 96
+  },
+  "redaction": {
+    "replacements": 11,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
