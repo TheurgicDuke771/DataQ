@@ -268,7 +268,7 @@ with status). Open the ADR whenever a decision bears on your change.
 | Decisions | [docs/site/adr/](docs/site/adr/README.md) |
 | Architecture diagrams | [docs/site/architecture/overview.md](docs/site/architecture/overview.md) |
 | Current cycle tracker | [docs/progress.md](docs/progress.md) |
-| Roadmap | [context/roadmap-v1.2-v1.3.md](context/roadmap-v1.2-v1.3.md) |
+| Roadmap | [context/roadmap-v1.4.md](context/roadmap-v1.4.md) · [context/roadmap-v1.5.md](context/roadmap-v1.5.md) |
 | Deploy runbook, release and smoke checklists | [deploy/README.md](deploy/README.md) — run the pre- and post-deploy checklists around every deploy |
 | Changelog | [docs/site/reference/changelog.md](docs/site/reference/changelog.md), fed by `changelog.d/` |
 | Static read-only demo (Pages `/demo/`) | [frontend/e2e-demo/README.md](frontend/e2e-demo/README.md) |
@@ -281,16 +281,21 @@ with status). Open the ADR whenever a decision bears on your change.
 
 Task-level status is in [docs/progress.md](docs/progress.md); this section holds the headline.
 
-**Current cycle: v1.4 — not yet planned.** v1.3 closed 2026-11-28 with `v1.3.0`.
+**Current cycle: v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features**
+([context/roadmap-v1.4.md](context/roadmap-v1.4.md)). Every open issue is fixed, closed with a
+reason, rolled to v1.5 by name, or parked in `Parked — blocked on cloud infrastructure`
+(label `blocked/infra`). v1.5 starts 2027-01-04.
 - **Exit gate (every week):** each item shipped or rolled by name with a reason, meeting
   rules 44 and 45.
 - **Active blockers:** none.
 
 **Environment.** The project's own cloud test estate was retired 2026-10-03. Users are still
 supported on Azure and AWS at the same level, and cloud hosting is the recommended production
-path. Live verification against Snowflake, Unity Catalog, Azure or AWS waits on a cloud test
-instance (#2224): say so rather than assume one. BigQuery and GCS are verified on emulators
-only. The local stacks are the working environment.
+path. Live lanes that exist: Unity Catalog on a Databricks Free Edition workspace (warehouse
+stopped by default) and BigQuery on a sandbox project (no billing; tables expire after 60
+days). Live verification against Snowflake, Azure or AWS waits on a cloud test instance
+(#2224): say so rather than assume one. GCS is verified on an emulator only. The local stacks
+are the working environment.
 
 **Standing lessons:**
 - Merged is not deployed, and deployed is not working: verify in the running artifact and in
