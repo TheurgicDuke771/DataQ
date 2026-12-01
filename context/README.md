@@ -5,7 +5,8 @@ published.
 
 | File | Purpose |
 |---|---|
-| `roadmap-v1.2-v1.3.md` | The product thesis and the v1.2 and v1.3 cycle themes. Replaced by a forward roadmap when v1.4 is planned. |
+| `roadmap-v1.4.md` | v1.4 (2026-12-02 → 12-16): backlog clearance, no new features. Where each open issue went, and which are parked as blocked on cloud infrastructure. |
+| `roadmap-v1.5.md` | v1.5 (2027-01-04 → 02-27): two weeks of research and decisions, the resilience epic, a GCP live window, then the chosen features. |
 
 Where this folder and the [ADRs](../docs/site/adr/README.md) disagree, the ADRs win. Status
 lives on the GitHub milestones and in [docs/progress.md](../docs/progress.md).

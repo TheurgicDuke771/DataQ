@@ -20,9 +20,9 @@ history before 2026-11-29.
 
 | | |
 |---|---|
-| **Cycle** | v1.4 — not yet planned. Inputs: the open backlog and [context/roadmap-v1.2-v1.3.md](../context/roadmap-v1.2-v1.3.md). |
-| **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 41 (2026-12-01), all in `v1.3 Backlog`. Week 0 closed 8. The live UC run and the Week 0 follow-ups filed 6 (#2856, #2858–#2860, #2871, #2875) and closed 6 (#2575, #2856, #2858, #2859, #2871, #2875). |
+| **Cycle** | v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features ([context/roadmap-v1.4.md](../context/roadmap-v1.4.md)). v1.5 starts 2027-01-04 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). |
+| **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Since 2026-12-01 a BigQuery **sandbox** project (no billing account) gives a live BigQuery lane; its tables expire after 60 days and are re-seeded from the harness. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
+| **Open issues** | 44 (2026-12-01): v1.4 Week 1: 9 · v1.4 Week 2: 11 · v1.5: 17 · Parked (blocked on cloud infrastructure): 7. `v1.3 Backlog` is closed. |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 
@@ -49,6 +49,7 @@ Milestone `v1.4 Week 0 — repo tidy-up`, done before v1.4 planning.
 | ✅ | A MAP or VARIANT column no longer fails a whole UC profile: UC declares per-column aggregate capabilities (#2859) | [#2873](https://github.com/TheurgicDuke771/DataQ/pull/2873) |
 | ✅ | `dataq-client` installs next to httpx 0.29; CI tests the built wheel in a clean environment (#2871) | [#2874](https://github.com/TheurgicDuke771/DataQ/pull/2874) |
 | ✅ | Generic-unit NumPy NaT dropped from the jsonsafe tests (#2875) | [#2876](https://github.com/TheurgicDuke771/DataQ/pull/2876) |
+| ✅ | Live BigQuery run on a sandbox project (no billing): connection test, catalog browse, profiler (STRUCT, ARRAY), column checks, freshness on TIMESTAMP and DATETIME, volume, aggregate, schema drift, custom SQL, mixed-case names, the byte cap refusing a query, and a `dataViewer` + `jobUser` identity refused DDL. Filed #2878, #2879 | — |
 | ✅ | Dependabot batch 2: mypy 2.4.1, pytest-asyncio 1.5, httpx 0.29, pydantic 2.14.4 (`openapi.json` regenerated: the Decimal string pattern is no longer emitted), databricks-sql-connector 4.10, eslint-config-prettier, eslint-plugin-react-refresh, react-router-dom, @playwright/test, @axe-core/playwright | #2846, #2862–#2870 |
 
 Findings filed rather than fixed in these PRs: #2816–#2822 (performance limitations),
@@ -56,7 +57,45 @@ Findings filed rather than fixed in these PRs: #2816–#2822 (performance limita
 reserved-word targets), #2833–#2834 (image owner, Azure provider registrations). Since fixed:
 #2824, #2826, #2829. Filed later: #2856 (UC timeout text), #2858–#2859 (UC profile on ARRAY and MAP),
 #2860 (one dbt connection per environment), #2871 (client httpx cap), #2875 (generic NumPy NaT
-in tests). Since fixed: #2856, #2858, #2859, #2871, #2875. Still open: #2860, a v1.4 planning decision.
+in tests), #2878–#2879 (BigQuery live run: byte-cap explanation bypassed on the GX path,
+`results.duration_ms` never written), #2880 (anyio under pytest 10). Since fixed: #2856, #2858,
+#2859, #2871, #2875. Still open: #2860, rolled to v1.5.
+
+## Week 1 — live-found bugs, dependencies & CI (2026-12-02 → 12-08)
+
+Milestone `v1.4 Week 1 — live-found bugs, dependencies & CI`.
+
+| | Item | PR |
+|---|---|---|
+| ⬜ | Byte-cap explanation on the GX check path, BigQuery; check the `mssql` sibling ([#2878](https://github.com/TheurgicDuke771/DataQ/issues/2878)) | |
+| ⬜ | `results.duration_ms`: record it or stop promising it ([#2879](https://github.com/TheurgicDuke771/DataQ/issues/2879)) | |
+| ⬜ | Reserved-word table or schema names refused at save ([#2830](https://github.com/TheurgicDuke771/DataQ/issues/2830)) | |
+| ⬜ | croniter 7: notify the owner of a schedule that stops firing, then the bump ([#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804)) | |
+| ⬜ | Image owner configurable for forks ([#2833](https://github.com/TheurgicDuke771/DataQ/issues/2833)) | |
+| ⬜ | Release-tag Pages deployment stuck ([#2807](https://github.com/TheurgicDuke771/DataQ/issues/2807)) | |
+| ⬜ | Frontend test hygiene: one `userEvent` setup ([#2772](https://github.com/TheurgicDuke771/DataQ/issues/2772)); axe crashing Firefox on the trend drawer ([#2759](https://github.com/TheurgicDuke771/DataQ/issues/2759)) | |
+| ⬜ | `anyio>=4.16` before pytest 10 ([#2880](https://github.com/TheurgicDuke771/DataQ/issues/2880)) | |
+| ⬜ | Docs: BigQuery live-verified on the sandbox; GCS still emulator-only | |
+| ✅ | `cross-spawn` 7.1.2 for a critical advisory published 12-01 (dev-only, Windows-only; it failed the lockfile audit on every PR) | [#2882](https://github.com/TheurgicDuke771/DataQ/pull/2882) |
+
+## Week 2 — measure & decide, docs & release (2026-12-09 → 12-16)
+
+Milestone `v1.4 Week 2 — measure & decide, docs & release`.
+
+| | Item | PR |
+|---|---|---|
+| ⬜ | Perf findings, measured then fixed or closed with the numbers ([#2816](https://github.com/TheurgicDuke771/DataQ/issues/2816), [#2818](https://github.com/TheurgicDuke771/DataQ/issues/2818)–[#2822](https://github.com/TheurgicDuke771/DataQ/issues/2822)) | |
+| ⬜ | Iceberg sampling: build in v1.5 or record as permanent ([#2817](https://github.com/TheurgicDuke771/DataQ/issues/2817)) | |
+| ⬜ | WCAG 2.1 AA conformance report ([#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520)) | |
+| ⬜ | Marketplace-listing readiness checklist ([#732](https://github.com/TheurgicDuke771/DataQ/issues/732)) | |
+| ⬜ | conda → uv evaluation write-up; the decision rolls to v1.5 ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | |
+| ⬜ | Stretch: Babelfish stand-in for the SQL Server lane ([#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312)) | |
+| ⬜ | Close: `v1.4.0`, changelog, CLAUDE.md §13, this file, retro | |
+
+Rolled to v1.5 by name: the resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
+with all its children (an epic's children follow the epic; it holds a net-new surface and a
+cloud-blocked item), #2860, #2528, #2498, #2490, #1689, #1690, #717, #2275, #1708. Parked as
+blocked on cloud infrastructure: #2224, #2834, #2827, #2641, #2613, #505, #2309.
 
 ## Carried over from v1.3
 
