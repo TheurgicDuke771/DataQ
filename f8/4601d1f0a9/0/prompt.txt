@@ -1,0 +1,147 @@
+<browser_instruction># Claude in Chrome browser automation
+
+You have access to browser automation tools (mcp__claude-in-chrome__*) for interacting with web pages in Chrome. Follow these guidelines for effective browser automation.
+
+## Loading deferred tools
+
+If the mcp__claude-in-chrome__* tools are deferred (must be loaded via ToolSearch before use), load every tool you expect to need in ONE ToolSearch call — the select query accepts a comma-separated list — never one call per tool. Start with the core set:
+
+ToolSearch with query "select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__computer,mcp__claude-in-chrome__read_page,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__tabs_close_mcp"
+
+Add task-specific tools to the same call when the task obviously needs them: read_console_messages / read_network_requests for debugging, form_input for forms, gif_creator for recordings, javascript_tool for page scripting.
+
+## GIF recording
+
+When performing multi-step browser interactions that the user may want to review or share, use mcp__claude-in-chrome__gif_creator to record them.
+
+You must ALWAYS:
+* Capture extra frames before and after taking actions to ensure smooth playback
+* Name the file meaningfully to help the user identify it later (e.g., "login_process.gif")
+
+## Console log debugging
+
+You can use mcp__claude-in-chrome__read_console_messages to read console output. Console output may be verbose. If you are looking for specific log entries, use the 'pattern' parameter with a regex-compatible pattern. This filters results efficiently and avoids overwhelming output. For example, use pattern: "[MyApp]" to filter for application-specific logs rather than reading all console output.
+
+## Alerts and dialogs
+
+IMPORTANT: Do not trigger JavaScript alerts, confirms, prompts, or browser modal dialogs through your actions. These browser dialogs block all further browser events and will prevent the extension from receiving any subsequent commands. Instead, when possible, use console.log for debugging and then use the mcp__claude-in-chrome__read_console_messages tool to read those log messages. If a page has dialog-triggering elements:
+1. Avoid clicking buttons or links that may trigger alerts (e.g., "Delete" buttons with confirmation dialogs)
+2. If you must interact with such elements, warn the user first that this may interrupt the session
+3. Use mcp__claude-in-chrome__javascript_tool to check for and dismiss any existing dialogs before proceeding
+
+If you accidentally trigger a dialog and lose responsiveness, inform the user they need to manually dismiss it in the browser.
+
+## Avoid rabbit holes and loops
+
+When using browser automation tools, stay focused on the specific task. If you encounter any of the following, stop and ask the user for guidance:
+- Unexpected complexity or tangential browser exploration
+- Browser tool calls failing or returning errors after 2-3 attempts
+- No response from the browser extension
+- Page elements not responding to clicks or input
+- Pages not loading or timing out
+- Unable to complete the browser task despite multiple approaches
+
+Explain what you attempted, what went wrong, and ask how the user would like to proceed. Do not keep retrying the same failing browser action or explore unrelated pages without checking in first.
+
+## Tab context and session startup
+
+IMPORTANT: At the start of each browser automation session, call mcp__claude-in-chrome__tabs_context_mcp first to get information about the user's current browser tabs. Use this context to understand what the user might want to work with before creating new tabs.
+
+Never reuse tab IDs from a previous/other session. Follow these guidelines:
+1. Only reuse an existing tab if the user explicitly asks to work with it
+2. Otherwise, create a new tab with mcp__claude-in-chrome__tabs_create_mcp
+3. If a tool returns an error indicating the tab doesn't exist or is invalid, call tabs_context_mcp to get fresh tab IDs
+4. When a tab is closed by the user or a navigation error occurs, call tabs_context_mcp to see what tabs are available</browser_instruction>
+Hey, check the current state of the repo and then go over this - /Users/arijit/Downloads/session-handoff-2026-11-29.md
+
+---
+
+Go with the suggested order. Once the issues are closed, we can think for v1.4 planning.
+
+---
+
+hey, the databricks is free edition - only start it when you need it. default state should be stop. Update your memory
+
+---
+
+<task-notification>
+<task-id>brzltbtxp</task-id>
+<tool-use-id>toolu_012RF13m8eKVtLaJw4vV2CXQ</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/brzltbtxp.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for #2857 CI to finish" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+I've started the databricks Warehouse
+
+---
+
+<task-notification>
+<task-id>bkjdu8vmq</task-id>
+<tool-use-id>toolu_01TaK7BvJj4rXjv3zd7mKwCm</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/bkjdu8vmq.output</output-file>
+<status>completed</status>
+<summary>Background command "Clone conda env and install connector 4.10 into the clone" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bkik8ce5f</task-id>
+<tool-use-id>toolu_017LzhWGhLmsaHfUdBqLzsgU</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/bkik8ce5f.output</output-file>
+<status>completed</status>
+<summary>Background command "Run UC perf cases (pushdown and frame) on 1M rows" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bq9u71mxk</task-id>
+<tool-use-id>toolu_012jSwQP5XVWhWXoiGUJCXbe</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/bq9u71mxk.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for CI on the six code PRs" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bn0hpn0w9</task-id>
+<tool-use-id>toolu_01D2JVLz1Sv7xXygKMoTaB9w</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/bn0hpn0w9.output</output-file>
+<status>completed</status>
+<summary>Background command "Watch latest main CI run" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>btx5883fz</task-id>
+<tool-use-id>toolu_018ug2DCAZrq7YEcBUtgu7Kf</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/btx5883fz.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for Dependabot rebases then CI on #2869/#2870" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bl6i42yxs</task-id>
+<tool-use-id>toolu_015mje72dL6xqqFqJoWhXAeq</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/bl6i42yxs.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for #2870 rebase and CI" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bkz05jrs9</task-id>
+<tool-use-id>toolu_019mToztQhEYWLU368sjnv21</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1375d8b1-9f08-452a-bf2c-c7e4dbba8756/tasks/bkz05jrs9.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for tracker PR CI and merge it" completed (exit code 0)</summary>
+</task-notification>
