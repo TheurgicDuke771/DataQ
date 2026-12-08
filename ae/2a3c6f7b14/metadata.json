@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "ae2a3c6f7b14",
+  "strategy": "manual-commit",
+  "branch": "fix/reserved-word-identifiers",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/tests/datasources/test_mssql.py",
+    "backend/tests/datasources/test_sql.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/ae/2a3c6f7b14/0/metadata.json",
+      "transcript": "/ae/2a3c6f7b14/0/full.jsonl",
+      "compact_transcript": "/ae/2a3c6f7b14/0/transcript.jsonl",
+      "content_hash": "/ae/2a3c6f7b14/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 28,
+    "cache_creation_tokens": 10070,
+    "cache_read_tokens": 4748074,
+    "output_tokens": 5302,
+    "api_call_count": 14
+  },
+  "redaction": {
+    "replacements": 23,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 8,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
