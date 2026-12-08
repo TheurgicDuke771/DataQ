@@ -1,0 +1,154 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "5d247d01c018",
+  "session_id": "c8d6bbdd-77f2-458d-8413-76630a484674",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T15:22:00.710114Z",
+  "branch": "fix/pages-tag-deploy-fallback",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".github/workflows/docs.yml",
+    "deploy/README.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "4a8267919568",
+  "checkpoint_transcript_start": 518,
+  "transcript_lines_at_start": 518,
+  "compact_transcript_start": 63,
+  "token_usage": {
+    "input_tokens": 60,
+    "cache_creation_tokens": 30083,
+    "cache_read_tokens": 4578213,
+    "output_tokens": 14342,
+    "api_call_count": 30
+  },
+  "session_token_usage": {
+    "input_tokens": 176,
+    "cache_creation_tokens": 152981,
+    "cache_read_tokens": 10578647,
+    "output_tokens": 48419,
+    "api_call_count": 88,
+    "subagent_tokens": {
+      "input_tokens": 32,
+      "cache_creation_tokens": 201284,
+      "cache_read_tokens": 865353,
+      "output_tokens": 7244,
+      "api_call_count": 16
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 27,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 14,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01Xq9z9DoNN3jig456tDuM6H",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0a5acb36814d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 246,
+        "end": 247,
+        "entry_ids": [
+          "653b902f-6e05-431c-9042-8032ab56ca51"
+        ],
+        "tool_use_id": "toolu_01Xq9z9DoNN3jig456tDuM6H"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01Xq9z9DoNN3jig456tDuM6H"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_015nPQHiw81XsB3NRzt8fKLa",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "2ef470d87080",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 395,
+        "end": 396,
+        "entry_ids": [
+          "635cc591-e7cf-4340-bcc4-f84681439a64"
+        ],
+        "tool_use_id": "toolu_015nPQHiw81XsB3NRzt8fKLa"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_015nPQHiw81XsB3NRzt8fKLa"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_012NiPhswafmEi7sTFgmRF6d",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "2ef470d87080",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 401,
+        "end": 402,
+        "entry_ids": [
+          "d5f7c4c6-c9c4-48bd-999c-6431e948547b"
+        ],
+        "tool_use_id": "toolu_012NiPhswafmEi7sTFgmRF6d"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_012NiPhswafmEi7sTFgmRF6d"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 4
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "5d247d01c018",
+  "strategy": "manual-commit",
+  "branch": "fix/pages-tag-deploy-fallback",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".github/workflows/docs.yml",
+    "deploy/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/5d/247d01c018/0/metadata.json",
+      "transcript": "/5d/247d01c018/0/full.jsonl",
+      "compact_transcript": "/5d/247d01c018/0/transcript.jsonl",
+      "content_hash": "/5d/247d01c018/0/content_hash.txt",
+      "prompt": "/5d/247d01c018/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 60,
+    "cache_creation_tokens": 30083,
+    "cache_read_tokens": 4578213,
+    "output_tokens": 14342,
+    "api_call_count": 30
+  },
+  "redaction": {
+    "replacements": 27,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 14,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
