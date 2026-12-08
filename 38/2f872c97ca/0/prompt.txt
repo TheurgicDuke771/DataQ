@@ -1,0 +1,41 @@
+<task-notification>
+<task-id>b7mvhef7e</task-id>
+<summary>Monitor event: "CI checks on PRs #2894 #2897 #2899 #2900 (+ cross-browser dispatch runs)"</summary>
+<event>#2897 FAIL: Entire Gates
+#2897 FAIL: Frontend — dependency audit (pnpm audit)
+#2899 FAIL: Entire Gates
+#2899 FAIL: Frontend — dependency audit (pnpm audit)
+#2900 FAIL: Entire Gates
+#2900 FAIL: Frontend — dependency audit (pnpm audit)
+#2900 FAIL: Publish the static demo</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b7mvhef7e</task-id>
+<summary>Monitor event: "CI checks on PRs #2894 #2897 #2899 #2900 (+ cross-browser dispatch runs)"</summary>
+<event>#2894 all checks done</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b7a6ncwdy</task-id>
+<summary>Monitor event: "CI on rebased Dependabot PRs #2884 #2885 #2886 #2887 #2889"</summary>
+<event>#2885 FAIL: Entire Gates
+#2885 FAIL: Frontend — dependency audit (pnpm audit)
+#2885 all checks done
+#2886 FAIL: Entire Gates
+#2886 FAIL: Frontend — dependency audit (pnpm audit)
+#2886 all checks done</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b7a6ncwdy</task-id>
+<summary>Monitor event: "CI on rebased Dependabot PRs #2884 #2885 #2886 #2887 #2889"</summary>
+<event>#2889 FAIL: Backend — tests
+#2889 FAIL: Entire Gates</event>
+</task-notification>
