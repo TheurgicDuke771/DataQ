@@ -545,7 +545,9 @@ def _record_asset(recorded: dict[str, Any]) -> Any:
             raise _StopAtAssetError
 
         def get_engine(self) -> Any:
-            return types.SimpleNamespace(dispose=lambda: None)
+            from sqlalchemy.dialects import mssql as mssql_dialect
+
+            return types.SimpleNamespace(dispose=lambda: None, dialect=mssql_dialect.dialect())
 
     def _factory(context: Any, name: str, url: str, engine_kwargs: dict[str, Any]) -> Any:
         recorded["url"] = url

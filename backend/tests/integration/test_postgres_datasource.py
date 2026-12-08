@@ -81,6 +81,9 @@ def _seed_sql(schema: str, hidden: str) -> list[str]:
         " current_date - 1, 'dee@example.com', '{\"a\": 5}', false),"
         " (6, 13, NULL, 0.00, NULL, NULL, NULL, 'eve@example.com', '{\"a\": 6}', true)",
         f'CREATE TABLE "{schema}".orders_lc (id integer, loaded_at timestamptz)',
+        # Lower case but reserved: valid only quoted.
+        f'CREATE TABLE "{schema}"."order" ("select" integer, "user" timestamptz)',
+        f'INSERT INTO "{schema}"."order" VALUES (1, now()), (NULL, now() - interval \'2 hours\')',
         f'INSERT INTO "{schema}".orders_lc VALUES (1, now()), (2, now()), (2, now())',
         f'CREATE VIEW "{schema}".big_orders AS SELECT * FROM "{schema}"."Orders" WHERE amount > 10',
         f'CREATE MATERIALIZED VIEW "{schema}".order_totals AS SELECT count(*) AS n'
@@ -411,6 +414,34 @@ def test_a_lower_case_table_resolves_bare(pg: PgTarget) -> None:
     assert result.success is False  # id 2 appears twice
 
 
+def test_a_reserved_word_table_and_columns_are_quoted_on_every_path(pg: PgTarget) -> None:
+    """A lower-case reserved word passes the identifier allowlist, so it must reach the SQL
+    quoted, on the GX path and on the monitors' Core statements alike (#2830)."""
+    runner = _runner(pg)
+    try:
+        [not_null] = runner.run_checks(
+            table="order",
+            schema=pg.schema,
+            checks=[CheckSpec("expect_column_values_to_not_be_null", {"column": "select"})],
+        ).checks
+        volume, fresh, top = runner.run_monitors(
+            table="order",
+            schema=pg.schema,
+            monitors=[
+                MonitorSpec("volume", {"min_rows": 1, "max_rows": 5}),
+                MonitorSpec("freshness", {"column": "user"}),
+                MonitorSpec("aggregate", {"column": "select", "aggregate": "max", "max_value": 5}),
+            ],
+        )
+    finally:
+        runner.close()
+    assert not not_null.errored and not_null.success is False  # one NULL
+    assert volume.observed_value == {"row_count": 2, "deviation_pct": 0.0}
+    assert not fresh.errored, fresh.error_message
+    assert fresh.metric_value is not None and fresh.metric_value < 0.5
+    assert not top.errored and top.metric_value == 1
+
+
 def test_a_missing_table_raises_a_config_classified_error(pg: PgTarget) -> None:
     runner = _runner(pg)
     try:
@@ -643,6 +674,7 @@ def test_browse_walks_schemas_then_tables(db_session: Any, pg: PgTarget) -> None
         ("Orders", "table"),
         ("TypeEdges", "table"),
         ("big_orders", "view"),
+        ("order", "table"),
         ("order_totals", "materialized_view"),
         ("orders_lc", "table"),
     ]

@@ -38,11 +38,28 @@ def strip_statement_echo(message: str | None) -> str | None:
     return head.rstrip() if marker else message
 
 
-def folding_identifier(name: str) -> Any:
-    """Wrap ``name`` with an explicit quote decision: bare iff it is all lower-case."""
+def folding_identifier(name: str, dialect: Dialect | None = None) -> Any:
+    """Wrap ``name`` with an explicit quote decision: a name with an upper-case letter is quoted
+    as spelled, an all-lower-case one is bare unless it is a reserved word (`quotes_reserved`)."""
     from sqlalchemy.sql import quoted_name
 
-    return quoted_name(name, quote=name != name.lower())
+    if name != name.lower():
+        return quoted_name(name, quote=True)
+    return quoted_name(name, quote=quotes_reserved(name, dialect))
+
+
+def quotes_reserved(name: str, dialect: Dialect | None) -> bool:
+    """Whether the all-lower-case ``name`` is quoted on ``dialect``: the dialect quotes it (one
+    of its reserved words, such as ``order``; BigQuery's quotes every name), and quoting it
+    cannot change what it names.
+
+    On a dialect that folds unquoted names to upper case (Snowflake) quoting a lower-case name
+    does change it, and SQLAlchemy's reserved list is not the warehouse's (it reserves ``copy``,
+    Snowflake does not), so such a name stays bare there (#476).
+    """
+    if dialect is None or dialect.requires_name_normalize:
+        return False
+    return bool(dialect.identifier_preparer.quote(name) != name)
 
 
 def _quote_namespace_part(name: str, dialect: Dialect) -> str:
@@ -50,7 +67,7 @@ def _quote_namespace_part(name: str, dialect: Dialect) -> str:
     that is about to be hand-assembled into a pre-quoted, dotted string (the
     3-part ``catalog.schema`` case — see `core_table`).
     """
-    if name == name.lower():
+    if name == name.lower() and not quotes_reserved(name, dialect):
         return name
     return str(dialect.identifier_preparer.quote_identifier(name))
 
@@ -89,8 +106,8 @@ def core_table(
         )
         return table_clause(full, schema=None)
 
-    namespace: Any = None if schema is None else folding_identifier(schema)
-    return table_clause(folding_identifier(table), schema=namespace)
+    namespace: Any = None if schema is None else folding_identifier(schema, dialect)
+    return table_clause(folding_identifier(table, dialect), schema=namespace)
 
 
 def qualified_sql_name(
