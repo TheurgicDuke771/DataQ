@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { listRuns, type Run } from '../../src/api/runs';
 import { type Suite, listSuites } from '../../src/api/suites';
 import { RecentRuns } from '../../src/components/dashboard/RecentRuns';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/runs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/runs')>();
@@ -97,7 +97,7 @@ describe('RecentRuns', () => {
     mockListRuns.mockResolvedValue({ items: [run], total: [run].length });
     mockListSuites.mockResolvedValue([suite]);
     renderWidget();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByText('Orders quality'));
     expect(await screen.findByText('run-detail:r1')).toBeInTheDocument();

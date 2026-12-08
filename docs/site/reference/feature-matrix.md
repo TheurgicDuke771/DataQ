@@ -32,8 +32,9 @@ PostgreSQL 16, MySQL 8.4 and MariaDB 11.8 run the datasource battery in CI on ev
 Trino, Athena, Redshift, SQL Server, BigQuery and GCS each have an opt-in integration lane.
 Snowflake, Unity Catalog, Athena, Redshift Serverless, Azure SQL and Fabric SQL were verified
 against live accounts on a 2026 test estate that has since been retired, so those lanes need a
-cloud account to run again. BigQuery and GCS have been verified against emulators
-(`goccy/bigquery-emulator`, `fake-gcs-server`) only, never against Google Cloud.
+cloud account to run again. BigQuery's lane runs against `goccy/bigquery-emulator`; it was also
+verified once against a real Google Cloud project in December 2026 (a sandbox, with no billing
+account). GCS has been verified against `fake-gcs-server` only, never against Google Cloud.
 
 ˣ **GX expectations.** The full list of types, with the datasources each runs on, is the
 [Check types reference](check-types.md). Two types (*match a date format*, *valid JSON*) run

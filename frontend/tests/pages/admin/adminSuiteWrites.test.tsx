@@ -1,5 +1,4 @@
 import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -16,6 +15,7 @@ import { AdminSuites } from '../../../src/pages/admin/AdminSuites';
 import { SuiteAdminDeleteModal } from '../../../src/pages/admin/SuiteAdminDeleteModal';
 import { SuiteTransferModal } from '../../../src/pages/admin/SuiteTransferModal';
 import { ACCESS, SUITE, renderSubPage } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/admin', () => ({
   listAdminSuites: vi.fn(),
@@ -40,7 +40,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe('AccessGrantActions', () => {
   it('revokes a share only after the confirm is accepted', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockRevoke.mockResolvedValue(undefined);
     const onRevoked = vi.fn();
     renderSubPage(<AccessGrantActions grant={SHARE_ROW} onRevoked={onRevoked} />);
@@ -73,7 +73,7 @@ describe('SuiteTransferModal', () => {
   );
 
   it('excludes workspace viewers and the current owner from the picker', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderSubPage(<SuiteTransferModal suite={SUITE} onClose={vi.fn()} onTransferred={vi.fn()} />);
 
     await user.click(screen.getByRole('combobox'));
@@ -86,7 +86,7 @@ describe('SuiteTransferModal', () => {
   });
 
   it('transfers to the picked user, keeping the previous owner an editor by default', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockTransfer.mockResolvedValue({
       suite_id: 's1',
       previous_owner_id: 'o1',
@@ -130,7 +130,7 @@ describe('SuiteAdminDeleteModal', () => {
   );
 
   it('states the blast radius and holds the delete until the name is typed', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockDelete.mockResolvedValue(undefined);
     const onDeleted = vi.fn();
     renderSubPage(<SuiteAdminDeleteModal suite={SUITE} onClose={vi.fn()} onDeleted={onDeleted} />);
@@ -173,14 +173,14 @@ describe('AdminSuites actions', () => {
   });
 
   it('opens the transfer modal for the row it was clicked on', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderSubPage(<AdminSuites />);
     await user.click(await screen.findByRole('button', { name: 'Transfer' }));
     expect(await screen.findByText('Transfer “Finance DQ”')).toBeInTheDocument();
   });
 
   it('opens the delete modal for the row it was clicked on', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderSubPage(<AdminSuites />);
     await user.click(await screen.findByRole('button', { name: /^Delete\b/ }));
     expect(await screen.findByText('Delete “Finance DQ”?')).toBeInTheDocument();

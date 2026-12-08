@@ -1,12 +1,12 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Connection } from '../../src/api/connections';
 import { importSuite, type SuiteDocument } from '../../src/api/suites';
 import { ImportSuiteDrawer } from '../../src/components/suites/ImportSuiteDrawer';
 import { selectOption } from '../support/antd';
+import { setupUser, type User } from '../support/user';
 
 vi.mock('../../src/api/suites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/suites')>();
@@ -58,7 +58,7 @@ function renderDrawer(props: Partial<Parameters<typeof ImportSuiteDrawer>[0]> = 
 }
 
 // The Drawer portals to document.body, so the file input isn't under `container`.
-function uploadFile(user: ReturnType<typeof userEvent.setup>, text: string) {
+function uploadFile(user: User, text: string) {
   const input = document.body.querySelector('input[type="file"]') as HTMLInputElement;
   const file = new File([text], 'suite.json', { type: 'application/json' });
   return user.upload(input, file);
@@ -68,7 +68,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe('ImportSuiteDrawer', () => {
   it('parses a valid document and imports it onto the chosen connection unchanged', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onImported = vi.fn();
     mockImport.mockResolvedValue({
       id: 's9',
@@ -95,7 +95,7 @@ describe('ImportSuiteDrawer', () => {
   });
 
   it('rejects a non-suite JSON with an error and keeps Import disabled', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderDrawer();
 
     await uploadFile(user, JSON.stringify({ not: 'a suite' }));
@@ -106,7 +106,7 @@ describe('ImportSuiteDrawer', () => {
   });
 
   it('rejects malformed JSON', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderDrawer();
 
     await uploadFile(user, '{ not json');
@@ -116,7 +116,7 @@ describe('ImportSuiteDrawer', () => {
   });
 
   it('keeps Import disabled until a connection is chosen', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderDrawer();
 
     await uploadFile(user, JSON.stringify(DOCUMENT));
@@ -127,7 +127,7 @@ describe('ImportSuiteDrawer', () => {
   });
 
   it('excludes orchestration connections from the picker (#242)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const adf: Connection = {
       id: 'conn-adf',
       name: 'adf-prod',

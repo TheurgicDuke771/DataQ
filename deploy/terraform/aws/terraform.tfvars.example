@@ -59,3 +59,6 @@
 # Recipient when different from the sender — in the sandbox it needs its own
 # verification click (a second identity is created for it).
 # alert_email_to = "alerts@example.com"
+
+# Images from a fork or a mirror on GHCR: its lowercase owner (default: the upstream images).
+# image_owner = "your-github-owner"

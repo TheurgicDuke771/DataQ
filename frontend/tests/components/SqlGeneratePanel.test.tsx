@@ -1,12 +1,12 @@
 import { Form } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { generateSql, type LlmInvocation, runLlmFeature } from '../../src/api/llm';
 import { SqlGeneratePanel } from '../../src/components/checks/SqlGeneratePanel';
 import { CUSTOM_SQL_QUERY_KEY } from '../../src/components/checks/customSql';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/llm', () => ({
   generateSql: vi.fn(),
@@ -62,7 +62,7 @@ describe('SqlGeneratePanel', () => {
     render(<Harness onForm={(f) => (form = f)} />);
     const button = screen.getByRole('button', { name: 'Generate SQL' });
     expect(button).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Rule description'), 'no negative quantity');
+    await setupUser().type(screen.getByLabelText('Rule description'), 'no negative quantity');
     expect(button).toBeEnabled();
 
     mockRun.mockImplementation(async (start) => {
@@ -72,7 +72,7 @@ describe('SqlGeneratePanel', () => {
       });
     });
     mockGenerate.mockResolvedValue({ invocation_id: 'inv-1', status: 'pending' });
-    await userEvent.click(button);
+    await setupUser().click(button);
 
     await screen.findByTestId('sql-generate-result');
     expect(screen.getByText('rows breaking the rule')).toBeInTheDocument();
@@ -88,14 +88,14 @@ describe('SqlGeneratePanel', () => {
 
   it('sends include_profile when the box is ticked', async () => {
     render(<Harness onForm={() => undefined} />);
-    await userEvent.type(screen.getByLabelText('Rule description'), 'x');
-    await userEvent.click(screen.getByRole('checkbox', { name: /Include column profile/ }));
+    await setupUser().type(screen.getByLabelText('Rule description'), 'x');
+    await setupUser().click(screen.getByRole('checkbox', { name: /Include column profile/ }));
     mockRun.mockImplementation(async (start) => {
       await start();
       return row({ response: { sql: 'SELECT 1', explanation: '' } });
     });
     mockGenerate.mockResolvedValue({ invocation_id: 'inv-1', status: 'pending' });
-    await userEvent.click(screen.getByRole('button', { name: 'Generate SQL' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Generate SQL' }));
     await waitFor(() =>
       expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ include_profile: true })),
     );
@@ -104,20 +104,20 @@ describe('SqlGeneratePanel', () => {
   it("shows a failed invocation's own reason and leaves the form untouched", async () => {
     let form!: ReturnType<typeof Form.useForm>[0];
     render(<Harness onForm={(f) => (form = f)} />);
-    await userEvent.type(screen.getByLabelText('Rule description'), 'x');
+    await setupUser().type(screen.getByLabelText('Rule description'), 'x');
     mockRun.mockResolvedValue(
       row({ status: 'failed', error: "the table's columns could not be read" }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Generate SQL' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Generate SQL' }));
     await screen.findByText("the table's columns could not be read");
     expect(form.getFieldValue(['config', CUSTOM_SQL_QUERY_KEY])).toBeUndefined();
   });
 
   it('renders a 409 as "not enabled" rather than as a failure', async () => {
     render(<Harness onForm={() => undefined} />);
-    await userEvent.type(screen.getByLabelText('Rule description'), 'x');
+    await setupUser().type(screen.getByLabelText('Rule description'), 'x');
     mockRun.mockRejectedValue(http(409, 'no LLM provider is configured'));
-    await userEvent.click(screen.getByRole('button', { name: 'Generate SQL' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Generate SQL' }));
     await screen.findByText('AI generation is not enabled on this workspace');
     expect(screen.getByText('no LLM provider is configured')).toBeInTheDocument();
   });
@@ -125,8 +125,8 @@ describe('SqlGeneratePanel', () => {
   it('refuses an over-long description client-side', async () => {
     render(<Harness onForm={() => undefined} />);
     const area = screen.getByLabelText('Rule description');
-    await userEvent.click(area);
-    await userEvent.paste('x'.repeat(2001));
+    await setupUser().click(area);
+    await setupUser().paste('x'.repeat(2001));
     expect(screen.getByRole('button', { name: 'Generate SQL' })).toBeDisabled();
     expect(screen.getByText(/Keep the description under 2000 characters/)).toBeInTheDocument();
   });

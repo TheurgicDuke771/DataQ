@@ -35,9 +35,11 @@ constraint in `postgres.tf` holds either way.
 
 Images (GHCR, public — ACA pulls anonymously, ADR 0023; must exist + be **public**
 before apply):
-- backend — `ghcr.io/theurgicduke771/dataq-backend:<image_tag>`
-- frontend — `ghcr.io/theurgicduke771/dataq-frontend:<frontend_image_tag>` (one
+- backend — `ghcr.io/<image_owner>/dataq-backend:<image_tag>`
+- frontend — `ghcr.io/<image_owner>/dataq-frontend:<frontend_image_tag>` (one
   generic runtime-configured image; auth + `/api` upstream injected via env, ADR 0028)
+
+`image_owner` defaults to the upstream `theurgicduke771`; a fork sets its own lowercase owner.
 
 ## Prerequisites
 

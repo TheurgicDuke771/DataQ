@@ -1,6 +1,5 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -13,6 +12,7 @@ import {
   CatalogBrowserButton,
   FileBrowserButton,
 } from '../../src/components/suites/DatasourceBrowser';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -77,7 +77,7 @@ function deferred<T>() {
 
 describe('CatalogBrowserButton', () => {
   it('walks catalog → schema → table and hands back all three names', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onPick = vi.fn();
     mockCatalog
       .mockResolvedValueOnce(level('catalog', ['dataq_retail', 'workspace']))
@@ -105,7 +105,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('starts at schemas on a schema-rooted (generic SQL) connection and hands back no catalog', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onPick = vi.fn();
     mockCatalog
       .mockResolvedValueOnce(level('schema', ['Sales', 'public']))
@@ -126,7 +126,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('marks views and other non-table relations, leaving plain tables untagged', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog.mockResolvedValueOnce(level('schema', ['gold'])).mockResolvedValueOnce(
       level('table', [], {
         schema: 'gold',
@@ -149,7 +149,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('says which schema is empty on a schema-rooted connection', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog
       .mockResolvedValueOnce(level('schema', ['empty_one']))
       .mockResolvedValueOnce(level('table', [], { schema: 'empty_one' }));
@@ -165,7 +165,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('goes back up through the breadcrumb', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog
       .mockResolvedValueOnce(level('catalog', ['dataq_retail']))
       .mockResolvedValueOnce(level('schema', ['gold'], { catalog: 'dataq_retail' }))
@@ -182,7 +182,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('says a truncated level is only the first page, naming the limit', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog.mockResolvedValueOnce(level('catalog', ['a', 'b'], { truncated: true, limit: 2 }));
     render(<CatalogBrowserButton connectionId="c1" onPick={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: /Browse catalog/ }));
@@ -193,7 +193,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('does not claim completeness when the level is not truncated', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog.mockResolvedValueOnce(level('catalog', ['a']));
     render(<CatalogBrowserButton connectionId="c1" onPick={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: /Browse catalog/ }));
@@ -202,7 +202,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('lists a name DataQ cannot target without letting it be picked', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog.mockResolvedValueOnce({
       ...level('catalog', []),
       entries: [
@@ -220,7 +220,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('shows an honest empty state scoped to what the credential can see', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog.mockResolvedValueOnce(level('catalog', []));
     render(<CatalogBrowserButton connectionId="c1" onPick={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: /Browse catalog/ }));
@@ -230,7 +230,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it("surfaces the backend's classified reason on a listing failure", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog.mockRejectedValueOnce(
       failure(502, 'the datasource catalog could not be listed', {
         reason: 'The credential was rejected.',
@@ -246,7 +246,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('aborts a superseded request and never shows its late answer', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const slow = deferred<CatalogBrowse>();
     mockCatalog
       .mockResolvedValueOnce(level('catalog', ['dataq_retail']))
@@ -268,7 +268,7 @@ describe('CatalogBrowserButton', () => {
   });
 
   it('starts from the top again each time it is reopened', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCatalog.mockImplementation(async (_id, params) =>
       params.catalog
         ? level('schema', ['gold'], { catalog: params.catalog })
@@ -289,7 +289,7 @@ describe('CatalogBrowserButton', () => {
 
 describe('FileBrowserButton', () => {
   it('drills into folders and picks a file by its full key', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onPick = vi.fn();
     mockFiles
       .mockResolvedValueOnce(folder('', ['raw/'], ['_manifest.json']))
@@ -305,7 +305,7 @@ describe('FileBrowserButton', () => {
   });
 
   it('in folder mode offers the current folder, not the files in it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onPick = vi.fn();
     mockFiles
       .mockResolvedValueOnce(folder('', ['raw/']))
@@ -325,7 +325,7 @@ describe('FileBrowserButton', () => {
   });
 
   it('names the container as the breadcrumb root and navigates back to it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockFiles
       .mockResolvedValueOnce(folder('', ['raw/']))
       .mockResolvedValueOnce(folder('raw/', ['raw/deep/']))
@@ -348,7 +348,7 @@ describe('FileBrowserButton', () => {
   });
 
   it('shows a folder the backend would refuse to list, by its full key, without opening it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockFiles.mockResolvedValueOnce(folder('', ['exports//', '/data/', 'raw/']));
     render(
       <FileBrowserButton connectionId="c1" rootLabel="landing" mode="folder" onPick={vi.fn()} />,
@@ -367,7 +367,7 @@ describe('FileBrowserButton', () => {
   });
 
   it('says a truncated folder listing is only the first page', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockFiles.mockResolvedValueOnce({ ...folder('', ['a/']), truncated: true, limit: 1 });
     render(
       <FileBrowserButton connectionId="c1" rootLabel="landing" mode="file" onPick={vi.fn()} />,

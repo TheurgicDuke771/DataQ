@@ -1,10 +1,10 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { listColumns, profileColumns } from '../../src/api/suites';
 import { ColumnProfilePanel } from '../../src/components/checks/ColumnProfilePanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/suites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/suites')>();
@@ -29,7 +29,7 @@ afterEach(() => vi.clearAllMocks());
 describe('ColumnProfilePanel', () => {
   it('is disabled with a reason when the suite has no table/file target', async () => {
     render(<Harness target={null} column="order_id" />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByText('Column profiler')); // expand the collapse
     expect(screen.getByRole('button', { name: 'Profile' })).toBeDisabled();
     expect(screen.getByText(/Set a table or file target/)).toBeInTheDocument();
@@ -37,7 +37,7 @@ describe('ColumnProfilePanel', () => {
 
   it('is disabled with a reason until a column is entered', async () => {
     render(<Harness target={TARGET} column={undefined} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByText('Column profiler'));
     expect(screen.getByRole('button', { name: 'Profile' })).toBeDisabled();
     expect(screen.getByText(/Enter a column to profile/)).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('ColumnProfilePanel', () => {
       schema: 'PUBLIC',
     });
     render(<Harness target={TARGET} column="order_id" />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByText('Column profiler'));
 
     await user.click(screen.getByRole('button', { name: 'Profile' }));
@@ -109,7 +109,7 @@ describe('ColumnProfilePanel', () => {
       table: 'sales.orders',
     });
     render(<Harness target={{ table: 'orders', namespace: 'sales' }} column="loaded_at" />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByText('Column profiler')); // expand → loadColumns
 
     await waitFor(() =>
@@ -131,7 +131,7 @@ describe('ColumnProfilePanel', () => {
   it('surfaces the API error message when the profile fails', async () => {
     mockProfile.mockRejectedValue(new Error('profile could not execute against the datasource'));
     render(<Harness target={TARGET} column="order_id" />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByText('Column profiler'));
 
     await user.click(screen.getByRole('button', { name: 'Profile' }));

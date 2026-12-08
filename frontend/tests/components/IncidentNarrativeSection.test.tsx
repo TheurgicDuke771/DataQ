@@ -1,10 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getIncidentNarrative } from '../../src/api/incidents';
 import { type LlmInvocation, type RcaNarrative, runLlmFeature } from '../../src/api/llm';
 import { IncidentNarrativeSection } from '../../src/components/assets/IncidentNarrativeSection';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/incidents', () => ({ getIncidentNarrative: vi.fn() }));
 vi.mock('../../src/api/llm', () => ({ generateRcaNarrative: vi.fn(), runLlmFeature: vi.fn() }));
@@ -75,7 +75,7 @@ describe('IncidentNarrativeSection', () => {
       withheld_reason: null,
       content_cleared: false,
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<IncidentNarrativeSection incidentId="inc-1" />);
     await screen.findByText('18% of statuses fall outside the allowed set.');
 
@@ -87,7 +87,7 @@ describe('IncidentNarrativeSection', () => {
 
   it('puts the data-egress disclosure in its own info tooltip on the title', async () => {
     mockGet.mockResolvedValue(NONE);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<IncidentNarrativeSection incidentId="inc-1" />);
     await screen.findByText(/None generated yet/);
 
@@ -128,7 +128,7 @@ describe('IncidentNarrativeSection', () => {
     mockRun.mockResolvedValue(row({ response: NARRATIVE }));
     render(<IncidentNarrativeSection incidentId="inc-1" />);
     await screen.findByText(/None generated yet/);
-    await userEvent.click(screen.getByRole('button', { name: 'Explain this failure' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Explain this failure' }));
     await screen.findByText('18% of statuses fall outside the allowed set.');
     // The stored read is refreshed after a successful generation.
     await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
@@ -141,7 +141,7 @@ describe('IncidentNarrativeSection', () => {
     );
     render(<IncidentNarrativeSection incidentId="inc-1" />);
     await screen.findByText(/None generated yet/);
-    await userEvent.click(screen.getByRole('button', { name: 'Explain this failure' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Explain this failure' }));
     await screen.findByText('this incident has no evidence card to narrate');
   });
 });

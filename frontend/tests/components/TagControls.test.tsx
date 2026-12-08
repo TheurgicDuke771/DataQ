@@ -1,6 +1,5 @@
 import { App as AntApp, Form } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { updateAsset } from '../../src/api/assets';
@@ -9,6 +8,7 @@ import { AssetTagsBlock } from '../../src/components/assets/AssetTagsBlock';
 import { TagChips } from '../../src/components/shared/TagChips';
 import { TagFilter } from '../../src/components/shared/TagFilter';
 import { TagPicker } from '../../src/components/shared/TagPicker';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/tags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/tags')>();
@@ -66,7 +66,7 @@ describe('TagPicker', () => {
   it('offers the workspace vocabulary and normalizes a typed name before onChange', async () => {
     mockListTags.mockResolvedValue([tag('finance'), tag('daily')]);
     const onChange = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TagPicker aria-label="Tags" value={[]} onChange={onChange} />);
     const input = await screen.findByRole('combobox', { name: 'Tags' });
     await waitFor(() => expect(mockListTags).toHaveBeenCalledTimes(1));
@@ -85,7 +85,7 @@ describe('TagPicker', () => {
   it('collapses a duplicate that differs only by case', async () => {
     mockListTags.mockResolvedValue([tag('finance')]);
     const onChange = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TagPicker aria-label="Tags" value={['finance']} onChange={onChange} />);
     const input = await screen.findByRole('combobox', { name: 'Tags' });
     await user.type(input, 'Finance');
@@ -96,7 +96,7 @@ describe('TagPicker', () => {
   it('degrades to free typing when the vocabulary cannot be loaded', async () => {
     mockListTags.mockRejectedValue(new Error('boom'));
     const onChange = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TagPicker aria-label="Tags" value={[]} onChange={onChange} />);
     const input = await screen.findByRole('combobox', { name: 'Tags' });
     await waitFor(() => expect(mockListTags).toHaveBeenCalledTimes(1));
@@ -126,7 +126,7 @@ describe('TagFilter', () => {
   it('is labelled, lists the vocabulary and reports the chosen tags', async () => {
     mockListTags.mockResolvedValue([tag('finance'), tag('daily')]);
     const onChange = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TagFilter value={[]} onChange={onChange} />);
     const control = await screen.findByRole('combobox', { name: 'Tags (all of)' });
     await user.click(control);
@@ -136,7 +136,7 @@ describe('TagFilter', () => {
 
   it('says so when the workspace has no tags yet', async () => {
     mockListTags.mockResolvedValue([]);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TagFilter value={[]} onChange={vi.fn()} />);
     const control = await screen.findByRole('combobox', { name: 'Tags (all of)' });
     await waitFor(() => expect(mockListTags).toHaveBeenCalledTimes(1));
@@ -169,7 +169,7 @@ describe('AssetTagsBlock', () => {
     mockListTags.mockResolvedValue([tag('gold')]);
     mockUpdateAsset.mockResolvedValue({} as never);
     const onChanged = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(
       <AntApp>
         <AssetTagsBlock assetId="a1" tags={['gold']} canEdit onChanged={onChanged} />

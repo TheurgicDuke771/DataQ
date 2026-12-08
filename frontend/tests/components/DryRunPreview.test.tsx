@@ -1,11 +1,11 @@
 import { App as AntApp, Form } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { dryRunCheck } from '../../src/api/suites';
 import { DryRunPreview } from '../../src/components/checks/DryRunPreview';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/suites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/suites')>();
@@ -85,7 +85,7 @@ describe('DryRunPreview', () => {
         initialValues={{ config: { column: 'order_id' }, warn_threshold: 1 }}
       />,
     );
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(screen.getByRole('button', { name: 'Dry-run preview' }));
 
@@ -122,7 +122,7 @@ describe('DryRunPreview', () => {
         initialValues={{ config, fail_threshold: 1 }}
       />,
     );
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(screen.getByRole('button', { name: 'Dry-run preview' }));
 
@@ -149,7 +149,7 @@ describe('DryRunPreview', () => {
     const { rerender } = render(
       <Harness expectationType={NOT_NULL} target={TARGET} initialValues={iv} />,
     );
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Dry-run preview' }));
     expect(await screen.findByText('fail')).toBeInTheDocument();
 
@@ -167,7 +167,7 @@ describe('DryRunPreview', () => {
   it('surfaces the API error message when the dry-run fails', async () => {
     mockDryRun.mockRejectedValue(new Error('dry run could not execute against the datasource'));
     render(<Harness expectationType={NOT_NULL} target={TARGET} />);
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(screen.getByRole('button', { name: 'Dry-run preview' }));
 

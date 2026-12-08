@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -11,6 +10,7 @@ import {
   updateSchedule,
 } from '../../src/api/schedules';
 import { SchedulesPanel } from '../../src/components/suites/SchedulesPanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/schedules', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/schedules')>();
@@ -71,7 +71,7 @@ describe('SchedulesPanel', () => {
   it('creates a schedule from the cron + timezone form (UTC default)', async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue(SCHEDULE);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText(/No schedules/);
 
@@ -90,7 +90,7 @@ describe('SchedulesPanel', () => {
   it('pauses a schedule via the toggle', async () => {
     mockList.mockResolvedValue([SCHEDULE]);
     mockUpdate.mockResolvedValue({ ...SCHEDULE, enabled: false });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('0 9 * * 1-5');
 
@@ -102,7 +102,7 @@ describe('SchedulesPanel', () => {
   it('deletes a schedule after confirmation', async () => {
     mockList.mockResolvedValue([SCHEDULE]);
     mockDelete.mockResolvedValue();
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('0 9 * * 1-5');
 

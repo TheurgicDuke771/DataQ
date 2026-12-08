@@ -27,7 +27,8 @@ env:
   # by publish-images.yml, which skips docs-only merges): this workflow always builds its own
   # immutable tag so the migrate task, api, worker, and frontend all roll the exact build this run
   # produced (#382).
-  IMAGE: ghcr.io/theurgicduke771/dataq-backend:${{ inputs.image_tag || format('aws-{0}', github.sha) }}
+  # Each job's first step names its image under the repository owner.
+  IMAGE_TAG: ${{ inputs.image_tag || format('aws-{0}', github.sha) }}
   # Statically named by deploy/terraform/aws/ (the IAM policy's RegisterTaskDefinition grant is
   # scoped to the dataq-app-* families, so these are contract, not convention).
   API_SERVICE: dataq-app-api
@@ -45,6 +46,15 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      # GHCR paths are lowercase, and a fork pushes and deploys under its own owner. The tag is
+      # checked first: a newline in it would write extra lines into $GITHUB_ENV.
+      - name: Image names
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || { echo "::error::invalid image tag"; exit 1; }
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "IMAGE=ghcr.io/${owner}/dataq-backend:${IMAGE_TAG}" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
 
       # Fail fast on unset repo vars/secrets (#539 post-mortem, same rule as deploy.yml): never let
@@ -183,11 +193,18 @@ jobs:
     # Gate on the backend (build → migrate → roll API/worker): a failed or aborted migration must
     # stop the UI deploy, else a new SPA rolls against an un-rolled or half-migrated API.
     needs: backend
-    env:
-      # Job-level so the roll step below sees the frontend image as $IMAGE and
-      # the shared roll logic stays identical to the backend job's.
-      IMAGE: ghcr.io/theurgicduke771/dataq-frontend:${{ inputs.image_tag || format('aws-{0}', github.sha) }}
     steps:
+      # $IMAGE is the frontend image here, so the shared roll logic stays identical to the
+      # backend job's.
+      # GHCR paths are lowercase, and a fork pushes and deploys under its own owner. The tag is
+      # checked first: a newline in it would write extra lines into $GITHUB_ENV.
+      - name: Image names
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || { echo "::error::invalid image tag"; exit 1; }
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "IMAGE=ghcr.io/${owner}/dataq-frontend:${IMAGE_TAG}" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
 
       - name: AWS login (OIDC)

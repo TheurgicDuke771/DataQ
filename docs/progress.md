@@ -22,7 +22,7 @@ history before 2026-11-29.
 |---|---|
 | **Cycle** | v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features ([context/roadmap-v1.4.md](../context/roadmap-v1.4.md)). v1.5 starts 2027-01-04 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Since 2026-12-01 a BigQuery **sandbox** project (no billing account) gives a live BigQuery lane; its tables expire after 60 days and are re-seeded from the harness. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 49 (2026-12-08): v1.4 Week 1: 9 · v1.4 Week 2: 14 · v1.5: 18 · Parked (blocked on cloud infrastructure): 8. `v1.3 Backlog` is closed. |
+| **Open issues** | 44 (2026-12-08, Week 1 closed): v1.4 Week 2: 16 · v1.5: 19 · Parked (blocked on cloud infrastructure): 9. `v1.3 Backlog` is closed. |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 
@@ -67,15 +67,17 @@ Milestone `v1.4 Week 1 — live-found bugs, dependencies & CI`.
 
 | | Item | PR |
 |---|---|---|
-| ⬜ | Byte-cap explanation on the GX check path, BigQuery; check the `mssql` sibling ([#2878](https://github.com/TheurgicDuke771/DataQ/issues/2878)) | |
-| ⬜ | `results.duration_ms`: record it or stop promising it ([#2879](https://github.com/TheurgicDuke771/DataQ/issues/2879)) | |
-| ⬜ | Reserved-word table or schema names refused at save ([#2830](https://github.com/TheurgicDuke771/DataQ/issues/2830)) | |
-| ⬜ | croniter 7: notify the owner of a schedule that stops firing, then the bump ([#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804)) | |
-| ⬜ | Image owner configurable for forks ([#2833](https://github.com/TheurgicDuke771/DataQ/issues/2833)) | |
-| ⬜ | Release-tag Pages deployment stuck ([#2807](https://github.com/TheurgicDuke771/DataQ/issues/2807)) | |
-| ⬜ | Frontend test hygiene: one `userEvent` setup ([#2772](https://github.com/TheurgicDuke771/DataQ/issues/2772)); axe crashing Firefox on the trend drawer ([#2759](https://github.com/TheurgicDuke771/DataQ/issues/2759)) | |
-| ⬜ | `anyio>=4.16` before pytest 10 ([#2880](https://github.com/TheurgicDuke771/DataQ/issues/2880)) | |
-| ⬜ | Docs: BigQuery live-verified on the sandbox; GCS still emulator-only | |
+| ✅ | Byte-cap explanation on the GX check and monitor paths, BigQuery; the `mssql` sibling's Fabric explanations now reach a check's error too ([#2878](https://github.com/TheurgicDuke771/DataQ/issues/2878)) | [#2918](https://github.com/TheurgicDuke771/DataQ/pull/2918) |
+| ✅ | `results.duration_ms` recorded for each check ([#2879](https://github.com/TheurgicDuke771/DataQ/issues/2879)) | [#2921](https://github.com/TheurgicDuke771/DataQ/pull/2921) |
+| ✅ | Reserved-word table or schema names: a lower-case reserved word is quoted on every path but Snowflake ([#2830](https://github.com/TheurgicDuke771/DataQ/issues/2830)); the Snowflake case is parked as [#2919](https://github.com/TheurgicDuke771/DataQ/issues/2919) | [#2920](https://github.com/TheurgicDuke771/DataQ/pull/2920) |
+| ✅ | croniter 7: the suite's audience is notified when a schedule stops firing, then the bump ([#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804)) | [#2922](https://github.com/TheurgicDuke771/DataQ/pull/2922), [#2923](https://github.com/TheurgicDuke771/DataQ/pull/2923) |
+| ✅ | Image owner derived from the repository owner for forks: workflows, OpenTofu stacks, the GHCR compose file and the kind smoke ([#2833](https://github.com/TheurgicDuke771/DataQ/issues/2833)) | [#2925](https://github.com/TheurgicDuke771/DataQ/pull/2925) |
+| ✅ | Release-tag Pages deployment stuck: the tag run hands a stalled deployment to a `main`-ref redeploy that checks the version ([#2807](https://github.com/TheurgicDuke771/DataQ/issues/2807)) | [#2931](https://github.com/TheurgicDuke771/DataQ/pull/2931) |
+| ✅ | Frontend test hygiene: one `setupUser()` without the keystroke timer, enforced by lint ([#2772](https://github.com/TheurgicDuke771/DataQ/issues/2772)) | [#2932](https://github.com/TheurgicDuke771/DataQ/pull/2932) |
+| ➡️ | axe crashing Firefox on the trend drawer ([#2759](https://github.com/TheurgicDuke771/DataQ/issues/2759)): root-caused to a Firefox bug (an ARIA reflection property read from both the page and Playwright's utility world), fixed upstream in Playwright 1.66's Firefox. Rolled to v1.5: the Firefox skip comes out with that bump | — |
+| ✅ | `anyio>=4.16` before pytest 10 ([#2880](https://github.com/TheurgicDuke771/DataQ/issues/2880)) | [#2917](https://github.com/TheurgicDuke771/DataQ/pull/2917) |
+| ✅ | Docs: BigQuery live-verified on the sandbox; GCS still emulator-only | [#2935](https://github.com/TheurgicDuke771/DataQ/pull/2935) |
+| ✅ | OTP floor tests assert the recorded sleeps, not a wall-clock budget; they flaked on a slow runner ([#2924](https://github.com/TheurgicDuke771/DataQ/issues/2924)) | [#2926](https://github.com/TheurgicDuke771/DataQ/pull/2926) |
 | ✅ | `cross-spawn` 7.1.2 for a critical advisory published 12-01 (dev-only, Windows-only; it failed the lockfile audit on every PR) | [#2882](https://github.com/TheurgicDuke771/DataQ/pull/2882) |
 | ✅ | `minimatch` 11.0.11 for a high advisory published 12-01 (dev-only); it turned the scheduled `main` run red on an unchanged commit ([#2893](https://github.com/TheurgicDuke771/DataQ/issues/2893)) | [#2894](https://github.com/TheurgicDuke771/DataQ/pull/2894) |
 | ✅ | Mobile scrim E2E taps beside the drawer, not under it; WebKit failed it every time on the weekly lane ([#2896](https://github.com/TheurgicDuke771/DataQ/issues/2896)) | [#2897](https://github.com/TheurgicDuke771/DataQ/pull/2897) |
@@ -83,6 +85,8 @@ Milestone `v1.4 Week 1 — live-found bugs, dependencies & CI`.
 | ✅ | Dependabot batch 3 (12-08): boto3, axios, fastapi, @vitejs/plugin-react, @playwright/test (cross-browser lane 147/147 on all three engines), pyarrow, azure-identity, @testing-library/user-event, recharts, globals, mutmut, fastmcp, sqlalchemy-bigquery (compiled SQL identical to 1.18), certifi (seven roots dropped; changelog entry), vite, prettier. Held: Snowflake and Athena driver majors and cryptography 51 ([#2900](https://github.com/TheurgicDuke771/DataQ/pull/2900), [#2908](https://github.com/TheurgicDuke771/DataQ/pull/2908)) | #2883, #2885–#2888, #2891–#2892, #2903–#2905, #2910–#2915 |
 
 Clearing `main`'s CI and the Dependabot queue (12-08) closed #2890 (snowflake-sqlalchemy 2 waits on the Snowflake pair, #2275), #2889 (became pyathena 5.0 on rebase) and #2906 (cryptography 51 cannot resolve under msal's cap), and left #2884 open: the OTel group moved to SDK 1.46, which no Azure exporter release accepts yet. Filed: #2895 (dompurify override no longer needed), #2901 (pyathena 5.x, parked), #2902 (WebKit flake in the comparison editor spec), #2907 (cryptography 51), #2909 (index-binding audit flake).
+
+Week 1 closed 2026-12-08 with every item shipped or rolled by name. Filed this week: [#2919](https://github.com/TheurgicDuke771/DataQ/issues/2919) (the Snowflake reserved-word case, parked: it needs a live Snowflake), [#2924](https://github.com/TheurgicDuke771/DataQ/issues/2924) (OTP floor flake, since fixed), [#2936](https://github.com/TheurgicDuke771/DataQ/issues/2936) (say what the Free Edition lane has re-verified for Unity Catalog) and [#2937](https://github.com/TheurgicDuke771/DataQ/issues/2937) (a slow runner apt mirror times out `playwright install-deps`). #2936 and #2937 are in Week 2. #2933 and #2934 were duplicates of fixes merged the same morning and are closed.
 
 ## Week 2 — measure & decide, docs & release (2026-12-09 → 12-16)
 
@@ -96,18 +100,20 @@ Milestone `v1.4 Week 2 — measure & decide, docs & release`.
 | ⬜ | Marketplace-listing readiness checklist ([#732](https://github.com/TheurgicDuke771/DataQ/issues/732)) | |
 | ⬜ | conda → uv evaluation write-up; the decision rolls to v1.5 ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | |
 | ⬜ | Stretch: Babelfish stand-in for the SQL Server lane ([#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312)) | |
+| ⬜ | Carried from Week 1: dompurify override ([#2895](https://github.com/TheurgicDuke771/DataQ/issues/2895)), WebKit comparison-editor flake ([#2902](https://github.com/TheurgicDuke771/DataQ/issues/2902)), index-binding audit flake ([#2909](https://github.com/TheurgicDuke771/DataQ/issues/2909)), Free Edition UC re-verification scope ([#2936](https://github.com/TheurgicDuke771/DataQ/issues/2936)), slow apt mirror in `playwright install-deps` ([#2937](https://github.com/TheurgicDuke771/DataQ/issues/2937)) | |
 | ⬜ | Close: `v1.4.0`, changelog, CLAUDE.md §13, this file, retro | |
 
 Rolled to v1.5 by name: the resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
 with all its children (an epic's children follow the epic; it holds a net-new surface and a
 cloud-blocked item), #2860, #2528, #2498, #2490, #1689, #1690, #717, #2275, #1708. Parked as
-blocked on cloud infrastructure: #2224, #2834, #2827, #2641, #2613, #505, #2309.
+blocked on cloud infrastructure: #2224, #2834, #2827, #2641, #2613, #505, #2309, and since
+Week 1 #2901 (pyathena 5.x) and #2919 (Snowflake reserved words).
 
 ## Carried over from v1.3
 
 - **Waiting on a cloud instance ([#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224)):** [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) SQLAlchemy 2.1 · [#2613](https://github.com/TheurgicDuke771/DataQ/issues/2613) Redshift statement timeout · [#505](https://github.com/TheurgicDuke771/DataQ/issues/505) AWS + GCP deploy IaC · [#2309](https://github.com/TheurgicDuke771/DataQ/issues/2309) keyless auth.
 - **Waiting on a person or a third party:** [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) manual screen-reader pass · [#1708](https://github.com/TheurgicDuke771/DataQ/issues/1708) external pen test · [#732](https://github.com/TheurgicDuke771/DataQ/issues/732) listing decisions.
-- **Decided for v1.4:** [#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit) · [#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7 (groundwork merged in #2844; owner notification and the bump remain) · [#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in.
+- **Decided for v1.4:** [#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit) · ~~[#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7~~ (done in Week 1) · [#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in.
 - Everything else open is in `v1.3 Backlog`, to be re-homed by the v1.4 plan.
 
 ## Updating this file

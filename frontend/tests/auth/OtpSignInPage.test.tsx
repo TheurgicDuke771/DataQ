@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeResponse } from '../../src/api/me';
+import { setupUser, type User } from '../support/user';
 
 /** The two-step email-code sign-in screen (ADR 0032, #736). */
 
@@ -47,7 +47,7 @@ async function renderPage(onSignedIn = vi.fn(), cooldownSeconds?: number) {
 }
 
 /** Step 1: type the address and submit. */
-async function submitEmail(user: ReturnType<typeof userEvent.setup>, email = 'ada@acme.io') {
+async function submitEmail(user: User, email = 'ada@acme.io') {
   await user.type(screen.getByLabelText('Email address'), email);
   await user.click(screen.getByRole('button', { name: /send code/i }));
   await screen.findByLabelText('Sign-in code');
@@ -66,7 +66,7 @@ describe('step 1 — email', () => {
   });
 
   it('sends the trimmed address and advances to the code step', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await renderPage();
     await user.type(screen.getByLabelText('Email address'), '  ada@acme.io  ');
     await user.click(screen.getByRole('button', { name: /send code/i }));
@@ -75,7 +75,7 @@ describe('step 1 — email', () => {
   });
 
   it('acknowledges CONDITIONALLY — never claims mail was sent', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await renderPage();
     await submitEmail(user);
     // The exact anti-enumeration property: the copy is identical for an eligible,
@@ -86,7 +86,7 @@ describe('step 1 — email', () => {
   });
 
   it('shows the server error and STAYS on the email step when the mailer is down', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     requestCode.mockRejectedValue(httpError(502, 'Could not send the sign-in code: no response.'));
     await renderPage();
     await user.type(screen.getByLabelText('Email address'), 'ada@acme.io');
@@ -98,7 +98,7 @@ describe('step 1 — email', () => {
   });
 
   it('reports OTP-not-enabled (503) as the deployment problem it is', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     requestCode.mockRejectedValue(
       httpError(503, 'Email sign-in is not enabled on this deployment.'),
     );
@@ -109,7 +109,7 @@ describe('step 1 — email', () => {
   });
 
   it('falls back to its own copy — with the status — when the error carries no message', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     requestCode.mockRejectedValue(httpError(502, 'Request failed with status code 502'));
     await renderPage();
     await user.type(screen.getByLabelText('Email address'), 'ada@acme.io');
@@ -123,7 +123,7 @@ describe('step 1 — email', () => {
 
 describe('step 2 — code', () => {
   it('verifies and hands the /me body to the caller', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     verifyCode.mockResolvedValue(ME);
     const onSignedIn = await renderPage();
     await submitEmail(user);
@@ -135,7 +135,7 @@ describe('step 2 — code', () => {
   });
 
   it('shows the server’s uniform 401 message and KEEPS the address', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     verifyCode.mockRejectedValue(
       httpError(401, 'That sign-in code is not valid. Request a new one.'),
     );
@@ -157,7 +157,7 @@ describe('step 2 — code', () => {
   it('renders an EXPIRED code identically to a wrong one — no invented distinction', async () => {
     // The backend returns ONE message for wrong / expired / used / out-of-attempts, deliberately
     // (distinguishing them would be an enumeration oracle).
-    const user = userEvent.setup();
+    const user = setupUser();
     verifyCode.mockRejectedValue(
       httpError(401, 'That sign-in code is not valid. Request a new one.'),
     );
@@ -173,14 +173,14 @@ describe('step 2 — code', () => {
   });
 
   it('cannot be submitted empty', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await renderPage();
     await submitEmail(user);
     expect(screen.getByRole('button', { name: /verify and sign in/i })).toBeDisabled();
   });
 
   it('goes back to the email step and clears the code on "Use a different address"', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await renderPage();
     await submitEmail(user);
     await user.type(screen.getByLabelText('Sign-in code'), '123');
@@ -193,7 +193,7 @@ describe('step 2 — code', () => {
 
 describe('resend + cooldown', () => {
   it('is disabled immediately after a send and counts down', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await renderPage();
     await submitEmail(user);
     const resend = screen.getByRole('button', { name: /resend code in \d+s/i });
@@ -204,7 +204,7 @@ describe('resend + cooldown', () => {
   it('re-arms once the cooldown elapses, and a resend clears the stale code', async () => {
     // Real timers on a 1-second cooldown, not fake ones: faking timers around the
     // in-flight submit promise deadlocked the test (the click never settled).
-    const user = userEvent.setup();
+    const user = setupUser();
     await renderPage(vi.fn(), 1);
     await submitEmail(user);
     await user.type(screen.getByLabelText('Sign-in code'), '111111');
@@ -225,7 +225,7 @@ describe('credential handling', () => {
     // ADR 0032 decision 3: the session is an HttpOnly cookie precisely so an XSS cannot exfiltrate
     // it.
     const localSet = vi.spyOn(Storage.prototype, 'setItem');
-    const user = userEvent.setup();
+    const user = setupUser();
     verifyCode.mockResolvedValue(ME);
     await renderPage();
     await submitEmail(user);

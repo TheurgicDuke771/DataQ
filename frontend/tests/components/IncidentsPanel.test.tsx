@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,6 +11,7 @@ import {
   resolveIncident,
 } from '../../src/api/incidents';
 import { IncidentsPanel } from '../../src/components/assets/IncidentsPanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/incidents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/api/incidents')>()),
@@ -118,7 +118,7 @@ describe('IncidentsPanel', () => {
     mockAck.mockResolvedValue(detail({ status: 'acknowledged' }));
     renderPanel({ s1: 'edit' });
     // Each row's actions say which incident they act on (#1673).
-    await userEvent.click(
+    await setupUser().click(
       await screen.findByRole('button', { name: /^Acknowledge orders not null, opened / }),
     );
     expect(
@@ -144,14 +144,14 @@ describe('IncidentsPanel', () => {
     mockList.mockResolvedValue([incident()]);
     mockResolve.mockResolvedValue(detail({ status: 'resolved' }));
     renderPanel({ s1: 'owner' });
-    await userEvent.click(await screen.findByRole('button', { name: /^Resolve\b/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Resolve\b/ }));
     // Popconfirm — WAIT for the confirming "Resolve" to render before clicking: findAll resolves on
     // the first match (the trigger), and clicking the trigger again toggles the popover closed.
     await waitFor(() =>
       expect(screen.getAllByRole('button', { name: /^Resolve\b/ }).length).toBeGreaterThan(1),
     );
     const confirms = screen.getAllByRole('button', { name: /^Resolve\b/ });
-    await userEvent.click(confirms[confirms.length - 1]);
+    await setupUser().click(confirms[confirms.length - 1]);
     await waitFor(() => expect(mockResolve).toHaveBeenCalledWith('inc-1', undefined, null));
   }, 15000);
 
@@ -159,7 +159,7 @@ describe('IncidentsPanel', () => {
     mockList.mockResolvedValue([incident()]);
     mockAck.mockRejectedValue(new Error('forbidden'));
     renderPanel({ s1: 'edit' });
-    await userEvent.click(await screen.findByRole('button', { name: /^Acknowledge\b/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Acknowledge\b/ }));
     await waitFor(() => expect(mockAck).toHaveBeenCalled());
     // The error surfaces to the user…
     expect(await screen.findByText(/Action failed: forbidden/)).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('IncidentsPanel', () => {
     mockList.mockResolvedValue([incident()]);
     mockResolve.mockResolvedValue(detail({ status: 'resolved' }));
     renderPanel({ s1: 'owner' });
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: /^Resolve\b/ }));
     await user.click(await screen.findByRole('combobox', { name: 'What was it? (optional)' }));
@@ -192,12 +192,12 @@ describe('IncidentsPanel', () => {
     mockList.mockResolvedValue([incident()]);
     mockResolve.mockRejectedValue(new Error('nope'));
     renderPanel({ s1: 'owner' });
-    await userEvent.click(await screen.findByRole('button', { name: /^Resolve\b/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Resolve\b/ }));
     await waitFor(() =>
       expect(screen.getAllByRole('button', { name: /^Resolve\b/ }).length).toBeGreaterThan(1),
     );
     const confirms = screen.getAllByRole('button', { name: /^Resolve\b/ });
-    await userEvent.click(confirms[confirms.length - 1]);
+    await setupUser().click(confirms[confirms.length - 1]);
     expect(await screen.findByText(/Action failed: nope/)).toBeInTheDocument();
     expect(mockList).toHaveBeenCalledTimes(1);
   }, 15000);
@@ -250,7 +250,7 @@ describe('IncidentsPanel', () => {
     // View-only share (no edit) — reading evidence must not need the acting permission.
     renderPanel({ s1: 'view' });
 
-    await userEvent.click(await screen.findByRole('button', { name: /^View\b/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^View\b/ }));
     expect(await screen.findByText('Incident evidence')).toBeInTheDocument();
     expect(mockGetIncident).toHaveBeenCalledWith('inc-1');
     // The Check & asset section resolves — proves the drawer is wired to the real id.
@@ -263,7 +263,7 @@ describe('IncidentsPanel deep link', () => {
     mockList.mockResolvedValue([incident({ id: 'inc-1' }), incident({ id: 'inc-2' })]);
     mockGetIncident.mockImplementation(async (id) => detail({ id }));
     const onEvidenceClosed = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     const props = { assetId: 'a1', permissionBySuite: { s1: 'owner' }, onEvidenceClosed };
     const view = render(
       <AntApp>

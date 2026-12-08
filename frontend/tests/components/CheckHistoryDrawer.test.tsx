@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -10,6 +9,7 @@ import {
   restoreCheckVersion,
 } from '../../src/api/suites';
 import { CheckHistoryDrawer } from '../../src/components/checks/CheckHistoryDrawer';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/suites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/suites')>();
@@ -145,7 +145,7 @@ describe('CheckHistoryDrawer — restore', () => {
   });
 
   it('restores on confirm, toasts success, and refreshes the list + calls onRestored', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onRestored = vi.fn();
     mockList.mockResolvedValue([version({ version_no: 2 }), version({ version_no: 1 })]);
     mockRestore.mockResolvedValue({
@@ -173,7 +173,7 @@ describe('CheckHistoryDrawer — restore', () => {
   });
 
   it('toasts an error and leaves history untouched when restore fails', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([version({ version_no: 2 }), version({ version_no: 1 })]);
     mockRestore.mockRejectedValue(new Error('snapshot no longer valid'));
     renderDrawer(undefined, { canRestore: true });
@@ -265,7 +265,7 @@ describe('CheckHistoryDrawer — redaction', () => {
   });
 
   it('redacts on confirm, toasts, and refetches the list', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([version({ version_no: 2 }), version({ version_no: 1 })]);
     mockRedact.mockResolvedValue(version({ version_no: 1, redacted: true }));
     renderDrawer(undefined, { canRestore: true, canRedact: true });

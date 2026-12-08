@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeResponse } from '../../src/api/me';
@@ -8,6 +7,7 @@ import { useMe } from '../../src/auth/useMe';
 import { useSaveDisplayName } from '../../src/auth/useSaveDisplayName';
 import { ProfileCompletionPrompt } from '../../src/components/profile/ProfileCompletionPrompt';
 import type { AsyncState } from '../../src/hooks/useAsyncData';
+import { setupUser } from '../support/user';
 
 // authMode is bound at module load (ADR 0028); this file pins it to 'otp' — the only mode the
 // prompt ever shows in.
@@ -75,8 +75,8 @@ describe('ProfileCompletionPrompt', () => {
     save.mockResolvedValue(undefined);
     renderPrompt();
 
-    await userEvent.type(screen.getByLabelText('Display name'), '  Olivia Rivera  ');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().type(screen.getByLabelText('Display name'), '  Olivia Rivera  ');
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledWith('Olivia Rivera'));
   });
@@ -86,8 +86,8 @@ describe('ProfileCompletionPrompt', () => {
     save.mockRejectedValue(new Error('network blew up'));
     renderPrompt();
 
-    await userEvent.type(screen.getByLabelText('Display name'), 'X');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().type(screen.getByLabelText('Display name'), 'X');
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.getByText('network blew up')).toBeInTheDocument());
     expect(screen.getByText('Welcome to DataQ')).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('ProfileCompletionPrompt', () => {
     const { unmount } = renderPrompt();
     expect(screen.getByText('Welcome to DataQ')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Skip for now' }));
     // The mechanism itself: sessionStorage, not React state, is what has to survive — a component
     // remount (a route change, the next section below) starts with fresh state and would re-show
     // the prompt if this weren't here.

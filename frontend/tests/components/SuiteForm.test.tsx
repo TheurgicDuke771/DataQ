@@ -1,7 +1,6 @@
 import { App as AntApp } from 'antd';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { browseCatalog, browseFiles, type Connection } from '../../src/api/connections';
@@ -14,6 +13,7 @@ import {
 } from '../../src/api/suites';
 import { SuiteForm } from '../../src/components/suites/SuiteForm';
 import { selectOption } from '../support/antd';
+import { setupUser, type User } from '../support/user';
 
 vi.mock('../../src/api/suites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/suites')>();
@@ -107,7 +107,7 @@ function renderForm(props: Partial<Parameters<typeof SuiteForm>[0]> = {}) {
   );
 }
 
-async function pickConnection(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+async function pickConnection(user: User, name: RegExp) {
   await user.click(screen.getByLabelText('Connection'));
   await user.click(await screen.findByText(name));
 }
@@ -121,7 +121,7 @@ afterEach(() => {
 
 describe('SuiteForm — flat-file batch target (#1180)', () => {
   it('offers the single/batch mode toggle only for flat-file connections', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderForm();
 
     await pickConnection(user, /adls-prod/);
@@ -135,7 +135,7 @@ describe('SuiteForm — flat-file batch target (#1180)', () => {
   });
 
   it('serializes prefix/pattern/latest-strategy batch fields into the submitted target', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue(suite());
     renderForm();
 
@@ -170,7 +170,7 @@ describe('SuiteForm — flat-file batch target (#1180)', () => {
   });
 
   it('serializes a specific-strategy batch target with its batch key', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue(suite());
     renderForm();
 
@@ -196,7 +196,7 @@ describe('SuiteForm — flat-file batch target (#1180)', () => {
   });
 
   it('flags a specific-strategy pattern with no capture group before it hits the API', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderForm();
 
     await user.type(screen.getByLabelText('Name'), 'logistics-suite');
@@ -214,7 +214,7 @@ describe('SuiteForm — flat-file batch target (#1180)', () => {
   });
 
   it('reopens an existing batch target in batch mode with its fields populated', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUpdate.mockResolvedValue(suite());
     // This target is already `active` (a suiteId + pattern) on first render, so the 400ms preview
     // debounce (#1193) WILL fire — normally cancelled by unmount before it does, but that's a race.
@@ -256,7 +256,7 @@ describe('SuiteForm — flat-file batch target (#1180)', () => {
   });
 
   it('reopens an existing specific-strategy batch target with its batch key', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUpdate.mockResolvedValue(suite());
     // Same #1254 debounce race as the test above: this target is active from
     // first render, so mock the preview call the debounce will make.
@@ -289,7 +289,7 @@ describe('SuiteForm — flat-file batch target (#1180)', () => {
 
   it('falls back to "latest" when the stored strategy is malformed, without crashing', async () => {
     // The suite target is untyped JSONB (a hand-edited row, or a value from an older schema).
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUpdate.mockResolvedValue(suite());
     // Same #1254 debounce race: 'weekly' falls back to 'latest', which is
     // still an active target, so the debounce still fires.
@@ -325,7 +325,7 @@ describe('SuiteForm — flat-file batch target (#1180)', () => {
   });
 
   it('leaves single-file mode unchanged for a literal path target', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue(suite());
     renderForm();
 
@@ -487,7 +487,7 @@ describe('SuiteForm — batch preview hint (#1193)', () => {
   });
 
   it('never calls the preview endpoint in create mode (no suite id yet)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderForm();
 
     await pickConnection(user, /adls-prod/);
@@ -504,7 +504,7 @@ describe('SuiteForm — batch preview hint (#1193)', () => {
   it('stays quiet (no call, no hint) until a pattern is entered', async () => {
     // Edit mode (a real suiteId, connection fixed to the default adls-prod fixture) with the target
     // field itself left blank.
-    const user = userEvent.setup();
+    const user = setupUser();
     renderForm({ suite: suite({ id: 's1', target: null }) });
 
     await user.click(await screen.findByText('Batch pattern'));
@@ -588,7 +588,7 @@ describe('SuiteForm — batch preview hint (#1193)', () => {
   });
 
   it('withholds the preview call for a "specific" strategy until a batch key is entered', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockPreview.mockResolvedValue(previewOk('orders/orders_ready.csv'));
     renderForm({
       // Strategy is 'specific' from the start but with no batch key yet.
@@ -663,7 +663,7 @@ describe('SuiteForm — sampling', () => {
   it('round-trips a stored sampling block: prefills it, and saves it back', async () => {
     // The round trip is the assertion that matters. #1325's review found the API silently DROPPING
     // this key (`SuiteTarget` is a closed model).
-    const user = userEvent.setup();
+    const user = setupUser();
     const stored = {
       catalog: 'main',
       table: 'orders',
@@ -705,7 +705,7 @@ describe('SuiteForm — sampling', () => {
   });
 
   it('sends no sampling key at all when the suite reads the whole dataset', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUpdate.mockResolvedValue(suite());
     render(
       <AntApp>
@@ -728,7 +728,7 @@ describe('SuiteForm — sampling', () => {
   it('hides the seed when the strategy switches to head, and saves the head spec', async () => {
     // A head sample always reads the first rows in storage order and cannot be seeded; the backend
     // 422s a seed there rather than let an author believe otherwise.
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUpdate.mockResolvedValue(suite());
     render(
       <AntApp>
@@ -763,7 +763,7 @@ describe('SuiteForm — sampling', () => {
   });
 
   it('flags a sampling block with no row count inline instead of saving it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(
       <AntApp>
         <SuiteForm
@@ -788,7 +788,7 @@ describe('SuiteForm — sampling', () => {
 
   it('PRESERVES a stored block when the section never mounted (#1333 F3)', async () => {
     // The silent-data-loss path.
-    const user = userEvent.setup();
+    const user = setupUser();
     const stored = { table: 'ORDERS', sampling: { strategy: 'head', rows: 100_000 } };
     mockUpdate.mockResolvedValue(suite({ connection_id: 'conn-sf', target: stored }));
     render(
@@ -812,7 +812,7 @@ describe('SuiteForm — sampling', () => {
 
   it('surfaces the row-count conflict inline, naming the checks (#1333 F5)', async () => {
     // The backend refuses sampling on a suite holding a table row-count check.
-    const user = userEvent.setup();
+    const user = setupUser();
     const err = new AxiosError('conflict');
     err.response = {
       status: 422,
@@ -878,7 +878,7 @@ describe('SuiteForm — browse pickers', () => {
   });
 
   it('fills catalog, schema and table from the catalog browser and saves them as the target', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue(suite());
     mockBrowseCatalog
       .mockResolvedValueOnce({
@@ -929,7 +929,7 @@ describe('SuiteForm — browse pickers', () => {
   });
 
   it('fills a single-file path from the file browser, rooted at the bucket', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockBrowseFiles.mockResolvedValueOnce({
       root: 'landing',
       prefix: '',
@@ -950,7 +950,7 @@ describe('SuiteForm — browse pickers', () => {
   });
 
   it('fills a batch prefix from the folder browser', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockBrowseFiles
       .mockResolvedValueOnce({
         root: 'landing',
@@ -1000,7 +1000,7 @@ describe('SuiteForm — browse pickers', () => {
   }
 
   it('browses a Snowflake connection schema-first into schema and table', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     schemaThenTable('RETAIL', 'ORDERS_HEADER');
     renderForm();
     await pickConnection(user, /sf-dev/);
@@ -1014,7 +1014,7 @@ describe('SuiteForm — browse pickers', () => {
   });
 
   it('browses an Iceberg connection into namespace and table', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const iceberg: Connection = {
       id: 'conn-ice',
       name: 'ice-dev',

@@ -1,5 +1,4 @@
 import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as adminApi from '../../../src/api/admin';
@@ -7,6 +6,7 @@ import type { AdminHealth, AdminOverview as AdminOverviewCounts } from '../../..
 import * as triggerApi from '../../../src/api/triggerBindings';
 import { AdminOverview } from '../../../src/pages/admin/AdminOverview';
 import { renderSubPage } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/admin');
 vi.mock('../../../src/api/triggerBindings', async (importOriginal) => {
@@ -266,7 +266,7 @@ describe('AdminOverview workspace health', () => {
     });
     renderSubPage(<AdminOverview />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Verify now' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Verify now' }));
 
     expect(await screen.findByText('Intact')).toBeInTheDocument();
     expect(mocked.verifyAuditChain).toHaveBeenCalledTimes(1);
@@ -274,7 +274,7 @@ describe('AdminOverview workspace health', () => {
 
   it('re-polls after a sweep run and shows the new report', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupUser();
     mocked.runSecretSweep.mockResolvedValue({ status: 'queued', task_id: 't1' });
     mocked.getSecretSweep
       .mockResolvedValueOnce(CLEAN_SWEEP)
@@ -291,7 +291,7 @@ describe('AdminOverview workspace health', () => {
 
   it('says the sweep is still queued rather than showing the old numbers as new', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupUser();
     mocked.runSecretSweep.mockResolvedValue({ status: 'queued', task_id: 't1' });
     renderSubPage(<AdminOverview />);
 

@@ -1,10 +1,10 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setAssetClassificationDismissed } from '../../src/api/assets';
 import { DetectedMaskingPanel } from '../../src/components/assets/DetectedMaskingPanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/assets', () => ({ setAssetClassificationDismissed: vi.fn() }));
 const mockSet = vi.mocked(setAssetClassificationDismissed);
@@ -105,13 +105,13 @@ describe('DetectedMaskingPanel (ADR 0049)', () => {
     });
     renderPanel({ canDismiss: true, onChanged });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss: contact' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Dismiss: contact' }));
     expect(mockSet).not.toHaveBeenCalled(); // behind a confirmation: it loosens masking
-    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(mockSet).toHaveBeenCalledWith('a1', 'contact', true));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Restore masking: payload' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Restore masking: payload' }));
     await waitFor(() => expect(mockSet).toHaveBeenCalledWith('a1', 'payload', false));
   }, 15000);
 
@@ -133,7 +133,7 @@ describe('DetectedMaskingPanel (ADR 0049)', () => {
         <DetectedMaskingPanel {...props} entries={[masked, dismissed]} />
       </AntApp>,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Restore masking: payload' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Restore masking: payload' }));
     await waitFor(() => expect(mockSet).toHaveBeenCalledWith('a1', 'payload', false));
     rerender(
       <AntApp>
@@ -167,7 +167,7 @@ describe('DetectedMaskingPanel (ADR 0049)', () => {
       </AntApp>,
     );
     const restore = screen.getByRole('button', { name: 'Restore masking: payload' });
-    await userEvent.click(restore);
+    await setupUser().click(restore);
     // A browser drops focus from the button once it is disabled for the save; jsdom keeps it,
     // so move it away by hand.
     screen.getByRole('button', { name: 'elsewhere' }).focus();

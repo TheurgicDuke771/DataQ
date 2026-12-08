@@ -1,5 +1,4 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { ConfigProvider } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { SnoozedTag } from '../../src/components/checks/snooze';
 import { Modal } from '../../src/components/shared/Modal';
 import type { Check } from '../../src/api/suites';
+import { setupUser } from '../support/user';
 
 // Keyboard behaviour of every dialog (#1672), on antd's real Modal. Motion is off: jsdom never
 // ends an animation, so antd would never report the dialog open.
@@ -34,14 +34,14 @@ function Mounted({ autoFocusOk = false }: { autoFocusOk?: boolean }) {
 
 describe('shared Modal focus (#1672)', () => {
   it('starts in the first field rather than on Close', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(still(<Mounted />));
     await user.click(screen.getByRole('button', { name: 'New entry' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus());
   });
 
   it('returns focus to the opener when a dialog rendered only while open goes away', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(still(<Mounted />));
     const opener = screen.getByRole('button', { name: 'New entry' });
     await user.click(opener);
@@ -51,7 +51,7 @@ describe('shared Modal focus (#1672)', () => {
   });
 
   it('starts on the control a dialog marks, when it marks one', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(still(<Mounted autoFocusOk />));
     await user.click(screen.getByRole('button', { name: 'New entry' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Chosen' })).toHaveFocus());
@@ -115,7 +115,7 @@ function Wizard() {
 
 describe('shared Modal focus, edge cases (#1672)', () => {
   it('returns to the first opener when one dialog replaced another', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(still(<Wizard />));
     const start = screen.getByRole('button', { name: 'Start' });
     await user.click(start);
@@ -126,7 +126,7 @@ describe('shared Modal focus, edge cases (#1672)', () => {
   });
 
   it('focuses a field that renders after the dialog opened', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(still(<Late />));
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
@@ -135,7 +135,7 @@ describe('shared Modal focus, edge cases (#1672)', () => {
   });
 
   it('does not return focus when the caller turned that off', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(still(<OptOut />));
     const opener = screen.getByRole('button', { name: 'Search' });
     await user.click(opener);

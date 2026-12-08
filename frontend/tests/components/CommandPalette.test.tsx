@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { search, type SearchResponse } from '../../src/api/search';
 import { CommandPalette } from '../../src/components/shared/CommandPalette';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/search', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/api/search')>()),
@@ -71,7 +71,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe('CommandPalette', () => {
   it('opens from the header button, focuses the search box, and Escape returns focus to it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPalette();
     await user.click(trigger());
     await waitFor(() => expect(combobox()).toHaveFocus());
@@ -83,7 +83,7 @@ describe('CommandPalette', () => {
   });
 
   it('opens on Ctrl/⌘+K from anywhere and returns focus to the element that had it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPalette();
     const elsewhere = screen.getByRole('button', { name: 'elsewhere' });
     elsewhere.focus();
@@ -100,7 +100,7 @@ describe('CommandPalette', () => {
   });
 
   it('searches as you type, groups the hits, moves with the arrow keys and opens on Enter', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockSearch.mockResolvedValue(FOUND);
     renderPalette();
     await user.click(trigger());
@@ -140,7 +140,7 @@ describe('CommandPalette', () => {
   });
 
   it('a trailing space or an unchanged term does not blank the results or search again', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockSearch.mockResolvedValue(FOUND);
     renderPalette();
     await user.click(trigger());
@@ -185,7 +185,7 @@ describe('CommandPalette', () => {
   });
 
   it('clicking a hit opens it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockSearch.mockResolvedValue(FOUND);
     renderPalette();
     await user.click(trigger());
@@ -195,7 +195,7 @@ describe('CommandPalette', () => {
   });
 
   it('says so when nothing matches, and when the search fails', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockSearch.mockResolvedValueOnce(EMPTY);
     renderPalette();
     await user.click(trigger());
@@ -212,7 +212,7 @@ describe('CommandPalette', () => {
   });
 
   it('drops a late answer to an earlier query', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     let resolveFirst: (value: SearchResponse) => void = () => {};
     mockSearch
       .mockImplementationOnce(
@@ -238,7 +238,7 @@ describe('CommandPalette', () => {
   });
 
   it('clears the query when reopened', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockSearch.mockResolvedValue(FOUND);
     renderPalette();
     await user.click(trigger());

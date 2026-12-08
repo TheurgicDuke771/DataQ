@@ -1,9 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { TrendPoint } from '../../src/api/dashboard';
 import { QualityTrends } from '../../src/components/dashboard/QualityTrends';
+import { setupUser } from '../support/user';
 
 // recharts' SVG doesn't lay out under jsdom (zero-size container), so these
 // assert the card chrome + the empty-vs-chart branch, not the rendered bars.
@@ -42,7 +42,7 @@ describe('QualityTrends', () => {
     render(<QualityTrends trend={days} />);
     // The switch is tied to its chart by name, not antd's generic "segmented control".
     expect(screen.getByRole('radiogroup', { name: 'Quality Trends view' })).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Table'));
+    await setupUser().click(screen.getByText('Table'));
     const table = screen.getByRole('table', { name: 'Runs per day' });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.textContent)).toEqual([

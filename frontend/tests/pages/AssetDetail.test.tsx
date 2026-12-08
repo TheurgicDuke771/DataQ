@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +9,7 @@ import type { MeResponse } from '../../src/api/me';
 import { MeContext } from '../../src/auth/meContext';
 import type { AsyncState } from '../../src/hooks/useAsyncData';
 import { AssetDetail } from '../../src/pages/AssetDetail';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/assets', () => ({ getAsset: vi.fn(), updateAsset: vi.fn() }));
 // The OwnerBlock (#773, admin-only) sources its user picker from /admin/users.
@@ -267,9 +267,9 @@ describe('AssetDetail page', () => {
     // Click the downstream lineage node → the route param becomes d1, and the page
     // must fetch THAT asset rather than keep showing a1's.
     mockGet.mockClear();
-    await userEvent.click(screen.getByLabelText(/Open asset ANALYTICS\.MART\.REVENUE/));
+    await setupUser().click(screen.getByLabelText(/Open asset ANALYTICS\.MART\.REVENUE/));
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('d1'));
-  }, 15000);
+  });
 
   it('does not make the centre asset clickable — you are already on it', async () => {
     mockGet.mockResolvedValue(DETAIL);
@@ -278,21 +278,20 @@ describe('AssetDetail page', () => {
     expect(screen.queryByLabelText('Open asset ANALYTICS.PUBLIC.ORDERS')).not.toBeInTheDocument();
   });
 
-  // CI module-import cost + userEvent on antd eats the 5s default (#778) — 15s budgets.
   it('links a composing suite to its suite page', async () => {
     mockGet.mockResolvedValue(DETAIL);
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Orders quality' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Orders quality' }));
     expect(await screen.findByText('suite page')).toBeInTheDocument();
-  }, 15000);
+  });
 
   it('links the latest run to its run page', async () => {
     mockGet.mockResolvedValue(DETAIL);
     renderPage();
     await screen.findByText('Orders quality');
-    await userEvent.click(screen.getByRole('button', { name: /2026/ }));
+    await setupUser().click(screen.getByRole('button', { name: /2026/ }));
     expect(await screen.findByText('run page')).toBeInTheDocument();
-  }, 15000);
+  });
 
   it('draws the asset alone when it has no lineage, and says so', async () => {
     mockGet.mockResolvedValue({ ...DETAIL, upstream: [], downstream: [], lineage_edges: [] });
@@ -324,11 +323,11 @@ describe('AssetDetail page', () => {
     mockGet.mockResolvedValue(DETAIL);
     mockUpdate.mockResolvedValue({ ...DETAIL.summary, description: 'Updated text' });
     renderPage({ isAdmin: true });
-    await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /Edit/ }));
     const box = await screen.findByPlaceholderText(/What is this asset/);
-    await userEvent.clear(box);
-    await userEvent.type(box, 'Updated text');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().clear(box);
+    await setupUser().type(box, 'Updated text');
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith('a1', { description: 'Updated text' }),
     );
@@ -340,9 +339,9 @@ describe('AssetDetail page', () => {
     mockGet.mockResolvedValue(DETAIL);
     mockUpdate.mockResolvedValue({ ...DETAIL.summary, description: null });
     renderPage({ isAdmin: true });
-    await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
-    await userEvent.clear(await screen.findByPlaceholderText(/What is this asset/));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(await screen.findByRole('button', { name: /Edit/ }));
+    await setupUser().clear(await screen.findByPlaceholderText(/What is this asset/));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('a1', { description: null }));
   });
 
@@ -360,9 +359,9 @@ describe('AssetDetail page', () => {
     mockGet.mockResolvedValue(DETAIL);
     mockUpdate.mockRejectedValue(new Error('forbidden'));
     renderPage({ isAdmin: true });
-    await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /Edit/ }));
     await screen.findByPlaceholderText(/What is this asset/);
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Update failed: forbidden/)).toBeInTheDocument();
   });
 
@@ -424,14 +423,14 @@ describe('AssetDetail page', () => {
     mockGet.mockResolvedValue(DETAIL);
     mockUpdate.mockResolvedValue({ ...DETAIL.summary, owner_user_id: 'u-2' });
     renderPage({ isAdmin: true });
-    await userEvent.click(await screen.findByRole('button', { name: /Reassign owner/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /Reassign owner/ }));
     // Open the antd Select and pick a user from the portal-rendered dropdown.
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Asset owner' }));
-    await userEvent.click(await screen.findByText('Olivia Owner'));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(await screen.findByRole('combobox', { name: 'Asset owner' }));
+    await setupUser().click(await screen.findByText('Olivia Owner'));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('a1', { owner_user_id: 'u-2' }));
     expect(mockGet.mock.calls.length).toBeGreaterThanOrEqual(2);
-  }, 15000);
+  });
 
   it('unassigns the owner with an explicit null', async () => {
     mockGet.mockResolvedValue({
@@ -440,16 +439,16 @@ describe('AssetDetail page', () => {
     });
     mockUpdate.mockResolvedValue({ ...DETAIL.summary, owner_user_id: null });
     renderPage({ isAdmin: true });
-    await userEvent.click(await screen.findByRole('button', { name: /Reassign owner/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /Reassign owner/ }));
     // Clear the pre-filled selection (allowClear) → save sends null. antd's clear
     // icon is CSS-hover-revealed, so fireEvent (not userEvent's visibility check).
     const clear = document.querySelector('.ant-select-clear');
     expect(clear).not.toBeNull();
     fireEvent.mouseDown(clear as Element);
     fireEvent.click(clear as Element);
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('a1', { owner_user_id: null }));
-  }, 15000);
+  });
 });
 
 // #828 — the lineage empty state must never lie.

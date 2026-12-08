@@ -1,12 +1,12 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Connection, listConnections } from '../../src/api/connections';
 import { createSuite, type Suite } from '../../src/api/suites';
 import { SuiteNew } from '../../src/pages/SuiteNew';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -61,7 +61,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe('SuiteNew', () => {
   it('creates a suite and continues to the Add Check page', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([datasource]);
     mockCreateSuite.mockResolvedValue({
       id: 's1',
@@ -93,7 +93,7 @@ describe('SuiteNew', () => {
   });
 
   it('only offers datasource connections (never orchestration providers)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([datasource, orchestration]);
 
     renderPage();

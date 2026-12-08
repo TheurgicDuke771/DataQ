@@ -80,7 +80,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    // Slow shared CI runners push heavy antd+userEvent page tests past the 5s
+    // Slow shared CI runners push heavy antd page tests past the 5s
     // default (#573 class; two distinct tests flaked 2026-08-01 — #1123). A slow
     // runner is an environment property, not a per-test one, so the allowance is
     // CI-gated here; locally the 5s default stays so a genuinely hung test still

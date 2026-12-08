@@ -1,9 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ThemeToggle } from '../../src/components/ThemeToggle';
 import { ThemeModeProvider } from '../../src/themeMode/ThemeModeProvider';
+import { setupUser } from '../support/user';
 
 const STORAGE_KEY = 'dq-theme-mode';
 
@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe('ThemeToggle', () => {
   it('opens a menu with all three options and marks the current one', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderToggle();
     await user.click(screen.getByRole('button', { name: 'Change theme' }));
     const menu = screen.getByRole('menu');
@@ -33,7 +33,7 @@ describe('ThemeToggle', () => {
   });
 
   it('picking Dark persists it and closes the menu', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderToggle();
     await user.click(screen.getByRole('button', { name: 'Change theme' }));
     await user.click(screen.getByRole('menuitem', { name: /Dark/ }));
@@ -42,7 +42,7 @@ describe('ThemeToggle', () => {
   });
 
   it('picking Light persists it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderToggle();
     await user.click(screen.getByRole('button', { name: 'Change theme' }));
     await user.click(screen.getByRole('menuitem', { name: /Light/ }));
