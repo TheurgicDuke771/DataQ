@@ -112,9 +112,46 @@ def compose_entry(report: RunReport) -> FeedEntry:
         severity=severity,
         title=title[:_TITLE_MAX],
         body=body,
-        deep_link=f"/results/{report.run_id}",
+        deep_link=f"{RUN_LINK_PREFIX}{report.run_id}",
         incident_id=incident_id,
     )
+
+
+#: A run entry's link; the feed withholds it once the run is gone. Any other entry keeps its own.
+RUN_LINK_PREFIX = "/results/"
+
+
+def record_schedule_disabled(
+    session: Session, *, suite_id: uuid.UUID, cron: str, timezone: str
+) -> int:
+    """Tell everyone who can see the suite that one of its schedules was turned off because its
+    cron expression no longer gives a next run (it would otherwise stop firing silently).
+    Returns how many rows were inserted; 0 when the suite is gone or nobody can see it."""
+    suite = session.get(Suite, suite_id)
+    if suite is None:
+        return 0
+    recipients = recipients_for_suite(session, suite)
+    if not recipients:
+        return 0
+    title = f"{suite.name}: a schedule stopped and was turned off"
+    body = (
+        f"Its cron expression {cron!r} ({timezone}) no longer gives a next run time, so it "
+        "would never fire again. Fix the expression in the suite's schedules and turn the "
+        "schedule back on."
+    )
+    rows = [
+        {
+            "user_id": user_id,
+            "suite_id": suite_id,
+            "severity": "error",
+            "title": title[:_TITLE_MAX],
+            "body": body,
+            "deep_link": f"/suites/{suite_id}",
+        }
+        for user_id in sorted(recipients)
+    ]
+    session.execute(pg_insert(Notification).values(rows))
+    return len(rows)
 
 
 def record_run_alert(session: Session, report: RunReport) -> int:
