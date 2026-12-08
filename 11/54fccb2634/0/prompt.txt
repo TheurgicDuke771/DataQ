@@ -1,0 +1,17 @@
+<task-notification>
+<task-id>b1xaj26bt</task-id>
+<tool-use-id>toolu_013eF2eEUofgjevChjeiciSL</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c8d6bbdd-77f2-458d-8413-76630a484674/tasks/b1xaj26bt.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for #2940's CI" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bivb28mmd</task-id>
+<tool-use-id>toolu_014mUanS7coSUNbnVdHBcdTK</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c8d6bbdd-77f2-458d-8413-76630a484674/tasks/bivb28mmd.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for #2939's CI" completed (exit code 0)</summary>
+</task-notification>
