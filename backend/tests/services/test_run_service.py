@@ -541,6 +541,68 @@ def test_successful_run_persists_results_and_marks_succeeded() -> None:
     }
 
 
+def test_each_result_records_its_share_of_the_step_that_evaluated_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two expectations in one 300 ms batch take 150 ms each; the lone monitor its own 90 ms;
+    the commits between steps are not counted (#2879)."""
+    clock = [0.0]
+    monkeypatch.setattr(run_service, "_clock", lambda: clock[0])
+
+    class TimedRunner(FakeMonitorRunner):
+        def run_checks(self, **kwargs: Any) -> SuiteOutcome:
+            clock[0] += 0.3
+            return super().run_checks(**kwargs)
+
+        def run_monitors(self, **kwargs: Any) -> list[CheckOutcome]:
+            clock[0] += 0.09
+            return super().run_monitors(**kwargs)
+
+    class SlowCommits(FakeSession):
+        def commit(self) -> None:
+            clock[0] += 10.0
+            super().commit()
+
+    session = SlowCommits()
+    checks = [*_checks(2), _monitor_check("volume", {"min_rows": 1})]
+    runner = TimedRunner(
+        check_outcomes=[CheckOutcome("x", success=True), CheckOutcome("x", success=True)],
+        monitor_outcomes=[CheckOutcome("monitor:volume", success=True, metric_value=0.0)],
+    )
+
+    run_service.execute_run(_sess(session), run=_run(), checks=checks, runner=runner, table="T")
+
+    durations = {row.check_id: row.duration_ms for row in session.added}
+    assert durations == {checks[0].id: 150, checks[1].id: 150, checks[2].id: 90}
+
+
+def test_a_batch_s_shares_add_up_to_its_time_and_a_step_that_ran_nothing_records_none() -> None:
+    def phase(n: int, *, evaluated: bool = True) -> run_service.OutcomePhase:
+        return run_service.OutcomePhase(
+            resolved=[(k, CheckOutcome("x", success=True)) for k in range(n)],
+            publishable=True,
+            evaluated=evaluated,
+        )
+
+    # 100 ms over three checks: 34 + 33 + 33, not 33 three times.
+    assert run_service._duration_shares(0.1, phase(3)) == [34, 33, 33]
+    assert run_service._duration_shares(0.0004, phase(2)) == [0, 0]
+    assert run_service._duration_shares(0.5, phase(1, evaluated=False)) == [None]
+    assert run_service._duration_shares(0.5, phase(0)) == []
+
+
+def test_a_check_whose_engine_is_unavailable_records_no_runtime() -> None:
+    session = FakeSession()
+    check = _checks(1)[0]
+    check.engine = "dmf"  # no runner here advertises it
+    runner = FakeRunner(SuiteOutcome(success=True, checks=[]))
+
+    run_service.execute_run(_sess(session), run=_run(), checks=[check], runner=runner, table="T")
+
+    (row,) = session.added
+    assert row.status == "error" and row.duration_ms is None
+
+
 def test_results_link_to_run_and_check_ids() -> None:
     session = FakeSession()
     run = _run()
