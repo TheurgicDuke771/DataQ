@@ -170,6 +170,10 @@ def test_a_step_from_below_the_maximum_is_unchanged() -> None:
 
 
 def test_a_step_from_the_day_maximum_in_february_never_fires() -> None:
-    """``31/5`` used to cover the whole month; now it is day 31 alone, which February lacks."""
+    """``31/5`` used to step through the month (days 1, 6, …, 26 of February); now it is day 31
+    alone, which February lacks: rejected on save, and a stored one raises the per-schedule
+    error the dispatcher turns off."""
     with pytest.raises(cron.InvalidCronError):
         cron.validate_cron("0 0 31/5 2 *")
+    with pytest.raises(cron.InvalidCronError):
+        cron.next_fire("0 0 31/5 2 *", "UTC", after=datetime(2026, 1, 1, tzinfo=UTC))
