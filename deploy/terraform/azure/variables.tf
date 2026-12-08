@@ -81,16 +81,27 @@ variable "app_db_password" {
 
 # ── Backend image (GHCR — ADR 0023) ──────────────────────────────────────────
 
-variable "backend_image_repo" {
-  description = "GHCR backend image repository (public package, anonymous ACA pull). Lowercase owner per GHCR."
+variable "image_owner" {
+  description = "GHCR owner the images are pulled from (public packages, anonymous ACA pull). A fork or a mirror sets its own lowercase owner here once."
   type        = string
-  default     = "ghcr.io/theurgicduke771/dataq-backend"
+  default     = "theurgicduke771"
+
+  validation {
+    condition     = can(regex("^[a-z0-9]([a-z0-9-]{0,38})$", var.image_owner))
+    error_message = "image_owner is a lowercase GHCR owner (GHCR paths are lowercase)."
+  }
+}
+
+variable "backend_image_repo" {
+  description = "Full backend image repository, overriding ghcr.io/<image_owner>/dataq-backend (for a registry other than GHCR)."
+  type        = string
+  default     = null
 }
 
 variable "frontend_image_repo" {
-  description = "GHCR frontend (nginx SPA) image repository — one generic runtime-configured image (ADR 0028). Public package, anonymous ACA pull."
+  description = "Full frontend (nginx SPA, ADR 0028) image repository, overriding ghcr.io/<image_owner>/dataq-frontend (for a registry other than GHCR)."
   type        = string
-  default     = "ghcr.io/theurgicduke771/dataq-frontend"
+  default     = null
 }
 
 variable "frontend_image_tag" {

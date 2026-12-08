@@ -4,6 +4,7 @@
 # api unreachable except from the frontend, an upgrade, and a failed migration blocking a roll.
 #
 #   deploy/helm/kind-smoke/smoke.sh          # KEEP=1 leaves the cluster up afterwards
+#                                            # DATAQ_IMAGE_OWNER=<ghcr owner> for a fork's images
 #
 # Needs docker, kind, kubectl, helm, curl and python3. Pulls the published images.
 set -euo pipefail
@@ -12,6 +13,8 @@ cluster=${KIND_CLUSTER:-dataq-smoke}
 ns=dataq
 here=$(cd "$(dirname "$0")" && pwd)
 chart="$here/../dataq"
+owner=${DATAQ_IMAGE_OWNER:-theurgicduke771}
+[[ "$owner" =~ ^[a-z0-9][a-z0-9-]{0,38}$ ]] || { echo "DATAQ_IMAGE_OWNER must be a lowercase GHCR owner" >&2; exit 1; }
 tag=${DATAQ_TAG:-$(awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}' "$chart/Chart.yaml")}
 fe_port=18080
 mail_port=18025
@@ -33,7 +36,7 @@ kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
 # Pulled once on the host and imported into the node, rather than pulled again inside it.
 # (`kind load` asks for every platform of a multi-arch image and fails when only one is local.)
 for image in dataq-backend dataq-frontend; do
-  ref="ghcr.io/theurgicduke771/$image:$tag"
+  ref="ghcr.io/$owner/$image:$tag"
   docker pull -q "$ref" >/dev/null
   docker save "$ref" | docker exec -i "$cluster-control-plane" ctr -n k8s.io images import - >/dev/null
 done
@@ -58,6 +61,7 @@ k exec deploy/openbao -- sh -c \
 step "helm install (tag $tag)"
 start=$(date +%s)
 helm upgrade --install dataq "$chart" -n "$ns" -f "$here/values.yaml" \
+  --set image.backend.repository="$owner/dataq-backend" --set image.frontend.repository="$owner/dataq-frontend" \
   --set image.backend.tag="$tag" --set image.frontend.tag="$tag" --wait --timeout 10m
 echo "installed in $(( $(date +%s) - start ))s"
 k get pods -o wide

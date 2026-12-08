@@ -55,3 +55,6 @@
 
 # github_repo        = "TheurgicDuke771/DataQ"
 # github_environment = "production"
+
+# Images from a fork or a mirror on GHCR: its lowercase owner (default: the upstream images).
+# image_owner = "your-github-owner"

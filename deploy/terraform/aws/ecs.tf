@@ -71,8 +71,10 @@ resource "aws_service_discovery_service" "api" {
 }
 
 locals {
-  backend_image  = "${var.backend_image_repo}:${var.image_tag}"
-  frontend_image = "${var.frontend_image_repo}:${var.frontend_image_tag}"
+  backend_image_repo  = coalesce(var.backend_image_repo, "ghcr.io/${var.image_owner}/dataq-backend")
+  frontend_image_repo = coalesce(var.frontend_image_repo, "ghcr.io/${var.image_owner}/dataq-frontend")
+  backend_image       = "${local.backend_image_repo}:${var.image_tag}"
+  frontend_image      = "${local.frontend_image_repo}:${var.frontend_image_tag}"
 
   # Non-secret env, shared by api + worker — mirrors containerapps.tf's
   # local.app_env, with AWS-shaped values in place of the Azure ones.
