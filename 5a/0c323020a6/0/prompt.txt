@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bns43q5ag</task-id>
+<tool-use-id>toolu_01QsKh9U97yDAY7M9n7zVBC7</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c8d6bbdd-77f2-458d-8413-76630a484674/tasks/bns43q5ag.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for required CI checks on both PRs" completed (exit code 1: No matches found)</summary>
+</task-notification>
