@@ -592,7 +592,19 @@ jobs:
           pnpm exec playwright install $BROWSERS
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure* || true
           echo 'Acquire::http::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99ci-timeout >/dev/null
+          # #2937: a slow mirror answers, so apt never falls through its list; each retry gets its
+          # own mirror. The runner image reads the list from apt-mirrors.txt (`mirror+file:`).
+          mirrors=(keep http://azure.archive.ubuntu.com/ubuntu/ http://archive.ubuntu.com/ubuntu/)
           for attempt in 1 2 3; do
+            mirror=${mirrors[attempt-1]}
+            if [ "$mirror" != keep ]; then
+              if [ -f /etc/apt/apt-mirrors.txt ]; then
+                echo "retrying against $mirror"
+                echo "$mirror" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+              else
+                echo "no /etc/apt/apt-mirrors.txt: retrying the same sources"
+              fi
+            fi
             # #1484: a stalled apt mirror hangs rather than exits non-zero, which the retry loop
             # below can't detect on its own.
             if timeout 300 pnpm exec playwright install-deps $BROWSERS; then ok=1; break; fi
