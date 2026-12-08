@@ -43,8 +43,8 @@ test.describe('mobile overlay nav (390px)', () => {
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
 
-    // The mask spans the viewport, so its centre is under the drawer: tap the visible scrim
-    // to the drawer's right, once the slide-in has settled.
+    // The mask spans the viewport, so its centre is under the drawer (placement="left", flush
+    // with the edge): tap the visible scrim to the drawer's right, once the slide-in has settled.
     await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1)).toBe(0);
     const panel = await drawer.boundingBox();
     const mask = page.locator('.ant-drawer-mask');
