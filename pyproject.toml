@@ -135,6 +135,7 @@ markers = [
 # core/errors.py; the two opencensus datetime/locale ignores were dropped with the
 # opencensus→OTel log migration, #524.)
 filterwarnings = [
+    "error::pytest.PytestRemovedIn10Warning",
     "ignore:Using .httpx. with .starlette.testclient. is deprecated",                  # fastapi TestClient
     "ignore:Implicitly cleaning up <TemporaryDirectory:ResourceWarning",               # great_expectations ephemeral context
 ]
