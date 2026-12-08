@@ -28,7 +28,7 @@ What a GX `CheckOutcome` actually provides per check: a binary `success`, an `ob
 
 4. **Binary fallback (ADR 0005).** No thresholds set, **or** thresholds set but no bandable metric (aggregate checks) → `pass`/`fail` from GX `success`.
 
-5. **`duration_ms` stays NULL in v1** — per-check timing isn't separable from GX's single suite-level `validate()`; it's a reserved seam (ADR 0012, post-v1 Theme E).
+5. **`duration_ms` stays NULL in v1** — per-check timing isn't separable from GX's single suite-level `validate()`; it's a reserved seam (ADR 0012, post-v1 Theme E). *Superseded in v1.4; see the amendment below.*
 
 The derivation + extraction live in one pure module (`services/severity.py`), so the semantics — and any future change to them — are localized to one place.
 
@@ -51,6 +51,18 @@ The derivation + extraction live in one pure module (`services/severity.py`), so
 - *History:* `metric_value`'s meaning would differ across the cutover (unexpected-% before, raw scalar after). Resolve by **backfilling** `metric_value` from the retained `observed_value` (possible — nothing was discarded) or segmenting trends at the cutover date. The historical **tier** is *not* rewritten — ADR 0005 already declares it immutable, so that's an accepted invariant, not a switching penalty.
 
 So A is the low-risk default that keeps B cheaply reachable — the same "keep the option open at near-zero cost" posture as ADR 0010 / 0013.
+
+## Amendment — `duration_ms` is recorded as an even share (v1.4, 2026-12-08)
+
+Decision 5 left the column empty because GX reports no per-expectation time. It is now
+recorded anyway, with a defined meaning: each check's share of the wall time of the step that
+evaluated it. A run is evaluated in steps (one GX batch for the suite's expectations, one for
+its freshness, volume and aggregate monitors, one job for its DQX checks, and one step per
+check evaluated alone), and the checks of a step split its time evenly. The shares of a run
+therefore add up to its evaluation time, so a sum over a suite or over a check's history
+measures cost. A per-check figure inside a batch is not available, and an even split claims no
+more than the step measured. A check that was not evaluated (skipped, or whose engine was
+unavailable) records `NULL`, as do results recorded before v1.4.
 
 ## Alternatives considered
 

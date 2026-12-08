@@ -137,3 +137,43 @@ def test_next_fire_turns_a_no_match_into_the_per_schedule_error(
 
     with pytest.raises(cron.InvalidCronError, match="has no next match"):
         cron.next_fire("0 9 * * *", "UTC", after=datetime(2026, 1, 1, tzinfo=UTC))
+
+
+# ───────────────── croniter 7: a step from a field's maximum ──────────────────
+
+
+def _fires(expr: str, count: int, after: datetime) -> list[datetime]:
+    out: list[datetime] = []
+    for _ in range(count):
+        after = cron.next_fire(expr, "UTC", after=after)
+        out.append(after)
+    return out
+
+
+def test_a_step_from_the_minute_maximum_is_that_minute_alone() -> None:
+    """croniter 6 read ``59/15`` as every 15 minutes; 7 reads it as minute 59 only. The audit
+    script flags stored schedules like this before the upgrade."""
+    fires = _fires("59/15 * * * *", 3, datetime(2026, 1, 1, tzinfo=UTC))
+    assert [f.minute for f in fires] == [59, 59, 59]
+    assert [f.hour for f in fires] == [0, 1, 2]
+
+
+def test_a_step_from_the_weekday_maximum_is_saturday_alone() -> None:
+    fires = _fires("0 9 * * 6/1", 2, datetime(2026, 1, 1, tzinfo=UTC))  # a Thursday
+    assert [f.date().isoformat() for f in fires] == ["2026-01-03", "2026-01-10"]
+    assert {f.weekday() for f in fires} == {5}
+
+
+def test_a_step_from_below_the_maximum_is_unchanged() -> None:
+    fires = _fires("45/15 * * * *", 2, datetime(2026, 1, 1, tzinfo=UTC))
+    assert [(f.hour, f.minute) for f in fires] == [(0, 45), (1, 45)]
+
+
+def test_a_step_from_the_day_maximum_in_february_never_fires() -> None:
+    """``31/5`` used to step through the month (days 1, 6, …, 26 of February); now it is day 31
+    alone, which February lacks: rejected on save, and a stored one raises the per-schedule
+    error the dispatcher turns off."""
+    with pytest.raises(cron.InvalidCronError):
+        cron.validate_cron("0 0 31/5 2 *")
+    with pytest.raises(cron.InvalidCronError):
+        cron.next_fire("0 0 31/5 2 *", "UTC", after=datetime(2026, 1, 1, tzinfo=UTC))

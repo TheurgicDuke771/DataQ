@@ -140,7 +140,7 @@ monitor on Unity Catalog are the same `kind`, different `CheckRunner`.
     where one exists (e.g. unexpected-row count / percent); NULL where a check
     has no meaningful scalar. For freshness/volume/anomaly (v1.x) it is *the*
     measurement.
-  - `duration_ms INT NULL` — per-check runtime, for the Week-6 cost/perf surface
+  - `duration_ms INT NULL` — per-check runtime, for the Week-6 cost/perf surface (recorded since v1.4 as the check's share of its evaluation step: [ADR 0016](0016-severity-derivation-semantics.md))
     (post-v1 Theme E).
 - **`metric_value` is the aggregatable mirror of `observed_value`, not a
   replacement.** Rich/structured detail stays in JSONB `observed_value`; the one
