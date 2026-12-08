@@ -54,5 +54,5 @@ output "github_deploy_role_arn" {
 }
 
 output "backend_image_repo" {
-  value = var.backend_image_repo
+  value = local.backend_image_repo
 }
