@@ -77,6 +77,7 @@ Milestone `v1.4 Week 1 — live-found bugs, dependencies & CI`.
 | ⬜ | `anyio>=4.16` before pytest 10 ([#2880](https://github.com/TheurgicDuke771/DataQ/issues/2880)) | |
 | ⬜ | Docs: BigQuery live-verified on the sandbox; GCS still emulator-only | |
 | ✅ | `cross-spawn` 7.1.2 for a critical advisory published 12-01 (dev-only, Windows-only; it failed the lockfile audit on every PR) | [#2882](https://github.com/TheurgicDuke771/DataQ/pull/2882) |
+| ✅ | `minimatch` 11.0.11 for a high advisory published 12-01 (dev-only); it turned the scheduled `main` run red on an unchanged commit ([#2893](https://github.com/TheurgicDuke771/DataQ/issues/2893)) | [#2894](https://github.com/TheurgicDuke771/DataQ/pull/2894) |
 
 ## Week 2 — measure & decide, docs & release (2026-12-09 → 12-16)
 
