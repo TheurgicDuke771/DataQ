@@ -338,6 +338,19 @@ def _timed_post(
     return time.monotonic() - started, sum(slept)
 
 
+def _recorded_sleep_post(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient, url: str, payload: dict[str, str]
+) -> tuple[Any, list[float]]:
+    """(response, every `time.sleep` duration). For "never pads": what was slept, not a
+    wall-clock budget a loaded runner can blow.
+    """
+    import time
+
+    slept: list[float] = []
+    monkeypatch.setattr(time, "sleep", slept.append)
+    return client.post(url, json=payload), slept
+
+
 def test_an_ineligible_response_is_held_as_long_as_an_eligible_one(
     client: TestClient, otp_env: dict[str, Any]
 ) -> None:
@@ -421,7 +434,7 @@ def test_a_dispatch_failure_is_held_to_the_floor_too(
 
 
 def test_the_unconfigured_503_is_NOT_padded_on_request(
-    client: TestClient, otp_env: dict[str, Any]
+    client: TestClient, otp_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The one non-uniform answer left on this endpoint since #1731. A deployment
     with OTP switched off answers 503 for EVERY address, so it carries no
@@ -429,31 +442,27 @@ def test_the_unconfigured_503_is_NOT_padded_on_request(
     unconfigured deployment slow as well as unusable. Pinned rather than left
     implicit, because "we pad everything" is the tempting mistake.
     """
-    import time
-
     otp_env["settings"] = Settings(auth_otp_request_min_seconds=2.0)  # no AUTH_EMAIL_* block
 
-    started = time.monotonic()
-    response = client.post(REQUEST_URL, json={"email": _address()})
-    elapsed = time.monotonic() - started
+    response, slept = _recorded_sleep_post(monkeypatch, client, REQUEST_URL, {"email": _address()})
 
     assert response.status_code == 503, response.text
     assert response.json()["error"]["code"] == "otp_not_configured"
-    assert elapsed < 1.0, f"the 503 waited out the floor ({elapsed:.3f}s)"
+    assert slept == [], f"the 503 waited out the floor (slept {slept})"
 
 
-def test_the_floor_can_be_switched_off(client: TestClient, otp_env: dict[str, Any]) -> None:
+def test_the_floor_can_be_switched_off(
+    client: TestClient, otp_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """0 means no sleep at all — a dev/test escape hatch, and the documented cost is
     that the timing channel is fully open again.
     """
-    import time
-
     otp_env["settings"] = _otp_settings(auth_otp_request_min_seconds=0)
 
-    started = time.monotonic()
-    client.post(REQUEST_URL, json={"email": _address()})
+    response, slept = _recorded_sleep_post(monkeypatch, client, REQUEST_URL, {"email": _address()})
 
-    assert time.monotonic() - started < 0.3
+    assert response.status_code == 200, response.text
+    assert slept == [], f"a floor of 0 still slept {slept}"
 
 
 def test_the_shipped_floor_default_is_one_second() -> None:
