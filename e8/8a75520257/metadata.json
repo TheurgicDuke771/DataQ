@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "e88a75520257",
+  "strategy": "manual-commit",
+  "branch": "test/index-audit-primary-key-tie",
+  "checkpoints_count": 8,
+  "files_touched": [
+    "backend/tests/db/test_index_binding_audit.py",
+    "backend/tests/support/index_plans.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/e8/8a75520257/0/metadata.json",
+      "transcript": "/e8/8a75520257/0/full.jsonl",
+      "compact_transcript": "/e8/8a75520257/0/transcript.jsonl",
+      "content_hash": "/e8/8a75520257/0/content_hash.txt",
+      "prompt": "/e8/8a75520257/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 132,
+    "cache_creation_tokens": 246711,
+    "cache_read_tokens": 12585949,
+    "output_tokens": 33413,
+    "api_call_count": 66
+  },
+  "redaction": {
+    "replacements": 59,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 16,
+      "credentialed_uri": 8,
+      "entropy": 23,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
