@@ -38,14 +38,14 @@
     "subagent_tokens_complete": true
   },
   "redaction": {
-    "replacements": 30,
+    "replacements": 32,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 12,
       "credentialed_uri": 0,
-      "entropy": 16,
+      "entropy": 18,
       "key_context": 2,
       "provider_token": 0,
       "shell_stdin": 0
@@ -201,6 +201,68 @@
       "native": {
         "tool_name": "Skill",
         "tool_use_id": "toolu_019e144Xm9wxEh2tzwMDCSEA"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_019rNBiRj12cQGanCPyHi9Vy",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "89e7301189be",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1289,
+        "end": 1290,
+        "entry_ids": [
+          "4f54a872-3b77-484c-bf80-91786f883d02"
+        ],
+        "tool_use_id": "toolu_019rNBiRj12cQGanCPyHi9Vy"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019rNBiRj12cQGanCPyHi9Vy"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01LUVex5NTKrGQCLHmqmbdKT",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "89e7301189be",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1295,
+        "end": 1296,
+        "entry_ids": [
+          "7e05c89f-4281-44c1-9f6d-933f8f83fc1e"
+        ],
+        "tool_use_id": "toolu_01LUVex5NTKrGQCLHmqmbdKT"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01LUVex5NTKrGQCLHmqmbdKT"
       },
       "collapse": {
         "target": "tool_pair",
