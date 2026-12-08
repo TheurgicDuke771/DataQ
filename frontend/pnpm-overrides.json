@@ -16,8 +16,8 @@
     "why": "security floor added in #276, raised in #1188",
     "via": ["eslint", "typescript-eslint"]
   },
-  "minimatch@10": {
-    "why": "GHSA-g3hv-75wg-m249, typescript-estree's minimatch 10.x (#2606)",
+  "minimatch@11": {
+    "why": "GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w (#2893); replaces the minimatch@10 floor from #2606",
     "via": ["typescript-eslint"]
   },
   "source-map-js": {
