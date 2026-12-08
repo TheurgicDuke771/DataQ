@@ -168,26 +168,7 @@ def test_the_audit_verdict_is_what_a_generic_plan_does(
 ) -> None:
     """``enable_seqscan = off`` removes the empty-table preference for a scan, so an index the
     planner can use is the one it picks; it cannot make an unprovable predicate usable."""
-    connection = db_session.connection()
-    # The other non-unique indexes of the table are dropped (inside the test's transaction, rolled
-    # back with it): with them present the planner may prefer a plain index on an empty table, so
-    # "reached" would say nothing about the partial one and "missed" would hide behind them.
-    rivals = connection.execute(
-        text(
-            "SELECT other.indexrelid::regclass::text FROM pg_index AS target "
-            "JOIN pg_index AS other ON other.indrelid = target.indrelid "
-            "WHERE target.indexrelid = CAST(:index AS regclass) "
-            "AND other.indexrelid <> target.indexrelid "
-            "AND NOT other.indisunique AND NOT other.indisprimary"
-        ),
-        {"index": index},
-    ).scalars()
-    for rival in list(rivals):
-        connection.execute(text(f"DROP INDEX {rival}"))
-    connection.execute(text("SET LOCAL enable_seqscan = off"))
-    plan = "\n".join(
-        row[0] for row in connection.execute(text(f"EXPLAIN (GENERIC_PLAN) {statement}"))
-    )
+    plan = _generic_plan(db_session.connection(), index, statement)
     assert (
         index in plan
     ) is reaches, (
@@ -259,7 +240,69 @@ def test_the_statement_the_app_builds_reaches_its_index_under_server_binding(
     dialect = PGDialect_psycopg(paramstyle="numeric_dollar")  # type: ignore[no-untyped-call]
     dialect.server_version_info = connection.dialect.server_version_info
     sql = str(build().compile(dialect=dialect, compile_kwargs={"render_postcompile": True}))
-    drop_rival_indexes(connection, index)
-    connection.execute(text("SET LOCAL enable_seqscan = off"))
-    plan = "\n".join(row[0] for row in connection.exec_driver_sql(f"EXPLAIN (GENERIC_PLAN) {sql}"))
+    plan = _generic_plan(connection, index, sql)
     assert index in plan, f"{index} is missed under server-side binding:\n{sql}\n{plan}"
+
+
+def _generic_plan(connection: Any, index: str, sql: str) -> str:
+    """The generic plan with ``index`` the only index left on its table. The primary key goes
+    too: the rollup statements order by ``id``, which ``pk_runs`` delivers as well, and on a tie
+    the planner's pick follows statistics earlier tests left behind (#2909)."""
+    drop_rival_indexes(connection, index, primary=True)
+    connection.execute(text("SET LOCAL enable_seqscan = off"))
+    return "\n".join(row[0] for row in connection.exec_driver_sql(f"EXPLAIN (GENERIC_PLAN) {sql}"))
+
+
+_ROLLUP = (
+    "SELECT id FROM runs_tie WHERE status = {status} AND results_rolled_up_at IS NULL "
+    "ORDER BY id LIMIT $1::INTEGER"
+)
+
+
+def test_a_cheaper_primary_key_does_not_decide_the_audit(db_session: Any) -> None:
+    """The tie made one-sided, on a temporary copy of ``runs`` so the statistics it needs die
+    with the transaction: every row matches the partial predicate and the partial index is
+    bloated, so the primary key is the cheaper way to read in ``id`` order."""
+    connection = db_session.connection()
+    connection.execute(text("CREATE TEMP TABLE runs_tie (LIKE runs INCLUDING ALL)"))
+    partial = connection.execute(
+        text(
+            "SELECT indexrelid::regclass::text FROM pg_index "
+            "WHERE indrelid = CAST('runs_tie' AS regclass) "
+            "AND pg_get_expr(indpred, indrelid) LIKE '%results_rolled_up_at IS NULL%'"
+        )
+    ).scalar_one()
+    key = connection.execute(
+        text(
+            "SELECT indexrelid::regclass::text FROM pg_index "
+            "WHERE indrelid = CAST('runs_tie' AS regclass) AND indisprimary"
+        )
+    ).scalar_one()
+    connection.execute(
+        text(
+            "INSERT INTO runs_tie (id, suite_id, status) "
+            "SELECT gen_random_uuid(), gen_random_uuid(), 'succeeded' "
+            "FROM generate_series(1, 2000)"
+        )
+    )
+    connection.execute(text(f"ALTER INDEX {partial} SET (fillfactor = 10)"))
+    connection.execute(text(f"REINDEX INDEX {partial}"))
+    connection.execute(text("ANALYZE runs_tie"))
+    reachable = _ROLLUP.format(status="'succeeded'")
+
+    connection.execute(text("SAVEPOINT keep_the_key"))
+    drop_rival_indexes(connection, partial)
+    connection.execute(text("SET LOCAL enable_seqscan = off"))
+    with_key = "\n".join(
+        row[0] for row in connection.exec_driver_sql(f"EXPLAIN (GENERIC_PLAN) {reachable}")
+    )
+    connection.execute(text("ROLLBACK TO SAVEPOINT keep_the_key"))
+    assert key in with_key, f"the setup no longer makes the key cheaper:\n{with_key}"
+
+    connection.execute(text("SAVEPOINT without_the_key"))
+    plan = _generic_plan(connection, partial, reachable)
+    assert partial in plan, plan
+    connection.execute(text("ROLLBACK TO SAVEPOINT without_the_key"))
+
+    missed = _generic_plan(connection, partial, _ROLLUP.format(status="$2::VARCHAR"))
+    assert partial not in missed, missed
