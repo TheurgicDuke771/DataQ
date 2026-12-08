@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "5daa433e17db",
+  "strategy": "manual-commit",
+  "branch": "fix/reserved-word-identifiers",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/app/datasources/sql.py",
+    "backend/app/datasources/unity_catalog.py",
+    "backend/app/services/dataset_reader.py",
+    "backend/tests/datasources/test_unity_catalog.py",
+    "backend/tests/integration/test_postgres_datasource.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/5d/aa433e17db/0/metadata.json",
+      "transcript": "/5d/aa433e17db/0/full.jsonl",
+      "compact_transcript": "/5d/aa433e17db/0/transcript.jsonl",
+      "content_hash": "/5d/aa433e17db/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 62,
+    "cache_creation_tokens": 30481,
+    "cache_read_tokens": 9401716,
+    "output_tokens": 17955,
+    "api_call_count": 31,
+    "subagent_tokens": {
+      "input_tokens": 56,
+      "cache_creation_tokens": 116439,
+      "cache_read_tokens": 2511534,
+      "output_tokens": 19293,
+      "api_call_count": 28
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 23,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 8,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
