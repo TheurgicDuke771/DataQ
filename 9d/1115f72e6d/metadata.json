@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "9d1115f72e6d",
+  "strategy": "manual-commit",
+  "branch": "docs/bigquery-live-verified",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "docs/site/adr/0045-engine-generic-sql-datasource-base.md",
+    "docs/site/guides/datasources-checks.md",
+    "docs/site/reference/feature-matrix.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/9d/1115f72e6d/0/metadata.json",
+      "transcript": "/9d/1115f72e6d/0/full.jsonl",
+      "compact_transcript": "/9d/1115f72e6d/0/transcript.jsonl",
+      "content_hash": "/9d/1115f72e6d/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 7448,
+    "cache_read_tokens": 1534717,
+    "output_tokens": 3133,
+    "api_call_count": 6,
+    "subagent_tokens": {
+      "input_tokens": 28,
+      "cache_creation_tokens": 126357,
+      "cache_read_tokens": 821228,
+      "output_tokens": 7820,
+      "api_call_count": 14
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 32,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 18,
+      "key_context": 2,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
