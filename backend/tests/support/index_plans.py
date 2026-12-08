@@ -3,8 +3,8 @@
 On a near-empty table two indexes cost about the same, so which one `EXPLAIN` names depends on
 the statistics earlier tests left behind. A test that asserts one particular index was used then
 passes alone and fails after the full suite. Dropping the table's other non-primary indexes (the
-unique ones only when asked) inside the test's own transaction, which is rolled back with it, leaves
-the planner only that index to choose.
+unique ones, and the primary key, only when asked) inside the test's own transaction, which is
+rolled back with it, leaves the planner only that index to choose.
 """
 
 from __future__ import annotations
@@ -20,22 +20,28 @@ _RIVALS = text(
     "FROM pg_index AS target "
     "JOIN pg_index AS other ON other.indrelid = target.indrelid "
     "LEFT JOIN pg_constraint AS con ON con.conindid = other.indexrelid "
-    "AND con.conrelid = other.indrelid AND con.contype IN ('u', 'x') "
+    "AND con.conrelid = other.indrelid AND con.contype IN ('u', 'x', 'p') "
     "WHERE target.indexrelid = CAST(:index AS regclass) "
-    "AND other.indexrelid <> target.indexrelid AND NOT other.indisprimary "
-    "AND (CAST(:unique AS boolean) OR NOT other.indisunique)"
+    "AND other.indexrelid <> target.indexrelid "
+    "AND (CAST(:primary AS boolean) OR NOT other.indisprimary) "
+    "AND (CAST(:unique AS boolean) OR other.indisprimary OR NOT other.indisunique)"
 )
 
 
-def drop_rival_indexes(connection: Any, index: str, *, unique: bool = False) -> list[str]:
+def drop_rival_indexes(
+    connection: Any, index: str, *, unique: bool = False, primary: bool = False
+) -> list[str]:
     """Drop every other non-unique index on ``index``'s table, in the open transaction; with
-    ``unique``, the unique ones too (and the constraint behind each, with what depends on it).
-    The primary key always stays.
+    ``unique``, the unique ones too (and the constraint behind each, with what depends on it);
+    with ``primary``, the primary key too. A statement ordered by the key ties with an index
+    that delivers the same order, so only ``primary`` makes "can it use this index" the question.
 
     Returns the names dropped. The caller's transaction must be rolled back afterwards, which the
     ``db_session`` fixture does.
     """
-    rivals = connection.execute(_RIVALS, {"index": index, "unique": unique}).all()
+    rivals = connection.execute(
+        _RIVALS, {"index": index, "unique": unique, "primary": primary}
+    ).all()
     for rival, table, constraint in rivals:
         if constraint is None:
             connection.execute(text(f"DROP INDEX {rival} CASCADE"))
