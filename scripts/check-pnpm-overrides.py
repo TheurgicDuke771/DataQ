@@ -158,8 +158,8 @@ def sweep(frontend: Path = FRONTEND) -> tuple[list[str], bool]:
             lines.append(f"{key}: still needed ({'; '.join(sorted(below))}){held}")
         else:
             lines.append(
-                f"{key}: no dependent's range goes below {spec}; remove it if `pnpm audit` "
-                f"stays clean without it{held}"
+                f"{key}: no dependent's range goes below {spec}; remove it only if a relock "
+                f"without it keeps `pnpm audit` clean{held}"
             )
     return lines, act
 
