@@ -21,7 +21,7 @@ resource "azurerm_container_app" "frontend" {
     max_replicas = 2
     container {
       name   = "frontend"
-      image  = "${var.frontend_image_repo}:${var.frontend_image_tag}"
+      image  = "${local.frontend_image_repo}:${var.frontend_image_tag}"
       cpu    = 0.25
       memory = "0.5Gi"
 
