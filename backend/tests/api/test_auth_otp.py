@@ -11,6 +11,7 @@ from typing import Any, ClassVar
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.api.v1 import auth_otp as auth_otp_module
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.secrets import SecretStoreUnavailableError
 from backend.app.db.models import OtpCode, User, UserSession
@@ -314,6 +315,8 @@ def test_the_endpoints_503_when_otp_is_not_configured(
 
 #: Short enough to keep the suite quick, long enough to dwarf handler overhead.
 _FLOOR = 0.4
+# A floor for the answers that must NOT be padded: held to it, a response is obviously slow.
+_UNPADDED_FLOOR = 10.0
 
 
 def _timed_post(
@@ -340,15 +343,26 @@ def _timed_post(
 
 def _recorded_sleep_post(
     monkeypatch: pytest.MonkeyPatch, client: TestClient, url: str, payload: dict[str, str]
-) -> tuple[Any, list[float]]:
-    """(response, every `time.sleep` duration). For "never pads": what was slept, not a
-    wall-clock budget a loaded runner can blow.
+) -> tuple[Any, list[float], float]:
+    """(response, the OTP routes' `time.sleep` durations, wall seconds). "Never pads" is
+    what the routes slept, not a wall-clock budget a loaded runner can blow; other
+    callers' sleeps still sleep and are not counted.
     """
+    import sys
     import time
 
+    real_sleep = time.sleep
     slept: list[float] = []
-    monkeypatch.setattr(time, "sleep", slept.append)
-    return client.post(url, json=payload), slept
+
+    def _recording_sleep(seconds: float) -> None:
+        if sys._getframe(1).f_globals.get("__name__") == auth_otp_module.__name__:
+            slept.append(seconds)
+        real_sleep(seconds)
+
+    monkeypatch.setattr(time, "sleep", _recording_sleep)
+    started = time.monotonic()
+    response = client.post(url, json=payload)
+    return response, slept, time.monotonic() - started
 
 
 def test_an_ineligible_response_is_held_as_long_as_an_eligible_one(
@@ -442,13 +456,16 @@ def test_the_unconfigured_503_is_NOT_padded_on_request(
     unconfigured deployment slow as well as unusable. Pinned rather than left
     implicit, because "we pad everything" is the tempting mistake.
     """
-    otp_env["settings"] = Settings(auth_otp_request_min_seconds=2.0)  # no AUTH_EMAIL_* block
+    otp_env["settings"] = Settings(auth_otp_request_min_seconds=_UNPADDED_FLOOR)  # no AUTH_EMAIL_*
 
-    response, slept = _recorded_sleep_post(monkeypatch, client, REQUEST_URL, {"email": _address()})
+    response, slept, elapsed = _recorded_sleep_post(
+        monkeypatch, client, REQUEST_URL, {"email": _address()}
+    )
 
     assert response.status_code == 503, response.text
     assert response.json()["error"]["code"] == "otp_not_configured"
     assert slept == [], f"the 503 waited out the floor (slept {slept})"
+    assert elapsed < _UNPADDED_FLOOR, f"the 503 was held {elapsed:.3f}s"
 
 
 def test_the_floor_can_be_switched_off(
@@ -459,7 +476,9 @@ def test_the_floor_can_be_switched_off(
     """
     otp_env["settings"] = _otp_settings(auth_otp_request_min_seconds=0)
 
-    response, slept = _recorded_sleep_post(monkeypatch, client, REQUEST_URL, {"email": _address()})
+    response, slept, _ = _recorded_sleep_post(
+        monkeypatch, client, REQUEST_URL, {"email": _address()}
+    )
 
     assert response.status_code == 200, response.text
     assert slept == [], f"a floor of 0 still slept {slept}"
@@ -559,28 +578,25 @@ def test_an_ineligible_address_is_held_to_the_verify_floor_too(
 
 
 def test_a_SUCCESSFUL_verification_is_NOT_padded(
-    client: TestClient, otp_env: dict[str, Any], db_session: Any
+    client: TestClient, otp_env: dict[str, Any], db_session: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The decision, pinned: only the uniform 401 is floored. A 200 already separates
     itself from a 401, and its caller knows the code by definition — so padding it
     would tax every real sign-in and hide nothing. "Pad everything" is the tempting
     mistake, and it is the one that makes sign-in feel broken.
     """
-    import time
-
-    # A floor far larger than the assertion's bound, so "not padded" cannot pass by
-    # the sleep merely being short.
-    otp_env["settings"] = _otp_settings(auth_otp_verify_min_seconds=2.0)
+    otp_env["settings"] = _otp_settings(auth_otp_verify_min_seconds=_UNPADDED_FLOOR)
     email = _address()
     client.post(REQUEST_URL, json={"email": email})
     code = _last_code(db_session, email)
 
-    started = time.monotonic()
-    response = client.post(VERIFY_URL, json={"email": email, "code": code})
-    elapsed = time.monotonic() - started
+    response, slept, elapsed = _recorded_sleep_post(
+        monkeypatch, client, VERIFY_URL, {"email": email, "code": code}
+    )
 
     assert response.status_code == 200, response.text
-    assert elapsed < 1.0, f"the successful sign-in waited out the floor ({elapsed:.3f}s)"
+    assert slept == [], f"the successful sign-in waited out the floor (slept {slept})"
+    assert elapsed < _UNPADDED_FLOOR, f"the successful sign-in was held {elapsed:.3f}s"
 
 
 def test_the_verify_floor_is_applied_once_not_twice(
@@ -600,38 +616,38 @@ def test_the_verify_floor_is_applied_once_not_twice(
 
 
 def test_the_unconfigured_503_is_NOT_padded_on_verify(
-    client: TestClient, otp_env: dict[str, Any]
+    client: TestClient, otp_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A deployment with OTP switched off answers 503 for EVERY address, so it
     carries no per-address signal — and holding a worker thread for it would make an
     unconfigured deployment slow as well as unusable.
     """
-    import time
+    otp_env["settings"] = Settings(auth_otp_verify_min_seconds=_UNPADDED_FLOOR)  # no AUTH_EMAIL_*
 
-    otp_env["settings"] = Settings(auth_otp_verify_min_seconds=2.0)  # no AUTH_EMAIL_* block
-
-    started = time.monotonic()
-    response = client.post(VERIFY_URL, json={"email": _address(), "code": "000000"})
-    elapsed = time.monotonic() - started
+    response, slept, elapsed = _recorded_sleep_post(
+        monkeypatch, client, VERIFY_URL, {"email": _address(), "code": "000000"}
+    )
 
     assert response.status_code == 503, response.text
     assert response.json()["error"]["code"] == "otp_not_configured"
-    assert elapsed < 1.0, f"the 503 waited out the floor ({elapsed:.3f}s)"
+    assert slept == [], f"the 503 waited out the floor (slept {slept})"
+    assert elapsed < _UNPADDED_FLOOR, f"the 503 was held {elapsed:.3f}s"
 
 
-def test_the_verify_floor_can_be_switched_off(client: TestClient, otp_env: dict[str, Any]) -> None:
+def test_the_verify_floor_can_be_switched_off(
+    client: TestClient, otp_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """0 means no sleep at all — the dev/test escape hatch, with the documented cost
     that the #1141 timing channel is fully open again.
     """
-    import time
-
     otp_env["settings"] = _otp_settings(auth_otp_verify_min_seconds=0)
 
-    started = time.monotonic()
-    response = client.post(VERIFY_URL, json={"email": _address(), "code": "000000"})
+    response, slept, _ = _recorded_sleep_post(
+        monkeypatch, client, VERIFY_URL, {"email": _address(), "code": "000000"}
+    )
 
     assert response.status_code == 401
-    assert time.monotonic() - started < 0.3
+    assert slept == [], f"a floor of 0 still slept {slept}"
 
 
 def test_the_shipped_verify_floor_default_is_half_a_second() -> None:
