@@ -246,3 +246,11 @@ comparison reads, inventory, browsing and an end-to-end persisted run were **exe
 endpoint. Real BigQuery is unverified: no test project exists. The emulator enforces neither IAM
 nor `maximum_bytes_billed`, and it refuses numeric query parameters sent as JSON numbers, which
 BigQuery accepts; the lane sends them as the strings the API documents.
+
+**Verified on a real project (2026-12-01).** One live run on a BigQuery sandbox project (no
+billing account) covered the connection test, catalog browsing, the profiler on `STRUCT` and
+`ARRAY` columns, column checks, freshness on `TIMESTAMP` and `DATETIME`, volume, aggregate,
+schema drift, custom SQL, mixed-case names, `maximum_bytes_billed` refusing a query, and a
+`dataViewer` + `jobUser` identity being refused DDL. The text above stays as the record of the
+emulator-only state; billing itself (on-demand charges, capacity pricing) was not exercised, and
+the in-repo integration lane still runs against the emulator.

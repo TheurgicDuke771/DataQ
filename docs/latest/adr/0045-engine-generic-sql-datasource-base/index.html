@@ -2721,6 +2721,13 @@ comparison reads, inventory, browsing and an end-to-end persisted run were <stro
 endpoint. Real BigQuery is unverified: no test project exists. The emulator enforces neither IAM
 nor <code>maximum_bytes_billed</code>, and it refuses numeric query parameters sent as JSON numbers, which
 BigQuery accepts; the lane sends them as the strings the API documents.</p>
+<p><strong>Verified on a real project (2026-12-01).</strong> One live run on a BigQuery sandbox project (no
+billing account) covered the connection test, catalog browsing, the profiler on <code>STRUCT</code> and
+<code>ARRAY</code> columns, column checks, freshness on <code>TIMESTAMP</code> and <code>DATETIME</code>, volume, aggregate,
+schema drift, custom SQL, mixed-case names, <code>maximum_bytes_billed</code> refusing a query, and a
+<code>dataViewer</code> + <code>jobUser</code> identity being refused DDL. The text above stays as the record of the
+emulator-only state; billing itself (on-demand charges, capacity pricing) was not exercised, and
+the in-repo integration lane still runs against the emulator.</p>
 
 
 

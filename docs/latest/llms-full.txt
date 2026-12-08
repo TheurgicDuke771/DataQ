@@ -2748,8 +2748,13 @@ Google's serverless warehouse, through the `sqlalchemy-bigquery` dialect.
 - **Schema drift** compares full types (struct fields, array element, length, precision);
   `INTEGER` and `INT64` read the same; a `NULLABLE` / `REQUIRED` change is not reported.
 
-BigQuery has been verified against `goccy/bigquery-emulator` only. The emulator enforces neither
-the byte cap nor IAM, so those two are untested against a real project.
+BigQuery was verified once against a real Google Cloud project in December 2026 (a sandbox,
+with no billing account); the opt-in integration lane runs against
+`goccy/bigquery-emulator`. The live run covered the connection test, catalog browsing, the
+profiler on `STRUCT` and `ARRAY` columns, column checks, freshness on `TIMESTAMP` and `DATETIME`,
+volume, aggregate, schema drift, custom SQL, mixed-case names, the byte cap refusing a query, and
+a `dataViewer` + `jobUser` identity being refused DDL. Billing was not exercised: neither
+on-demand charges (so not that a refused query costs nothing) nor capacity (slot) pricing.
 
 ### SQL Server / Azure SQL / Fabric (T-SQL)
 
@@ -6978,8 +6983,9 @@ PostgreSQL 16, MySQL 8.4 and MariaDB 11.8 run the datasource battery in CI on ev
 Trino, Athena, Redshift, SQL Server, BigQuery and GCS each have an opt-in integration lane.
 Snowflake, Unity Catalog, Athena, Redshift Serverless, Azure SQL and Fabric SQL were verified
 against live accounts on a 2026 test estate that has since been retired, so those lanes need a
-cloud account to run again. BigQuery and GCS have been verified against emulators
-(`goccy/bigquery-emulator`, `fake-gcs-server`) only, never against Google Cloud.
+cloud account to run again. BigQuery's lane runs against `goccy/bigquery-emulator`; it was also
+verified once against a real Google Cloud project in December 2026 (a sandbox, with no billing
+account). GCS has been verified against `fake-gcs-server` only, never against Google Cloud.
 
 ˣ **GX expectations.** The full list of types, with the datasources each runs on, is the
 [Check types reference](check-types.md). Two types (*match a date format*, *valid JSON*) run
@@ -18294,6 +18300,14 @@ comparison reads, inventory, browsing and an end-to-end persisted run were **exe
 endpoint. Real BigQuery is unverified: no test project exists. The emulator enforces neither IAM
 nor `maximum_bytes_billed`, and it refuses numeric query parameters sent as JSON numbers, which
 BigQuery accepts; the lane sends them as the strings the API documents.
+
+**Verified on a real project (2026-12-01).** One live run on a BigQuery sandbox project (no
+billing account) covered the connection test, catalog browsing, the profiler on `STRUCT` and
+`ARRAY` columns, column checks, freshness on `TIMESTAMP` and `DATETIME`, volume, aggregate,
+schema drift, custom SQL, mixed-case names, `maximum_bytes_billed` refusing a query, and a
+`dataViewer` + `jobUser` identity being refused DDL. The text above stays as the record of the
+emulator-only state; billing itself (on-demand charges, capacity pricing) was not exercised, and
+the in-repo integration lane still runs against the emulator.
 
 
 ---

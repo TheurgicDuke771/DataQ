@@ -4288,8 +4288,13 @@ and behaves like the PostgreSQL connection in most respects.</p>
 <li><strong>Schema drift</strong> compares full types (struct fields, array element, length, precision);
   <code>INTEGER</code> and <code>INT64</code> read the same; a <code>NULLABLE</code> / <code>REQUIRED</code> change is not reported.</li>
 </ul>
-<p>BigQuery has been verified against <code>goccy/bigquery-emulator</code> only. The emulator enforces neither
-the byte cap nor IAM, so those two are untested against a real project.</p>
+<p>BigQuery was verified once against a real Google Cloud project in December 2026 (a sandbox,
+with no billing account); the opt-in integration lane runs against
+<code>goccy/bigquery-emulator</code>. The live run covered the connection test, catalog browsing, the
+profiler on <code>STRUCT</code> and <code>ARRAY</code> columns, column checks, freshness on <code>TIMESTAMP</code> and <code>DATETIME</code>,
+volume, aggregate, schema drift, custom SQL, mixed-case names, the byte cap refusing a query, and
+a <code>dataViewer</code> + <code>jobUser</code> identity being refused DDL. Billing was not exercised: neither
+on-demand charges (so not that a refused query costs nothing) nor capacity (slot) pricing.</p>
 <h3 id="sql-server-azure-sql-fabric-t-sql">SQL Server / Azure SQL / Fabric (T-SQL)<a class="headerlink" href="#sql-server-azure-sql-fabric-t-sql" title="Permanent link">¶</a></h3>
 <p>One connection type (<code>mssql</code>) for SQL Server, Azure SQL Database, Synapse dedicated pools and
 Microsoft Fabric SQL endpoints (Warehouse, Lakehouse SQL analytics endpoint, SQL database in
