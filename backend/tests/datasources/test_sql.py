@@ -162,7 +162,7 @@ def test_a_reserved_word_is_quoted_where_quoting_cannot_change_what_it_names(nam
 
     dialect = _dialect(name)
     target = sql.core_table(table="order", schema="select", catalog=None, dialect=dialect)
-    statement = select(func.max(column(sql.folding_identifier("from", dialect)))).select_from(
+    statement: Any = select(func.max(column(sql.folding_identifier("from", dialect)))).select_from(
         target
     )
     rendered = str(statement.compile(dialect=dialect))
