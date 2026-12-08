@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import Column, null, text
 from sqlalchemy.dialects.postgresql.psycopg import PGDialect_psycopg
 
-from backend.app.db.models import Base
+from backend.app.db.models import Base, Connection, Suite, User
 from backend.app.orchestration import markers
 from backend.app.services import llm_rca, llm_service, result_rollup, run_service
 from backend.tests.support.driver_guard import AUDIT, assert_client_side_binding
@@ -259,7 +259,72 @@ def test_the_statement_the_app_builds_reaches_its_index_under_server_binding(
     dialect = PGDialect_psycopg(paramstyle="numeric_dollar")  # type: ignore[no-untyped-call]
     dialect.server_version_info = connection.dialect.server_version_info
     sql = str(build().compile(dialect=dialect, compile_kwargs={"render_postcompile": True}))
-    drop_rival_indexes(connection, index)
-    connection.execute(text("SET LOCAL enable_seqscan = off"))
-    plan = "\n".join(row[0] for row in connection.exec_driver_sql(f"EXPLAIN (GENERIC_PLAN) {sql}"))
+    plan = _generic_plan(connection, index, sql)
     assert index in plan, f"{index} is missed under server-side binding:\n{sql}\n{plan}"
+
+
+def _generic_plan(connection: Any, index: str, sql: str) -> str:
+    """The generic plan with ``index`` the only index left on its table. The primary key goes
+    too: the rollup statements order by ``id``, which ``pk_runs`` delivers as well, and on a tie
+    the planner's pick follows statistics earlier tests left behind (#2909)."""
+    drop_rival_indexes(connection, index, primary=True)
+    connection.execute(text("SET LOCAL enable_seqscan = off"))
+    return "\n".join(row[0] for row in connection.exec_driver_sql(f"EXPLAIN (GENERIC_PLAN) {sql}"))
+
+
+_ROLLUP = (
+    "SELECT id FROM runs WHERE status = {status} AND results_rolled_up_at IS NULL "
+    "ORDER BY id LIMIT $1::INTEGER"
+)
+
+
+def test_a_cheaper_primary_key_does_not_decide_the_audit(db_session: Any) -> None:
+    """The tie made one-sided: every run matches the partial predicate and the partial index is
+    bloated, so ``pk_runs`` is the cheaper way to read runs in ``id`` order."""
+    connection = db_session.connection()
+    owner = User(aad_object_id=uuid.uuid4().hex, email=f"u-{uuid.uuid4().hex[:6]}@x.io")
+    db_session.add(owner)
+    db_session.flush()
+    conn = Connection(
+        name=f"c-{uuid.uuid4().hex[:8]}",
+        type="snowflake",
+        env="dev",
+        config={"account": "a"},
+        secret_ref="kv",
+        created_by=owner.id,
+    )
+    db_session.add(conn)
+    db_session.flush()
+    suite = Suite(name="s", connection_id=conn.id, created_by=owner.id, target={"table": "T"})
+    db_session.add(suite)
+    db_session.flush()
+    connection.execute(
+        text(
+            "INSERT INTO runs (id, suite_id, status) "
+            "SELECT gen_random_uuid(), :suite, 'succeeded' FROM generate_series(1, 2000)"
+        ),
+        {"suite": suite.id},
+    )
+    connection.execute(text("ALTER INDEX ix_runs_results_unrolled SET (fillfactor = 10)"))
+    connection.execute(text("REINDEX INDEX ix_runs_results_unrolled"))
+    connection.execute(text("ANALYZE runs"))
+    reachable = _ROLLUP.format(status="'succeeded'")
+
+    connection.execute(text("SAVEPOINT keep_the_key"))
+    drop_rival_indexes(connection, "ix_runs_results_unrolled")
+    connection.execute(text("SET LOCAL enable_seqscan = off"))
+    with_key = "\n".join(
+        row[0] for row in connection.exec_driver_sql(f"EXPLAIN (GENERIC_PLAN) {reachable}")
+    )
+    connection.execute(text("ROLLBACK TO SAVEPOINT keep_the_key"))
+    assert "pk_runs" in with_key, f"the setup no longer makes the key cheaper:\n{with_key}"
+
+    connection.execute(text("SAVEPOINT without_the_key"))
+    plan = _generic_plan(connection, "ix_runs_results_unrolled", reachable)
+    assert "ix_runs_results_unrolled" in plan, plan
+    connection.execute(text("ROLLBACK TO SAVEPOINT without_the_key"))
+
+    missed = _generic_plan(
+        connection, "ix_runs_results_unrolled", _ROLLUP.format(status="$2::VARCHAR")
+    )
+    assert "ix_runs_results_unrolled" not in missed, missed
