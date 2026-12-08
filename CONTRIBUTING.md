@@ -257,9 +257,10 @@ Every check runs on every PR and blocks merge.
 
 36. **Weekly quick scan:** Dependabot alerts and the CI audits, the secret scan, an OWASP
     top-10 look at new endpoints, and the secret store's access log (the `/security-scan`
-    skill). After `pnpm install`, `python scripts/check-pnpm-overrides.py --resolve` names any
-    `pnpm.overrides` entry no dependent still needs; keep `frontend/pnpm-overrides.json` in step
-    (CI checks it).
+    skill). After `pnpm install`, `python scripts/check-pnpm-overrides.py --resolve` names the
+    `pnpm.overrides` entries no dependent's range still needs. Those are candidates: a stale floor
+    passes that check, so relock without the entry and remove it only if `pnpm audit` stays
+    clean. Keep `frontend/pnpm-overrides.json` in step (CI checks it).
 37. **A full security review before each release**, including public exposure of
     `/api/v1/orchestration/events/*` and `/mcp`.
 38. **Vulnerabilities are reported privately** through
