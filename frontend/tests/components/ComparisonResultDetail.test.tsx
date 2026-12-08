@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 
 import { downloadComparisonReport, type Result } from '../../src/api/runs';
 import { ComparisonResultDetail } from '../../src/components/results/ComparisonResultDetail';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/runs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/runs')>();
@@ -51,9 +51,9 @@ describe('ComparisonResultDetail', () => {
     expect(screen.getAllByText('amount_src').length).toBeGreaterThan(0);
     expect(screen.getByText('31')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /CSV report/ }));
+    await setupUser().click(screen.getByRole('button', { name: /CSV report/ }));
     expect(vi.mocked(downloadComparisonReport)).toHaveBeenCalledWith('run1', 'r1', 'csv');
-    await userEvent.click(screen.getByRole('button', { name: /XLSX report/ }));
+    await setupUser().click(screen.getByRole('button', { name: /XLSX report/ }));
     expect(vi.mocked(downloadComparisonReport)).toHaveBeenCalledWith('run1', 'r1', 'xlsx');
   });
 

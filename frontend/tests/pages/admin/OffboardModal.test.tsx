@@ -1,5 +1,4 @@
 import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminUser, OffboardPreview, OffboardReceipt } from '../../../src/api/admin';
@@ -7,6 +6,7 @@ import { offboardUser, previewOffboarding } from '../../../src/api/admin';
 import { searchUsers } from '../../../src/api/shares';
 import { OffboardModal } from '../../../src/pages/admin/OffboardModal';
 import { renderSubPage } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/admin', () => ({
   previewOffboarding: vi.fn(),
@@ -85,7 +85,7 @@ describe('OffboardModal', () => {
   });
 
   it('keeps the action disabled until the email is typed exactly', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render();
     await screen.findByText('will be withdrawn');
     expect(okButton()).toBeDisabled();
@@ -99,7 +99,7 @@ describe('OffboardModal', () => {
   });
 
   it('refuses the last admin outright, typed confirmation or not', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockPreview.mockResolvedValue(preview({ is_last_admin: true }));
     render();
     expect(await screen.findByText('This is the last admin in the workspace')).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe('OffboardModal', () => {
   });
 
   it('needs a new owner before it will run when the user owns suites', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockPreview.mockResolvedValue(
       preview({
         owned_suites: [
@@ -141,7 +141,7 @@ describe('OffboardModal', () => {
   });
 
   it('shows a receipt saying what ran and what did not', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockOffboard.mockResolvedValue(RECEIPT);
     render();
     await screen.findByText('will be withdrawn');
@@ -168,7 +168,7 @@ describe('OffboardModal', () => {
 
   it('sends the picked owner and never offers one the backend would reject', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupUser();
     mockPreview.mockResolvedValue(
       preview({
         owned_suites: [

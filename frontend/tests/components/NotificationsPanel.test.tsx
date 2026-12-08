@@ -1,7 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +20,7 @@ import {
 import { useIsWorkspaceAdmin } from '../../src/auth/useMe';
 import { NotificationsPanel } from '../../src/components/suites/NotificationsPanel';
 import { selectOption } from '../support/antd';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/notifications', () => ({
   getNotifications: vi.fn(),
@@ -115,7 +115,7 @@ describe('NotificationsPanel', () => {
     renderPanel();
     await screen.findByText('Send alerts for this suite');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
     expect(mockPut).toHaveBeenCalledWith('s1', { enabled: true, alert_on: 'fail' });
@@ -136,7 +136,7 @@ describe('NotificationsPanel', () => {
     expect(screen.queryByText('Slack webhook')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getAllByRole('button', { name: /^Clear\b/ })[0]);
+    await setupUser().click(screen.getAllByRole('button', { name: /^Clear\b/ })[0]);
     await waitFor(() =>
       expect(mockPut).toHaveBeenCalledWith('s1', { enabled: true, alert_on: 'fail', webhook: '' }),
     );
@@ -147,9 +147,9 @@ describe('NotificationsPanel', () => {
     mockPut.mockResolvedValue({ ...CONFIG });
     renderPanel();
     await screen.findByText('Legacy inline destinations');
-    await userEvent.click(screen.getByRole('switch', { name: 'Enable notifications' }));
+    await setupUser().click(screen.getByRole('switch', { name: 'Enable notifications' }));
 
-    await userEvent.click(screen.getByRole('button', { name: /^Clear\b/ }));
+    await setupUser().click(screen.getByRole('button', { name: /^Clear\b/ }));
 
     await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
     // The loaded `enabled: true`, not the un-saved toggle.
@@ -178,12 +178,15 @@ describe('NotificationsPanel', () => {
       workspace_default_now_applies: false,
     });
     renderPanel();
-    await userEvent.click(await screen.findByRole('button', { name: /^Promote to channel/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Promote to channel/ }));
 
     const promote = screen.getByRole('button', { name: 'Promote' });
     expect(promote).toBeDisabled(); // no name yet
-    await userEvent.type(screen.getByRole('textbox', { name: 'Channel name' }), '  Orders Slack ');
-    await userEvent.click(promote);
+    await setupUser().type(
+      screen.getByRole('textbox', { name: 'Channel name' }),
+      '  Orders Slack ',
+    );
+    await setupUser().click(promote);
 
     await waitFor(() => expect(mockPromote).toHaveBeenCalledWith('s1', 'slack', 'Orders Slack'));
     expect(await screen.findByText('Promoted to "Orders Slack"')).toBeInTheDocument();
@@ -204,9 +207,9 @@ describe('NotificationsPanel', () => {
       workspace_default_now_applies: true,
     });
     renderPanel();
-    await userEvent.click(await screen.findByRole('button', { name: /^Promote to channel/ }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Channel name' }), 'Platform');
-    await userEvent.click(screen.getByRole('button', { name: 'Promote' }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Promote to channel/ }));
+    await setupUser().type(screen.getByRole('textbox', { name: 'Channel name' }), 'Platform');
+    await setupUser().click(screen.getByRole('button', { name: 'Promote' }));
 
     expect(await screen.findByText(/alerts it as well as the channel/)).toBeInTheDocument();
   });
@@ -218,9 +221,12 @@ describe('NotificationsPanel', () => {
     mockListSuiteChannels.mockResolvedValue([]);
     mockPromote.mockReturnValue(new Promise(() => {})); // never settles
     renderPanel();
-    await userEvent.click(await screen.findByRole('button', { name: /^Promote to channel/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Promote to channel/ }));
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Channel name' }), 'P{Enter}{Enter}');
+    await setupUser().type(
+      screen.getByRole('textbox', { name: 'Channel name' }),
+      'P{Enter}{Enter}',
+    );
 
     expect(mockPromote).toHaveBeenCalledTimes(1);
   });
@@ -232,9 +238,9 @@ describe('NotificationsPanel', () => {
     mockListSuiteChannels.mockResolvedValue([]);
     mockPromote.mockRejectedValue(new Error('boom'));
     renderPanel();
-    await userEvent.click(await screen.findByRole('button', { name: /^Promote to channel/ }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Channel name' }), 'Platform');
-    await userEvent.click(screen.getByRole('button', { name: 'Promote' }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Promote to channel/ }));
+    await setupUser().type(screen.getByRole('textbox', { name: 'Channel name' }), 'Platform');
+    await setupUser().click(screen.getByRole('button', { name: 'Promote' }));
 
     expect(await screen.findByText(/Could not promote the destination: boom/)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Channel name' })).toBeInTheDocument();
@@ -257,9 +263,9 @@ describe('NotificationsPanel', () => {
       }),
     );
     renderPanel();
-    await userEvent.click(await screen.findByRole('button', { name: /^Promote to channel/ }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Channel name' }), 'Platform');
-    await userEvent.click(screen.getByRole('button', { name: 'Promote' }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Promote to channel/ }));
+    await setupUser().type(screen.getByRole('textbox', { name: 'Channel name' }), 'Platform');
+    await setupUser().click(screen.getByRole('button', { name: 'Promote' }));
 
     expect(await screen.findByText(/Could not promote the destination/)).toBeInTheDocument();
     await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
@@ -273,7 +279,7 @@ describe('NotificationsPanel', () => {
     mockPut.mockRejectedValue(new Error('boom'));
     renderPanel();
     await screen.findByText('Send alerts for this suite');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Save failed: boom/)).toBeInTheDocument();
   });
 
@@ -338,7 +344,7 @@ describe('NotificationsPanel channel picker', () => {
     ]);
     mockListSuiteChannels.mockResolvedValue([]);
     mockLink.mockResolvedValue();
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByLabelText('Linked channels');
 
@@ -353,7 +359,7 @@ describe('NotificationsPanel channel picker', () => {
     mockListChannels.mockResolvedValue([channel({ id: 'c1', name: 'on-call' })]);
     mockListSuiteChannels.mockResolvedValue([channel({ id: 'c1', name: 'on-call' })]);
     mockUnlink.mockResolvedValue();
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('on-call (teams)');
 

@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +8,7 @@ import { getRunProgress, type Run, type RunProgress, runSuite } from '../../src/
 import { listSuites, type Suite } from '../../src/api/suites';
 import { RunNowPanel } from '../../src/components/runs/RunNowPanel';
 import { selectOption } from '../support/antd';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -106,7 +106,7 @@ describe('RunNowPanel', () => {
     } satisfies RunProgress);
 
     renderPanel();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     // The first combobox is the suite picker (the second is the disabled
     // notification placeholder).
@@ -125,7 +125,7 @@ describe('RunNowPanel', () => {
     mockListSuites.mockResolvedValue([suite({ target: null })]);
     mockListConnections.mockResolvedValue([connection]);
     renderPanel();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     // The first combobox is the suite picker (the second is the disabled
     // notification placeholder).

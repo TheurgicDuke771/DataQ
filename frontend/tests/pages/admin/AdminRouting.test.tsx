@@ -1,5 +1,4 @@
 import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -18,6 +17,7 @@ import {
   USER,
   renderAdminAt,
 } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/admin', () => ({
   listAdminSuites: vi.fn(),
@@ -113,7 +113,7 @@ describe('admin routing', () => {
   });
 
   it('switching tabs navigates and loads the newly-shown page', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderAdminAt('/admin/compliance');
     await screen.findByText('check.update', undefined, LAZY);
 

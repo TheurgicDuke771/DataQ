@@ -1,7 +1,6 @@
 import { screen } from '@testing-library/react';
-import type userEvent from '@testing-library/user-event';
 
-type User = ReturnType<typeof userEvent.setup>;
+import type { User } from './user';
 
 /**
  * Open the antd Select at combobox `index` (default 0) and pick an option. antd renders a

@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -10,6 +9,7 @@ import {
 } from '../../src/api/connections';
 import { useCanMutateConnections } from '../../src/auth/useMe';
 import { ConnectionHistoryDrawer } from '../../src/components/connections/ConnectionHistoryDrawer';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -114,7 +114,7 @@ describe('ConnectionHistoryDrawer', () => {
   });
 
   it('redacts on confirm, toasts, and refetches the list', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCanMutate.mockReturnValue(true);
     mockList.mockResolvedValue([version({ version_no: 2 }), version({ version_no: 1 })]);
     mockRedact.mockResolvedValue(version({ version_no: 1, redacted: true }));
@@ -131,7 +131,7 @@ describe('ConnectionHistoryDrawer', () => {
   });
 
   it('toasts an error and does not refetch when the redaction fails', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCanMutate.mockReturnValue(true);
     mockList.mockResolvedValue([version({ version_no: 2 }), version({ version_no: 1 })]);
     mockRedact.mockRejectedValue(new Error('connection version is already redacted'));

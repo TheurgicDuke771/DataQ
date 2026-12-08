@@ -1,12 +1,12 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Connection, getConnection, listConnections } from '../../src/api/connections';
 import { type Check, createCheck, getSuite, type Suite } from '../../src/api/suites';
 import { CheckNew } from '../../src/pages/CheckNew';
+import { setupUser, type User } from '../support/user';
 
 // listConnections is a real (jsdom-XHR) call unless mocked — jsdom 30 hangs such a
 // request against a relative URL with no server instead of rejecting quickly (jsdom 29
@@ -79,7 +79,7 @@ describe('CheckNew', () => {
   });
 
   it('walks category → expectation → config, creates, and navigates back', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -112,7 +112,7 @@ describe('CheckNew', () => {
   });
 
   it('rejects a delimiter-only value-set instead of saving an empty config', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await user.click(screen.getByText('Column values'));
@@ -131,7 +131,7 @@ describe('CheckNew', () => {
 // Issue #568 — the check editor must reject an inverted threshold set (warn > fail, or fail >
 // critical) client-side.
 describe('CheckNew — threshold ordering (issue #568)', () => {
-  const fillBasicCheck = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  const fillBasicCheck = async (user: User, name: string) => {
     await user.click(screen.getByText('Column values'));
     await user.click(await screen.findByText('Column values in set'));
     await user.type(await screen.findByLabelText('Name'), name);
@@ -140,7 +140,7 @@ describe('CheckNew — threshold ordering (issue #568)', () => {
   };
 
   it('blocks warn > fail with a clear inline error', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await fillBasicCheck(user, 'inverted warn/fail');
@@ -154,7 +154,7 @@ describe('CheckNew — threshold ordering (issue #568)', () => {
   });
 
   it('blocks fail > critical with a clear inline error', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await fillBasicCheck(user, 'inverted fail/critical');
@@ -168,7 +168,7 @@ describe('CheckNew — threshold ordering (issue #568)', () => {
   });
 
   it('allows equal, ascending, and partially-set thresholds', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -196,13 +196,13 @@ describe('CheckNew — threshold ordering (issue #568)', () => {
 // qualified type on SQL-backed Snowflake, vs the Python value type name on every pandas-backed
 // runner (UC, flat files, Iceberg).
 describe('CheckNew — type_ hint (issue #768)', () => {
-  const pickTypeExpectation = async (user: ReturnType<typeof userEvent.setup>) => {
+  const pickTypeExpectation = async (user: User) => {
     await user.click(screen.getByText('Column values'));
     await user.click(await screen.findByText('Column values are of type'));
   };
 
   it('shows the SQL-dialect hint for a Snowflake suite and creates with type_', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue(snowflakeConnection);
     mockCreate.mockResolvedValue({} as Check);
@@ -232,7 +232,7 @@ describe('CheckNew — type_ hint (issue #768)', () => {
   });
 
   it('hides the types a Fabric SQL connection refuses (#2140)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue({
       ...snowflakeConnection,
@@ -247,7 +247,7 @@ describe('CheckNew — type_ hint (issue #768)', () => {
   });
 
   it('shows the pandas-dtype hint for a flat-file (S3) suite', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue({ ...snowflakeConnection, type: 's3' });
     renderPage();
@@ -262,7 +262,7 @@ describe('CheckNew — type_ hint (issue #768)', () => {
   });
 
   it('shows the generic fallback hint before the connection has loaded', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     // getSuite/getConnection never resolve within the test, so the hint renders
     // from the catalog's static default the whole time.
     mockGetSuite.mockReturnValue(new Promise(() => {}));
@@ -288,7 +288,7 @@ describe('CheckNew — "Generate from a description" shortcut card (#1845 follow
   });
 
   it('the Custom SQL card itself opens the form WITHOUT the generate panel (#1929)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue(snowflakeConnection);
     renderPage();
@@ -301,7 +301,7 @@ describe('CheckNew — "Generate from a description" shortcut card (#1845 follow
   });
 
   it('going back from the generate form and choosing Custom SQL drops the panel (#1929)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue(snowflakeConnection);
     renderPage();
@@ -323,7 +323,7 @@ describe('CheckNew — "Generate from a description" shortcut card (#1845 follow
   });
 
   it('sits beside the real Custom SQL card and opens the form with the generate panel', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue(snowflakeConnection);
     renderPage();

@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +10,7 @@ import {
 } from '../../src/api/llm';
 import { createCheck } from '../../src/api/suites';
 import { SuggestChecksDrawer } from '../../src/components/suites/SuggestChecksDrawer';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/llm', () => ({ suggestChecks: vi.fn(), runLlmFeature: vi.fn() }));
 vi.mock('../../src/api/suites', () => ({ createCheck: vi.fn() }));
@@ -159,7 +159,7 @@ describe('SuggestChecksDrawer', () => {
     const onAdded = vi.fn();
     renderDrawer(onAdded);
     const item = await itemFor('orders arrive daily');
-    await userEvent.click(within(item).getByRole('button', { name: 'Add' }));
+    await setupUser().click(within(item).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(within(item).getByText('Added')).toBeInTheDocument());
     expect(mockCreate).toHaveBeenCalledWith('s1', {
       name: 'orders arrive daily',
@@ -177,7 +177,7 @@ describe('SuggestChecksDrawer', () => {
     mockCreate.mockResolvedValue({} as never);
     renderDrawer();
     await screen.findByText('order_id not null');
-    await userEvent.click(screen.getByRole('button', { name: 'Add all remaining' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Add all remaining' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Add all remaining' })).toBeDisabled(),
@@ -189,7 +189,7 @@ describe('SuggestChecksDrawer', () => {
     mockCreate.mockRejectedValue(new Error('column not found'));
     renderDrawer();
     const item = await itemFor('order_id not null');
-    await userEvent.click(within(item).getByRole('button', { name: 'Add' }));
+    await setupUser().click(within(item).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     // jsdom never finishes the spinner's leave animation, so its aria-label stays in the
     // accessible name; match the visible label.

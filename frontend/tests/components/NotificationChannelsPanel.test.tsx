@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,6 +11,7 @@ import {
 } from '../../src/api/notificationChannels';
 import { NotificationChannelsPanel } from '../../src/components/admin/NotificationChannelsPanel';
 import { selectOption } from '../support/antd';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/notificationChannels', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/notificationChannels')>();
@@ -91,7 +91,7 @@ describe('NotificationChannelsPanel', () => {
   it('creates a webhook channel and reveals the HMAC secret exactly once', async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue({ ...WEBHOOK_CHANNEL, hmac_secret: 'THE_HMAC_SECRET' });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('No channels yet.');
 
@@ -125,7 +125,7 @@ describe('NotificationChannelsPanel', () => {
   it("switching Type clears the previous type's field so the payload never mixes both (#1878 review)", async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue(WEBHOOK_CHANNEL);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('No channels yet.');
 
@@ -154,7 +154,7 @@ describe('NotificationChannelsPanel', () => {
   it('creates a Teams channel with no secret reveal (non-webhook types mint no HMAC key)', async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue(TEAMS_CHANNEL);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('No channels yet.');
 
@@ -181,7 +181,7 @@ describe('NotificationChannelsPanel', () => {
   it('edit sends only the changed fields — tri-state PATCH (omitted fields untouched)', async () => {
     mockList.mockResolvedValue([TEAMS_CHANNEL]);
     mockUpdate.mockResolvedValue(TEAMS_CHANNEL);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('on-call-teams');
 
@@ -202,7 +202,7 @@ describe('NotificationChannelsPanel', () => {
   it('edit explicitly clears the webhook only when the Clear checkbox is used', async () => {
     mockList.mockResolvedValue([TEAMS_CHANNEL]);
     mockUpdate.mockResolvedValue({ ...TEAMS_CHANNEL, has_webhook: false });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('on-call-teams');
 
@@ -218,7 +218,7 @@ describe('NotificationChannelsPanel', () => {
   it('regenerating the HMAC secret on edit reveals the new key once', async () => {
     mockList.mockResolvedValue([WEBHOOK_CHANNEL]);
     mockUpdate.mockResolvedValue({ ...WEBHOOK_CHANNEL, hmac_secret: 'ROTATED_SECRET' });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('pagerduty');
 
@@ -238,7 +238,7 @@ describe('NotificationChannelsPanel', () => {
   it('deletes a channel after confirmation', async () => {
     mockList.mockResolvedValue([TEAMS_CHANNEL]);
     mockDelete.mockResolvedValue();
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('on-call-teams');
 
@@ -266,7 +266,7 @@ describe('NotificationChannelsPanel', () => {
     };
     process.on('unhandledRejection', swallowKnownAntdRethrow);
     try {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderPanel();
       await screen.findByText('on-call-teams');
 

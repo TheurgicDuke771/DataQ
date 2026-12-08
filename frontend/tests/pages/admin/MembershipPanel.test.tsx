@@ -1,5 +1,4 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MembershipView, WorkspaceMember } from '../../../src/api/admin';
@@ -11,6 +10,7 @@ import {
 } from '../../../src/api/admin';
 import { MembershipPanel } from '../../../src/pages/admin/MembershipPanel';
 import { renderSubPage } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/admin', () => ({
   listWorkspaceMembers: vi.fn(),
@@ -92,7 +92,7 @@ describe('MembershipPanel', () => {
     mockConfirm.mockResolvedValue(member());
     renderSubPage(<MembershipPanel />);
 
-    await userEvent.click(await screen.findByRole('button', { name: /^Confirm\b/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Confirm\b/ }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith('m1'));
     // Reloaded, rather than patching the row in place from the response.
     await waitFor(() => expect(mockList.mock.calls.length).toBeGreaterThan(1));
@@ -103,8 +103,8 @@ describe('MembershipPanel', () => {
     renderSubPage(<MembershipPanel />);
 
     // The row's action names the member it removes (#1673).
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove ada@x.io' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove member' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Remove ada@x.io' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Remove member' }));
     await waitFor(() => expect(mockRemove).toHaveBeenCalledWith('m1'));
   });
 
@@ -113,7 +113,7 @@ describe('MembershipPanel', () => {
     mockList.mockResolvedValue(view({ members: [member({ source: 'auto_import' })] }));
     renderSubPage(<MembershipPanel />);
 
-    await userEvent.click(await screen.findByRole('button', { name: /^Confirm\b/ }));
+    await setupUser().click(await screen.findByRole('button', { name: /^Confirm\b/ }));
     expect(await screen.findByText(/nope/)).toBeInTheDocument();
   });
 
@@ -129,7 +129,7 @@ describe('MembershipPanel', () => {
     );
     renderSubPage(<MembershipPanel />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add member' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Add member' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText('This turns membership enforcement on')).toBeInTheDocument();
     expect(dialog.getByText(/imports your 3 existing users/)).toBeInTheDocument();
@@ -145,9 +145,9 @@ describe('MembershipPanel', () => {
     });
     renderSubPage(<MembershipPanel />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add member' }));
-    await userEvent.type(screen.getByPlaceholderText('person@example.com'), 'new@x.io');
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Add member' }));
+    await setupUser().type(screen.getByPlaceholderText('person@example.com'), 'new@x.io');
+    await setupUser().click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() => expect(mockAdd).toHaveBeenCalledWith('new@x.io', 'member'));
   });

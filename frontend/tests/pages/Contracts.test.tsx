@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +18,7 @@ import type { AsyncState } from '../../src/hooks/useAsyncData';
 import { ContractDetail } from '../../src/pages/ContractDetail';
 import { Contracts } from '../../src/pages/Contracts';
 import { downloadText } from '../../src/utils/download';
+import { setupUser, type User } from '../support/user';
 
 vi.mock('../../src/api/contracts', () => ({
   listContracts: vi.fn(),
@@ -161,7 +161,7 @@ describe('Contracts list', () => {
   });
 
   it('imports a pasted document onto the chosen connection', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     vi.mocked(listContracts).mockResolvedValue([]);
     vi.mocked(listConnections).mockResolvedValue([
       { id: 'conn1', name: 'warehouse', type: 'postgres', env: 'dev' } as never,
@@ -205,7 +205,7 @@ describe('Contracts list', () => {
   });
 
   it('shows the server refusal in the dialog', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     vi.mocked(listContracts).mockResolvedValue([]);
     vi.mocked(listConnections).mockResolvedValue([
       { id: 'conn1', name: 'warehouse', type: 'postgres', env: 'dev' } as never,
@@ -246,7 +246,7 @@ describe('Contract detail', () => {
   });
 
   it('downloads the ODCS document', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     vi.mocked(getContract).mockResolvedValue(DETAIL);
     vi.mocked(exportContractYaml).mockResolvedValue('apiVersion: v3.2.0\n');
     renderAt('/contracts/k1');
@@ -274,7 +274,7 @@ describe('Contract import — versions and results', () => {
     warnings: ['apiVersion v3.9.0 validated against v3.2.0'],
   };
 
-  async function openAndFill(user: ReturnType<typeof userEvent.setup>) {
+  async function openAndFill(user: User) {
     await user.click((await screen.findAllByRole('button', { name: /Import contract/ }))[0]);
     const dialog = await screen.findByRole('dialog', { name: 'Import a data contract' });
     await user.click(
@@ -295,7 +295,7 @@ describe('Contract import — versions and results', () => {
   });
 
   it("a new version takes over the previous version's suites", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderAt('/contracts');
     const dialog = await openAndFill(user);
     await user.click(within(dialog).getByRole('combobox', { name: 'New version of' }));
@@ -311,7 +311,7 @@ describe('Contract import — versions and results', () => {
   });
 
   it('can replace an already imported version', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderAt('/contracts');
     const dialog = await openAndFill(user);
     await user.click(
@@ -326,7 +326,7 @@ describe('Contract import — versions and results', () => {
   });
 
   it('surfaces warnings and unresolved objects instead of a plain success', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderAt('/contracts');
     const dialog = await openAndFill(user);
     await user.click(within(dialog).getByRole('button', { name: 'Import' }));
@@ -339,7 +339,7 @@ describe('Contract import — versions and results', () => {
   });
 
   it('names the file input', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderAt('/contracts');
     await user.click((await screen.findAllByRole('button', { name: /Import contract/ }))[0]);
     expect(await screen.findByLabelText('ODCS file')).toHaveAttribute('type', 'file');
@@ -356,7 +356,7 @@ describe('Contract detail — navigation', () => {
       const navigate = useNavigate();
       return <button onClick={() => navigate('/contracts/k2')}>go</button>;
     }
-    const user = userEvent.setup();
+    const user = setupUser();
     render(
       <MeContext.Provider value={me('member')}>
         <AntApp>

@@ -1,10 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { Button, ConfigProvider, Select } from 'antd';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Popconfirm } from '../../src/components/shared/Popconfirm';
+import { setupUser } from '../support/user';
 
 // Keyboard operation of every confirmation popover (#1672), on antd's real Popconfirm. Motion is
 // off: jsdom never ends an animation.
@@ -27,7 +27,7 @@ function renderConfirm(danger: boolean) {
 
 describe('shared Popconfirm (#1672)', () => {
   it('opens on Cancel when confirming destroys something, so Enter does not delete', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onConfirm = renderConfirm(true);
     screen.getByRole('button', { name: 'Remove member' }).focus();
     await user.keyboard('{Enter}');
@@ -37,7 +37,7 @@ describe('shared Popconfirm (#1672)', () => {
   });
 
   it('opens on OK when confirming destroys nothing', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderConfirm(false);
     screen.getByRole('button', { name: 'Remove member' }).focus();
     await user.keyboard('{Enter}');
@@ -45,7 +45,7 @@ describe('shared Popconfirm (#1672)', () => {
   });
 
   it('returns focus to its trigger when it closes', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderConfirm(true);
     const trigger = screen.getByRole('button', { name: 'Remove member' });
     trigger.focus();
@@ -56,7 +56,7 @@ describe('shared Popconfirm (#1672)', () => {
   });
 
   it('starts on a field the popup asks for, before its buttons', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(
       <ConfigProvider theme={{ token: { motion: false } }}>
         <Popconfirm
@@ -75,7 +75,7 @@ describe('shared Popconfirm (#1672)', () => {
   });
 
   it('does not put a danger confirm without Cancel on its OK', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(
       <ConfigProvider theme={{ token: { motion: false } }}>
         <Popconfirm title="Purge?" showCancel={false} okButtonProps={{ danger: true }}>
@@ -91,7 +91,7 @@ describe('shared Popconfirm (#1672)', () => {
   });
 
   it('sends focus to the page when the confirmed action removed its trigger', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     function Row() {
       const [gone, setGone] = useState(false);
       return (

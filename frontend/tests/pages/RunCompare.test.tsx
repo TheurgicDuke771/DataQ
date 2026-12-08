@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +6,7 @@ import { compareRuns, type ComparisonRun, type RunComparison } from '../../src/a
 import { getSuite, type Suite } from '../../src/api/suites';
 import { formatMetricDelta } from '../../src/components/results/resultsFormat';
 import { RunCompare } from '../../src/pages/RunCompare';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/runs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/runs')>();
@@ -271,7 +271,7 @@ describe('RunCompare page', () => {
     renderAt('r0', 'r1');
     const r = region();
     await r.findByText('status in set');
-    const user = userEvent.setup();
+    const user = setupUser();
 
     const group = r.getByRole('radiogroup', { name: 'Filter comparison rows' });
     await user.click(within(group).getByText('Regressed'));
@@ -304,7 +304,7 @@ describe('RunCompare page', () => {
     expect(await r.findByText('One of these runs has not finished')).toBeInTheDocument();
     expect(r.getByText('results not final')).toBeInTheDocument();
 
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(r.getByRole('button', { name: /Swap sides/ }));
     expect(mockCompareRuns).toHaveBeenLastCalledWith('r1', 'r0');
   });

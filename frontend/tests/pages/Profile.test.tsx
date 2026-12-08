@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +9,7 @@ import { MeContext } from '../../src/auth/meContext';
 import { useSaveDisplayName } from '../../src/auth/useSaveDisplayName';
 import type { AsyncState } from '../../src/hooks/useAsyncData';
 import { Profile } from '../../src/pages/Profile';
+import { setupUser } from '../support/user';
 
 // The ApiKeysPanel on the profile fetches the user's PATs on mount; stub the client so the page
 // tests don't hit the network (its own behaviour is covered in ApiKeysPanel.test.tsx).
@@ -181,16 +181,16 @@ describe('Profile', () => {
   describe('editing the display name', () => {
     // antd's Typography editable textarea confirms on blur as well as Enter (`Editable`'s onBlur →
     // confirmChange, unconditionally) — blur is the reliable one to drive from a test.
-    const blurTheTextbox = () => userEvent.tab();
+    const blurTheTextbox = () => setupUser().tab();
 
     it('saves the new name through the shared hook', async () => {
       saveDisplayName.mockResolvedValue(undefined);
       renderProfile(me);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Edit your display name' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Edit your display name' }));
       const box = screen.getByRole('textbox');
-      await userEvent.clear(box);
-      await userEvent.type(box, 'New Name');
+      await setupUser().clear(box);
+      await setupUser().type(box, 'New Name');
       await blurTheTextbox();
 
       await waitFor(() => expect(saveDisplayName).toHaveBeenCalledWith('New Name'));
@@ -199,7 +199,7 @@ describe('Profile', () => {
     it('does not save when the value is unchanged', async () => {
       renderProfile(me);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Edit your display name' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Edit your display name' }));
       screen.getByRole('textbox');
       await blurTheTextbox(); // blur with no edits — antd still fires onChange('Ada Lovelace')
 
@@ -210,10 +210,10 @@ describe('Profile', () => {
       saveDisplayName.mockRejectedValue(new Error('network blew up'));
       renderProfile(me);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Edit your display name' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Edit your display name' }));
       const box = screen.getByRole('textbox');
-      await userEvent.clear(box);
-      await userEvent.type(box, 'New Name');
+      await setupUser().clear(box);
+      await setupUser().type(box, 'New Name');
       await blurTheTextbox();
 
       expect(await screen.findByText(/Could not update your name/)).toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('Profile', () => {
       // `name = display_name ?? email` fallback).
       renderProfile({ ...me, data: { ...me.data, display_name: null } });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Edit your display name' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Edit your display name' }));
       screen.getByRole('textbox'); // showing "ada@dataq.io" — untouched
       await blurTheTextbox();
 

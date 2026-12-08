@@ -1,5 +1,4 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { AxiosError } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +10,7 @@ import {
   rejectSuggestion,
 } from '../../src/api/suggestions';
 import { SuggestionsPanel } from '../../src/components/suites/SuggestionsPanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/suggestions', () => ({
   listSuggestions: vi.fn(),
@@ -80,7 +80,7 @@ describe('SuggestionsPanel (ADR 0047)', () => {
     const onAccepted = vi.fn();
     renderPanel(true, onAccepted);
     expect(await screen.findByText('No nulls in 500 rows.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Accept' }));
     expect(mockAccept).toHaveBeenCalledWith('g1');
     await waitFor(() => expect(onAccepted).toHaveBeenCalled());
   });
@@ -90,7 +90,7 @@ describe('SuggestionsPanel (ADR 0047)', () => {
     mockReject.mockResolvedValue(suggestion({ status: 'rejected' }));
     const onAccepted = vi.fn();
     renderPanel(true, onAccepted);
-    await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Reject' }));
     expect(mockReject).toHaveBeenCalledWith('g1');
     expect(onAccepted).not.toHaveBeenCalled();
   });
@@ -124,7 +124,7 @@ describe('SuggestionsPanel (ADR 0047)', () => {
     );
     const onAccepted = vi.fn();
     renderPanel(true, onAccepted);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Accept' }));
     expect(await screen.findByText('the value set is over column tier')).toBeInTheDocument();
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
     expect(onAccepted).not.toHaveBeenCalled();

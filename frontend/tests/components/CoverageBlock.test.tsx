@@ -1,11 +1,11 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type AssetSummary, updateAsset } from '../../src/api/assets';
 import { CoverageBlock } from '../../src/components/assets/CoverageBlock';
 import { AutomaticTag } from '../../src/components/suites/AutomaticTag';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/assets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/assets')>();
@@ -27,7 +27,7 @@ describe('CoverageBlock (ADR 0047)', () => {
     );
     const toggle = screen.getByRole('switch', { name: 'Include this table in automatic coverage' });
     expect(toggle).toBeChecked();
-    await userEvent.click(toggle);
+    await setupUser().click(toggle);
     expect(mockUpdate).toHaveBeenCalledWith('a1', { auto_coverage_excluded: true });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });

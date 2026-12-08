@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PageError } from '../../src/components/feedback/PageError';
+import { setupUser } from '../support/user';
 
 function renderError(props: Parameters<typeof PageError>[0]) {
   return render(
@@ -60,7 +60,7 @@ describe('PageError (#910)', () => {
   it('offers an in-place retry when given one, instead of a full reload', async () => {
     const onRetry = vi.fn();
     renderError({ error: 'boom', httpStatus: 500, onRetry });
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 

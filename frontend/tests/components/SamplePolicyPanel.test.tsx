@@ -1,11 +1,11 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getColumnPolicy, setColumnPolicy, suggestColumnPolicy } from '../../src/api/columnPolicy';
 import { listColumns, type Suite } from '../../src/api/suites';
 import { SamplePolicyPanel } from '../../src/components/suites/SamplePolicyPanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/columnPolicy', () => ({
   getColumnPolicy: vi.fn(),
@@ -58,7 +58,7 @@ describe('SamplePolicyPanel', () => {
     renderPanel();
     await screen.findByText('ORDER_NUMBER');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockSet).toHaveBeenCalledTimes(1));
     expect(mockSet).toHaveBeenCalledWith('s1', {
@@ -73,7 +73,7 @@ describe('SamplePolicyPanel', () => {
     renderPanel();
     await screen.findByRole('button', { name: 'Auto-detect' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Auto-detect' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Auto-detect' }));
 
     await waitFor(() =>
       expect(mockSuggest).toHaveBeenCalledWith('s1', {
@@ -92,7 +92,7 @@ describe('SamplePolicyPanel', () => {
   it('fetches the target columns lazily when a dropdown opens (#635)', async () => {
     mockGet.mockResolvedValue({ identifier_column: null, pii_columns: [] });
     mockListColumns.mockResolvedValue(['ORDER_NUMBER', 'EMAIL', 'SKU']);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await waitForForm();
 
@@ -117,7 +117,7 @@ describe('SamplePolicyPanel', () => {
   it('introspects at most once across repeated dropdown opens (#635 review)', async () => {
     mockGet.mockResolvedValue({ identifier_column: null, pii_columns: [] });
     mockListColumns.mockResolvedValue(['ORDER_NUMBER', 'SKU']);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await waitForForm();
 
@@ -132,7 +132,7 @@ describe('SamplePolicyPanel', () => {
   it('stays usable as free entry when introspection fails (#635 review)', async () => {
     mockGet.mockResolvedValue({ identifier_column: null, pii_columns: [] });
     mockListColumns.mockRejectedValue(new Error('warehouse unreachable'));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await waitForForm();
 
@@ -145,7 +145,7 @@ describe('SamplePolicyPanel', () => {
 
   it('does not introspect a batch/pattern target (falls back to free entry)', async () => {
     mockGet.mockResolvedValue({ identifier_column: null, pii_columns: [] });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(
       <AntApp>
         <SamplePolicyPanel
@@ -180,7 +180,7 @@ describe('SamplePolicyPanel', () => {
     mockGet.mockResolvedValue({ identifier_column: null, pii_columns: [] });
     mockListColumns.mockResolvedValue(['loaded_at']);
     mockSuggest.mockResolvedValue({ identifier_column: null, pii_columns: [] });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(
       <AntApp>
         <SamplePolicyPanel

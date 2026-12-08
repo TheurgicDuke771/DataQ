@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -11,6 +10,7 @@ import {
 } from '../../../src/api/coverage';
 import { CoveragePanel } from '../../../src/pages/admin/CoveragePanel';
 import { renderSubPage } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/coverage', () => ({
   getCoverageSettings: vi.fn(),
@@ -84,13 +84,13 @@ describe('CoveragePanel', () => {
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Defaults');
 
-    await userEvent.click(
+    await setupUser().click(
       screen.getByRole('switch', { name: 'Set for the workspace: Column profile thresholds' }),
     );
     setNumber('Column profile warn deviations', '5');
     setNumber('Column profile fail deviations', '7');
     setNumber('Column profile critical deviations', '9');
-    await userEvent.click(save());
+    await setupUser().click(save());
 
     await waitFor(() =>
       expect(mockPut).toHaveBeenCalledWith({
@@ -106,7 +106,7 @@ describe('CoveragePanel', () => {
     mockPut.mockResolvedValue(CUSTOM);
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Defaults');
-    await userEvent.click(
+    await setupUser().click(
       screen.getByRole('switch', { name: 'Set for the workspace: Column profile thresholds' }),
     );
     setNumber('Column profile warn deviations', '5');
@@ -143,9 +143,9 @@ describe('CoveragePanel', () => {
     });
     expect(yearly).toBeDisabled();
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
-    await userEvent.click(yearly);
-    await userEvent.click(save());
+    await setupUser().click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
+    await setupUser().click(yearly);
+    await setupUser().click(save());
 
     await waitFor(() =>
       expect(mockPut).toHaveBeenCalledWith({
@@ -159,7 +159,7 @@ describe('CoveragePanel', () => {
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Defaults');
 
-    await userEvent.click(
+    await setupUser().click(
       screen.getByRole('switch', { name: 'Set for the workspace: Row count thresholds' }),
     );
     setNumber('Row count warn deviations', '5');
@@ -174,7 +174,7 @@ describe('CoveragePanel', () => {
     mockGet.mockResolvedValue(DEFAULTS);
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Defaults');
-    await userEvent.click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
+    await setupUser().click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
 
     setNumber('Runs compared', '14');
     expect(screen.queryByText('A shorter window trims history')).not.toBeInTheDocument();
@@ -190,10 +190,10 @@ describe('CoveragePanel', () => {
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Customised');
 
-    await userEvent.click(
+    await setupUser().click(
       screen.getByRole('switch', { name: 'Set for the workspace: Column profile thresholds' }),
     );
-    await userEvent.click(save());
+    await setupUser().click(save());
 
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
     expect(mockPut).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe('CoveragePanel', () => {
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Customised');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Reset to defaults' }));
 
     expect(await screen.findByText('Defaults')).toBeInTheDocument();
   });
@@ -216,10 +216,10 @@ describe('CoveragePanel', () => {
     mockPut.mockRejectedValue(new Error('boom'));
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Defaults');
-    await userEvent.click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
+    await setupUser().click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
     setNumber('Runs compared', '14');
 
-    await userEvent.click(save());
+    await setupUser().click(save());
 
     await waitFor(() => expect(mockPut).toHaveBeenCalled());
     expect(await screen.findByText(/Could not save the coverage settings/)).toBeInTheDocument();
@@ -248,13 +248,13 @@ describe('CoveragePanel', () => {
     renderSubPage(<CoveragePanel />);
     await screen.findByText('Customised');
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
+    await setupUser().click(screen.getByRole('switch', { name: 'Set for the workspace: history' }));
     expect(await screen.findByText('A shorter window trims history')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Reset to defaults' }));
     expect(await screen.findByText('This shortens the window')).toBeInTheDocument();
     expect(mockReset).not.toHaveBeenCalled();
-    await userEvent.click(
+    await setupUser().click(
       within(screen.getByRole('tooltip')).getByRole('button', { name: 'Reset to defaults' }),
     );
 

@@ -1,11 +1,11 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Connection, reauthConnection } from '../../src/api/connections';
 import { ReauthModal } from '../../src/components/connections/ReauthModal';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -30,7 +30,7 @@ afterEach(() => {
 
 describe('ReauthModal', () => {
   it('rotates the credential and calls onDone', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onDone = vi.fn();
     mockReauth.mockResolvedValue({ ok: true });
 
@@ -50,7 +50,7 @@ describe('ReauthModal', () => {
   });
 
   it('keeps the modal open with the reason when the new credential fails its test (#1927)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onDone = vi.fn();
     const err = new AxiosError('connection test failed', 'ERR_BAD_REQUEST', undefined, undefined, {
       status: 422,
@@ -83,7 +83,7 @@ describe('ReauthModal', () => {
   });
 
   it('does not call the API with an empty credential', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
 
     render(
       <AntApp>
@@ -112,7 +112,7 @@ describe('ReauthModal', () => {
   });
 
   it('composes the combined payload when rotating a key-pair credential with a passphrase', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockReauth.mockResolvedValue({ ok: true });
 
     render(
@@ -139,7 +139,7 @@ describe('ReauthModal', () => {
   });
 
   it('sends the bare key when the key-pair passphrase is left blank', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockReauth.mockResolvedValue({ ok: true });
 
     render(
@@ -159,7 +159,7 @@ describe('ReauthModal', () => {
   });
 
   it('does not leak a cancelled passphrase into a later rotation', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onClose = vi.fn();
     mockReauth.mockResolvedValue({ ok: true });
 

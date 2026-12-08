@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type AssetListPage, type AssetSummary, listAssets } from '../../src/api/assets';
 import { AssetHealthLead } from '../../src/components/dashboard/AssetHealthLead';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/assets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/assets')>();
@@ -116,14 +116,14 @@ describe('AssetHealthLead (#773)', () => {
   it('navigates to the assets list from the header link', async () => {
     mockListAssets.mockResolvedValue(page([asset()]));
     renderLead();
-    await userEvent.click(await screen.findByText(/View all assets/));
+    await setupUser().click(await screen.findByText(/View all assets/));
     expect(await screen.findByText('assets list')).toBeInTheDocument();
   });
 
   it('opens an individual asset from the attention list', async () => {
     mockListAssets.mockResolvedValue(page([asset({ worst_severity: 'critical' })]));
     renderLead();
-    await userEvent.click(await screen.findByText('ANALYTICS.PUBLIC.ORDERS'));
+    await setupUser().click(await screen.findByText('ANALYTICS.PUBLIC.ORDERS'));
     expect(await screen.findByText('asset page')).toBeInTheDocument();
   });
 
