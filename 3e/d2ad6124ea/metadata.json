@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "3ed2ad6124ea",
+  "strategy": "manual-commit",
+  "branch": "fix/results-duration-ms",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/app/api/v1/runs.py",
+    "backend/app/services/run_service.py",
+    "backend/tests/services/test_run_service.py",
+    "changelog.d/2879.fixed.md",
+    "docs/site/adr/0012-monitor-kind-seam.md",
+    "docs/site/adr/0016-severity-derivation-semantics.md",
+    "docs/site/reference/openapi.json",
+    "packages/dataq-client/src/dataq_client/generated/models/result_read.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/3e/d2ad6124ea/0/metadata.json",
+      "transcript": "/3e/d2ad6124ea/0/full.jsonl",
+      "compact_transcript": "/3e/d2ad6124ea/0/transcript.jsonl",
+      "content_hash": "/3e/d2ad6124ea/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 15250,
+    "cache_read_tokens": 3903444,
+    "output_tokens": 9386,
+    "api_call_count": 12,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 83934,
+      "cache_read_tokens": 730778,
+      "output_tokens": 8258,
+      "api_call_count": 11
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 23,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 8,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
