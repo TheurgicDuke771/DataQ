@@ -1,0 +1,50 @@
+<task-notification>
+<task-id>bp1vcedtt</task-id>
+<summary>Monitor event: "Dependabot #2891 (globals): rebase onto 039017b44 + CI"</summary>
+<event>[Monitor expired after 30m with no events delivered. Re-arm it if you still need the watch — and widen the filter if silence was unexpected.]</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bi30k7usq</task-id>
+<summary>Monitor event: "#2892 rerun + #2908 CI"</summary>
+<event>#2908 all checks done</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bi30k7usq</task-id>
+<tool-use-id>toolu_011nCQt67LFS3FCKbAWpSBM4</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/7d7a71bd-2728-45c8-87c9-826101243246/tasks/bi30k7usq.output</output-file>
+<status>completed</status>
+<summary>Monitor "#2892 rerun + #2908 CI" stream ended</summary>
+<event>#2892 all checks done</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bngyps1xi</task-id>
+<summary>Monitor event: "Dependabot #2891 (globals): recreate onto 1de866447 + CI"</summary>
+<event>[Monitor expired after 30m with no events delivered. Re-arm it if you still need the watch — and widen the filter if silence was unexpected.]</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>by15qd5sa</task-id>
+<summary>Monitor event: "CI on #2891 (globals) and #2905 (recharts) after branch update"</summary>
+<event>#2891 FAIL: Frontend — lint &amp; format
+#2891 FAIL: Frontend — tests</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>by15qd5sa</task-id>
+<summary>Monitor event: "CI on #2891 (globals) and #2905 (recharts) after branch update"</summary>
+<event>#2891 FAIL: Frontend — browser E2E (Playwright)
+#2891 FAIL: Frontend — static demo (record, build, smoke)</event>
+</task-notification>
