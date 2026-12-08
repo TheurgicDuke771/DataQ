@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 
-from backend.app.db.models import Connection, Run, Schedule, Suite, User
+from backend.app.db.models import Connection, Notification, Run, Schedule, Suite, User
 from backend.app.worker import tasks
 
 NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
@@ -148,6 +148,76 @@ def test_impossible_cron_disables_schedule_without_crashing(
     assert stub_run_dispatch == []
     db_session.refresh(sched)
     assert sched.enabled is False  # taken out of the due set so it can't hot-loop
+
+
+def test_a_disabled_schedule_tells_the_suite_s_audience(
+    db_session: Any, stub_run_dispatch: list[str]
+) -> None:
+    """Turning the schedule off is not enough: whoever relies on it has to hear that it stopped
+    (a croniter upgrade can make a stored expression never fire)."""
+    from backend.app.api.v1.notification_feed import _to_read
+
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    _schedule(db_session, suite, cron="0 0 30 2 *", next_run_at=NOW - timedelta(minutes=1))
+
+    tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    entries = list(
+        db_session.scalars(select(Notification).where(Notification.suite_id == suite.id))
+    )
+    assert suite.created_by in {e.user_id for e in entries}
+    entry = next(e for e in entries if e.user_id == suite.created_by)
+    assert entry.run_id is None and entry.severity == "error"
+    assert "turned off" in entry.title and "'0 0 30 2 *' (UTC)" in entry.body
+    # The feed keeps the suite link: only a run's link is withheld once the run is gone.
+    assert _to_read(entry, None).deep_link == f"/suites/{suite.id}"
+
+
+def test_two_stopped_schedules_make_one_entry_per_recipient(
+    db_session: Any, stub_run_dispatch: list[str]
+) -> None:
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    for cron in ("0 0 30 2 *", "0 0 31 4 *"):
+        _schedule(db_session, suite, cron=cron, next_run_at=NOW - timedelta(minutes=1))
+
+    tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    entries = list(
+        db_session.scalars(
+            select(Notification).where(
+                Notification.suite_id == suite.id, Notification.user_id == suite.created_by
+            )
+        )
+    )
+    assert len(entries) == 1
+    assert "2 schedules" in entries[0].title
+    assert "'0 0 30 2 *'" in entries[0].body and "'0 0 31 4 *'" in entries[0].body
+
+
+def test_a_failed_notification_still_disables_the_schedule(
+    db_session: Any, stub_run_dispatch: list[str], monkeypatch: Any
+) -> None:
+    """A database error inside the feed write aborts only its savepoint; the disable commits."""
+    from sqlalchemy import text
+
+    from backend.app.services import notification_feed_service
+
+    def _fails_in_the_database(session: Any, **_: object) -> int:
+        session.execute(text("SELECT 1 / 0"))
+        return 0
+
+    monkeypatch.setattr(
+        notification_feed_service, "record_schedule_disabled", _fails_in_the_database
+    )
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    sched = _schedule(db_session, suite, cron="0 0 30 2 *", next_run_at=NOW - timedelta(minutes=1))
+
+    summary = tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    assert summary["disabled"] == 1
+    db_session.refresh(sched)
+    assert sched.enabled is False
+    assert db_session.scalar(select(Notification).where(Notification.suite_id == suite.id)) is None
 
 
 def test_broker_failure_marks_run_failed(db_session: Any, monkeypatch: Any) -> None:

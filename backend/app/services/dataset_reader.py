@@ -148,10 +148,9 @@ def _sql_read(
                 .limit(max_rows + 1)
             )
         else:
-            # `_table` needs a live dialect only when `spec.catalog` is set (Unity Catalog's 3-part
-            # namespace, #936).
+            # The live dialect quotes a 3-part namespace (#936) and a reserved word (#2830).
             assert table is not None and schema is not None  # set in the table branch above
-            dialect = conn.dialect if spec.catalog else None
+            dialect = conn.dialect
             source = _table(schema, table, spec.catalog, dialect)
             count_stmt = sa.select(sa.func.count()).select_from(source)
             select_stmt = sa.select(sa.text("*")).select_from(source).limit(max_rows + 1)

@@ -270,9 +270,9 @@ def test_seeding_reads_back_no_further_than_the_years_kept(
     seen: dict[str, Any] = {}
     real = monitors.period_history_statement
 
-    def spy(target: Any, spec: Any, *, start: date, end: date) -> Any:
+    def spy(target: Any, spec: Any, *, start: date, end: date, dialect: Any = None) -> Any:
         seen.update(start=start, end=end)
-        return real(target, spec, start=start, end=end)
+        return real(target, spec, start=start, end=end, dialect=dialect)
 
     monkeypatch.setattr(anomaly, "period_history_statement", spy)
     anomaly.seed_history(

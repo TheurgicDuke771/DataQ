@@ -28,7 +28,7 @@ from backend.app.core import usage_telemetry
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Connection, Run, Schedule, Suite
-from backend.app.services import cron, run_dispatch, run_target
+from backend.app.services import cron, notification_feed_service, run_dispatch, run_target
 
 log = get_logger(__name__)
 
@@ -89,6 +89,22 @@ def _next_fire(
         except DataQError:
             cache[key] = None
     return cache[key]
+
+
+def _notify_disabled(
+    session: Session, *, suite_id: uuid.UUID, schedules: list[tuple[str, str]]
+) -> None:
+    """The suite's audience hears that its schedules stopped. A failed write is logged and
+    leaves the disable itself to commit."""
+    try:
+        with session.begin_nested():
+            notified = notification_feed_service.record_schedule_disabled(
+                session, suite_id=suite_id, schedules=schedules
+            )
+    except Exception:
+        log.exception("schedule_disabled_notification_failed", suite_id=str(suite_id))
+        return
+    log.info("schedule_disabled_notified", suite_id=str(suite_id), recipients=notified)
 
 
 @dataclass(frozen=True)
@@ -263,11 +279,13 @@ def _dispatch_batch(
     run_rows: list[dict[str, Any]] = []
     queued: list[_Queued] = []
 
+    disabled: dict[uuid.UUID, list[tuple[str, str]]] = {}
     for schedule_id, suite_id, expression, timezone in claimed:
         nxt = _next_fire(fires, expression, timezone, now)
         next_run_ats.append(nxt)
         if nxt is None:
             outcomes["disabled"] += 1
+            disabled.setdefault(suite_id, []).append((expression, timezone))
             log.error(
                 "schedule_disabled_invalid_cron",
                 schedule_id=str(schedule_id),
@@ -313,6 +331,8 @@ def _dispatch_batch(
     )
     if run_rows:
         session.execute(insert(Run), run_rows)
+    for suite_id, stopped in disabled.items():
+        _notify_disabled(session, suite_id=suite_id, schedules=stopped)
     session.commit()
 
     sent, failed, broker_down = publisher.publish(queued)
