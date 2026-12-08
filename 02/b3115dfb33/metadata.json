@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "02b3115dfb33",
+  "strategy": "manual-commit",
+  "branch": "fix/derive-image-owner",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "changelog.d/2833.changed.md",
+    "deploy/README.md",
+    "deploy/helm/kind-smoke/smoke.sh",
+    "deploy/terraform/aws/README.md",
+    "deploy/terraform/aws/ecs.tf",
+    "deploy/terraform/aws/outputs.tf",
+    "deploy/terraform/aws/terraform.tfvars.example",
+    "deploy/terraform/aws/variables.tf",
+    "deploy/terraform/azure/README.md",
+    "deploy/terraform/azure/containerapps.tf",
+    "deploy/terraform/azure/frontend.tf",
+    "deploy/terraform/azure/terraform.tfvars.example",
+    "deploy/terraform/azure/variables.tf",
+    "docker-compose.ghcr.yml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/02/b3115dfb33/0/metadata.json",
+      "transcript": "/02/b3115dfb33/0/full.jsonl",
+      "compact_transcript": "/02/b3115dfb33/0/transcript.jsonl",
+      "content_hash": "/02/b3115dfb33/0/content_hash.txt",
+      "prompt": "/02/b3115dfb33/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 48,
+    "cache_creation_tokens": 82713,
+    "cache_read_tokens": 1958189,
+    "output_tokens": 12016,
+    "api_call_count": 24
+  },
+  "redaction": {
+    "replacements": 13,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
