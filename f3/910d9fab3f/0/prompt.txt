@@ -1,0 +1,17 @@
+<task-notification>
+<task-id>bdlq9e2ad</task-id>
+<tool-use-id>toolu_01R7bAXfx1xW1StNBHXjdBq9</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c8d6bbdd-77f2-458d-8413-76630a484674/tasks/bdlq9e2ad.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the snapshot run and download its Firefox report" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>by31ic3dx</task-id>
+<tool-use-id>toolu_01PmaiKd4eiheUKa1zjioLVH</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c8d6bbdd-77f2-458d-8413-76630a484674/tasks/by31ic3dx.output</output-file>
+<status>completed</status>
+<summary>Background command "Watch required CI on 2935 and 2932" completed (exit code 0)</summary>
+</task-notification>
