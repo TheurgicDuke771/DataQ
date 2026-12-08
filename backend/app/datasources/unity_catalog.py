@@ -802,11 +802,12 @@ class UnityCatalogCheckRunner:
         # `add_databricks_sql` has ALREADY built and tested the engine by the time it returns (GX
         # calls `test_connection()` -> `get_engine()` before it registers the datasource).
         try:
+            # A reserved word, in any case, goes in bracketed: GX renders an unbracketed name
+            # bare (#2830), and Databricks resolves a quoted name case-insensitively.
+            reserved = quotes_reserved(table.lower(), datasource.get_engine().dialect)
             # `schema_name` is deprecated in GX 1.14+ ("pass the schema in your datasource's
             # connection configuration instead") but still load-bearing: `DatabricksSQLDatasource`
-            # A reserved word goes in bracketed, or GX would render it bare (#2830).
-            dialect = datasource.get_engine().dialect
-            reserved = table == table.lower() and quotes_reserved(table, dialect)
+            # does not override `schema_`, so without it `_effective_schema_name` is None.
             asset = datasource.add_table_asset(
                 name=table, table_name=f'"{table}"' if reserved else table, schema_name=schema
             )

@@ -63,9 +63,9 @@ def quotes_reserved(name: str, dialect: Dialect | None) -> bool:
 
 
 def _quote_namespace_part(name: str, dialect: Dialect) -> str:
-    """Apply `folding_identifier`'s case-based decision to one namespace part
-    that is about to be hand-assembled into a pre-quoted, dotted string (the
-    3-part ``catalog.schema`` case — see `core_table`).
+    """Apply `folding_identifier`'s decision (case, then `quotes_reserved`) to one namespace
+    part that is about to be hand-assembled into a pre-quoted, dotted string (the 3-part
+    ``catalog.schema`` case — see `core_table`).
     """
     if name == name.lower() and not quotes_reserved(name, dialect):
         return name
