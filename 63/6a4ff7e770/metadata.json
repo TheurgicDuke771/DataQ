@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "636a4ff7e770",
+  "strategy": "manual-commit",
+  "branch": "docs/progress-ci-and-dependabot-2026-12-08",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "docs/progress.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/63/6a4ff7e770/0/metadata.json",
+      "transcript": "/63/6a4ff7e770/0/full.jsonl",
+      "compact_transcript": "/63/6a4ff7e770/0/transcript.jsonl",
+      "content_hash": "/63/6a4ff7e770/0/content_hash.txt",
+      "prompt": "/63/6a4ff7e770/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 11972,
+    "cache_read_tokens": 5911293,
+    "output_tokens": 7119,
+    "api_call_count": 18
+  },
+  "redaction": {
+    "replacements": 4,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

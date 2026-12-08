@@ -1,0 +1,27 @@
+<task-notification>
+<task-id>b7k2hdyu3</task-id>
+<summary>Monitor event: "CI on #2913 head c7ed27fcb and #2911 (certifi, re-run after fragment)"</summary>
+<event>#2911 all checks done (failure=1 skipped=2 success=17)</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b7k2hdyu3</task-id>
+<tool-use-id>toolu_0117xiaKebCVK1T757HyyRTr</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/7d7a71bd-2728-45c8-87c9-826101243246/tasks/b7k2hdyu3.output</output-file>
+<status>completed</status>
+<summary>Monitor "CI on #2913 head c7ed27fcb and #2911 (certifi, re-run after fragment)" stream ended</summary>
+<event>#2911 all checks done (neutral=1 skipped=2 success=17)
+#2913 all checks done (failure=1 skipped=1 success=16)</event>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b3yo4dky0</task-id>
+<tool-use-id>toolu_01PoByYRXSEcoteoLBdxCgh5</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/7d7a71bd-2728-45c8-87c9-826101243246/tasks/b3yo4dky0.output</output-file>
+<status>completed</status>
+<summary>Background command "Push #2915 and wait for its CI" completed (exit code 0)</summary>
+</task-notification>
