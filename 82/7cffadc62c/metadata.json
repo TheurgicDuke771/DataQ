@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "827cffadc62c",
+  "strategy": "manual-commit",
+  "branch": "fix/deps-minimatch-11.0.11",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "docs/progress.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/82/7cffadc62c/0/metadata.json",
+      "transcript": "/82/7cffadc62c/0/full.jsonl",
+      "compact_transcript": "/82/7cffadc62c/0/transcript.jsonl",
+      "content_hash": "/82/7cffadc62c/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 1598,
+    "cache_read_tokens": 135301,
+    "output_tokens": 1107,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 2,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 2,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
