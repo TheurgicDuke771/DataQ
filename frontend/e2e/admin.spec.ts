@@ -1,5 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
 
+// The Members tab's three sections (membership, members, access grants) load independently, and
+// each one that arrives late pushes the ones below it down; a click mid-shift can land on nothing.
+// Under dev-bypass one of the two "not enforced" alerts is always there once membership has loaded,
+// and by then every section has rendered, loaded or spinning.
+async function gotoMembers(page: Page) {
+  await page.goto('/admin/members');
+  await expect(page.getByText(/^Membership is not enforced/)).toBeVisible();
+  await expect(page.getByRole('main').locator('.ant-spin-spinning')).toHaveCount(0);
+}
+
 // Workspace-admin surfaces (#289 + ADR 0027): the dev-bypass identity is in WORKSPACE_ADMIN_EMAILS
 // (compose + CI), so /admin is reachable and the admin-only footer nav renders.
 test.describe('Admin control centre', () => {
@@ -212,7 +222,7 @@ test.describe('Admin control centre', () => {
   }
 
   test('edits a member’s workspace role and reflects the server’s answer', async ({ page }) => {
-    await page.goto('/admin/members');
+    await gotoMembers(page);
     // `analyst@dataq.local` — the demo seed's non-admin member
     // (`scripts/demo_data.py`).
     const row = memberRow(page, 'analyst@dataq.local');
@@ -237,7 +247,7 @@ test.describe('Admin control centre', () => {
   test('refuses to change the dev-bypass identity’s role, with a reason', async ({ page }) => {
     // It is force-written to admin on every request (#741), so accepting the change would 200 and
     // silently revert.
-    await page.goto('/admin/members');
+    await gotoMembers(page);
     const row = memberRow(page, 'dev-bypass@dataq.local');
     await expect(row).toBeVisible();
 
@@ -259,10 +269,9 @@ test.describe('Admin control centre', () => {
       .filter({ has: page.getByRole('columnheader', { name: 'Source', exact: true }) });
 
   test('admits a member, shows it pending, then removes it', async ({ page }) => {
-    await page.goto('/admin/members');
+    await gotoMembers(page);
     const email = `e2e-${Date.now()}@dataq.local`;
 
-    await expect(page.getByText('Workspace membership')).toBeVisible();
     await page.getByRole('button', { name: 'Add member' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('person@example.com').fill(email);
@@ -293,7 +302,7 @@ test.describe('Admin control centre', () => {
     // on the spec above having already turned enforcement on. It performs its
     // own add, which triggers the import when the table is still empty and is
     // harmless when it is not, then removes its own row.
-    await page.goto('/admin/members');
+    await gotoMembers(page);
     const email = `e2e-import-${Date.now()}@dataq.local`;
     await page.getByRole('button', { name: 'Add member' }).click();
     const dialog = page.getByRole('dialog');
@@ -346,7 +355,7 @@ test.describe('Admin suite writes', () => {
     });
     expect(shared.ok()).toBe(true);
 
-    await page.goto('/admin/members');
+    await gotoMembers(page);
     const row = page
       .getByRole('main')
       .locator('tr')
@@ -474,7 +483,7 @@ test.describe('Admin offboarding', () => {
     };
 
     try {
-      await page.goto('/admin/members');
+      await gotoMembers(page);
       // The address appears in more than one table (users, membership, grants) —
       // the row that offboards is the one carrying the button.
       const row = page
