@@ -22,7 +22,7 @@ history before 2026-11-29.
 |---|---|
 | **Cycle** | v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features ([context/roadmap-v1.4.md](../context/roadmap-v1.4.md)). v1.5 starts 2027-01-04 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Since 2026-12-01 a BigQuery **sandbox** project (no billing account) gives a live BigQuery lane; its tables expire after 60 days and are re-seeded from the harness. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 44 (2026-12-01): v1.4 Week 1: 9 · v1.4 Week 2: 11 · v1.5: 17 · Parked (blocked on cloud infrastructure): 7. `v1.3 Backlog` is closed. |
+| **Open issues** | 49 (2026-12-08): v1.4 Week 1: 9 · v1.4 Week 2: 14 · v1.5: 18 · Parked (blocked on cloud infrastructure): 8. `v1.3 Backlog` is closed. |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 
@@ -80,6 +80,9 @@ Milestone `v1.4 Week 1 — live-found bugs, dependencies & CI`.
 | ✅ | `minimatch` 11.0.11 for a high advisory published 12-01 (dev-only); it turned the scheduled `main` run red on an unchanged commit ([#2893](https://github.com/TheurgicDuke771/DataQ/issues/2893)) | [#2894](https://github.com/TheurgicDuke771/DataQ/pull/2894) |
 | ✅ | Mobile scrim E2E taps beside the drawer, not under it; WebKit failed it every time on the weekly lane ([#2896](https://github.com/TheurgicDuke771/DataQ/issues/2896)) | [#2897](https://github.com/TheurgicDuke771/DataQ/pull/2897) |
 | ✅ | Admin membership E2E waits for the list before clicking "Add member"; a layout shift made Firefox miss the click ([#2898](https://github.com/TheurgicDuke771/DataQ/issues/2898)) | [#2899](https://github.com/TheurgicDuke771/DataQ/pull/2899) |
+| ✅ | Dependabot batch 3 (12-08): boto3, axios, fastapi, @vitejs/plugin-react, @playwright/test (cross-browser lane 147/147 on all three engines), pyarrow, azure-identity, @testing-library/user-event, recharts, globals, mutmut, fastmcp, sqlalchemy-bigquery (compiled SQL identical to 1.18), certifi (seven roots dropped; changelog entry), vite, prettier. Held: Snowflake and Athena driver majors and cryptography 51 ([#2900](https://github.com/TheurgicDuke771/DataQ/pull/2900), [#2908](https://github.com/TheurgicDuke771/DataQ/pull/2908)) | #2883, #2885–#2888, #2891–#2892, #2903–#2905, #2910–#2915 |
+
+Clearing `main`'s CI and the Dependabot queue (12-08) closed #2890 (snowflake-sqlalchemy 2 waits on the Snowflake pair, #2275), #2889 (became pyathena 5.0 on rebase) and #2906 (cryptography 51 cannot resolve under msal's cap), and left #2884 open: the OTel group moved to SDK 1.46, which no Azure exporter release accepts yet. Filed: #2895 (dompurify override no longer needed), #2901 (pyathena 5.x, parked), #2902 (WebKit flake in the comparison editor spec), #2907 (cryptography 51), #2909 (index-binding audit flake).
 
 ## Week 2 — measure & decide, docs & release (2026-12-09 → 12-16)
 
