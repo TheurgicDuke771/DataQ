@@ -33,6 +33,7 @@ section below.
 
 ### Fixed
 
+- Each check result now records its runtime in `duration_ms`, which was always empty. Checks evaluated together (a suite's expectations, its freshness, volume and aggregate monitors, its DQX checks) record an even share of that step's time, so a run's results add up to its evaluation time. A skipped check, or one whose engine was unavailable, records none.
 - A BigQuery check or monitor that the connection's `maximum_bytes_billed` refuses now records DataQ's explanation (the cap, the bytes the query needed, and that it was not run or charged) instead of the raw driver error, or a monitor's "failed to execute". A Fabric service-principal login refused during a check names the Fabric prerequisites the same way.
 - **`dataq-client` installs next to httpx 0.29.** The client capped httpx below 0.29, so pip refused to install it into an environment that already had the new release. The range now allows 0.29, and CI tests the built wheel against the newest httpx that range resolves to.
 - **A MAP or VARIANT column no longer fails a whole Unity Catalog profile.** Databricks cannot compare MAP or VARIANT values, so the profile's MIN, MAX and top-values queries failed as soon as one such column was selected, and every other column lost its profile too. DataQ now reads each column's type from the catalog's `information_schema` and profiles these columns, including ones nested inside an array or struct, with null counts only, as it already does on PostgreSQL, Trino, SQL Server, Redshift and BigQuery.

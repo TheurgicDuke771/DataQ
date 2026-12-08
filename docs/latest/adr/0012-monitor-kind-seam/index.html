@@ -2615,7 +2615,7 @@ monitor on Unity Catalog are the same <code>kind</code>, different <code>CheckRu
     where one exists (e.g. unexpected-row count / percent); NULL where a check
     has no meaningful scalar. For freshness/volume/anomaly (v1.x) it is <em>the</em>
     measurement.</li>
-<li><code>duration_ms INT NULL</code> — per-check runtime, for the Week-6 cost/perf surface
+<li><code>duration_ms INT NULL</code> — per-check runtime, for the Week-6 cost/perf surface (recorded since v1.4 as the check's share of its evaluation step: <a href="../0016-severity-derivation-semantics/">ADR 0016</a>)
     (post-v1 Theme E).</li>
 <li><strong><code>metric_value</code> is the aggregatable mirror of <code>observed_value</code>, not a
   replacement.</strong> Rich/structured detail stays in JSONB <code>observed_value</code>; the one

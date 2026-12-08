@@ -4892,6 +4892,7 @@ section below.
 
 ### Fixed
 
+- Each check result now records its runtime in `duration_ms`, which was always empty. Checks evaluated together (a suite's expectations, its freshness, volume and aggregate monitors, its DQX checks) record an even share of that step's time, so a run's results add up to its evaluation time. A skipped check, or one whose engine was unavailable, records none.
 - A BigQuery check or monitor that the connection's `maximum_bytes_billed` refuses now records DataQ's explanation (the cap, the bytes the query needed, and that it was not run or charged) instead of the raw driver error, or a monitor's "failed to execute". A Fabric service-principal login refused during a check names the Fabric prerequisites the same way.
 - **`dataq-client` installs next to httpx 0.29.** The client capped httpx below 0.29, so pip refused to install it into an environment that already had the new release. The range now allows 0.29, and CI tests the built wheel against the newest httpx that range resolves to.
 - **A MAP or VARIANT column no longer fails a whole Unity Catalog profile.** Databricks cannot compare MAP or VARIANT values, so the profile's MIN, MAX and top-values queries failed as soon as one such column was selected, and every other column lost its profile too. DataQ now reads each column's type from the catalog's `information_schema` and profiles these columns, including ones nested inside an array or struct, with null counts only, as it already does on PostgreSQL, Trino, SQL Server, Redshift and BigQuery.
@@ -13791,7 +13792,7 @@ monitor on Unity Catalog are the same `kind`, different `CheckRunner`.
     where one exists (e.g. unexpected-row count / percent); NULL where a check
     has no meaningful scalar. For freshness/volume/anomaly (v1.x) it is *the*
     measurement.
-  - `duration_ms INT NULL` — per-check runtime, for the Week-6 cost/perf surface
+  - `duration_ms INT NULL` — per-check runtime, for the Week-6 cost/perf surface (recorded since v1.4 as the check's share of its evaluation step: [ADR 0016](0016-severity-derivation-semantics.md))
     (post-v1 Theme E).
 - **`metric_value` is the aggregatable mirror of `observed_value`, not a
   replacement.** Rich/structured detail stays in JSONB `observed_value`; the one
@@ -14161,7 +14162,7 @@ What a GX `CheckOutcome` actually provides per check: a binary `success`, an `ob
 
 4. **Binary fallback (ADR 0005).** No thresholds set, **or** thresholds set but no bandable metric (aggregate checks) → `pass`/`fail` from GX `success`.
 
-5. **`duration_ms` stays NULL in v1** — per-check timing isn't separable from GX's single suite-level `validate()`; it's a reserved seam (ADR 0012, post-v1 Theme E).
+5. **`duration_ms` stays NULL in v1** — per-check timing isn't separable from GX's single suite-level `validate()`; it's a reserved seam (ADR 0012, post-v1 Theme E). *Superseded in v1.4; see the amendment below.*
 
 The derivation + extraction live in one pure module (`services/severity.py`), so the semantics — and any future change to them — are localized to one place.
 
@@ -14184,6 +14185,18 @@ The derivation + extraction live in one pure module (`services/severity.py`), so
 - *History:* `metric_value`'s meaning would differ across the cutover (unexpected-% before, raw scalar after). Resolve by **backfilling** `metric_value` from the retained `observed_value` (possible — nothing was discarded) or segmenting trends at the cutover date. The historical **tier** is *not* rewritten — ADR 0005 already declares it immutable, so that's an accepted invariant, not a switching penalty.
 
 So A is the low-risk default that keeps B cheaply reachable — the same "keep the option open at near-zero cost" posture as ADR 0010 / 0013.
+
+## Amendment — `duration_ms` is recorded as an even share (v1.4, 2026-12-08)
+
+Decision 5 left the column empty because GX reports no per-expectation time. It is now
+recorded anyway, with a defined meaning: each check's share of the wall time of the step that
+evaluated it. A run is evaluated in steps (one GX batch for the suite's expectations, one for
+its freshness, volume and aggregate monitors, one job for its DQX checks, and one step per
+check evaluated alone), and the checks of a step split its time evenly. The shares of a run
+therefore add up to its evaluation time, so a sum over a suite or over a check's history
+measures cost. A per-check figure inside a batch is not available, and an even split claims no
+more than the step measured. A check that was not evaluated (skipped, or whose engine was
+unavailable) records `NULL`, as do results recorded before v1.4.
 
 ## Alternatives considered
 

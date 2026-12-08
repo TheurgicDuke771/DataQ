@@ -2387,6 +2387,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#amendment-duration_ms-is-recorded-as-an-even-share-v14-2026-12-08" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment — duration_ms is recorded as an even share (v1.4, 2026-12-08)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#alternatives-considered" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2487,7 +2498,7 @@
 <p><strong>Binary fallback (ADR 0005).</strong> No thresholds set, <strong>or</strong> thresholds set but no bandable metric (aggregate checks) → <code>pass</code>/<code>fail</code> from GX <code>success</code>.</p>
 </li>
 <li>
-<p><strong><code>duration_ms</code> stays NULL in v1</strong> — per-check timing isn't separable from GX's single suite-level <code>validate()</code>; it's a reserved seam (ADR 0012, post-v1 Theme E).</p>
+<p><strong><code>duration_ms</code> stays NULL in v1</strong> — per-check timing isn't separable from GX's single suite-level <code>validate()</code>; it's a reserved seam (ADR 0012, post-v1 Theme E). <em>Superseded in v1.4; see the amendment below.</em></p>
 </li>
 </ol>
 <p>The derivation + extraction live in one pure module (<code>services/severity.py</code>), so the semantics — and any future change to them — are localized to one place.</p>
@@ -2506,6 +2517,16 @@
 <li><em>History:</em> <code>metric_value</code>'s meaning would differ across the cutover (unexpected-% before, raw scalar after). Resolve by <strong>backfilling</strong> <code>metric_value</code> from the retained <code>observed_value</code> (possible — nothing was discarded) or segmenting trends at the cutover date. The historical <strong>tier</strong> is <em>not</em> rewritten — ADR 0005 already declares it immutable, so that's an accepted invariant, not a switching penalty.</li>
 </ul>
 <p>So A is the low-risk default that keeps B cheaply reachable — the same "keep the option open at near-zero cost" posture as ADR 0010 / 0013.</p>
+<h2 id="amendment-duration_ms-is-recorded-as-an-even-share-v14-2026-12-08">Amendment — <code>duration_ms</code> is recorded as an even share (v1.4, 2026-12-08)<a class="headerlink" href="#amendment-duration_ms-is-recorded-as-an-even-share-v14-2026-12-08" title="Permanent link">¶</a></h2>
+<p>Decision 5 left the column empty because GX reports no per-expectation time. It is now
+recorded anyway, with a defined meaning: each check's share of the wall time of the step that
+evaluated it. A run is evaluated in steps (one GX batch for the suite's expectations, one for
+its freshness, volume and aggregate monitors, one job for its DQX checks, and one step per
+check evaluated alone), and the checks of a step split its time evenly. The shares of a run
+therefore add up to its evaluation time, so a sum over a suite or over a check's history
+measures cost. A per-check figure inside a batch is not available, and an even split claims no
+more than the step measured. A check that was not evaluated (skipped, or whose engine was
+unavailable) records <code>NULL</code>, as do results recorded before v1.4.</p>
 <h2 id="alternatives-considered">Alternatives considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">¶</a></h2>
 <ul>
 <li><strong>Approach B (band the raw observed value) now</strong> — rejected for v1: needs a per-check comparison-direction field (extra migration + scope) and is ambiguous for the dominant column-check case, for value that lands later. Reachable cheaply later (above).</li>
