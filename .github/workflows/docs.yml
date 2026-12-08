@@ -87,6 +87,7 @@ jobs:
             [ "$DEMO_ONLY" = "true" ] || { echo "::error::expect_version needs demo_only"; exit 1; }
             [[ "$EXPECT_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::expect_version is vX.Y.Z"; exit 1; }
             echo "name=$EXPECT_VERSION" >> "$GITHUB_OUTPUT"
+            echo "title=$EXPECT_VERSION" >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
             echo "title=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
