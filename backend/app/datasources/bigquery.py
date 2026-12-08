@@ -269,8 +269,8 @@ _BYTES_BILLED = re.compile(r"exceeded limit for bytes billed", re.IGNORECASE)
 
 
 def _explain_failure(config: GenericSqlConfig, exc: BaseException) -> str | None:
-    """The byte cap refusing a query is a 403 the generic classifier would call a permission
-    problem; say what it is instead."""
+    """The byte cap refusing a query (a 400 from the jobs API) would otherwise reach the user as
+    the raw driver error, or be classified as a permission problem; say what it is instead."""
     if not _BYTES_BILLED.search(str(exc)):
         return None
     cap = getattr(config, "maximum_bytes_billed", DEFAULT_MAXIMUM_BYTES_BILLED)

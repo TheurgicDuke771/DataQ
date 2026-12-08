@@ -15,7 +15,7 @@ import pytest
 from pydantic import ValidationError
 
 from backend.app.datasources import registry
-from backend.app.datasources.base import TargetShapeError
+from backend.app.datasources.base import MonitorSpec, TargetShapeError
 from backend.app.datasources.bigquery import (
     BIGQUERY,
     DEFAULT_MAXIMUM_BYTES_BILLED,
@@ -25,6 +25,7 @@ from backend.app.datasources.bigquery import (
 )
 from backend.app.datasources.gcs import GcsKeyInvalidError
 from backend.app.datasources.generic_sql import (
+    GenericSqlCheckRunner,
     GenericSqlConnectionAdapter,
     KnownDatasourceLimitationError,
     explained,
@@ -318,6 +319,92 @@ def test_the_byte_cap_refusing_a_query_is_explained_not_called_a_permission_prob
     assert "20,971,520 bytes" in str(reason) and "not charged" in str(reason)
     other = RuntimeError("403 Access Denied: Table acme-analytics:sales.orders")
     assert explained(BIGQUERY, config, other) is other
+
+
+# The text the jobs API returned live: a 400, not the 403 the explainer was first written for.
+_REFUSAL = (
+    "(google.cloud.bigquery.dbapi.exceptions.DatabaseError) 400 POST https://bigquery.googleapis"
+    ".com/bigquery/v2/projects/acme-analytics/queries?prettyPrint=false: Query exceeded limit for "
+    "bytes billed: 10485760. 62914560 or higher required."
+)
+
+
+def _gx_check(index: int, *, raised: str | None) -> SimpleNamespace:
+    """One GX expectation result; a raised one carries GX's nested ``exception_info`` (keyed by
+    the metric that raised), which GX fills itself instead of propagating the exception."""
+    info: dict[str, Any] = (
+        {
+            "('column_values.nonnull.unexpected_count', ...)": {
+                "raised_exception": True,
+                "exception_message": raised,
+                "exception_traceback": "Traceback ...",
+            }
+        }
+        if raised
+        else {"raised_exception": False, "exception_message": None}
+    )
+    return SimpleNamespace(
+        success=raised is None,
+        expectation_config=SimpleNamespace(
+            type="expect_column_values_to_not_be_null",
+            kwargs={"column": "id"},
+            meta={"dataq_index": index},
+        ),
+        result={},
+        exception_info=info,
+    )
+
+
+def test_a_gx_check_the_byte_cap_refuses_records_the_explanation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GX catches an expectation's own exception, so `run_checks` never sees it raise (#2878)."""
+    from backend.app.datasources.gx_runner import to_suite_outcome
+
+    runner = GenericSqlCheckRunner(BIGQUERY, _config(maximum_bytes_billed=10 * 1024**2), "{}")
+    gx_result = SimpleNamespace(
+        success=False,
+        results=[
+            _gx_check(0, raised=_REFUSAL),
+            _gx_check(1, raised="Unrecognized name: nope at [1:8]"),
+            _gx_check(2, raised=None),
+        ],
+    )
+    monkeypatch.setattr(runner, "_run_checks", lambda **_: to_suite_outcome(gx_result))
+    refused, other, passed = runner.run_checks(table="orders", schema=None, checks=[]).checks
+    assert refused.errored and refused.error_message is not None
+    assert "10,485,760 bytes" in refused.error_message
+    assert "not charged" in refused.error_message and "googleapis" not in refused.error_message
+    assert other.error_message == "Unrecognized name: nope at [1:8]"
+    assert not passed.errored and passed.error_message is None
+
+
+def test_a_monitor_the_byte_cap_refuses_records_the_explanation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A monitor's failure is caught per monitor and classified, which called this a permission
+    problem."""
+    from contextlib import nullcontext
+
+    from sqlalchemy_bigquery import BigQueryDialect
+
+    def refuse(_statement: Any) -> Any:
+        raise RuntimeError(_REFUSAL)
+
+    engine = SimpleNamespace(
+        dialect=BigQueryDialect(),
+        connect=lambda: nullcontext(SimpleNamespace(execute=refuse)),
+    )
+    runner = GenericSqlCheckRunner(BIGQUERY, _config(maximum_bytes_billed=10 * 1024**2), "{}")
+    monkeypatch.setattr(runner._engine, "get", lambda: engine)
+    (outcome,) = runner.run_monitors(
+        table="orders",
+        schema=None,
+        monitors=[MonitorSpec(kind="volume", config={"min_rows": 1, "max_rows": 10})],
+    )
+    assert outcome.errored and outcome.error_message is not None
+    assert "10,485,760 bytes" in outcome.error_message
+    assert "permission" not in outcome.error_message.lower()
 
 
 @pytest.mark.parametrize(

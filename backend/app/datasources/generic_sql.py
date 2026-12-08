@@ -20,7 +20,7 @@ import ipaddress
 import re
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -588,7 +588,7 @@ class GenericSqlCheckRunner:
         value_signal_gate: ValueSignalGate | None = None,
     ) -> SuiteOutcome:
         try:
-            return self._run_checks(
+            outcome = self._run_checks(
                 table=table,
                 schema=schema,
                 checks=checks,
@@ -600,6 +600,20 @@ class GenericSqlCheckRunner:
             if reason is exc:
                 raise
             raise reason from exc
+        if self._spec.explain_failure is None:
+            return outcome
+        return replace(outcome, checks=[self._explained_check(c) for c in outcome.checks])
+
+    def _explained_check(self, check: CheckOutcome) -> CheckOutcome:
+        """GX catches an expectation's own exception and reports only its text, so the engine's
+        explanation is applied to that text here."""
+        if not check.errored or not check.error_message:
+            return check
+        raised = RuntimeError(check.error_message)
+        reason = explained(self._spec, self._config, raised)
+        if reason is raised:
+            return check
+        return replace(check, error_message=str(reason))
 
     def _run_checks(
         self,
@@ -747,6 +761,7 @@ class GenericSqlCheckRunner:
                 schema=schema or self._config.default_schema,
                 catalog=None,
                 monitors=monitors,
+                explain=lambda exc: explained(self._spec, self._config, exc),
             )
         except Exception as exc:
             reason = explained(self._spec, self._config, exc)
