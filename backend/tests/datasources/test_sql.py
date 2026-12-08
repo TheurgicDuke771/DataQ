@@ -135,6 +135,80 @@ def test_folding_identifier_preserves_the_name_itself() -> None:
     assert str(folding_identifier("order_ts")) == "order_ts"
 
 
+def _dialect(name: str) -> Any:
+    import importlib
+
+    module, attr = {
+        "postgresql": ("sqlalchemy.dialects.postgresql", "dialect"),
+        "mysql": ("sqlalchemy.dialects.mysql", "dialect"),
+        "mssql": ("sqlalchemy.dialects.mssql", "dialect"),
+        "bigquery": ("sqlalchemy_bigquery", "BigQueryDialect"),
+        "trino": ("trino.sqlalchemy.dialect", "TrinoDialect"),
+        "redshift": ("sqlalchemy_redshift.dialect", "RedshiftDialect_psycopg2"),
+        "athena": ("pyathena.sqlalchemy.rest", "AthenaRestDialect"),
+        "databricks": ("databricks.sqlalchemy", "DatabricksDialect"),
+        "snowflake": ("snowflake.sqlalchemy", "dialect"),
+    }[name]
+    return getattr(importlib.import_module(module), attr)()
+
+
+_LOWER_CASE_FOLDING = ["postgresql", "mysql", "mssql", "bigquery", "trino", "redshift", "athena"]
+
+
+@pytest.mark.parametrize("name", [*_LOWER_CASE_FOLDING, "databricks"])
+def test_a_reserved_word_is_quoted_where_quoting_cannot_change_what_it_names(name: str) -> None:
+    """#2830: `order` passes the allowlist; sent bare it is a syntax error."""
+    from sqlalchemy import column, func, select
+
+    dialect = _dialect(name)
+    target = sql.core_table(table="order", schema="select", catalog=None, dialect=dialect)
+    statement: Any = select(func.max(column(sql.folding_identifier("from", dialect)))).select_from(
+        target
+    )
+    rendered = str(statement.compile(dialect=dialect))
+    quote = dialect.identifier_preparer.initial_quote
+    for word in ("order", "select", "from"):
+        assert f"{quote}{word}" in rendered, rendered
+    # An ordinary lower-case name stays bare, except on BigQuery, whose dialect quotes every name.
+    assert sql.folding_identifier("order_ts", dialect).quote is (name == "bigquery")
+
+
+def test_snowflake_keeps_a_lower_case_name_bare_even_when_sqlalchemy_reserves_it() -> None:
+    """Quoting a lower-case name on Snowflake changes it (`"copy"` is not COPY), and
+    SQLAlchemy's list reserves words Snowflake does not (#476)."""
+    snowflake = _dialect("snowflake")
+    assert sql.folding_identifier("copy", snowflake).quote is False
+    assert sql.folding_identifier("order", snowflake).quote is False
+    assert sql.quotes_reserved("order", None) is False
+
+
+@pytest.mark.parametrize("name", [*_LOWER_CASE_FOLDING, "snowflake"])
+def test_the_three_part_form_quotes_a_reserved_part_the_same_way(name: str) -> None:
+    dialect = _dialect(name)
+    rendered = sql.qualified_sql_name(
+        table="order", schema="sales", catalog="main", dialect=dialect
+    )
+    if name == "snowflake":
+        assert rendered == "main.sales.order"
+    elif name == "bigquery":
+        assert rendered == "`main`.`sales`.`order`"
+    else:
+        quoted = dialect.identifier_preparer.quote_identifier("order")
+        assert rendered == f"main.sales.{quoted}"
+
+
+def test_gx_gets_a_reserved_table_name_bracketed_so_it_is_quoted() -> None:
+    """GX renders an unbracketed name with `quote=False`; a bracketed one it re-quotes in the
+    dialect's own style."""
+    from backend.app.datasources.generic_sql import gx_table_name
+
+    mysql = _dialect("mysql")
+    assert gx_table_name("order", mysql) == '"order"'
+    assert gx_table_name("orders", mysql) == "orders"
+    assert gx_table_name("Orders", mysql) == '"Orders"'
+    assert gx_table_name("order") == "order"  # no dialect, no reserved-word decision
+
+
 # ───────────────────────── run_monitors_over_engine ─────────────────────────
 
 

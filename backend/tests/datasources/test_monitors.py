@@ -499,7 +499,9 @@ def test_registry_addition_routes_all_three_functions(monkeypatch: pytest.Monkey
             success=True,
             metric_value=float(scalar),
         ),
-        build_statement=lambda target, config: select(literal_column("42")).select_from(target),
+        build_statement=lambda target, config, dialect: select(literal_column("42")).select_from(
+            target
+        ),
     )
     monkeypatch.setitem(m.MONITOR_KIND_REGISTRY, "fake_kind", fake)
 

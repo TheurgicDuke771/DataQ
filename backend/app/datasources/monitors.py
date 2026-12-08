@@ -101,7 +101,7 @@ def build_monitor_statement(
     if strategy.build_statement is None:
         raise MonitorConfigError(f"monitor kind {kind!r} has no scalar-SQL form")
     target = qualified_table(table=table, schema=schema, catalog=catalog, dialect=dialect)
-    return strategy.build_statement(target, config)
+    return strategy.build_statement(target, config, dialect)
 
 
 def _freshness_age_hours(max_timestamp: datetime, now: datetime) -> float:
@@ -225,13 +225,15 @@ def _validate_freshness(config: dict[str, Any]) -> None:
     freshness_column(config)
 
 
-def _freshness_statement(target: TableClause, config: dict[str, Any]) -> Select[Any]:
+def _freshness_statement(
+    target: TableClause, config: dict[str, Any], dialect: Dialect | None = None
+) -> Select[Any]:
     from sqlalchemy import column as sql_column
     from sqlalchemy import func, select
 
     # Required: a SQL table has no arrival time to fall back to.
     name = _ident(config.get("column"), what="freshness column")
-    return select(func.max(sql_column(folding_identifier(name)))).select_from(target)
+    return select(func.max(sql_column(folding_identifier(name, dialect)))).select_from(target)
 
 
 def _freshness_outcome(scalar: Any, config: dict[str, Any], now: datetime) -> CheckOutcome:
@@ -265,7 +267,9 @@ def _validate_volume(config: dict[str, Any]) -> None:
     _volume_bounds(config)
 
 
-def _volume_statement(target: TableClause, config: dict[str, Any]) -> Select[Any]:
+def _volume_statement(
+    target: TableClause, config: dict[str, Any], dialect: Dialect | None = None
+) -> Select[Any]:
     from sqlalchemy import func, select
 
     return select(func.count()).select_from(target)
@@ -700,7 +704,9 @@ def _is_timezone(name: str) -> bool:
     return name == "UTC" or ("/" in name and name in available_timezones())
 
 
-def _period_filter(spec: PeriodSpec, *, start: date, end: date, prefix: str) -> tuple[Any, Any]:
+def _period_filter(
+    spec: PeriodSpec, *, start: date, end: date, prefix: str, dialect: Dialect | None
+) -> tuple[Any, Any]:
     """``(day, predicates)`` selecting the rows whose date, as the warehouse casts it, falls
     in ``[start, end)``.
 
@@ -713,7 +719,7 @@ def _period_filter(spec: PeriodSpec, *, start: date, end: date, prefix: str) -> 
     from sqlalchemy import Date, and_, bindparam, cast
     from sqlalchemy import column as sql_column
 
-    when: Any = sql_column(folding_identifier(spec.date_column))
+    when: Any = sql_column(folding_identifier(spec.date_column, dialect))
     day = cast(when, Date)
     one_day = timedelta(days=1)
     return day, and_(
@@ -724,17 +730,22 @@ def _period_filter(spec: PeriodSpec, *, start: date, end: date, prefix: str) -> 
     )
 
 
-def _period_measure(spec: PeriodSpec) -> Any:
+def _period_measure(spec: PeriodSpec, dialect: Dialect | None) -> Any:
     from sqlalchemy import column as sql_column
     from sqlalchemy import func
 
     if spec.value_column is None:
         return func.count()
-    return func.sum(sql_column(folding_identifier(spec.value_column)))
+    return func.sum(sql_column(folding_identifier(spec.value_column, dialect)))
 
 
 def period_history_statement(
-    target: TableClause, spec: PeriodSpec, *, start: date, end: date
+    target: TableClause,
+    spec: PeriodSpec,
+    *,
+    start: date,
+    end: date,
+    dialect: Dialect | None = None,
 ) -> Select[Any]:
     """One row per calendar day in ``[start, end)`` that has rows: the day, and its row count
     or summed column. Days, whatever the period: weeks are added up by the caller, so no
@@ -742,9 +753,9 @@ def period_history_statement(
     """
     from sqlalchemy import select
 
-    day, in_range = _period_filter(spec, start=start, end=end, prefix="history")
+    day, in_range = _period_filter(spec, start=start, end=end, prefix="history", dialect=dialect)
     return (
-        select(day.label("period_day"), _period_measure(spec).label("period_value"))
+        select(day.label("period_day"), _period_measure(spec, dialect).label("period_value"))
         .select_from(target)
         .where(in_range)
         .group_by(day)
@@ -768,13 +779,18 @@ def history_day(value: Any) -> date:
 
 
 def period_statement(
-    target: TableClause, spec: PeriodSpec, *, start: date, end: date
+    target: TableClause,
+    spec: PeriodSpec,
+    *,
+    start: date,
+    end: date,
+    dialect: Dialect | None = None,
 ) -> Select[Any]:
     """One scalar: the rows, or the summed column, whose date falls in ``[start, end)``."""
     from sqlalchemy import select
 
-    _, in_range = _period_filter(spec, start=start, end=end, prefix="period")
-    return select(_period_measure(spec)).select_from(target).where(in_range)
+    _, in_range = _period_filter(spec, start=start, end=end, prefix="period", dialect=dialect)
+    return select(_period_measure(spec, dialect)).select_from(target).where(in_range)
 
 
 def column_profile_statement(
@@ -1045,14 +1061,16 @@ def _validate_aggregate(config: dict[str, Any]) -> None:
     aggregate_params(config)
 
 
-def _aggregate_statement(target: TableClause, config: dict[str, Any]) -> Select[Any]:
+def _aggregate_statement(
+    target: TableClause, config: dict[str, Any], dialect: Dialect | None = None
+) -> Select[Any]:
     from sqlalchemy import column as sql_column
 
     from backend.app.datasources.aggregate_sql import aggregate_statement
 
     params = aggregate_params(config)
     return aggregate_statement(
-        target, params.aggregate, sql_column(folding_identifier(params.column))
+        target, params.aggregate, sql_column(folding_identifier(params.column, dialect))
     )
 
 
@@ -1109,7 +1127,7 @@ class MonitorKindStrategy:
     kind: str
     validate_config: Callable[[dict[str, Any]], None]
     outcome: Callable[[Any, dict[str, Any], datetime], CheckOutcome]
-    build_statement: Callable[[TableClause, dict[str, Any]], Select[Any]] | None
+    build_statement: Callable[[TableClause, dict[str, Any], Dialect | None], Select[Any]] | None
 
 
 MONITOR_KIND_REGISTRY: dict[str, MonitorKindStrategy] = {

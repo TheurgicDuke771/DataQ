@@ -1,5 +1,6 @@
 """Unity Catalog connection adapter tests — config validation + the SELECT 1 probe."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -2609,3 +2610,30 @@ def test_a_catalog_without_an_information_schema_profiles_every_column(
         )
     assert got == {}
     assert [e["event"] for e in logs] == ["uc_column_caps_unavailable"]
+
+
+@pytest.mark.parametrize(
+    ("table", "expected"), [("order", '"order"'), ("Order", '"Order"'), ("feedback", "feedback")]
+)
+def test_the_sql_batch_brackets_a_reserved_table_name_in_any_case(
+    table: str, expected: str
+) -> None:
+    """GX renders an unbracketed name bare, so a reserved word would be a parse error (#2830);
+    Databricks resolves a quoted name case-insensitively, so bracketing cannot change it."""
+    from databricks.sqlalchemy import DatabricksDialect
+
+    recorded: dict[str, Any] = {}
+
+    class _Datasource:
+        def get_engine(self) -> Any:
+            return SimpleNamespace(dialect=DatabricksDialect(), dispose=lambda: None)
+
+        def add_table_asset(self, **kwargs: Any) -> Any:
+            recorded.update(kwargs)
+            return SimpleNamespace(add_batch_definition_whole_table=lambda name: None)
+
+    context = SimpleNamespace(
+        data_sources=SimpleNamespace(add_databricks_sql=lambda **_: _Datasource())
+    )
+    _REAL_SQL_BATCH_DEF(_uc_runner(), context, table=table, schema="sales")
+    assert recorded["table_name"] == expected
