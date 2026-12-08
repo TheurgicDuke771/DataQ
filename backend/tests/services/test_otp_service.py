@@ -780,15 +780,17 @@ def test_a_tripped_counter_breaker_returns_without_awaiting_the_timeout() -> Non
     """
     import time as _time
 
-    sick = _SickRedis(delay=0.05)
+    sick = _SickRedis(delay=0)
     store = _store_on(sick)
     _hit(store, svc._BREAKER_TRIP_AFTER)
+    # Slow only once tripped: ten calls that reached Redis would take ten seconds, so a
+    # budget of one call's wait tells the two apart on any runner.
+    sick.delay = 1.0
 
     started = _time.monotonic()
     _hit(store, 10)
     elapsed = _time.monotonic() - started
 
-    # Ten calls that would each have waited 50ms: half a second, versus ~nothing.
     assert elapsed < sick.delay, f"still paying the timeout: {elapsed:.3f}s"
 
 
