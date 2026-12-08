@@ -1,0 +1,1 @@
+session ended, keep a hand-off ready for next session, and make other preparations

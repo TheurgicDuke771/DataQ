@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "90df191d3fee",
+  "strategy": "manual-commit",
+  "branch": "fix/derive-image-owner",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".github/workflows/deploy-aws.yml",
+    ".github/workflows/deploy.yml",
+    ".github/workflows/publish-images.yml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/90/df191d3fee/0/metadata.json",
+      "transcript": "/90/df191d3fee/0/full.jsonl",
+      "compact_transcript": "/90/df191d3fee/0/transcript.jsonl",
+      "content_hash": "/90/df191d3fee/0/content_hash.txt",
+      "prompt": "/90/df191d3fee/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 18961,
+    "cache_read_tokens": 2146656,
+    "output_tokens": 8854,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 24,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 8,
+      "entropy": 1,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
