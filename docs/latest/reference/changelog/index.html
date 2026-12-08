@@ -1515,6 +1515,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#breaking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#security" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1637,7 +1648,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking" class="md-nav__link">
+  <a href="#breaking_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking
@@ -2629,6 +2640,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#breaking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#security" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2751,7 +2773,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking" class="md-nav__link">
+  <a href="#breaking_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking
@@ -2888,6 +2910,10 @@ section below.</p>
 <!-- changelog.d:unreleased -->
 
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
+<h3 id="breaking">Breaking<a class="headerlink" href="#breaking" title="Permanent link">¶</a></h3>
+<ul>
+<li><strong>A cron step that starts at a field's maximum now means that one value.</strong> The cron library moved to a new major version, under which <code>59/15 * * * *</code> fires at minute 59 only (it fired every 15 minutes) and <code>* * * * 6/1</code> on Saturdays only (it fired every day); some expressions stop matching at all, and their schedules are turned off with a notification to everyone who can see the suite. Before starting the new beat, run <code>python -m backend.scripts.audit_cron_croniter7</code> from the new image against the database: it lists, read-only, every stored schedule whose meaning changes, so each can be rewritten with <code>*</code> or <code>*/N</code> first. A schedule already waiting for its next time under the old reading fires at that time once, then follows the new one.</li>
+</ul>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
 <ul>
 <li>Upgraded the frontend's development-only <code>minimatch</code> dependency to 11.0.11 for a high-severity advisory (quadratic compile time for long wildcard patterns) and three lesser ones. The built frontend and the container images never included it.</li>
@@ -3459,7 +3485,7 @@ section below.</p>
   <code>get_run_results</code> no longer claims <code>engine</code> is the check's current engine; it has reported the
   as-of engine for some time).</p>
 <h2 id="v120-2026-10-04">v1.2.0 — 2026-10-04<a class="headerlink" href="#v120-2026-10-04" title="Permanent link">¶</a></h2>
-<h3 id="breaking">Breaking<a class="headerlink" href="#breaking" title="Permanent link">¶</a></h3>
+<h3 id="breaking_1">Breaking<a class="headerlink" href="#breaking_1" title="Permanent link">¶</a></h3>
 <ul>
 <li>
 <p><strong>A connection that fails its own test is no longer saved.</strong> Creating a connection, changing

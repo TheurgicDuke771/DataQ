@@ -2527,7 +2527,9 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
 <li><code>0 9 * * 1-5</code> — 09:00 on weekdays</li>
 <li><code>*/30 * * * *</code> — every 30 minutes</li>
 <li><code>0 6 1 * *</code> — 06:00 on the 1st of each month
-  Invalid expressions are rejected on save.</li>
+  Invalid expressions are rejected on save. For "every", write <code>*</code> or <code>*/N</code>: a step that
+  starts at a field's maximum means that one value, so <code>59/15 * * * *</code> fires at minute 59
+  only and <code>0 9 * * 6/1</code> on Saturdays only.</li>
 <li><strong>Timezone</strong> is a full IANA zone (<code>Europe/London</code>, <code>Asia/Kolkata</code>, …), so <code>0 9 * * *</code>
   means 9 AM <em>local to that zone</em> — <strong>DST-aware</strong> (the schedule shifts with the zone's
   clock changes, not with UTC).</li>
