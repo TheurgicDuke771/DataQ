@@ -37,6 +37,10 @@ on:
         description: Redeploy Pages with the current demo-site branch, without republishing the docs
         type: boolean
         default: false
+      expect_version:
+        description: With demo_only, the release (vX.Y.Z) this redeploy must serve; a stalled tag run sets it
+        type: string
+        default: ""
 
 permissions:
   contents: write # mike commits to gh-pages
@@ -74,8 +78,16 @@ jobs:
       - name: Resolve the version to publish
         if: github.event_name != 'pull_request'
         id: version
+        env:
+          DEMO_ONLY: ${{ inputs.demo_only }}
+          EXPECT_VERSION: ${{ inputs.expect_version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [ -n "$EXPECT_VERSION" ]; then
+            # Only a redeploy may claim a release: a publishing run would file main's docs under it.
+            [ "$DEMO_ONLY" = "true" ] || { echo "::error::expect_version needs demo_only"; exit 1; }
+            [[ "$EXPECT_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::expect_version is vX.Y.Z"; exit 1; }
+            echo "name=$EXPECT_VERSION" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
             echo "title=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           else
@@ -140,6 +152,10 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      actions: write # a stalled tag deployment dispatches its own recovery
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -150,6 +166,7 @@ jobs:
       # A deploy that reports success is not proof the version is being served (#2392: the
       # v1.2.0 tag's run was green while /docs/v1.2.0/ returned 404).
       - name: The published version is live
+        id: live
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
           VERSION: ${{ needs.build.outputs.version }}
@@ -163,6 +180,20 @@ jobs:
             sleep 15
           done
           echo "::error::docs/${VERSION} is not in the live versions.json after 5 minutes"
+          exit 1
+
+      # A tag's Pages deployment can stall in_progress and never serve its version, while a
+      # main-ref redeploy of the same gh-pages goes through (#2807). Hand over to one, which
+      # checks this version is live; this run still fails so the stall is seen.
+      - name: Hand a stalled release deployment to a main-ref redeploy
+        if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && steps.live.outcome != 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f demo_only=true -f expect_version="$VERSION"
+          echo "::error::the ${VERSION} deployment did not go live; dispatched a main-ref redeploy (Docs, workflow_dispatch) that checks docs/${VERSION} is served"
           exit 1
 
       - name: The demo in this deploy is live

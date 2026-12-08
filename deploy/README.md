@@ -282,8 +282,10 @@ the tagged SHA), every release:
   user-visible or security-relevant.
 - [ ] **The docs are published:** `/docs/<tag>/` and `/docs/latest/` both load after the tag.
   A Docs run stuck in *pending* waits behind an older run (cancel that one); a cancelled tag
-  run did not publish (re-run it). If the tag's Pages deployment stalls,
-  `gh workflow run docs.yml --ref main -f demo_only=true` redeploys the current `gh-pages`.
+  run did not publish (re-run it). If the tag's Pages deployment stalls, the tag run fails and
+  dispatches a `main`-ref redeploy of the current `gh-pages` that checks `/docs/<tag>/` is
+  served: confirm that Docs run went green. To run the recovery by hand:
+  `gh workflow run docs.yml --ref main -f demo_only=true -f expect_version=<tag>`.
 
 **Docs on a release tag.** The `github-pages` environment's deployment-branch policy must admit
 `main` **and the tag pattern `v*`**. Without the tag policy, mike still commits `docs/vX.Y.Z/` to
