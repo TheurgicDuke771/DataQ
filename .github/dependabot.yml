@@ -45,12 +45,6 @@ updates:
       - dependency-name: cryptography
         update-types:
           - version-update:semver-major
-      # croniter 7 changes what some valid stored schedules mean (a field starting at its maximum
-      # with a step becomes one value) and refuses others. Audit stored schedules with
-      # backend/scripts/audit_cron_croniter7.py before the bump — #2804; delete this entry there.
-      - dependency-name: croniter
-        update-types:
-          - version-update:semver-major
     groups:
       # The OTel SDK and its instrumentations pin each other exactly (sdk 1.N needs
       # semantic-conventions 0.Nb0, which instrumentation 0.Nb0 also pins), so a lone bump is

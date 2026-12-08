@@ -15,7 +15,9 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
   - `0 9 * * 1-5` — 09:00 on weekdays
   - `*/30 * * * *` — every 30 minutes
   - `0 6 1 * *` — 06:00 on the 1st of each month
-  Invalid expressions are rejected on save.
+  Invalid expressions are rejected on save. For "every", write `*` or `*/N`: a step that
+  starts at a field's maximum means that one value, so `59/15 * * * *` fires at minute 59
+  only and `0 9 * * 6/1` on Saturdays only.
 - **Timezone** is a full IANA zone (`Europe/London`, `Asia/Kolkata`, …), so `0 9 * * *`
   means 9 AM *local to that zone* — **DST-aware** (the schedule shifts with the zone's
   clock changes, not with UTC).
