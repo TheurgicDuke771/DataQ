@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "7ca88cb4d6ae",
+  "strategy": "manual-commit",
+  "branch": "fix/reserved-word-identifiers",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/app/datasources/generic_sql.py",
+    "backend/app/datasources/monitors.py",
+    "backend/app/datasources/sql.py",
+    "backend/app/datasources/unity_catalog.py",
+    "backend/app/services/anomaly.py",
+    "backend/app/services/profile_service.py",
+    "backend/tests/datasources/test_monitors.py",
+    "backend/tests/datasources/test_mssql.py",
+    "backend/tests/datasources/test_sql.py",
+    "backend/tests/integration/test_postgres_datasource.py",
+    "backend/tests/services/test_period_history.py",
+    "changelog.d/2830.fixed.md",
+    "docs/site/guides/datasources-checks.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/7c/a88cb4d6ae/0/metadata.json",
+      "transcript": "/7c/a88cb4d6ae/0/full.jsonl",
+      "compact_transcript": "/7c/a88cb4d6ae/0/transcript.jsonl",
+      "content_hash": "/7c/a88cb4d6ae/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 94,
+    "cache_creation_tokens": 64737,
+    "cache_read_tokens": 12138329,
+    "output_tokens": 38367,
+    "api_call_count": 47
+  },
+  "redaction": {
+    "replacements": 21,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 6,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
