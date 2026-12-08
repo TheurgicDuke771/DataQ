@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "42a064eef141",
+  "strategy": "manual-commit",
+  "branch": "fix/results-duration-ms",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/app/api/v1/runs.py",
+    "backend/app/services/run_service.py",
+    "backend/tests/services/test_run_service.py",
+    "changelog.d/2879.fixed.md",
+    "docs/site/reference/openapi.json",
+    "packages/dataq-client/src/dataq_client/generated/models/result_read.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/42/a064eef141/0/metadata.json",
+      "transcript": "/42/a064eef141/0/full.jsonl",
+      "compact_transcript": "/42/a064eef141/0/transcript.jsonl",
+      "content_hash": "/42/a064eef141/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 46,
+    "cache_creation_tokens": 21013,
+    "cache_read_tokens": 4913458,
+    "output_tokens": 11101,
+    "api_call_count": 23
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 6,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
