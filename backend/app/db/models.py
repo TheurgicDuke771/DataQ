@@ -1105,10 +1105,10 @@ class Share(Base):
 
 class Notification(Base):
     """One user's copy of an in-app alert: the run outcome the alerting layer
-    published, fanned out to everyone who could see the suite at the time (owner,
-    grantees, workspace admins). `read_at` is that user's own state. The body is
-    built from the already-redacted ``RunReport`` and never carries an observed
-    value or a sample row.
+    published, or a schedule the dispatcher turned off (no run), fanned out to everyone
+    who could see the suite at the time (owner, grantees, workspace admins). `read_at`
+    is that user's own state. A run entry's body is built from the already-redacted
+    ``RunReport`` and never carries an observed value or a sample row.
     """
 
     __tablename__ = "notifications"

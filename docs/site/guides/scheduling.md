@@ -42,6 +42,12 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
   due for the next tick.
 - **Pause / resume** with the status switch — the schedule and its cadence are kept,
   delivery stops.
+- **A schedule that can no longer fire is turned off, and you are told.** If a stored
+  cron expression stops giving a next run time (an expression a newer cron library reads
+  differently, or one written straight to the database), the dispatcher turns the schedule
+  off instead of retrying it every tick, and posts an in-app notification to everyone who
+  can see the suite, naming the expression. Fix it on the suite's schedules and turn the
+  schedule back on.
 - **Stuck-run safety net.** A run orphaned in `queued`/`running` (dead worker, broker
   hiccup) is failed by a reaper after a threshold, so a schedule can't wedge the suite.
 
