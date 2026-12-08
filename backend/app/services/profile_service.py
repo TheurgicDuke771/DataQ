@@ -178,7 +178,7 @@ def build_aggregate_query(
     """
     projection: list[Any] = [func.count().label("row_count")]
     for i, col in enumerate(columns):
-        c: Any = column(folding_identifier(validate_identifier(col)))
+        c: Any = column(folding_identifier(validate_identifier(col), dialect))
         projection.append((func.count() - func.count(c)).label(f"nulls_{i}"))
         projection.append(
             (null() if col in ungroupable else func.count(distinct(c))).label(f"distinct_{i}")
@@ -195,9 +195,9 @@ _FREQ_LABEL = "dq_freq"
 _RANK_LABEL = "dq_rn"
 
 
-def _grouped_column(col: str) -> tuple[Any, list[Any]]:
+def _grouped_column(col: str, dialect: Dialect | None = None) -> tuple[Any, list[Any]]:
     """The validated column expression + the ordering every top-values query uses."""
-    c: Any = column(folding_identifier(validate_identifier(col)))
+    c: Any = column(folding_identifier(validate_identifier(col), dialect))
     return c, [func.count().desc(), c]
 
 
@@ -210,7 +210,7 @@ def build_top_values_query(
     dialect: Dialect | None = None,
 ) -> Select[Any]:
     """Most frequent non-null values for one column (highest count first)."""
-    c, ordering = _grouped_column(col)
+    c, ordering = _grouped_column(col, dialect)
     return (
         select(c.label(_VALUE_LABEL), func.count().label(_FREQ_LABEL))
         .select_from(_table(schema, table_name, catalog, dialect))
@@ -244,7 +244,7 @@ def build_batched_top_values_query(
     joined: Any = ranks
     projection: list[Any] = [ranks.c.rn.label("rn")]
     for i, col in enumerate(columns):
-        _, ordering = _grouped_column(col)
+        _, ordering = _grouped_column(col, dialect)
         top = (
             build_top_values_query(schema, table_name, col, limit, catalog, dialect)
             .add_columns(func.row_number().over(order_by=ordering).label(_RANK_LABEL))
@@ -811,9 +811,8 @@ def profile_table(
 
     try:
         with _datasource_connection(connection, secret_store) as conn:
-            # A catalog-qualified (3-part, Unity Catalog) target needs the live connection's dialect
-            # to quote the catalog/schema (#936).
-            dialect = conn.dialect if catalog is not None else None
+            # The live connection's dialect quotes a catalog/schema (#936) and a reserved word.
+            dialect = conn.dialect
             caps = _column_caps(
                 connection,
                 conn,
@@ -1323,7 +1322,7 @@ def list_table_columns(
 
     try:
         with _datasource_connection(connection, secret_store) as conn:
-            dialect = conn.dialect if catalog is not None else None
+            dialect = conn.dialect
             result = conn.execute(build_columns_query(effective_schema, table, catalog, dialect))
             return list(result.keys())
     except Exception as exc:

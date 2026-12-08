@@ -1496,6 +1496,8 @@ def test_list_columns_returns_target_columns(
     sid = client.post("/api/v1/suites", json=_payload(conn.id)).json()["id"]
 
     class _Conn:
+        dialect = DefaultDialect()
+
         def execute(self, clause: Any) -> _ColumnsResult:
             return _ColumnsResult(["amount", "status", "created_at"])
 

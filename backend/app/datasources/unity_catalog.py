@@ -52,6 +52,7 @@ from backend.app.datasources.sql import (
     fold_reflection_keyed_columns,
     is_sql_identifier,
     qualified_sql_name,
+    quotes_reserved,
 )
 from backend.app.services.custom_sql import CUSTOM_SQL_EXPECTATION_TYPE, is_custom_sql
 from backend.app.services.failure_classifier import classify_failure_reason
@@ -801,9 +802,15 @@ class UnityCatalogCheckRunner:
         # `add_databricks_sql` has ALREADY built and tested the engine by the time it returns (GX
         # calls `test_connection()` -> `get_engine()` before it registers the datasource).
         try:
+            # A reserved word, in any case, goes in bracketed: GX renders an unbracketed name
+            # bare (#2830), and Databricks resolves a quoted name case-insensitively.
+            reserved = quotes_reserved(table.lower(), datasource.get_engine().dialect)
             # `schema_name` is deprecated in GX 1.14+ ("pass the schema in your datasource's
             # connection configuration instead") but still load-bearing: `DatabricksSQLDatasource`
-            asset = datasource.add_table_asset(name=table, table_name=table, schema_name=schema)
+            # does not override `schema_`, so without it `_effective_schema_name` is None.
+            asset = datasource.add_table_asset(
+                name=table, table_name=f'"{table}"' if reserved else table, schema_name=schema
+            )
             return datasource, asset.add_batch_definition_whole_table(name="whole_table")
         except Exception:
             self._dispose_gx_engine(datasource)

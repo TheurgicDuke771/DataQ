@@ -93,7 +93,7 @@ def measure_metric(
     out, it is the most recent settled period as of ``now``."""
     try:
         with _open_connection(connection, secret_store) as conn:
-            dialect = conn.dialect if catalog is not None else None
+            dialect = conn.dialect
             if params.period is not None:
                 start, end = settled or params.period.settled(now)
                 statement = period_statement(
@@ -101,6 +101,7 @@ def measure_metric(
                     params.period,
                     start=start,
                     end=end,
+                    dialect=dialect,
                 )
             elif params.target_metric == ROW_COUNT_METRIC:
                 statement = build_monitor_statement(
@@ -178,7 +179,7 @@ def measure_column_profile(
     effective_schema = resolve_effective_schema(connection, schema)
     try:
         with _open_connection(connection, secret_store) as conn:
-            dialect = conn.dialect if catalog is not None else None
+            dialect = conn.dialect
             columns_all = list(
                 conn.execute(build_columns_query(effective_schema, table, catalog, dialect)).keys()
             )
@@ -608,13 +609,14 @@ def seed_history(
         return []
     start = spec.start_of(before) - spec.history_periods * spec.length
     with _open_connection(connection, secret_store) as conn:
-        dialect = conn.dialect if catalog is not None else None
+        dialect = conn.dialect
         rows = conn.execute(
             period_history_statement(
                 qualified_table(table=table, schema=schema, catalog=catalog, dialect=dialect),
                 spec,
                 start=start,
                 end=before,
+                dialect=dialect,
             )
         ).all()
     totals: dict[date, float] = {}
