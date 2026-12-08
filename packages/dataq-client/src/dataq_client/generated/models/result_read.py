@@ -44,7 +44,12 @@ class ResultRead:
 
         Attributes:
             check_id (UUID):
-            duration_ms (int | None):
+            duration_ms (int | None): The check's share of the wall time of the step that evaluated it, in milliseconds.
+                Checks evaluated together (a suite's expectations in one batch, its freshness, volume and aggregate monitors,
+                its DQX checks in one job) split that step's time evenly, so the shares of a run add up to its evaluation time;
+                a check evaluated alone (a comparison, an anomaly, schema-drift or PII-drift monitor, a Snowflake DMF check)
+                gets its own. Null when nothing was evaluated (a skipped check, or one whose engine was unavailable), and on
+                results recorded before runtimes were kept.
             expected_value (None | ResultReadExpectedValueType0):
             id (UUID):
             metric_value (float | None):
