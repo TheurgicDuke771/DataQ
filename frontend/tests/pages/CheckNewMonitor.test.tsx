@@ -1,12 +1,12 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Connection, getConnection, listConnections } from '../../src/api/connections';
 import { type Check, createCheck, getSuite, type Suite } from '../../src/api/suites';
 import { CheckNew } from '../../src/pages/CheckNew';
+import { setupUser } from '../support/user';
 
 // Monitor authoring (ADR 0012) is SQL-datasource-gated, so this suite mocks a
 // Snowflake connection — only then do the Freshness/Volume categories appear.
@@ -72,7 +72,7 @@ describe('CheckNew — monitor authoring (ADR 0012)', () => {
   });
 
   it('authors a freshness monitor with kind + config + threshold', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -100,7 +100,7 @@ describe('CheckNew — monitor authoring (ADR 0012)', () => {
   });
 
   it('blocks a freshness monitor with no fail/critical threshold (the #426 guard)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await user.click(await screen.findByText('Freshness'));
@@ -115,7 +115,7 @@ describe('CheckNew — monitor authoring (ADR 0012)', () => {
   });
 
   it('authors a volume monitor with min/max rows (no threshold required)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -151,7 +151,7 @@ describe('CheckNew — anomaly authoring (#593, stricter SQL-only gating than fr
   });
 
   it('authors a row_count anomaly with defaults + threshold, and never renders the column field', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -194,7 +194,7 @@ describe('CheckNew — anomaly authoring (#593, stricter SQL-only gating than fr
   });
 
   it('authors a freshness_age_hours anomaly WITH a column, and never leaks a stale column after switching back to row_count', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -232,7 +232,7 @@ describe('CheckNew — anomaly authoring (#593, stricter SQL-only gating than fr
   });
 
   it('inline-errors when window shrinks below an untouched min_points default (review finding: 3 <= min_points <= window)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await user.click(await screen.findByText('Anomaly'));
@@ -256,7 +256,7 @@ describe('CheckNew — anomaly authoring (#593, stricter SQL-only gating than fr
   });
 
   it('accepts a shrunk window once min_points is brought back into range', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -293,7 +293,7 @@ describe('CheckNew — anomaly authoring (#593, stricter SQL-only gating than fr
   });
 
   it('rejects a zero fail threshold inline (backend requires a POSITIVE fail/critical threshold, not merely a set one)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await user.click(await screen.findByText('Anomaly'));
@@ -310,7 +310,7 @@ describe('CheckNew — anomaly authoring (#593, stricter SQL-only gating than fr
   });
 
   it('blocks an anomaly check with no fail/critical threshold (the #426 guard, reused)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await user.click(await screen.findByText('Anomaly'));
@@ -328,7 +328,7 @@ describe('CheckNew — anomaly authoring (#593, stricter SQL-only gating than fr
 
 describe('CheckNew — Snowflake DMF engine (ADR 0036)', () => {
   it('offers a Snowflake DMF category with all four metrics', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     await user.click(await screen.findByText('Snowflake DMF'));
     expect(screen.getByText('Null count (DMF)')).toBeInTheDocument();
@@ -338,7 +338,7 @@ describe('CheckNew — Snowflake DMF engine (ADR 0036)', () => {
   });
 
   it('authors a dmf:null_count check with engine dmf and a threshold', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -363,7 +363,7 @@ describe('CheckNew — Snowflake DMF engine (ADR 0036)', () => {
   });
 
   it('offers no threshold fields for dmf:unique_count (unbandable) and submits none', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -391,7 +391,7 @@ describe('CheckNew — Snowflake DMF engine (ADR 0036)', () => {
   });
 
   it('shows an Engine picker on Freshness for a Snowflake connection, defaulting to gx', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await user.click(await screen.findByText('Freshness'));
@@ -400,7 +400,7 @@ describe('CheckNew — Snowflake DMF engine (ADR 0036)', () => {
   });
 
   it('authors a freshness check on the dmf engine when switched via the Engine picker', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 
@@ -426,7 +426,7 @@ describe('CheckNew — Snowflake DMF engine (ADR 0036)', () => {
   });
 
   it('warns on the DMF engine option when the connection probe found it unavailable (#1867)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage({
       ...connection,
       engine_capabilities: {
@@ -453,7 +453,7 @@ describe('CheckNew — Snowflake DMF engine (ADR 0036)', () => {
 
 describe('CheckNew — aggregate authoring', () => {
   it('authors a two-sided aggregate with its bands in config and no threshold block', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({} as Check);
     renderPage();
 

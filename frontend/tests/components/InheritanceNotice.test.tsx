@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Check } from '../../src/api/suites';
@@ -8,6 +7,7 @@ import {
   InheritanceNotice,
   InheritedTag,
 } from '../../src/components/checks/InheritanceNotice';
+import { setupUser } from '../support/user';
 
 const base = {
   id: 'c1',
@@ -47,7 +47,7 @@ describe('InheritanceNotice (ADR 0047)', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Follow the coverage settings' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Follow the coverage settings' }));
 
     expect(onResume).toHaveBeenCalled();
   });

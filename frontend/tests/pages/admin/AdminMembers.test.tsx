@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -11,6 +10,7 @@ import {
 } from '../../../src/api/admin';
 import { AdminMembers } from '../../../src/pages/admin/AdminMembers';
 import { ACCESS, USER, renderSubPage } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/admin', () => ({
   listAdminUsers: vi.fn(),
@@ -95,7 +95,7 @@ describe('AdminMembers', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Offboard' }));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText('Confirm email address'), USER.email);
+    await setupUser().type(within(dialog).getByLabelText('Confirm email address'), USER.email);
     const ok = within(dialog).getByRole('button', { name: /^Offboard/ });
     await waitFor(() => expect(ok).toBeEnabled());
     fireEvent.click(ok);

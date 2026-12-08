@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +16,7 @@ import { type Suite, listSuites } from '../../src/api/suites';
 import { WINDOW_PRESETS } from '../../src/components/shared/windowPresets';
 import { Results } from '../../src/pages/Results';
 import { selectOption } from '../support/antd';
+import { setupUser, type User } from '../support/user';
 
 vi.mock('../../src/api/runs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/runs')>();
@@ -164,7 +164,7 @@ function renderResults() {
 const FILTER = { status: 0, suite: 1, env: 2, datasource: 3, date: 4 } as const;
 
 /** Open the Nth filter Select and pick the option titled `optionTitle`. */
-const pickFilter = (user: ReturnType<typeof userEvent.setup>, index: number, optionTitle: string) =>
+const pickFilter = (user: User, index: number, optionTitle: string) =>
   selectOption(user, optionTitle, { index });
 
 const tableRowCount = () => document.querySelectorAll('tr.ant-table-row').length;
@@ -211,7 +211,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await waitFor(() => expect(screen.getByText('Orders quality')).toBeInTheDocument());
     await user.click(screen.getByText('Orders quality'));
@@ -227,7 +227,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await waitFor(() => expect(screen.getAllByText('Orders quality').length).toBe(2));
 
@@ -247,7 +247,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await waitFor(() => expect(tableRowCount()).toBe(2));
 
@@ -264,7 +264,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await waitFor(() => expect(tableRowCount()).toBe(2));
 
@@ -282,7 +282,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await waitFor(() => expect(tableRowCount()).toBe(2));
 
@@ -302,7 +302,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await waitFor(() => expect(tableRowCount()).toBe(2));
 
@@ -319,7 +319,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([pipelineRun]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
 
@@ -340,7 +340,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([pipelineRun], 211));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
 
     await waitFor(() =>
@@ -360,7 +360,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([pipelineRun], 211));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
     await waitFor(() =>
       expect(screen.getByText('Loaded the 1 most recent of 211 pipeline runs')).toBeInTheDocument(),
@@ -417,7 +417,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([pipelineRun, dbtRun]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
     await waitFor(() => expect(screen.getByText('analytics_build')).toBeInTheDocument());
 
@@ -455,7 +455,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([pipelineRun, failingPipelineRun]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
     await waitFor(() => expect(screen.getByText('nightly_orders_retry')).toBeInTheDocument());
@@ -502,7 +502,7 @@ describe('Results page', () => {
     );
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
     await waitFor(() => expect(screen.getByText('daily_orders_load')).toBeInTheDocument());
@@ -532,7 +532,7 @@ describe('Results page', () => {
     );
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     // Runs tab renders first (default active) — the shared fetch already ran.
     await waitFor(() => expect(screen.getAllByText('Orders quality').length).toBe(2));
@@ -558,7 +558,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     // Wait for the Runs tab to render past its loading Spin (the filter bar, including the Date
     // Select, only mounts once the shared runs fetch resolves) before opening the Date filter.
@@ -585,7 +585,7 @@ describe('Results page', () => {
     mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([]));
 
     renderResults();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     const retry = await screen.findByRole('button', { name: 'Try again' });
     // No filter bar / table rendered behind the error page.

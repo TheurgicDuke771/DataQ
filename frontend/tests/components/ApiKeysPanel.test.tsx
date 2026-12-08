@@ -1,10 +1,10 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type ApiKey, createApiKey, listApiKeys, revokeApiKey } from '../../src/api/apiKeys';
 import { ApiKeysPanel } from '../../src/components/profile/ApiKeysPanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/apiKeys', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/apiKeys')>();
@@ -77,7 +77,7 @@ describe('ApiKeysPanel', () => {
   it('creates a token and reveals it exactly once', async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue({ ...KEY, token: 'dq_live_ab12THE_FULL_SECRET' });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('No tokens yet.');
 
@@ -103,7 +103,7 @@ describe('ApiKeysPanel', () => {
   it('does not reveal a token when creation fails', async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockRejectedValue(new Error('boom'));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('No tokens yet.');
 
@@ -121,7 +121,7 @@ describe('ApiKeysPanel', () => {
   it('keeps the token listed when revoke fails (surfaces, never silent)', async () => {
     mockList.mockResolvedValue([KEY]);
     mockRevoke.mockRejectedValue(new Error('boom'));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('ci-smoke');
 
@@ -139,7 +139,7 @@ describe('ApiKeysPanel', () => {
   it('revokes a token after confirmation', async () => {
     mockList.mockResolvedValue([KEY]);
     mockRevoke.mockResolvedValue();
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('ci-smoke');
 

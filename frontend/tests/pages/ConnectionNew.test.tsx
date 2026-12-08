@@ -1,11 +1,11 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConnection, testDraftConnection } from '../../src/api/connections';
 import { ConnectionNew } from '../../src/pages/ConnectionNew';
+import { setupUser, type User } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -54,7 +54,7 @@ describe('ConnectionNew', () => {
   });
 
   it('creates a dbt orchestration connection with a jobs list and no secret (file://)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({
       id: 'c9',
       name: 'dbt-prod',
@@ -89,7 +89,7 @@ describe('ConnectionNew', () => {
   // The backend's blank-coercion design (#1063) rests on a claim about THIS form: that a cleared
   // optional field submits "" rather than being omitted.
   it('omits an untouched optional S3 endpoint, and submits "" for a cleared one', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({
       id: 'c7',
       name: 's3-local',
@@ -132,7 +132,7 @@ describe('ConnectionNew', () => {
   }, 15_000);
 
   it('submits a filled S3 endpoint and addressing style verbatim', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({
       id: 'c8',
       name: 's3-minio',
@@ -168,7 +168,7 @@ describe('ConnectionNew', () => {
   // #1066: ConfigTextField used to append its own "(optional)" suffix on top of the one antd's
   // `requiredMark="optional"` already renders for any field with no `required` rule.
   it('renders exactly one "(optional)" marker on an optional field label', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     await user.click(screen.getByText('AWS S3'));
@@ -181,7 +181,7 @@ describe('ConnectionNew', () => {
   });
 
   it('does not leak name/env when re-picking a different type', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
 
     // Pick Snowflake, fill the name, then go back to the picker.
@@ -198,7 +198,7 @@ describe('ConnectionNew', () => {
   });
 
   it('picks a type, fills the form, creates, and navigates to the list', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({
       id: 'c1',
       name: 'sf-dev',
@@ -238,7 +238,7 @@ describe('ConnectionNew', () => {
   });
 
   it('submits inventory_sync=true by default, on by default (asset-first, 2026-09)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({
       id: 'c1',
       name: 'sf-inv',
@@ -268,7 +268,7 @@ describe('ConnectionNew', () => {
   });
 
   it('submits inventory_sync=false when the toggle is switched off', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockCreate.mockResolvedValue({
       id: 'c1',
       name: 'sf-inv',
@@ -299,7 +299,7 @@ describe('ConnectionNew', () => {
 
   // The Snowflake create-form boilerplate shared by the key-pair tests: mock the
   // response, pick the type, fill name + env + required fields, switch to key pair.
-  async function startSnowflakeKeyPair(user: ReturnType<typeof userEvent.setup>, name: string) {
+  async function startSnowflakeKeyPair(user: User, name: string) {
     mockCreate.mockResolvedValue({
       id: 'c1',
       name,
@@ -326,14 +326,14 @@ describe('ConnectionNew', () => {
     await user.type(screen.getByLabelText('Role'), 'role-val');
   }
 
-  async function submittedSecret(user: ReturnType<typeof userEvent.setup>): Promise<unknown> {
+  async function submittedSecret(user: User): Promise<unknown> {
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     return mockCreate.mock.calls[0][0].secret;
   }
 
   it('composes the combined key-pair payload when a passphrase is given', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await startSnowflakeKeyPair(user, 'sf-kp');
     await user.type(screen.getByLabelText('Private key (PEM)'), 'PEM-KEY');
     await user.type(screen.getByLabelText(/Key passphrase/), 'pp');
@@ -344,7 +344,7 @@ describe('ConnectionNew', () => {
   }, 15_000);
 
   it('sends the bare PEM key when no passphrase is given', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await startSnowflakeKeyPair(user, 'sf-kp');
     await user.type(screen.getByLabelText('Private key (PEM)'), 'PEM-KEY');
 
@@ -352,7 +352,7 @@ describe('ConnectionNew', () => {
   }, 15_000);
 
   it('does not leak a stale passphrase after switching auth back to password', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     await startSnowflakeKeyPair(user, 'sf-pw');
     // Type a passphrase… then reconsider and go back to password auth.
     await user.type(screen.getByLabelText(/Key passphrase/), 'stale-pp');
@@ -368,7 +368,7 @@ describe('ConnectionNew', () => {
 
   // ───────────────────── Test connection button (#351) ─────────────────────
 
-  async function fillSnowflakeDraft(user: ReturnType<typeof userEvent.setup>) {
+  async function fillSnowflakeDraft(user: User) {
     await user.click(screen.getByText('Snowflake'));
     await user.type(screen.getByLabelText('Name'), 'sf-dev');
     await user.click(screen.getByLabelText('Environment'));
@@ -380,7 +380,7 @@ describe('ConnectionNew', () => {
   }
 
   it('tests the draft config/secret and shows a Connected badge on success', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockTestDraft.mockResolvedValue({ ok: true });
     renderPage();
     await fillSnowflakeDraft(user);
@@ -396,7 +396,7 @@ describe('ConnectionNew', () => {
   it('clears a stale Connected badge as soon as a field changes after testing green', async () => {
     // #351 review: a green test, then an edited host/secret, must not keep claiming Connected —
     // repo precedent is Connections.tsx `clearHealth` ("the prior pass/fail no longer holds").
-    const user = userEvent.setup();
+    const user = setupUser();
     mockTestDraft.mockResolvedValue({ ok: true });
     renderPage();
     await fillSnowflakeDraft(user);
@@ -412,7 +412,7 @@ describe('ConnectionNew', () => {
   });
 
   it('composes the SAME payload shape as Create — type/env/config/secret', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockTestDraft.mockResolvedValue({ ok: true });
     renderPage();
     await fillSnowflakeDraft(user);
@@ -436,7 +436,7 @@ describe('ConnectionNew', () => {
   });
 
   it('surfaces a failed test inline without blocking Create', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockTestDraft.mockRejectedValue(new Error('connection test failed'));
     mockCreate.mockResolvedValue({
       id: 'c1',
@@ -462,7 +462,7 @@ describe('ConnectionNew', () => {
   });
 
   it('does not call the draft-test API when required fields are missing', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     await user.click(screen.getByText('Snowflake'));
 

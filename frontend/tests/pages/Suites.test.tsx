@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MeContext } from '../../src/auth/meContext';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -29,6 +28,7 @@ import {
 } from '../../src/api/suites';
 import { BULK_CHECKS_MAX, exceedsBulkLimit } from '../../src/components/checks/bulkLimit';
 import { Suites } from '../../src/pages/Suites';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -143,7 +143,7 @@ afterEach(() => {
 
 describe('Suites', () => {
   it('lists suites and shows the detail panel on selection', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite()]);
     mockListChecks.mockResolvedValue([check()]);
@@ -161,7 +161,7 @@ describe('Suites', () => {
   });
 
   it('shows engine, dimension and threshold badges on a check card (#1551)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite()]);
     mockListChecks.mockResolvedValue([
@@ -200,7 +200,7 @@ describe('Suites', () => {
   });
 
   it('surfaces an Asset link on the detail panel and navigates to the asset (#773)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ asset_id: 'asset-9' })]);
     mockListChecks.mockResolvedValue([check()]);
@@ -227,7 +227,7 @@ describe('Suites', () => {
     renderPage();
     await screen.findByText('orders-suite');
     // No selection yet → grid view; select to reach the detail panel.
-    await userEvent.click(screen.getByText('orders-suite'));
+    await setupUser().click(screen.getByText('orders-suite'));
     await screen.findByText('order_id not null');
     expect(screen.queryByText('Asset')).not.toBeInTheDocument();
   });
@@ -254,7 +254,7 @@ describe('Suites', () => {
   });
 
   it('navigates to the new-suite page from the New suite button', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([]);
 
@@ -273,7 +273,7 @@ describe('Suites', () => {
     expect(await screen.findByText('No suites yet')).toBeInTheDocument();
     // The empty state's own action, beside the header's "New suite".
     const actions = screen.getAllByRole('button', { name: 'New suite' });
-    await userEvent.click(actions[actions.length - 1]);
+    await setupUser().click(actions[actions.length - 1]);
     expect(await screen.findByText('New suite page')).toBeInTheDocument();
   });
 
@@ -357,7 +357,7 @@ describe('Suites', () => {
   });
 
   it('deletes a check from the detail panel after confirming', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite()]);
     mockListChecks.mockResolvedValue([check()]);
@@ -382,7 +382,7 @@ describe('Suites', () => {
   });
 
   it('snoozes a check from the detail panel and refreshes the list (#653)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     const active = check();
@@ -403,7 +403,7 @@ describe('Suites', () => {
   });
 
   it('disables a check from its row, badges it, and offers Enable in its place', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     const on = check();
@@ -434,7 +434,7 @@ describe('Suites', () => {
   });
 
   it('reports a failed disable and leaves the row as it was', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     mockListChecks.mockResolvedValue([check()]);
@@ -449,7 +449,7 @@ describe('Suites', () => {
   });
 
   it('shows a viewer the Disabled badge but no way to change it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'view' })]);
     mockListChecks.mockResolvedValue([check({ enabled: false })]);
@@ -471,7 +471,7 @@ describe('Suites', () => {
     ];
 
     async function openWithChecks(permission: 'edit' | 'view' = 'edit') {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockListConnections.mockResolvedValue([connection]);
       mockListSuites.mockResolvedValue([suite({ my_permission: permission })]);
       mockListChecks.mockResolvedValue(three);
@@ -625,7 +625,7 @@ describe('Suites', () => {
   });
 
   it('offers Re-baseline only on schema_drift checks and confirms before calling (#592)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     const drift = check({
@@ -667,7 +667,7 @@ describe('Suites', () => {
       /reports skip until enough runs have built it up again/,
     ],
   ])('offers Re-baseline on a %s check with its own wording', async (kind, id, copy, done) => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     const monitor = check({
@@ -698,7 +698,7 @@ describe('Suites', () => {
   });
 
   it('offers no Re-baseline on a freshness check (not a stateful kind)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     mockListChecks.mockResolvedValue([
@@ -717,7 +717,7 @@ describe('Suites', () => {
   });
 
   it('unsnoozes a snoozed check (badge + Unsnooze action) (#653)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     const snoozed = check({ alert_snoozed_until: '2099-01-01T00:00:00Z' });
@@ -735,7 +735,7 @@ describe('Suites', () => {
   });
 
   it('treats an expired snooze as active — no badge, Snooze offered (#653)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     mockListChecks.mockResolvedValue([check({ alert_snoozed_until: '2020-01-01T00:00:00Z' })]);
@@ -751,7 +751,7 @@ describe('Suites', () => {
   it('hides snooze AND re-baseline controls (but keeps the badge) for a view-only user', async () => {
     // Snooze/unsnooze are edit-gated on the backend — a viewer must not be
     // offered a control that can only 403 (matches the sibling panels).
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'view' })]);
     mockListChecks.mockResolvedValue([
@@ -780,7 +780,7 @@ describe('Suites', () => {
   });
 
   it('deletes a suite via the detail panel after confirming', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite()]);
     mockListChecks.mockResolvedValue([]);
@@ -804,7 +804,7 @@ describe('Suites', () => {
   });
 
   it('states the exact blast radius in the delete confirmation (#1320)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite()]);
     mockListChecks.mockResolvedValue([]);
@@ -830,7 +830,7 @@ describe('Suites', () => {
   });
 
   it('falls back to a plain irreversible warning when the impact fetch fails (#1320)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite()]);
     mockListChecks.mockResolvedValue([]);
@@ -850,7 +850,7 @@ describe('Suites', () => {
   });
 
   it('triggers a run from the detail panel when runnable', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([
       suite({ target: { table: 'orders' }, my_permission: 'owner' }),
@@ -893,7 +893,7 @@ describe('Suites', () => {
   });
 
   it('disables Run (no click) when the suite has no target', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     // target null = not runnable, even for the owner.
     mockListSuites.mockResolvedValue([suite({ target: null, my_permission: 'owner' })]);
@@ -909,7 +909,7 @@ describe('Suites', () => {
   });
 
   it('offers an editor the first check on a suite that has none', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'edit' })]);
     mockListChecks.mockResolvedValue([]);
@@ -922,7 +922,7 @@ describe('Suites', () => {
   });
 
   it('offers a view-only user no way to add a check', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ my_permission: 'view' })]);
     mockListChecks.mockResolvedValue([]);
@@ -936,7 +936,7 @@ describe('Suites', () => {
   });
 
   it('hides Run for a viewer (no edit permission)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([
       suite({ target: { table: 'orders' }, my_permission: 'view' }),
@@ -951,7 +951,7 @@ describe('Suites', () => {
   });
 
   it('shows the batch target summary on the detail panel, marked configured-not-resolved (#1205)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([
       suite({ target: { prefix: 'raw/', pattern: 'orders_(.*)\\.csv', strategy: 'latest' } }),
@@ -968,7 +968,7 @@ describe('Suites', () => {
   });
 
   it('shows a single-file target summary with no configured-not-resolved marker (#1205)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite({ target: { path: 'raw/orders.csv' } })]);
     mockListChecks.mockResolvedValue([check()]);

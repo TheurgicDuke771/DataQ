@@ -50,6 +50,33 @@ module.exports = tseslint.config(
     },
   },
   {
+    // user-event's default per-keystroke timer costs seconds per antd form test.
+    files: ['tests/**/*.{ts,tsx}'],
+    ignores: ['tests/support/user.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@testing-library/user-event',
+              message:
+                "Use setupUser() from tests/support/user: it drops user-event's keystroke delay.",
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ImportExpression[source.value='@testing-library/user-event']",
+          message:
+            "Use setupUser() from tests/support/user: it drops user-event's keystroke delay.",
+        },
+      ],
+    },
+  },
+  {
     // Playwright config + E2E specs run under Node (process.env, etc.), not the
     // browser, so give them Node globals.
     files: [

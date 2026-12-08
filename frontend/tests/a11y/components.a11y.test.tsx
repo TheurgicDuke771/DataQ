@@ -12,7 +12,6 @@
 import { App as AntApp } from 'antd';
 import axe from 'axe-core';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dirname, resolve } from 'node:path';
@@ -60,6 +59,7 @@ import { SeasonalResultSummary } from '../../src/components/results/SeasonalResu
 import { AdminCalendar } from '../../src/pages/admin/AdminCalendar';
 import { TelemetryPanel } from '../../src/pages/admin/TelemetryPanel';
 import { WithMe } from '../support/me';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -242,7 +242,7 @@ describe('component a11y floor (#1670)', () => {
 
     // Drill into an expectation's config form — a distinct rendered state (Inputs,
     // Selects, threshold fields) the chooser screen doesn't exercise.
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByText('Column values'));
     await user.click(await screen.findByText('Column values in set'));
     await screen.findByLabelText('Name');
@@ -320,7 +320,7 @@ describe('component a11y floor (#1670)', () => {
         <CatalogBrowserButton connectionId="c1" onPick={vi.fn()} />
       </AntApp>,
     );
-    await userEvent.setup().click(screen.getByRole('button', { name: /Browse catalog/ }));
+    await setupUser().click(screen.getByRole('button', { name: /Browse catalog/ }));
     await screen.findByRole('button', { name: /dataq_retail/ });
     // The modal renders in a portal, outside the render container.
     await checkA11y('component:CatalogBrowser', document.body);
@@ -340,7 +340,7 @@ describe('component a11y floor (#1670)', () => {
         <FileBrowserButton connectionId="c1" rootLabel="landing" mode="folder" onPick={vi.fn()} />
       </AntApp>,
     );
-    await userEvent.setup().click(screen.getByRole('button', { name: /Browse folders/ }));
+    await setupUser().click(screen.getByRole('button', { name: /Browse folders/ }));
     await screen.findByRole('button', { name: /raw\// });
     await checkA11y('component:FileBrowser', document.body);
   });
@@ -373,7 +373,7 @@ describe('component a11y floor (#1670)', () => {
         <CommandPalette />
       </MemoryRouter>,
     );
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: /^Search/ }));
     await user.type(screen.getByRole('combobox', { name: 'Search DataQ' }), 'orders');
     await screen.findAllByRole('option');
@@ -465,7 +465,7 @@ describe('component a11y floor — v1.3 surfaces (CONTRIBUTING rule 44)', () => 
         <NotificationBell />
       </MemoryRouter>,
     );
-    const user = userEvent.setup();
+    const user = setupUser();
     const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
     await user.click(bell);
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
@@ -492,7 +492,7 @@ describe('component a11y floor — v1.3 surfaces (CONTRIBUTING rule 44)', () => 
     );
     await screen.findByText('Black Friday');
     expectNamedControls(document.body);
-    await userEvent.setup().click(screen.getByRole('button', { name: /New entry/ }));
+    await setupUser().click(screen.getByRole('button', { name: /New entry/ }));
     const dialog = await screen.findByRole('dialog', { name: 'New calendar entry' });
     expect(within(dialog).getByRole('radiogroup', { name: 'Repeats' })).toBeInTheDocument();
     await checkA11y('component:AdminCalendar', document.body);

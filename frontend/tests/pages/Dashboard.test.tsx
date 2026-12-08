@@ -1,5 +1,4 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +8,7 @@ import { listRuns } from '../../src/api/runs';
 import { listSuites } from '../../src/api/suites';
 import { WINDOW_PRESETS } from '../../src/components/shared/windowPresets';
 import { Dashboard } from '../../src/pages/Dashboard';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/dashboard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/dashboard')>();
@@ -155,7 +155,7 @@ describe('Dashboard', () => {
     renderPage();
     await screen.findByText('81.2');
 
-    await userEvent.click(screen.getByText('Last 30 days'));
+    await setupUser().click(screen.getByText('Last 30 days'));
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith(30));
   });
 

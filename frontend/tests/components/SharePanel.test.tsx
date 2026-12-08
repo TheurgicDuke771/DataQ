@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -14,6 +13,7 @@ import {
 import { useCurrentUser } from '../../src/auth/useCurrentUser';
 import { SharePanel } from '../../src/components/suites/SharePanel';
 import { selectOption } from '../support/antd';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/auth/useCurrentUser', () => ({ useCurrentUser: vi.fn(() => null) }));
 const mockCurrentUser = vi.mocked(useCurrentUser);
@@ -88,7 +88,7 @@ describe('SharePanel', () => {
       email: 'carol@acme.io',
       display_name: 'Carol',
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('Bee');
 
@@ -131,7 +131,7 @@ describe('SharePanel', () => {
       email: 'vic@acme.io',
       display_name: 'Vic',
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('Not shared with anyone yet.');
 
@@ -167,7 +167,7 @@ describe('SharePanel', () => {
   it('changes a collaborator permission', async () => {
     mockList.mockResolvedValue([SHARE_B]);
     mockUpdate.mockResolvedValue({ ...SHARE_B, permission: 'edit' });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('Bee');
 
@@ -182,7 +182,7 @@ describe('SharePanel', () => {
   it('revokes a collaborator', async () => {
     mockList.mockResolvedValue([SHARE_B]);
     mockRevoke.mockResolvedValue();
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('Bee');
 

@@ -1,15 +1,15 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BulkThresholdsModal } from '../../src/components/checks/BulkThresholdsModal';
+import { setupUser, type User } from '../support/user';
 
 function renderModal(onApply = vi.fn().mockResolvedValue(undefined)) {
   render(<BulkThresholdsModal open count={3} onCancel={vi.fn()} onApply={onApply} />);
   return onApply;
 }
 
-async function setMode(user: ReturnType<typeof userEvent.setup>, tier: string, option: string) {
+async function setMode(user: User, tier: string, option: string) {
   await user.click(screen.getByRole('combobox', { name: tier }));
   const options = await screen.findAllByText(option);
   await user.click(options[options.length - 1]);
@@ -37,7 +37,7 @@ describe('BulkThresholdsModal', () => {
   });
 
   it('sends only the tiers that were changed: a number to set, null to clear', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onApply = renderModal();
 
     await setMode(user, 'Fail', 'Set to');
@@ -52,7 +52,7 @@ describe('BulkThresholdsModal', () => {
   });
 
   it('cannot be applied while a tier is set to an empty value', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderModal();
 
     await setMode(user, 'Warn', 'Set to');

@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +8,7 @@ import { useCurrentUser } from '../src/auth/useCurrentUser';
 import { useOtpSession } from '../src/auth/otpSessionContext';
 import { logout } from '../src/auth/authClient';
 import { ThemeModeProvider } from '../src/themeMode/ThemeModeProvider';
+import { setupUser } from './support/user';
 
 /** Sign-out in `otp` mode (ADR 0032, #736). */
 vi.mock('../src/auth/config', () => ({ authMode: 'otp' }));
@@ -73,13 +73,13 @@ describe('UserMenu — otp sign-out', () => {
       </ThemeModeProvider>,
     );
 
-    await userEvent.click(screen.getByText('Ada L'));
+    await setupUser().click(screen.getByText('Ada L'));
     const item = await screen.findByText('Sign out');
     // Enabled, and NOT the "(dev bypass)" affordance — this is a real session.
     expect(item.closest('li')).not.toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText('DEV BYPASS')).not.toBeInTheDocument();
 
-    await userEvent.click(item);
+    await setupUser().click(item);
     expect(signOut).toHaveBeenCalledOnce();
     // The OIDC signoutRedirect would navigate to an IdP this deployment has none of.
     expect(vi.mocked(logout)).not.toHaveBeenCalled();

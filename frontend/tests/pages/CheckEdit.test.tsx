@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +24,7 @@ import {
 } from '../../src/api/seasonalPeriods';
 import { WithMe } from '../support/me';
 import { CheckEdit } from '../../src/pages/CheckEdit';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -126,7 +126,7 @@ beforeEach(() => {
 
 describe('CheckEdit', () => {
   it('prefills config + thresholds, updates, and navigates back', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existing);
     mockGetConnection.mockResolvedValue(connection);
@@ -171,7 +171,7 @@ describe('CheckEdit', () => {
   ])(
     'saves a switched-off check sending enabled=$sent when the switch is flipped=$flip',
     async ({ flip, sent }) => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockGetSuite.mockResolvedValue(suite);
       mockGetCheck.mockResolvedValue({ ...existing, enabled: false });
       mockGetConnection.mockResolvedValue(connection);
@@ -206,7 +206,7 @@ describe('CheckEdit', () => {
     });
 
     it('says which values are withheld, and a save that leaves them alone sends no config', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderPage();
 
       expect(await screen.findByText('Values withheld')).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe('CheckEdit', () => {
     });
 
     it('asks for the real values before another config change is saved', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderPage();
 
       await waitFor(() => expect(screen.getByLabelText('Column')).toHaveValue('salary'));
@@ -255,7 +255,7 @@ describe('CheckEdit', () => {
     });
 
     it('saves a replaced pattern', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderPage();
 
       const field = await screen.findByLabelText('Regex');
@@ -288,7 +288,7 @@ describe('CheckEdit', () => {
     });
 
     it('says so, and a save that leaves it alone sends no config', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderPage();
 
       expect(await screen.findByText('Accepted values withheld')).toBeInTheDocument();
@@ -302,7 +302,7 @@ describe('CheckEdit', () => {
     });
 
     it('asks for the full list before another config change is saved', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderPage();
 
       await waitFor(() => expect(screen.getByLabelText('Column')).toHaveValue('status'));
@@ -317,7 +317,7 @@ describe('CheckEdit', () => {
     });
 
     it('saves a replaced list of real values', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderPage();
 
       const field = await screen.findByLabelText('Allowed values');
@@ -355,7 +355,7 @@ describe('CheckEdit', () => {
 
   it('surfaces a 422 whose field matches no form input instead of silently no-opping', async () => {
     const { AxiosError, AxiosHeaders } = await import('axios');
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existing);
     mockGetConnection.mockResolvedValue(connection);
@@ -383,7 +383,7 @@ describe('CheckEdit', () => {
   });
 
   it('opens the version-history drawer from the History button (#280)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existing);
     mockGetConnection.mockResolvedValue(connection);
@@ -416,7 +416,7 @@ describe('CheckEdit', () => {
   });
 
   it('opens the metric-trend drawer from the Trend button, mounting CheckTrend only while open (#594)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existing);
     mockGetConnection.mockResolvedValue(connection);
@@ -476,7 +476,7 @@ describe('CheckEdit — Snowflake DMF engine (ADR 0036)', () => {
   });
 
   it('switches an existing freshness check from dmf to gx and saves it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existingFreshnessDmf);
     mockGetConnection.mockResolvedValue(connection);
@@ -512,7 +512,7 @@ describe('CheckEdit — Snowflake DMF engine (ADR 0036)', () => {
   };
 
   it('resolves the engine to gx (not left blank) when switching type into Freshness', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existingDmfNullCount);
     mockGetConnection.mockResolvedValue(connection);
@@ -536,7 +536,7 @@ describe('CheckEdit — Snowflake DMF engine (ADR 0036)', () => {
   });
 
   it('clears stale thresholds when switching to dmf:unique_count (unbandable)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existingDmfNullCount);
     mockGetConnection.mockResolvedValue(connection);
@@ -585,7 +585,7 @@ describe('CheckEdit — custom Snowflake DMF', () => {
   });
 
   it('prefills the function and columns and round-trips them on save', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existingCustom);
     mockGetConnection.mockResolvedValue(connection);
@@ -613,7 +613,7 @@ describe('CheckEdit — custom Snowflake DMF', () => {
   });
 
   it('suggests the DMFs the connection’s role could use at its last test', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(existingCustom);
     mockGetConnection.mockResolvedValue(
@@ -694,7 +694,7 @@ describe('CheckEdit — restore a version (#283)', () => {
   };
 
   it('offers Restore on a non-current row when the caller can edit', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(editableSuite);
     mockGetCheck.mockResolvedValue(existing);
     mockGetConnection.mockResolvedValue(connection);
@@ -709,7 +709,7 @@ describe('CheckEdit — restore a version (#283)', () => {
   });
 
   it('restoring reloads the suite/check so the form re-seeds from the restored state', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(editableSuite);
     mockGetCheck.mockResolvedValueOnce(existing);
     mockGetConnection.mockResolvedValue(connection);
@@ -795,7 +795,7 @@ describe('CheckEdit — DQ dimension (ADR 0038, #124)', () => {
   });
 
   it('does not silently classify a check saved as unclassified', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue(connection);
     // A derivable TYPE whose stored dimension is null — someone deliberately
@@ -816,7 +816,7 @@ describe('CheckEdit — DQ dimension (ADR 0038, #124)', () => {
 
 describe('CheckEdit — re-deriving on an expectation-type change (#124 review)', () => {
   it('re-derives the dimension when the expectation type changes', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetConnection.mockResolvedValue(connection);
     // Stored 'accuracy' on a between-check.
@@ -897,7 +897,7 @@ describe('CheckEdit — anomaly monitor (#593)', () => {
   });
 
   it('round-trips config intact on save with no edits (the pre-catalog-entry 422/silent-wipe bug)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(rowCountAnomaly);
     mockGetConnection.mockResolvedValue(connection);
@@ -983,7 +983,7 @@ describe('CheckEdit — per-period anomaly with the seasonal calendar', () => {
   }
 
   it('shows the attached entries by name and saves them unchanged', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     load(perPeriod);
     expect(
       await screen.findByText('Black Friday (27 Nov – 30 Nov, every year)'),
@@ -994,7 +994,7 @@ describe('CheckEdit — per-period anomaly with the seasonal calendar', () => {
   });
 
   it('adds nothing to a check saved before the calendar existed', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const before = Object.fromEntries(
       Object.entries(stored).filter(([k]) => k !== 'seasonal_periods' && k !== 'yearly'),
     );
@@ -1009,7 +1009,7 @@ describe('CheckEdit — per-period anomaly with the seasonal calendar', () => {
   });
 
   it('warns before a save that turns yearly off detaches the entries', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     load(perPeriod);
     await screen.findByText('Black Friday (27 Nov – 30 Nov, every year)');
     await user.click(screen.getByRole('switch', { name: /Yearly seasonality/ }));
@@ -1024,7 +1024,7 @@ describe('CheckEdit — per-period anomaly with the seasonal calendar', () => {
   });
 
   it('suggests the target’s columns for the date column', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockColumns.mockResolvedValue(['ordered_at', 'shipped_at', 'amount']);
     load(perPeriod);
     const input = await screen.findByLabelText('Date column');
@@ -1038,7 +1038,7 @@ describe('CheckEdit — per-period anomaly with the seasonal calendar', () => {
   });
 
   it('keeps an entry attached from the trend, and the unsaved edits, on the next save', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockGetCheck.mockResolvedValue(perPeriod);
     mockGetConnection.mockResolvedValue(connection);
