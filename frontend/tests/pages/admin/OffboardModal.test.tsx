@@ -168,7 +168,7 @@ describe('OffboardModal', () => {
 
   it('sends the picked owner and never offers one the backend would reject', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = setupUser({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupUser();
     mockPreview.mockResolvedValue(
       preview({
         owned_suites: [

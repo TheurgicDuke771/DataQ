@@ -8,6 +8,9 @@ const reactRefresh = require('eslint-plugin-react-refresh').default;
 const tseslint = require('typescript-eslint');
 const prettierConfig = require('eslint-config-prettier');
 
+const USER_EVENT_MESSAGE =
+  "Use setupUser() from tests/support/user: it drops user-event's keystroke delay.";
+
 module.exports = tseslint.config(
   {
     ignores: ['dist', 'dist-demo', 'coverage', 'node_modules', 'playwright-report', 'test-results'],
@@ -57,21 +60,21 @@ module.exports = tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            {
-              name: '@testing-library/user-event',
-              message:
-                "Use setupUser() from tests/support/user: it drops user-event's keystroke delay.",
-            },
-          ],
+          paths: [{ name: '@testing-library/user-event', message: USER_EVENT_MESSAGE }],
+          patterns: [{ group: ['@testing-library/user-event/*'], message: USER_EVENT_MESSAGE }],
         },
       ],
+      // The ways in that no-restricted-imports does not see: import(), require(),
+      // vi.importActual() and vi.mock().
       'no-restricted-syntax': [
         'error',
         {
-          selector: "ImportExpression[source.value='@testing-library/user-event']",
-          message:
-            "Use setupUser() from tests/support/user: it drops user-event's keystroke delay.",
+          selector: 'ImportExpression[source.value=/^@testing-library\\/user-event/]',
+          message: USER_EVENT_MESSAGE,
+        },
+        {
+          selector: 'CallExpression[arguments.0.value=/^@testing-library\\/user-event/]',
+          message: USER_EVENT_MESSAGE,
         },
       ],
     },

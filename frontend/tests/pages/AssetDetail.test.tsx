@@ -269,7 +269,7 @@ describe('AssetDetail page', () => {
     mockGet.mockClear();
     await setupUser().click(screen.getByLabelText(/Open asset ANALYTICS\.MART\.REVENUE/));
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('d1'));
-  }, 15000);
+  });
 
   it('does not make the centre asset clickable — you are already on it', async () => {
     mockGet.mockResolvedValue(DETAIL);
@@ -278,13 +278,12 @@ describe('AssetDetail page', () => {
     expect(screen.queryByLabelText('Open asset ANALYTICS.PUBLIC.ORDERS')).not.toBeInTheDocument();
   });
 
-  // CI module-import cost + userEvent on antd eats the 5s default (#778) — 15s budgets.
   it('links a composing suite to its suite page', async () => {
     mockGet.mockResolvedValue(DETAIL);
     renderPage();
     await setupUser().click(await screen.findByRole('button', { name: 'Orders quality' }));
     expect(await screen.findByText('suite page')).toBeInTheDocument();
-  }, 15000);
+  });
 
   it('links the latest run to its run page', async () => {
     mockGet.mockResolvedValue(DETAIL);
@@ -292,7 +291,7 @@ describe('AssetDetail page', () => {
     await screen.findByText('Orders quality');
     await setupUser().click(screen.getByRole('button', { name: /2026/ }));
     expect(await screen.findByText('run page')).toBeInTheDocument();
-  }, 15000);
+  });
 
   it('draws the asset alone when it has no lineage, and says so', async () => {
     mockGet.mockResolvedValue({ ...DETAIL, upstream: [], downstream: [], lineage_edges: [] });
@@ -431,7 +430,7 @@ describe('AssetDetail page', () => {
     await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('a1', { owner_user_id: 'u-2' }));
     expect(mockGet.mock.calls.length).toBeGreaterThanOrEqual(2);
-  }, 15000);
+  });
 
   it('unassigns the owner with an explicit null', async () => {
     mockGet.mockResolvedValue({
@@ -449,7 +448,7 @@ describe('AssetDetail page', () => {
     fireEvent.click(clear as Element);
     await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('a1', { owner_user_id: null }));
-  }, 15000);
+  });
 });
 
 // #828 — the lineage empty state must never lie.

@@ -274,7 +274,7 @@ describe('AdminOverview workspace health', () => {
 
   it('re-polls after a sweep run and shows the new report', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = setupUser({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupUser();
     mocked.runSecretSweep.mockResolvedValue({ status: 'queued', task_id: 't1' });
     mocked.getSecretSweep
       .mockResolvedValueOnce(CLEAN_SWEEP)
@@ -291,7 +291,7 @@ describe('AdminOverview workspace health', () => {
 
   it('says the sweep is still queued rather than showing the old numbers as new', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = setupUser({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupUser();
     mocked.runSecretSweep.mockResolvedValue({ status: 'queued', task_id: 't1' });
     renderSubPage(<AdminOverview />);
 
