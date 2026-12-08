@@ -40,10 +40,22 @@ test.describe('mobile overlay nav (390px)', () => {
   test('tapping the scrim closes the overlay without navigating', async ({ page }) => {
     await page.goto('/dashboard');
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer).toBeVisible();
 
-    await page.locator('.ant-drawer-mask').click();
-    await expect(page.getByRole('dialog')).toBeHidden();
+    // The mask spans the viewport, so its centre is under the drawer: tap the visible scrim
+    // to the drawer's right, once the slide-in has settled.
+    await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1)).toBe(0);
+    const panel = await drawer.boundingBox();
+    const mask = page.locator('.ant-drawer-mask');
+    const scrim = await mask.boundingBox();
+    if (!panel || !scrim) throw new Error('drawer or mask has no layout box');
+    const panelRight = panel.x + panel.width;
+    expect(panelRight).toBeLessThan(scrim.x + scrim.width);
+    await mask.click({
+      position: { x: (panelRight + scrim.x + scrim.width) / 2 - scrim.x, y: scrim.height / 2 },
+    });
+    await expect(drawer).toBeHidden();
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 });
