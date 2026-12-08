@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "52dabb7102f5",
+  "strategy": "manual-commit",
+  "branch": "scratch/firefox-axe-snapshot",
+  "checkpoints_count": 6,
+  "files_touched": [
+    ".github/workflows/ci.yml",
+    "frontend/e2e/seasonal-calendar.spec.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/52/dabb7102f5/0/metadata.json",
+      "transcript": "/52/dabb7102f5/0/full.jsonl",
+      "compact_transcript": "/52/dabb7102f5/0/transcript.jsonl",
+      "content_hash": "/52/dabb7102f5/0/content_hash.txt",
+      "prompt": "/52/dabb7102f5/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 118,
+    "cache_creation_tokens": 56572,
+    "cache_read_tokens": 17132137,
+    "output_tokens": 29577,
+    "api_call_count": 59
+  },
+  "redaction": {
+    "replacements": 34,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 20,
+      "key_context": 2,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
