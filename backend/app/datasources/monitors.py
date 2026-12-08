@@ -130,7 +130,8 @@ def _as_aware_datetime(scalar: object, source: str, *, column: str | None = None
             ) from None
     else:
         raise MonitorConfigError(
-            f"freshness value from {source} is not a date/timestamp (got {type(scalar).__name__})"
+            f"freshness value from {source} is not a date/timestamp "
+            f"(got {type(scalar).__name__})"
         )
     return as_utc(ts)
 

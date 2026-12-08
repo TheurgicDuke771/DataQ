@@ -543,6 +543,26 @@ def test_a_fabric_login_refusal_inside_a_gx_check_is_explained(
     assert other.error_message == "Invalid object name 'dbo.nope'."
 
 
+def test_a_check_s_own_error_on_python_tds_is_not_called_the_fabric_login_limitation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """That limitation is a refused login, which happens before any session; a check's error
+    comes from an open one."""
+    runner = GenericSqlCheckRunner(MSSQL, _config(_SP, host=_FABRIC_HOST), "s")
+    message = "Invalid column name 'nope'."
+    outcome = SuiteOutcome(
+        success=False,
+        checks=[
+            CheckOutcome(
+                "expect_column_values_to_not_be_null", False, errored=True, error_message=message
+            )
+        ],
+    )
+    monkeypatch.setattr(runner, "_run_checks", lambda **_: outcome)
+    (check,) = runner.run_checks(table="orders", schema=None, checks=[]).checks
+    assert check.error_message == message
+
+
 def test_the_runner_leaves_other_engines_failures_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = GenericSqlCheckRunner(MSSQL, _config(), "pw")
 

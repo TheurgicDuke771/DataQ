@@ -373,7 +373,7 @@ def test_a_gx_check_the_byte_cap_refuses_records_the_explanation(
     monkeypatch.setattr(runner, "_run_checks", lambda **_: to_suite_outcome(gx_result))
     refused, other, passed = runner.run_checks(table="orders", schema=None, checks=[]).checks
     assert refused.errored and refused.error_message is not None
-    assert "10,485,760 bytes" in refused.error_message
+    assert "10,485,760 bytes) (it needs 62,914,560)" in refused.error_message
     assert "not charged" in refused.error_message and "googleapis" not in refused.error_message
     assert other.error_message == "Unrecognized name: nope at [1:8]"
     assert not passed.errored and passed.error_message is None

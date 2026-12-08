@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from pydantic import field_validator, model_validator
 
 from backend.app.datasources.generic_sql import (
+    CheckReportedError,
     ColumnCaps,
     GenericSqlConfig,
     KnownDatasourceLimitationError,
@@ -284,7 +285,8 @@ def _explain_failure(config: GenericSqlConfig, exc: BaseException) -> str | None
     if not is_fabric_host(config.host):
         return None
     if config.driver == "python-tds":
-        return FABRIC_PYTDS_LIMITATION
+        # The routed login fails before any session, so a check's own error is something else.
+        return None if isinstance(exc, CheckReportedError) else FABRIC_PYTDS_LIMITATION
     text = f"{exc} {exc.__cause__ or ''}".lower()
     if config.auth_type == "entra_service_principal" and (
         "18456" in text or "login failed" in text

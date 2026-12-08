@@ -328,7 +328,8 @@ class SqlEngineSpec:
     credential_noun: str = "password"
     #: Turns a failure whose cause the ENGINE knows (a documented driver limitation, a missing
     #: optional driver) into a DataQ-authored message that is safe to show verbatim. ``None`` —
-    #: or a ``None`` return — leaves the failure to the generic classifier.
+    #: or a ``None`` return — leaves the failure to the generic classifier. An error GX reported
+    #: for one check arrives as a `CheckReportedError`: its text only, from an open session.
     explain_failure: Callable[[GenericSqlConfig, BaseException], str | None] | None = None
     #: How the SQL generator names the dialect to the model, when ``"<display_name> SQL"`` would
     #: not say enough (T-SQL has no LIMIT and quotes with brackets).
@@ -479,6 +480,11 @@ class SqlEngineSpec:
         return ".".join(parts)
 
 
+class CheckReportedError(RuntimeError):
+    """An error GX caught while evaluating one check and reported as text: no exception type or
+    cause survives, and the session it ran on had opened."""
+
+
 class KnownDatasourceLimitationError(SafeMonitorError, RuntimeError):
     """A failure the engine explained (`SqlEngineSpec.explain_failure`), or a precondition it
     checked: the message is DataQ-authored, so it reaches the user verbatim. The driver error, if
@@ -609,7 +615,7 @@ class GenericSqlCheckRunner:
         explanation is applied to that text here."""
         if not check.errored or not check.error_message:
             return check
-        raised = RuntimeError(check.error_message)
+        raised = CheckReportedError(check.error_message)
         reason = explained(self._spec, self._config, raised)
         if reason is raised:
             return check

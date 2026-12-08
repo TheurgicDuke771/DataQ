@@ -266,6 +266,7 @@ def _auth_connect_args(config: BigQueryConfig, secret: str | None) -> dict[str, 
 
 
 _BYTES_BILLED = re.compile(r"exceeded limit for bytes billed", re.IGNORECASE)
+_BYTES_REQUIRED = re.compile(r"(\d+) or higher required", re.IGNORECASE)
 
 
 def _explain_failure(config: GenericSqlConfig, exc: BaseException) -> str | None:
@@ -274,10 +275,12 @@ def _explain_failure(config: GenericSqlConfig, exc: BaseException) -> str | None
     if not _BYTES_BILLED.search(str(exc)):
         return None
     cap = getattr(config, "maximum_bytes_billed", DEFAULT_MAXIMUM_BYTES_BILLED)
+    required = _BYTES_REQUIRED.search(str(exc))
+    needs = f" (it needs {int(required.group(1)):,})" if required else ""
     return (
         f"BigQuery refused the query because it would bill more than this connection's "
-        f"maximum_bytes_billed ({cap:,} bytes); it was not run and not charged. Raise the cap "
-        "on the connection, or narrow the check (a partitioned or smaller table)."
+        f"maximum_bytes_billed ({cap:,} bytes){needs}; it was not run and not charged. Raise the "
+        "cap on the connection, or narrow the check (a partitioned or smaller table)."
     )
 
 
