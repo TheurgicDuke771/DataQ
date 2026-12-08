@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "c3bc2dd0fd24",
+  "strategy": "manual-commit",
+  "branch": "fix-2911",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "changelog.d/2911.changed.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/c3/bc2dd0fd24/0/metadata.json",
+      "transcript": "/c3/bc2dd0fd24/0/full.jsonl",
+      "compact_transcript": "/c3/bc2dd0fd24/0/transcript.jsonl",
+      "content_hash": "/c3/bc2dd0fd24/0/content_hash.txt",
+      "prompt": "/c3/bc2dd0fd24/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 40,
+    "cache_creation_tokens": 21198,
+    "cache_read_tokens": 6157011,
+    "output_tokens": 10567,
+    "api_call_count": 20
+  },
+  "redaction": {
+    "replacements": 4,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
