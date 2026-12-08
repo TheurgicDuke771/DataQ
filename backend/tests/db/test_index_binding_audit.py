@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import Column, null, text
 from sqlalchemy.dialects.postgresql.psycopg import PGDialect_psycopg
 
-from backend.app.db.models import Base, Connection, Suite, User
+from backend.app.db.models import Base
 from backend.app.orchestration import markers
 from backend.app.services import llm_rca, llm_service, result_rollup, run_service
 from backend.tests.support.driver_guard import AUDIT, assert_client_side_binding
@@ -168,26 +168,7 @@ def test_the_audit_verdict_is_what_a_generic_plan_does(
 ) -> None:
     """``enable_seqscan = off`` removes the empty-table preference for a scan, so an index the
     planner can use is the one it picks; it cannot make an unprovable predicate usable."""
-    connection = db_session.connection()
-    # The other non-unique indexes of the table are dropped (inside the test's transaction, rolled
-    # back with it): with them present the planner may prefer a plain index on an empty table, so
-    # "reached" would say nothing about the partial one and "missed" would hide behind them.
-    rivals = connection.execute(
-        text(
-            "SELECT other.indexrelid::regclass::text FROM pg_index AS target "
-            "JOIN pg_index AS other ON other.indrelid = target.indrelid "
-            "WHERE target.indexrelid = CAST(:index AS regclass) "
-            "AND other.indexrelid <> target.indexrelid "
-            "AND NOT other.indisunique AND NOT other.indisprimary"
-        ),
-        {"index": index},
-    ).scalars()
-    for rival in list(rivals):
-        connection.execute(text(f"DROP INDEX {rival}"))
-    connection.execute(text("SET LOCAL enable_seqscan = off"))
-    plan = "\n".join(
-        row[0] for row in connection.execute(text(f"EXPLAIN (GENERIC_PLAN) {statement}"))
-    )
+    plan = _generic_plan(db_session.connection(), index, statement)
     assert (
         index in plan
     ) is reaches, (
@@ -273,58 +254,55 @@ def _generic_plan(connection: Any, index: str, sql: str) -> str:
 
 
 _ROLLUP = (
-    "SELECT id FROM runs WHERE status = {status} AND results_rolled_up_at IS NULL "
+    "SELECT id FROM runs_tie WHERE status = {status} AND results_rolled_up_at IS NULL "
     "ORDER BY id LIMIT $1::INTEGER"
 )
 
 
 def test_a_cheaper_primary_key_does_not_decide_the_audit(db_session: Any) -> None:
-    """The tie made one-sided: every run matches the partial predicate and the partial index is
-    bloated, so ``pk_runs`` is the cheaper way to read runs in ``id`` order."""
+    """The tie made one-sided, on a temporary copy of ``runs`` so the statistics it needs die
+    with the transaction: every row matches the partial predicate and the partial index is
+    bloated, so the primary key is the cheaper way to read in ``id`` order."""
     connection = db_session.connection()
-    owner = User(aad_object_id=uuid.uuid4().hex, email=f"u-{uuid.uuid4().hex[:6]}@x.io")
-    db_session.add(owner)
-    db_session.flush()
-    conn = Connection(
-        name=f"c-{uuid.uuid4().hex[:8]}",
-        type="snowflake",
-        env="dev",
-        config={"account": "a"},
-        secret_ref="kv",
-        created_by=owner.id,
-    )
-    db_session.add(conn)
-    db_session.flush()
-    suite = Suite(name="s", connection_id=conn.id, created_by=owner.id, target={"table": "T"})
-    db_session.add(suite)
-    db_session.flush()
+    connection.execute(text("CREATE TEMP TABLE runs_tie (LIKE runs INCLUDING ALL)"))
+    partial = connection.execute(
+        text(
+            "SELECT indexrelid::regclass::text FROM pg_index "
+            "WHERE indrelid = CAST('runs_tie' AS regclass) "
+            "AND pg_get_expr(indpred, indrelid) LIKE '%results_rolled_up_at IS NULL%'"
+        )
+    ).scalar_one()
+    key = connection.execute(
+        text(
+            "SELECT indexrelid::regclass::text FROM pg_index "
+            "WHERE indrelid = CAST('runs_tie' AS regclass) AND indisprimary"
+        )
+    ).scalar_one()
     connection.execute(
         text(
-            "INSERT INTO runs (id, suite_id, status) "
-            "SELECT gen_random_uuid(), :suite, 'succeeded' FROM generate_series(1, 2000)"
-        ),
-        {"suite": suite.id},
+            "INSERT INTO runs_tie (id, suite_id, status) "
+            "SELECT gen_random_uuid(), gen_random_uuid(), 'succeeded' "
+            "FROM generate_series(1, 2000)"
+        )
     )
-    connection.execute(text("ALTER INDEX ix_runs_results_unrolled SET (fillfactor = 10)"))
-    connection.execute(text("REINDEX INDEX ix_runs_results_unrolled"))
-    connection.execute(text("ANALYZE runs"))
+    connection.execute(text(f"ALTER INDEX {partial} SET (fillfactor = 10)"))
+    connection.execute(text(f"REINDEX INDEX {partial}"))
+    connection.execute(text("ANALYZE runs_tie"))
     reachable = _ROLLUP.format(status="'succeeded'")
 
     connection.execute(text("SAVEPOINT keep_the_key"))
-    drop_rival_indexes(connection, "ix_runs_results_unrolled")
+    drop_rival_indexes(connection, partial)
     connection.execute(text("SET LOCAL enable_seqscan = off"))
     with_key = "\n".join(
         row[0] for row in connection.exec_driver_sql(f"EXPLAIN (GENERIC_PLAN) {reachable}")
     )
     connection.execute(text("ROLLBACK TO SAVEPOINT keep_the_key"))
-    assert "pk_runs" in with_key, f"the setup no longer makes the key cheaper:\n{with_key}"
+    assert key in with_key, f"the setup no longer makes the key cheaper:\n{with_key}"
 
     connection.execute(text("SAVEPOINT without_the_key"))
-    plan = _generic_plan(connection, "ix_runs_results_unrolled", reachable)
-    assert "ix_runs_results_unrolled" in plan, plan
+    plan = _generic_plan(connection, partial, reachable)
+    assert partial in plan, plan
     connection.execute(text("ROLLBACK TO SAVEPOINT without_the_key"))
 
-    missed = _generic_plan(
-        connection, "ix_runs_results_unrolled", _ROLLUP.format(status="$2::VARCHAR")
-    )
-    assert "ix_runs_results_unrolled" not in missed, missed
+    missed = _generic_plan(connection, partial, _ROLLUP.format(status="$2::VARCHAR"))
+    assert partial not in missed, missed
