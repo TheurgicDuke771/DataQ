@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "6be78cc127ed",
+  "strategy": "manual-commit",
+  "branch": "feat/schedule-disabled-notification",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/app/services/notification_feed_service.py",
+    "backend/app/services/schedule_dispatch.py",
+    "backend/tests/worker/test_schedule_dispatch.py",
+    "docs/site/guides/notifications.md",
+    "docs/site/reference/openapi.json",
+    "frontend/src/api/notificationFeed.ts",
+    "packages/dataq-client/src/dataq_client/generated/models/notification_read.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/6b/e78cc127ed/0/metadata.json",
+      "transcript": "/6b/e78cc127ed/0/full.jsonl",
+      "compact_transcript": "/6b/e78cc127ed/0/transcript.jsonl",
+      "content_hash": "/6b/e78cc127ed/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 70,
+    "cache_creation_tokens": 39001,
+    "cache_read_tokens": 3691067,
+    "output_tokens": 17570,
+    "api_call_count": 35,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 85764,
+      "cache_read_tokens": 747834,
+      "output_tokens": 7128,
+      "api_call_count": 11
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 23,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 8,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
