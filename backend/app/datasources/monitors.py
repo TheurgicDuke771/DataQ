@@ -1214,11 +1214,23 @@ def run_monitors_over_engine(
     schema: str | None,
     catalog: str | None,
     monitors: list[MonitorSpec],
+    explain: Callable[[Exception], Exception] | None = None,
 ) -> list[CheckOutcome]:
-    """Run monitor checks over ONE connection from ``engine`` (#428)."""
+    """Run monitor checks over ONE connection from ``engine`` (#428). ``explain`` maps a failed
+    statement's exception to the engine's explanation of it, before the monitor errors."""
     with engine.connect() as conn:
+
+        def fetch_scalar(statement: Select[Any]) -> Any:
+            try:
+                return conn.execute(statement).scalar()
+            except Exception as exc:
+                reason = explain(exc) if explain is not None else exc
+                if reason is exc:
+                    raise
+                raise reason from exc
+
         return evaluate_monitors(
-            lambda statement: conn.execute(statement).scalar(),
+            fetch_scalar,
             table=table,
             schema=schema,
             catalog=catalog,
