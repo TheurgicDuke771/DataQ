@@ -432,8 +432,12 @@ Google's serverless warehouse, through the `sqlalchemy-bigquery` dialect.
 - **Schema drift** compares full types (struct fields, array element, length, precision);
   `INTEGER` and `INT64` read the same; a `NULLABLE` / `REQUIRED` change is not reported.
 
-BigQuery has been verified against `goccy/bigquery-emulator` only. The emulator enforces neither
-the byte cap nor IAM, so those two are untested against a real project.
+BigQuery has been verified against a real Google Cloud project (a sandbox, with no billing
+account) as well as `goccy/bigquery-emulator`. The live run covered the connection test, catalog
+browsing, the profiler on `STRUCT` and `ARRAY` columns, column checks, freshness on `TIMESTAMP`
+and `DATETIME`, volume, aggregate, schema drift, custom SQL, mixed-case names, the byte cap
+refusing a query, and a `dataViewer` + `jobUser` identity being refused DDL. Capacity (slot)
+pricing has not been exercised.
 
 ### SQL Server / Azure SQL / Fabric (T-SQL)
 
