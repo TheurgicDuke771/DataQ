@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "8edfa91f8ce5",
+  "strategy": "manual-commit",
+  "branch": "deps/anyio-pytest10",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/requirements-dev.txt",
+    "pyproject.toml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/8e/dfa91f8ce5/0/metadata.json",
+      "transcript": "/8e/dfa91f8ce5/0/full.jsonl",
+      "compact_transcript": "/8e/dfa91f8ce5/0/transcript.jsonl",
+      "content_hash": "/8e/dfa91f8ce5/0/content_hash.txt",
+      "prompt": "/8e/dfa91f8ce5/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 178,
+    "cache_creation_tokens": 163382,
+    "cache_read_tokens": 16248309,
+    "output_tokens": 42501,
+    "api_call_count": 89
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 6,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
