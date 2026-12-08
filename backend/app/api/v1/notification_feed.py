@@ -25,9 +25,10 @@ router = APIRouter(tags=["notification-feed"])
 
 
 class NotificationRead(ApiModel):
-    """One entry of the caller's feed. `deep_link` is the run page while the run still
-    exists and null once it is gone (the entry outlives the run); `incident_link` is the
-    incident's own view while the incident exists.
+    """One entry of the caller's feed: a run's outcome, or a schedule that stopped (no
+    `run_id`). `deep_link` is the run page while the run still exists and null once it is gone
+    (the entry outlives the run), or the suite page for a stopped schedule; `incident_link` is
+    the incident's own view while the incident exists.
     """
 
     id: uuid.UUID
@@ -62,7 +63,11 @@ def _to_read(row: Notification, asset_id: uuid.UUID | None) -> NotificationRead:
         severity=row.severity,
         title=row.title,
         body=row.body,
-        deep_link=row.deep_link if row.run_id is not None else None,
+        deep_link=(
+            None
+            if row.run_id is None and row.deep_link.startswith(svc.RUN_LINK_PREFIX)
+            else row.deep_link
+        ),
         incident_link=(
             f"/assets/{asset_id}?incident={row.incident_id}"
             if row.incident_id is not None and asset_id is not None

@@ -79,8 +79,13 @@ sees alerts from that point on, not the history.
   it read on the way); **Mark all read** clears the badge. Nobody else's badge changes, and an
   admin cannot read or clear another person's feed.
 - **Same rules as the outbound channels.** The per-suite threshold, severity routing, dedup and
-  snooze below apply to the feed exactly as to Teams, Slack, email and webhooks. A suite with
-  alerting disabled writes nothing to anyone's feed.
+  snooze below apply to run outcomes in the feed exactly as to Teams, Slack, email and
+  webhooks. A suite with alerting disabled writes no run outcome to anyone's feed.
+- **A schedule that stopped is always posted.** When a schedule's cron expression no longer
+  gives a next run time, DataQ turns the schedule off and writes one feed entry per suite to the
+  same audience, naming each expression and linking to the suite. It is not a run outcome, so
+  the alert settings above do not silence it, and it goes only to the feed, never to the
+  outbound channels.
 - **Only check names, never values.** Feed entries are built from the same redacted report the
   other channels send and carry counts and check names only; no observed value or sample row
   ever reaches the feed, whatever the suite's masking policy.
