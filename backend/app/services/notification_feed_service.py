@@ -72,6 +72,10 @@ def _severity(report: RunReport) -> str:
     return "error" if unverified_checks(report) else "pass"
 
 
+#: A run entry's link; the feed withholds it once the run is gone. Any other entry keeps its own.
+RUN_LINK_PREFIX = "/results/"
+
+
 def compose_entry(report: RunReport) -> FeedEntry:
     """The feed text for a run, from the report the other channels already send — check
     names and counts only, so nothing an observed value or sample row would carry can
@@ -117,27 +121,29 @@ def compose_entry(report: RunReport) -> FeedEntry:
     )
 
 
-#: A run entry's link; the feed withholds it once the run is gone. Any other entry keeps its own.
-RUN_LINK_PREFIX = "/results/"
-
-
 def record_schedule_disabled(
-    session: Session, *, suite_id: uuid.UUID, cron: str, timezone: str
+    session: Session, *, suite_id: uuid.UUID, schedules: list[tuple[str, str]]
 ) -> int:
-    """Tell everyone who can see the suite that one of its schedules was turned off because its
-    cron expression no longer gives a next run (it would otherwise stop firing silently).
+    """Tell everyone who can see the suite that its schedules in ``schedules`` (cron,
+    timezone) were turned off because their expressions no longer give a next run (they would
+    otherwise stop firing silently). One entry per recipient, however many schedules stopped.
     Returns how many rows were inserted; 0 when the suite is gone or nobody can see it."""
     suite = session.get(Suite, suite_id)
-    if suite is None:
+    if suite is None or not schedules:
         return 0
     recipients = recipients_for_suite(session, suite)
     if not recipients:
         return 0
-    title = f"{suite.name}: a schedule stopped and was turned off"
+    listed = ", ".join(f"{cron!r} ({timezone})" for cron, timezone in schedules)
+    if len(schedules) == 1:
+        title = f"{suite.name}: a schedule stopped and was turned off"
+        stopped = f"Its cron expression {listed} no longer gives a next run time"
+    else:
+        title = f"{suite.name}: {len(schedules)} schedules stopped and were turned off"
+        stopped = f"The cron expressions {listed} no longer give a next run time"
     body = (
-        f"Its cron expression {cron!r} ({timezone}) no longer gives a next run time, so it "
-        "would never fire again. Fix the expression in the suite's schedules and turn the "
-        "schedule back on."
+        f"{stopped}, so it would never fire again. Someone who can edit the suite can fix "
+        "the expression in its schedules and turn the schedule back on."
     )
     rows = [
         {
@@ -290,6 +296,7 @@ def mark_all_read(session: Session, *, user_id: uuid.UUID) -> int:
 
 
 __all__ = [
+    "RUN_LINK_PREFIX",
     "FeedEntry",
     "NotificationNotFoundError",
     "compose_entry",
@@ -300,5 +307,6 @@ __all__ = [
     "purge_expired",
     "recipients_for_suite",
     "record_run_alert",
+    "record_schedule_disabled",
     "unread_count",
 ]

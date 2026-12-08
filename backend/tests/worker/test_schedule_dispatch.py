@@ -173,15 +173,42 @@ def test_a_disabled_schedule_tells_the_suite_s_audience(
     assert _to_read(entry, None).deep_link == f"/suites/{suite.id}"
 
 
+def test_two_stopped_schedules_make_one_entry_per_recipient(
+    db_session: Any, stub_run_dispatch: list[str]
+) -> None:
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    for cron in ("0 0 30 2 *", "0 0 31 4 *"):
+        _schedule(db_session, suite, cron=cron, next_run_at=NOW - timedelta(minutes=1))
+
+    tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    entries = list(
+        db_session.scalars(
+            select(Notification).where(
+                Notification.suite_id == suite.id, Notification.user_id == suite.created_by
+            )
+        )
+    )
+    assert len(entries) == 1
+    assert "2 schedules" in entries[0].title
+    assert "'0 0 30 2 *'" in entries[0].body and "'0 0 31 4 *'" in entries[0].body
+
+
 def test_a_failed_notification_still_disables_the_schedule(
     db_session: Any, stub_run_dispatch: list[str], monkeypatch: Any
 ) -> None:
+    """A database error inside the feed write aborts only its savepoint; the disable commits."""
+    from sqlalchemy import text
+
     from backend.app.services import notification_feed_service
 
-    def _boom(*_: object, **__: object) -> int:
-        raise RuntimeError("feed down")
+    def _fails_in_the_database(session: Any, **_: object) -> int:
+        session.execute(text("SELECT 1 / 0"))
+        return 0
 
-    monkeypatch.setattr(notification_feed_service, "record_schedule_disabled", _boom)
+    monkeypatch.setattr(
+        notification_feed_service, "record_schedule_disabled", _fails_in_the_database
+    )
     suite = _suite(db_session, target={"table": "ORDERS"})
     sched = _schedule(db_session, suite, cron="0 0 30 2 *", next_run_at=NOW - timedelta(minutes=1))
 
@@ -190,6 +217,7 @@ def test_a_failed_notification_still_disables_the_schedule(
     assert summary["disabled"] == 1
     db_session.refresh(sched)
     assert sched.enabled is False
+    assert db_session.scalar(select(Notification).where(Notification.suite_id == suite.id)) is None
 
 
 def test_broker_failure_marks_run_failed(db_session: Any, monkeypatch: Any) -> None:

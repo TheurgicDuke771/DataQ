@@ -4,11 +4,11 @@ import { apiPath } from './path';
 
 /**
  * The signed-in user's in-app notification feed: every run outcome the alerting layer
- * published for a suite they can see. Read state is theirs alone; nothing here can reach
+ * published for a suite they can see, and every schedule of one that stopped firing. Read state is theirs alone; nothing here can reach
  * another user's rows.
  */
 
-/** The run's worst result tier; `error` = the run failed to execute. */
+/** The run's worst result tier; `error` = the run failed to execute or a schedule stopped. */
 export type NotificationSeverity = 'pass' | 'warn' | 'fail' | 'critical' | 'error';
 
 /** Mirrors the backend `NotificationRead`. */
@@ -20,7 +20,8 @@ export interface FeedNotification {
   severity: NotificationSeverity;
   title: string;
   body: string;
-  /** The run page while the run still exists; null once the entry has outlived it. */
+  /** The run page while the run still exists, null once the entry has outlived it; the suite
+   * page for a stopped schedule (no `run_id`). */
   deep_link: string | null;
   /** The incident's view on its asset page, while the incident exists. */
   incident_link: string | null;

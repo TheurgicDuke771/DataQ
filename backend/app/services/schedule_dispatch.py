@@ -91,13 +91,15 @@ def _next_fire(
     return cache[key]
 
 
-def _notify_disabled(session: Session, *, suite_id: uuid.UUID, cron: str, timezone: str) -> None:
-    """The suite's audience hears that its schedule stopped. A failed write is logged and
+def _notify_disabled(
+    session: Session, *, suite_id: uuid.UUID, schedules: list[tuple[str, str]]
+) -> None:
+    """The suite's audience hears that its schedules stopped. A failed write is logged and
     leaves the disable itself to commit."""
     try:
         with session.begin_nested():
             notified = notification_feed_service.record_schedule_disabled(
-                session, suite_id=suite_id, cron=cron, timezone=timezone
+                session, suite_id=suite_id, schedules=schedules
             )
     except Exception:
         log.exception("schedule_disabled_notification_failed", suite_id=str(suite_id))
@@ -277,13 +279,13 @@ def _dispatch_batch(
     run_rows: list[dict[str, Any]] = []
     queued: list[_Queued] = []
 
-    disabled: list[tuple[uuid.UUID, str, str]] = []
+    disabled: dict[uuid.UUID, list[tuple[str, str]]] = {}
     for schedule_id, suite_id, expression, timezone in claimed:
         nxt = _next_fire(fires, expression, timezone, now)
         next_run_ats.append(nxt)
         if nxt is None:
             outcomes["disabled"] += 1
-            disabled.append((suite_id, expression, timezone))
+            disabled.setdefault(suite_id, []).append((expression, timezone))
             log.error(
                 "schedule_disabled_invalid_cron",
                 schedule_id=str(schedule_id),
@@ -329,8 +331,8 @@ def _dispatch_batch(
     )
     if run_rows:
         session.execute(insert(Run), run_rows)
-    for suite_id, expression, timezone in disabled:
-        _notify_disabled(session, suite_id=suite_id, cron=expression, timezone=timezone)
+    for suite_id, stopped in disabled.items():
+        _notify_disabled(session, suite_id=suite_id, schedules=stopped)
     session.commit()
 
     sent, failed, broker_down = publisher.publish(queued)
