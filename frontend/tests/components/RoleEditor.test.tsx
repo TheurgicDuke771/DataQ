@@ -1,12 +1,12 @@
 import { App } from 'antd';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setAdminUserRole, type AdminUser } from '../../src/api/admin';
 import { fetchMe } from '../../src/api/me';
 import { RoleEditor } from '../../src/components/admin/RoleEditor';
 import { selectOption } from '../support/antd';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/me', () => ({ fetchMe: vi.fn() }));
 
@@ -55,7 +55,7 @@ function renderEditor(u: AdminUser, onChanged = vi.fn()) {
 async function pick(role: string) {
   // `by: 'text'` — the CURRENT selection also carries `title=<role>`, so a
   // title match finds two elements once the dropdown opens.
-  await selectOption(userEvent.setup(), role, { by: 'text' });
+  await selectOption(setupUser(), role, { by: 'text' });
 }
 
 describe('RoleEditor', () => {

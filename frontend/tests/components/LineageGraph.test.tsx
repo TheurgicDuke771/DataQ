@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { LineageEdge, LineageNode } from '../../src/api/assets';
 import { LineageGraph } from '../../src/components/assets/LineageGraph';
+import { setupUser } from '../support/user';
 
 const CENTER = {
   id: 'c',
@@ -53,13 +53,13 @@ describe('LineageGraph (#805)', () => {
 
   it('opens the asset a node points at when clicked', async () => {
     const onOpen = renderGraph();
-    await userEvent.click(screen.getByLabelText(/Open asset ANALYTICS\.MART\.REVENUE/));
+    await setupUser().click(screen.getByLabelText(/Open asset ANALYTICS\.MART\.REVENUE/));
     expect(onOpen).toHaveBeenCalledWith('d1');
   });
 
   it('reaches a depth-2 node — the blast radius is not truncated to one hop', async () => {
     const onOpen = renderGraph();
-    await userEvent.click(screen.getByLabelText('Open asset BI.DASH.SALES (downstream, 2 hops)'));
+    await setupUser().click(screen.getByLabelText('Open asset BI.DASH.SALES (downstream, 2 hops)'));
     expect(onOpen).toHaveBeenCalledWith('d2');
   });
 
@@ -67,7 +67,7 @@ describe('LineageGraph (#805)', () => {
     const onOpen = renderGraph();
     const target = screen.getByLabelText('Open asset RAW.ORDERS (upstream, 1 hop)');
     target.focus();
-    await userEvent.keyboard('{Enter}');
+    await setupUser().keyboard('{Enter}');
     expect(onOpen).toHaveBeenCalledWith('u1');
   });
 

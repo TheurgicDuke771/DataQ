@@ -1,5 +1,4 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +7,7 @@ import { getRun, listRuns, type Run, type RunDetail as RunDetailType } from '../
 import { type Check, type Suite, getSuite, listChecks } from '../../src/api/suites';
 import { RunDetail } from '../../src/pages/RunDetail';
 import { downloadCsv, downloadJson } from '../../src/utils/download';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/runs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/runs')>();
@@ -278,7 +278,7 @@ describe('RunDetail page', () => {
     mockGetSuite.mockResolvedValue(suite);
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByText('Asset'));
     expect(await screen.findByText('asset page')).toBeInTheDocument();
@@ -353,7 +353,7 @@ describe('RunDetail page', () => {
     // Scoped (#345): the print-only RunReport also renders the (fallback, unresolved-id) check
     // name.
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('Orders quality');
     // The row still shows (by id) and is still expandable via sample_failures.
@@ -379,7 +379,7 @@ describe('RunDetail page', () => {
     mockGetSuite.mockResolvedValue(suite);
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: /download/i }));
     await user.click(await screen.findByText('Download CSV'));
@@ -419,7 +419,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -457,7 +457,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -485,7 +485,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -522,7 +522,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -541,7 +541,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -580,7 +580,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -624,7 +624,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -648,7 +648,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -677,7 +677,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -711,7 +711,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -744,7 +744,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -772,7 +772,7 @@ describe('RunDetail page', () => {
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -799,7 +799,7 @@ describe('RunDetail page', () => {
     mockListRuns.mockResolvedValue({ items: [runDetail, older], total: 2 });
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('Orders quality');
     // One more than the menu shows, because the page includes the run itself.
@@ -832,7 +832,7 @@ describe('RunDetail page', () => {
     mockGetSuite.mockResolvedValue(suite);
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: /download/i }));
     await user.click(await screen.findByText('Download JSON'));
@@ -870,7 +870,7 @@ describe('RunDetail page', () => {
     mockGetSuite.mockResolvedValue(suite);
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: /download/i }));
     await user.click(await screen.findByText('Download JSON'));
@@ -896,7 +896,7 @@ describe('RunDetail page', () => {
     mockGetSuite.mockResolvedValue(suite);
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: /download/i }));
     await user.click(await screen.findByText('Download JSON'));
@@ -925,7 +925,7 @@ describe('RunDetail page', () => {
     mockGetSuite.mockResolvedValue(suite);
     mockListChecks.mockResolvedValue([check]);
     renderAt('r1');
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: /download/i }));
     await user.click(await screen.findByText('Download CSV'));
@@ -941,7 +941,7 @@ describe('RunDetail page', () => {
       mockGetSuite.mockResolvedValue(suite);
       mockListChecks.mockResolvedValue([check]);
       renderAt('r1');
-      const user = userEvent.setup();
+      const user = setupUser();
 
       await user.click(await screen.findByRole('button', { name: /download/i }));
 
@@ -955,7 +955,7 @@ describe('RunDetail page', () => {
       const printSpy = vi.fn();
       vi.stubGlobal('print', printSpy);
       renderAt('r1');
-      const user = userEvent.setup();
+      const user = setupUser();
 
       await user.click(await screen.findByRole('button', { name: /download/i }));
       await user.click(await screen.findByText('Print / Save as PDF'));
@@ -1105,7 +1105,7 @@ describe('RunDetail page', () => {
       mockListChecks.mockResolvedValue([check]);
       renderAt('r1');
       const region = screenRegion();
-      const user = userEvent.setup();
+      const user = setupUser();
 
       await region.findByText('0.115');
       expect(region.getByTestId('metric-value')).toHaveAttribute('title', '0.11474469305794606');
@@ -1220,7 +1220,7 @@ describe('RunDetail — Observed column bounding (#1207)', () => {
     // Scoped (#345): the print-only RunReport also renders `formatScalar` of the same
     // observed_value as plain text, so an unscoped screen query would match twice.
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('orders schema drift');
 
@@ -1268,7 +1268,7 @@ describe('RunDetail — Observed column bounding (#1207)', () => {
     const observedCell = row.querySelector('td.ant-table-cell-ellipsis');
     expect(observedCell).toHaveTextContent('—');
 
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.hover(observedCell as HTMLElement);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
@@ -1322,7 +1322,7 @@ describe('RunDetail — anomaly cold-start hint (#593)', () => {
     renderAt('r1');
     // Scoped (#345): the print-only RunReport also renders the check name.
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('orders volume anomaly');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -1370,7 +1370,7 @@ describe('RunDetail — anomaly cold-start hint (#593)', () => {
     renderAt('r1');
     // Scoped (#345): the print-only RunReport also renders the check name.
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('orders volume anomaly');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -1399,7 +1399,7 @@ describe('RunDetail — anomaly cold-start hint (#593)', () => {
     renderAt('r1');
     // Scoped (#345): the print-only RunReport also renders the check name.
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await region.findByText('order_id not null');
     await user.click(region.getByRole('button', { name: /expand row/i }));
@@ -1530,7 +1530,7 @@ describe('RunDetail — incident linkage (#1634)', () => {
     });
     renderAt('r1');
     const region = screenRegion();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     const tag = await region.findByText('Incident');
     expect(mockListIncidents).toHaveBeenCalledWith({ asset_id: 'asset-9', suite_id: 's1' });
@@ -1712,7 +1712,7 @@ describe('check identity as of the result (#1613)', () => {
   });
 
   it('exports the as-of expectation type, not the live one', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetRun.mockResolvedValue({
       ...runDetail,
       results: [{ ...runDetail.results[0], check: asOfDmf }],
@@ -1745,7 +1745,7 @@ describe('check identity as of the result (#1613)', () => {
   });
 
   it('exports a live fallback as `current`, never as history', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetRun.mockResolvedValue({
       ...runDetail,
       results: [{ ...runDetail.results[0], check: { ...asOfDmf, resolved_from: 'live' } }],
@@ -1788,7 +1788,7 @@ describe('RunDetail on a run-to-run navigation', () => {
   // The command palette opens any run from any page, so the router keeps this element mounted
   // from /results/r1 to /results/r2; the page must load and show r2, not keep r1.
   it('loads the new run when the id changes on the same mounted route', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGetSuite.mockResolvedValue(suite);
     mockListChecks.mockResolvedValue([check]);
     const r2: RunDetailType = {

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +11,7 @@ import {
   getCoverageSettings,
 } from '../../src/api/coverage';
 import { CoverageSensitivityBlock } from '../../src/components/assets/CoverageSensitivityBlock';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/assets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/assets')>();
@@ -51,7 +51,7 @@ async function open() {
       <CoverageSensitivityBlock assetId="a1" />
     </App>,
   );
-  await userEvent.click(await screen.findByText('Sensitivity of this table’s automatic checks'));
+  await setupUser().click(await screen.findByText('Sensitivity of this table’s automatic checks'));
 }
 
 beforeEach(() => {
@@ -80,7 +80,7 @@ describe('CoverageSensitivityBlock (ADR 0047)', () => {
     mockAsset.mockResolvedValueOnce(NO_OVERRIDE).mockResolvedValue(OVERRIDDEN);
     await open();
 
-    await userEvent.click(
+    await setupUser().click(
       screen.getByRole('switch', { name: 'Set for this table: Row count thresholds' }),
     );
     for (const [tier, value] of [
@@ -92,7 +92,7 @@ describe('CoverageSensitivityBlock (ADR 0047)', () => {
       fireEvent.change(input, { target: { value } });
       fireEvent.blur(input);
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith('a1', {
@@ -110,7 +110,7 @@ describe('CoverageSensitivityBlock (ADR 0047)', () => {
     // Save button still focused, did nothing, and the remount then dropped focus to the page.
     mockAsset.mockResolvedValueOnce(NO_OVERRIDE).mockResolvedValue(OVERRIDDEN);
     await open();
-    await userEvent.click(
+    await setupUser().click(
       screen.getByRole('switch', { name: 'Set for this table: Row count thresholds' }),
     );
     const save = screen.getByRole('button', { name: 'Save' });
@@ -141,7 +141,7 @@ describe('CoverageSensitivityBlock (ADR 0047)', () => {
     mockAsset.mockResolvedValueOnce(OVERRIDDEN).mockResolvedValue(NO_OVERRIDE);
     await open();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Use the workspace setting' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Use the workspace setting' }));
 
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith('a1', { auto_coverage_config: null }),
@@ -168,7 +168,7 @@ describe('CoverageSensitivityBlock (ADR 0047)', () => {
       .mockResolvedValue(NO_OVERRIDE);
     await open();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Use the workspace setting' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Use the workspace setting' }));
 
     await waitFor(() => expect(mockAsset).toHaveBeenCalledTimes(3));
     expect(screen.queryByText(/Could not save/)).not.toBeInTheDocument();

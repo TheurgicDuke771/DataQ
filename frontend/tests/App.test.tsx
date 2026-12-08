@@ -1,5 +1,4 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +7,7 @@ import { api } from '../src/api/client';
 import { useIsWorkspaceAdmin, useMe } from '../src/auth/useMe';
 import { useCurrentUser } from '../src/auth/useCurrentUser';
 import { ThemeModeProvider } from '../src/themeMode/ThemeModeProvider';
+import { setupUser } from './support/user';
 
 // The shell composes AuthGate + nav + lazy routes; the hooks are its inputs.
 // dev_bypass keeps AuthGate a passthrough so the Layout itself is under test.
@@ -160,7 +160,7 @@ describe('App shell', () => {
     renderAt('/no-such-page');
     // Avatar initials: first + last word initials, uppercased.
     expect(screen.getByText('DU')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Dev Bypass User'));
+    await setupUser().click(screen.getByText('Dev Bypass User'));
     expect(await screen.findByText('DEV BYPASS')).toBeInTheDocument();
     expect(screen.getByText('dev-bypass@dataq.local')).toBeInTheDocument();
     const signOut = await screen.findByText('Sign out (dev bypass)');
@@ -213,7 +213,7 @@ describe('App shell', () => {
 
       // Opening the overlay surfaces the nav inside a dialog (the Drawer, with its
       // built-in scrim) rather than pushing the page.
-      await userEvent.click(toggle);
+      await setupUser().click(toggle);
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByRole('link', { name: 'Assets' })).toBeInTheDocument();
@@ -226,9 +226,9 @@ describe('App shell', () => {
       renderAt('/dashboard');
 
       const toggle = screen.getByLabelText('Toggle navigation');
-      await userEvent.click(toggle);
+      await setupUser().click(toggle);
       const dialog = await screen.findByRole('dialog');
-      await userEvent.click(within(dialog).getByRole('link', { name: 'Assets' }));
+      await setupUser().click(within(dialog).getByRole('link', { name: 'Assets' }));
       await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
     });
   });

@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { MetricValue, metricMaskedText } from '../../src/components/results/MetricValue';
+import { setupUser } from '../support/user';
 
 describe('MetricValue', () => {
   it('renders the number when nothing withheld it', () => {
@@ -20,7 +20,7 @@ describe('MetricValue', () => {
     const badge = screen.getByText('Masked');
     expect(screen.queryByText('—')).not.toBeInTheDocument();
     // Keyboard users reach the reason the same way hover users do.
-    await userEvent.setup().tab();
+    await setupUser().tab();
     expect(badge).toHaveFocus();
     expect(await screen.findByRole('tooltip')).toHaveTextContent('warehouse tag on this column');
   });

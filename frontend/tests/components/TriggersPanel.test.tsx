@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -16,6 +15,7 @@ import {
 import { listSuites, type Suite } from '../../src/api/suites';
 import { TriggersPanel } from '../../src/components/suites/TriggersPanel';
 import { selectOption } from '../support/antd';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/suites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/suites')>();
@@ -102,7 +102,7 @@ describe('TriggersPanel', () => {
     // Parametrized over the shared tuple so the NEXT provider addition is caught
     // here too, not just dbt (the ADR-0029 gap this guards against).
     mockList.mockResolvedValue([]);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText(/No triggers/);
 
@@ -119,7 +119,7 @@ describe('TriggersPanel', () => {
   it('adds a binding from the provider/pipeline/env form', async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue(BINDING);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText(/No triggers/);
 
@@ -142,7 +142,7 @@ describe('TriggersPanel', () => {
   it('toggles a binding enabled state', async () => {
     mockList.mockResolvedValue([BINDING]);
     mockToggle.mockResolvedValue({ ...BINDING, enabled: false });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('nightly-load');
 
@@ -165,7 +165,7 @@ describe('TriggersPanel', () => {
         },
       ],
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText(/No triggers/);
 
@@ -182,7 +182,7 @@ describe('TriggersPanel', () => {
   it('shows no warning toast when create returns none', async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue(BINDING); // warnings: []
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText(/No triggers/);
 
@@ -208,7 +208,7 @@ describe('TriggersPanel', () => {
         },
       ],
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('nightly-load');
 
@@ -222,7 +222,7 @@ describe('TriggersPanel', () => {
   it('removes a binding', async () => {
     mockList.mockResolvedValue([BINDING]);
     mockDelete.mockResolvedValue();
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('nightly-load');
 
@@ -308,7 +308,7 @@ describe('TriggersPanel — env near-miss badge (#1199)', () => {
         updated_at: observedAt,
       },
     ]);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
 
     await user.hover(await screen.findByLabelText('Env mismatch near-miss: qa'));
@@ -357,7 +357,7 @@ describe('TriggersPanel — env near-miss badge (#1199)', () => {
         updated_at: '2026-08-08T00:00:00Z',
       },
     ]);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByLabelText('Env mismatch near-miss: qa');
     // Baseline is read, not asserted as 1 — StrictMode double-invokes the mount
@@ -400,7 +400,7 @@ describe('TriggersPanel — suite-on-suite', () => {
       pipeline_or_dag_id: 's-up',
       env: 'qa',
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText(/No triggers/);
 

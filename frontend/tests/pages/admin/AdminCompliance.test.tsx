@@ -1,5 +1,4 @@
 import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -10,6 +9,7 @@ import {
 } from '../../../src/api/admin';
 import { AdminCompliance } from '../../../src/pages/admin/AdminCompliance';
 import { AUDIT_PAGE_1, AUDIT_PAGE_2, DEPLOYMENT_POSTURE, renderSubPage } from './adminFixtures';
+import { setupUser } from '../../support/user';
 
 vi.mock('../../../src/api/admin', () => ({
   listAuditEvents: vi.fn(),
@@ -60,7 +60,7 @@ describe('AdminCompliance', () => {
   it('Next actually refetches the next page — not just a local page-number bump', async () => {
     // Regression: page state bumped without calling reload(), so the fetch never fired.
     mockAuditEvents.mockResolvedValueOnce(AUDIT_PAGE_1).mockResolvedValueOnce(AUDIT_PAGE_2);
-    const user = userEvent.setup();
+    const user = setupUser();
     const { container } = renderSubPage(<AdminCompliance />);
     expect(await screen.findByText('check.update')).toBeInTheDocument();
 
@@ -75,7 +75,7 @@ describe('AdminCompliance', () => {
   });
 
   it('Search applies the pending filters and resets to the first page', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderSubPage(<AdminCompliance />);
     await screen.findByText('check.update');
 
@@ -91,7 +91,7 @@ describe('AdminCompliance', () => {
   it('Next does not apply an unsubmitted filter edit to the page fetch', async () => {
     // Regression: a collapsed filter state let Next read a typed-but-unsubmitted edit.
     mockAuditEvents.mockResolvedValueOnce(AUDIT_PAGE_1).mockResolvedValueOnce(AUDIT_PAGE_2);
-    const user = userEvent.setup();
+    const user = setupUser();
     const { container } = renderSubPage(<AdminCompliance />);
     await screen.findByText('check.update');
 
@@ -109,7 +109,7 @@ describe('AdminCompliance', () => {
   });
 
   it('trims whitespace from the entity type filter before sending it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderSubPage(<AdminCompliance />);
     await screen.findByText('check.update');
 
@@ -135,7 +135,7 @@ describe('AdminCompliance', () => {
       .mockResolvedValueOnce({ ...AUDIT_PAGE_1, events: [HELD] })
       .mockResolvedValueOnce({ ...AUDIT_PAGE_1, events: [SCRUBBED] });
     mockScrub.mockResolvedValue(SCRUBBED);
-    const user = userEvent.setup();
+    const user = setupUser();
     renderSubPage(<AdminCompliance />);
 
     await user.click(await screen.findByRole('button', { name: 'Scrub config' }));
@@ -160,7 +160,7 @@ describe('AdminCompliance', () => {
   it('keeps the dialog open and says why when the scrub is refused', async () => {
     mockAuditEvents.mockResolvedValue({ ...AUDIT_PAGE_1, events: [HELD] });
     mockScrub.mockRejectedValue(new Error('this event no longer matches its hash'));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderSubPage(<AdminCompliance />);
 
     await user.click(await screen.findByRole('button', { name: 'Scrub config' }));

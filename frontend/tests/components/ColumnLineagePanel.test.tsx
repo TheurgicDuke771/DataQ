@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -9,6 +8,7 @@ import {
   traceColumn,
 } from '../../src/api/assets';
 import { ColumnLineagePanel } from '../../src/components/assets/ColumnLineagePanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/assets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/assets')>();
@@ -118,7 +118,7 @@ const trace = (overrides: Partial<ColumnTrace> = {}): ColumnTrace => ({
 describe('column trace (#1710)', () => {
   it('traces the typed column and shows its origin', async () => {
     mockTrace.mockResolvedValue(trace());
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel([]);
     await user.type(screen.getByRole('combobox', { name: 'Column to trace' }), 'customer_id');
     await user.click(screen.getByRole('button', { name: 'Trace' }));
@@ -137,7 +137,7 @@ describe('column trace (#1710)', () => {
         qualified_by: ["warehouse lineage on 'sf' is coarse"],
       }),
     );
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel([]);
     await user.type(screen.getByRole('combobox', { name: 'Column to trace' }), 'x');
     await user.click(screen.getByRole('button', { name: 'Trace' }));
@@ -149,7 +149,7 @@ describe('column trace (#1710)', () => {
 
   it('says a truncated walk hit its cap', async () => {
     mockTrace.mockResolvedValue(trace({ complete: false, truncated: true }));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel([]);
     await user.type(screen.getByRole('combobox', { name: 'Column to trace' }), 'x');
     await user.click(screen.getByRole('button', { name: 'Trace' }));
@@ -158,7 +158,7 @@ describe('column trace (#1710)', () => {
 
   it('surfaces a failed trace as an error', async () => {
     mockTrace.mockRejectedValue(new Error('boom'));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel([]);
     await user.type(screen.getByRole('combobox', { name: 'Column to trace' }), 'x');
     await user.click(screen.getByRole('button', { name: 'Trace' }));

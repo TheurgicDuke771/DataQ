@@ -54,13 +54,13 @@ describe('AuthGate', () => {
   it('calls the OIDC login on click', async () => {
     const login = mockReal(null, vi.fn().mockResolvedValue(undefined));
     const { AuthGate } = await import('../../src/auth/AuthGate');
-    const { default: userEvent } = await import('@testing-library/user-event');
+    const { setupUser } = await import('../support/user');
     render(
       <AuthGate>
         <div>protected-content</div>
       </AuthGate>,
     );
-    await userEvent.click(screen.getByRole('button', { name: /^Sign in$/i }));
+    await setupUser().click(screen.getByRole('button', { name: /^Sign in$/i }));
     expect(login).toHaveBeenCalledOnce();
   });
 
@@ -112,8 +112,8 @@ describe('AuthGate — otp mode', () => {
     expect(screen.getByText('Network Error')).toBeInTheDocument();
     expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
 
-    const { default: userEvent } = await import('@testing-library/user-event');
-    await userEvent.click(screen.getByRole('button', { name: /try again/i }));
+    const { setupUser } = await import('../support/user');
+    await setupUser().click(screen.getByRole('button', { name: /try again/i }));
     expect(retry).toHaveBeenCalledOnce();
   });
 
@@ -133,8 +133,8 @@ describe('AuthGate — otp mode', () => {
     expect(screen.getByText(/not a member of this workspace/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
 
-    const { default: userEvent } = await import('@testing-library/user-event');
-    await userEvent.click(screen.getByRole('button', { name: /sign out/i }));
+    const { setupUser } = await import('../support/user');
+    await setupUser().click(screen.getByRole('button', { name: /sign out/i }));
     expect(signOut).toHaveBeenCalledOnce();
     expect(retry).not.toHaveBeenCalled();
   });

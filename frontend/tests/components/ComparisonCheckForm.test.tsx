@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { App, Form, type FormInstance } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +25,7 @@ vi.mock('../../src/components/checks/SqlEditorField', () => ({
 import type { Connection } from '../../src/api/connections';
 import { buildComparisonPayload } from '../../src/components/checks/checkForm';
 import { ComparisonCheckForm } from '../../src/components/checks/ComparisonCheckForm';
+import { setupUser } from '../support/user';
 
 const connections: Connection[] = [
   {
@@ -156,7 +156,7 @@ describe('buildComparisonPayload', () => {
       );
     }
     render(<Host />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const projection = await screen.findByRole('textbox', {
       name: 'Optional SQL projection (runs on the suite connection)',
     });

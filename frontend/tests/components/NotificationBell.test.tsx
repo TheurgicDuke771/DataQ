@@ -1,5 +1,4 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +13,7 @@ import {
   NOTIFICATION_POLL_MS,
   NotificationBell,
 } from '../../src/components/notifications/NotificationBell';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/notificationFeed', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/api/notificationFeed')>()),
@@ -95,7 +95,7 @@ describe('NotificationBell', () => {
     expect(bell).toHaveAttribute('aria-haspopup', 'dialog');
     expect(bell).toHaveAttribute('aria-expanded', 'false');
 
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(bell);
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
     expect(bell).toHaveAttribute('aria-expanded', 'true');
@@ -120,7 +120,7 @@ describe('NotificationBell', () => {
     mockUnread.mockResolvedValue(0);
     mockList.mockResolvedValue({ items: [READ_NO_RUN], total: 1 });
     renderBell();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'Notifications, none unread' }));
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
     expect(within(dialog).getByRole('button', { name: 'Mark all read' })).toBeDisabled();
@@ -128,7 +128,7 @@ describe('NotificationBell', () => {
 
   it('marks one entry read in place and lowers the badge', async () => {
     renderBell();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
     await user.click(within(dialog).getByRole('button', { name: `Mark read: ${UNREAD.title}` }));
@@ -143,7 +143,7 @@ describe('NotificationBell', () => {
 
   it('marks everything read, announces it, and shows an error when the server refuses', async () => {
     renderBell();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
     await user.click(within(dialog).getByRole('button', { name: 'Mark all read' }));
@@ -170,7 +170,7 @@ describe('NotificationBell', () => {
 
   it('following a deep link acks the entry, closes the drawer and navigates', async () => {
     renderBell();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
     await user.click(within(dialog).getByRole('link', { name: `Open incident: ${UNREAD.title}` }));
@@ -183,7 +183,7 @@ describe('NotificationBell', () => {
 
   it('returns focus to the bell when the drawer closes without navigating', async () => {
     renderBell();
-    const user = userEvent.setup();
+    const user = setupUser();
     const bell = await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     await user.click(bell);
     await screen.findByRole('dialog', { name: 'Notifications' });
@@ -195,7 +195,7 @@ describe('NotificationBell', () => {
   it('shows the load error with a retry, and says when the feed holds more than the page', async () => {
     mockList.mockRejectedValueOnce(new Error('boom'));
     renderBell();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: /^Notifications/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
     expect(await within(dialog).findByText('Failed to load notifications')).toBeInTheDocument();
@@ -234,7 +234,7 @@ describe('NotificationBell', () => {
 
   it('enables "Mark all read" from the loaded page while the count poll has not succeeded', async () => {
     mockUnread.mockRejectedValue(Object.assign(new Error('throttled'), { status: 429 }));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderBell();
     await user.click(await screen.findByRole('button', { name: 'Notifications' }));
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });

@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { Result, ResultSampling } from '../../src/api/runs';
 import { SampledRunNotice, SampledTag } from '../../src/components/results/sampling';
 import { isSampled, samplingSummary } from '../../src/components/results/samplingFormat';
+import { setupUser } from '../support/user';
 
 function record(overrides: Partial<ResultSampling> = {}): ResultSampling {
   return {
@@ -50,7 +50,7 @@ describe('SampledTag', () => {
 
   it('actually hands the summary to the tooltip a reader hovers', async () => {
     // The wiring test.
-    const user = userEvent.setup();
+    const user = setupUser();
     const sampling = record({ strategy: 'random', rows: 100_000, total_rows: 5_000_000, seed: 7 });
     render(<SampledTag sampling={sampling} />);
 

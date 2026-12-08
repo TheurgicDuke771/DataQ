@@ -1,10 +1,10 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type AssetListPage, type AssetSummary, listAssets } from '../../src/api/assets';
 import { Assets } from '../../src/pages/Assets';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/assets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/api/assets')>()),
@@ -68,7 +68,7 @@ describe('Assets page — tree view (default)', () => {
   it('opens the detail when a leaf asset is selected', async () => {
     mockList.mockResolvedValue(page([ASSET]));
     renderPage();
-    await userEvent.click(await screen.findByText('ORDERS'));
+    await setupUser().click(await screen.findByText('ORDERS'));
     expect(await screen.findByText('detail for asset')).toBeInTheDocument();
   });
 
@@ -76,7 +76,7 @@ describe('Assets page — tree view (default)', () => {
     mockList.mockResolvedValue(page([ASSET]));
     renderPage();
     // ANALYTICS is a database folder (no asset) — clicking it must not open a detail.
-    await userEvent.click(await screen.findByText('ANALYTICS'));
+    await setupUser().click(await screen.findByText('ANALYTICS'));
     expect(screen.queryByText('detail for asset')).not.toBeInTheDocument();
   });
 
@@ -110,7 +110,7 @@ describe('Assets page — tree view (default)', () => {
     mockList.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(page([ASSET]));
     renderPage();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Try again' }));
 
     // The page recovers in place — the whole point of wiring onRetry rather than
     // letting the catalog fall back to window.location.reload().
@@ -242,7 +242,7 @@ describe('Assets page — tree view (default)', () => {
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
 
     // Toggle away before page 2 resolves.
-    await userEvent.click(await screen.findByText('All assets'));
+    await setupUser().click(await screen.findByText('All assets'));
 
     // Let page 2's response land late — after the toggle-away, like a real network response racing
     // an unmount — and let the table's own (separate, immediate) fetch settle so we know
@@ -261,11 +261,11 @@ describe('Assets page — tree view (default)', () => {
     await screen.findByText('Snowflake · acct');
     expect(mockList).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(await screen.findByText('All assets'));
+    await setupUser().click(await screen.findByText('All assets'));
     await screen.findByText('ANALYTICS.PUBLIC.ORDERS'); // the table's own independent fetch landed
     const callsWithTableShown = mockList.mock.calls.length;
 
-    await userEvent.click(await screen.findByText('By source'));
+    await setupUser().click(await screen.findByText('By source'));
     // The tree renders immediately from the cached walk, not a fresh fetch.
     await screen.findByText('Snowflake · acct');
 
@@ -302,11 +302,11 @@ describe('Assets page — tree view (default)', () => {
     await waitFor(() => expect(page1Calls).toBe(1));
 
     // Toggle away and back twice in quick succession.
-    await userEvent.click(await screen.findByText('All assets'));
-    await userEvent.click(await screen.findByText('By source'));
+    await setupUser().click(await screen.findByText('All assets'));
+    await setupUser().click(await screen.findByText('By source'));
     await waitFor(() => expect(page1Calls).toBe(2));
-    await userEvent.click(await screen.findByText('All assets'));
-    await userEvent.click(await screen.findByText('By source'));
+    await setupUser().click(await screen.findByText('All assets'));
+    await setupUser().click(await screen.findByText('By source'));
     await waitFor(() => expect(page1Calls).toBe(3));
 
     // Resolve every stalled page-1 request now, oldest (superseded) first.
@@ -323,7 +323,7 @@ describe('Assets page — tree view (default)', () => {
 
 describe('Assets page — table view (#925 server-side paging)', () => {
   async function switchToTable() {
-    await userEvent.click(await screen.findByText('All assets'));
+    await setupUser().click(await screen.findByText('All assets'));
   }
 
   it('switches to the flat "All assets" table', async () => {
@@ -337,7 +337,7 @@ describe('Assets page — table view (#925 server-side paging)', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
 
     // Row click still navigates from the table view.
-    await userEvent.click(screen.getByText('ANALYTICS.PUBLIC.ORDERS'));
+    await setupUser().click(screen.getByText('ANALYTICS.PUBLIC.ORDERS'));
     expect(await screen.findByText('detail for asset')).toBeInTheDocument();
   });
 
@@ -371,7 +371,7 @@ describe('Assets page — table view (#925 server-side paging)', () => {
     );
 
     // antd 6.7+ puts the click handler on the page link (aria-label "Page 2"), not the <li>.
-    await userEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Page 2' }));
 
     expect(await screen.findByText('ANALYTICS.PUBLIC.B0')).toBeInTheDocument();
     expect(screen.queryByText('ANALYTICS.PUBLIC.A0')).not.toBeInTheDocument();
@@ -408,7 +408,7 @@ describe('Assets page — table view (#925 server-side paging)', () => {
     renderPage();
     await switchToTable();
     await screen.findByText('T0');
-    await userEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Page 2' }));
     await waitFor(() =>
       expect(mockList).toHaveBeenCalledWith(
         { limit: 50, offset: 50, sort: 'name' },
@@ -416,8 +416,8 @@ describe('Assets page — table view (#925 server-side paging)', () => {
       ),
     );
 
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Sort by' }));
-    await userEvent.click(await screen.findByText('Health score, lowest first'));
+    await setupUser().click(await screen.findByRole('combobox', { name: 'Sort by' }));
+    await setupUser().click(await screen.findByText('Health score, lowest first'));
 
     await waitFor(() =>
       expect(mockList).toHaveBeenCalledWith(

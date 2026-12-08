@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +12,7 @@ import {
   updateSeasonalPeriod,
 } from '../../../src/api/seasonalPeriods';
 import { AdminCalendar } from '../../../src/pages/admin/AdminCalendar';
+import { setupUser, type User } from '../../support/user';
 
 vi.mock('../../../src/api/seasonalPeriods', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/api/seasonalPeriods')>();
@@ -59,7 +59,7 @@ function apiError(status: number, code: string, message: string, detail: object)
 }
 
 /** Both month selects share option titles; the dropdown just opened is the last one. */
-async function pickMonth(user: ReturnType<typeof userEvent.setup>, month: string, index: number) {
+async function pickMonth(user: User, month: string, index: number) {
   await user.click(screen.getAllByRole('combobox')[index]);
   const options = await screen.findAllByTitle(month);
   await user.click(options[options.length - 1]);
@@ -88,7 +88,7 @@ describe('AdminCalendar', () => {
   });
 
   it('adds a recurring entry, sending no dated fields', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue({ ...SUMMER, id: 'p2' });
     renderPage();
@@ -117,7 +117,7 @@ describe('AdminCalendar', () => {
   });
 
   it('refuses a dated entry that ends before it starts, without calling the API', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: /New entry/ }));
@@ -132,7 +132,7 @@ describe('AdminCalendar', () => {
   });
 
   it('edits an entry, keeping its kind and fields', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([SUMMER]);
     mockUpdate.mockResolvedValue(SUMMER);
     renderPage();
@@ -157,7 +157,7 @@ describe('AdminCalendar', () => {
   });
 
   it('puts a taken name on the name field', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([]);
     mockCreate.mockRejectedValue(
       apiError(409, 'seasonal_period_name_taken', 'a seasonal period named "Sale" exists', {}),
@@ -177,7 +177,7 @@ describe('AdminCalendar', () => {
   });
 
   it('names the checks that still attach an entry when its delete is refused', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([SUMMER]);
     mockDelete.mockRejectedValue(
       apiError(409, 'seasonal_period_in_use', '2 check(s) still name this seasonal period', {
@@ -200,7 +200,7 @@ describe('AdminCalendar', () => {
   });
 
   it('deletes an entry no check uses and reloads', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([{ ...SUMMER, attached_checks: 0 }]);
     mockDelete.mockResolvedValue();
     renderPage();
@@ -211,7 +211,7 @@ describe('AdminCalendar', () => {
   });
 
   it('refuses a day the month cannot hold when the month is picked after the day', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: /New entry/ }));

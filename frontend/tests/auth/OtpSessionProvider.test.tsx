@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeResponse } from '../../src/api/me';
+import { setupUser } from '../support/user';
 
 /** The OTP session lifecycle (ADR 0032, #736). */
 
@@ -106,7 +106,7 @@ describe('OtpSessionProvider — the initial probe', () => {
     probeSession.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(ME);
     const { status } = await renderProvider();
     await waitFor(() => expect(status()).toBe('error'));
-    await userEvent.click(screen.getByText('retry'));
+    await setupUser().click(screen.getByText('retry'));
     await waitFor(() => expect(status()).toBe('signed_in'));
     expect(probeSession).toHaveBeenCalledTimes(2);
   });
@@ -152,7 +152,7 @@ describe('OtpSessionProvider — sign out', () => {
     const { status } = await renderProvider();
     await waitFor(() => expect(status()).toBe('signed_in'));
 
-    await userEvent.click(screen.getByText('sign-out'));
+    await setupUser().click(screen.getByText('sign-out'));
     await waitFor(() => expect(status()).toBe('signed_out'));
     expect(endSession).toHaveBeenCalledTimes(1);
   });
@@ -166,7 +166,7 @@ describe('OtpSessionProvider — sign out', () => {
     const { status } = await renderProvider();
     await waitFor(() => expect(status()).toBe('signed_in'));
 
-    await userEvent.click(screen.getByText('sign-out'));
+    await setupUser().click(screen.getByText('sign-out'));
     await waitFor(() => expect(status()).toBe('signed_out'));
     await waitFor(() => expect(consoleError).toHaveBeenCalled());
     consoleError.mockRestore();

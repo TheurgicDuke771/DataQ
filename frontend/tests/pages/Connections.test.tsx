@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MeContext } from '../../src/auth/meContext';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -15,6 +14,7 @@ import {
   testConnection,
 } from '../../src/api/connections';
 import { Connections } from '../../src/pages/Connections';
+import { setupUser } from '../support/user';
 
 // Keep the real CONNECTION_TYPES / labels; mock only the network functions.
 vi.mock('../../src/api/connections', async (importOriginal) => {
@@ -346,7 +346,7 @@ describe('Connections', () => {
     await screen.findByText('onelake-sp');
     // Only the service-principal card: a checked SAS with no expiry stays silent.
     expect(screen.getAllByText('expiry not visible')).toHaveLength(1);
-    await userEvent.hover(screen.getByText('expiry not visible'));
+    await setupUser().hover(screen.getByText('expiry not visible'));
     expect(await screen.findByText(/track it in Entra ID/)).toBeInTheDocument();
   });
 
@@ -400,14 +400,14 @@ describe('Connections', () => {
 
     renderPage();
     await screen.findByText('sf-dev');
-    await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Test' }));
 
     expect(mockTest).toHaveBeenCalledWith('c1');
     expect(await screen.findByText('healthy')).toBeInTheDocument();
   });
 
   it('bulk-tests every connection via "Test all" and flags failures with a re-auth link', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([
       conn({ id: 'c1', name: 'sf-dev' }),
       conn({ id: 'c2', name: 's3-prod', type: 's3' }),
@@ -427,7 +427,7 @@ describe('Connections', () => {
   });
 
   it('clears the unreachable badge after a successful re-authentication', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([conn({ id: 'c1', name: 'sf-dev' })]);
     mockTest.mockResolvedValue({ ok: false });
     mockReauth.mockResolvedValue({ ok: true });
@@ -461,7 +461,7 @@ describe('Connections', () => {
   });
 
   it('deletes a connection via the actions menu after confirming', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockList.mockResolvedValue([conn({ id: 'c1', name: 'sf-dev' })]);
     mockDelete.mockResolvedValue();
 

@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +7,7 @@ import { connectionOptionLabel, listConnections, type Connection } from '../../s
 import { getLlmConfig, testLlmConfig, updateLlmConfig, type LlmConfig } from '../../src/api/llm';
 import { LlmSettingsPanel } from '../../src/components/admin/LlmSettingsPanel';
 import { selectOption } from '../support/antd';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/api/connections')>()),
@@ -111,7 +111,7 @@ describe('LlmSettingsPanel', () => {
     renderPanel();
     await screen.findByText('Configured');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
     expect(mockUpdate.mock.calls[0][0]).toMatchObject({ api_key: undefined });
@@ -123,8 +123,8 @@ describe('LlmSettingsPanel', () => {
     renderPanel();
     await screen.findByText('Configured');
 
-    await userEvent.type(screen.getByLabelText('API key'), 'sk-new-key');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().type(screen.getByLabelText('API key'), 'sk-new-key');
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
     expect(mockUpdate.mock.calls[0][0]).toMatchObject({ api_key: 'sk-new-key' });
@@ -142,7 +142,7 @@ describe('LlmSettingsPanel', () => {
     renderPanel();
     await screen.findByText('Configured');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Test' }));
 
     expect(
       await screen.findByText(/OK — claude-sonnet-4-5-20250929 · 842ms · 120 chars/),
@@ -160,7 +160,7 @@ describe('LlmSettingsPanel', () => {
     renderPanel();
     await screen.findByText('Configured');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Test' }));
 
     expect(await screen.findByText(`${label}: boom detail`)).toBeInTheDocument();
     // An outage must never render as the unconfigured state.
@@ -172,7 +172,7 @@ describe('LlmSettingsPanel', () => {
     mockTest.mockRejectedValue(
       configInvalid('Re-enter the API key to change provider or base_url'),
     );
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPanel();
     await screen.findByText('Configured');
 
@@ -194,9 +194,9 @@ describe('LlmSettingsPanel', () => {
     renderPanel();
     await screen.findByText('Configured');
 
-    await userEvent.clear(screen.getByLabelText('Base URL'));
-    await userEvent.type(screen.getByLabelText('Base URL'), 'https://new-endpoint.example/v1');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().clear(screen.getByLabelText('Base URL'));
+    await setupUser().type(screen.getByLabelText('Base URL'), 'https://new-endpoint.example/v1');
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
       await screen.findByText('Re-enter the API key to change provider or base_url'),
@@ -223,7 +223,7 @@ describe('LlmSettingsPanel', () => {
     renderPanel();
     await screen.findByText('Configured');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText(/401 from provider — not saved/)).toBeInTheDocument();
     expect(screen.queryByText('LLM provider settings saved')).not.toBeInTheDocument();
@@ -245,17 +245,17 @@ describe('LlmSettingsPanel', () => {
     renderPanel();
     await screen.findByText('Configured');
 
-    const user = userEvent.setup();
+    const user = setupUser();
     await selectOption(user, 'Snowflake Cortex (via a connection)');
     expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Base URL')).not.toBeInTheDocument();
     expect(mockListConnections).toHaveBeenCalledWith({ type: 'snowflake' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     expect(mockUpdate).not.toHaveBeenCalled(); // no connection chosen yet
 
     await selectOption(user, connectionOptionLabel(retail), { index: 1 });
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][0]).toEqual({
       provider: 'snowflake_cortex',
@@ -279,7 +279,7 @@ describe('LlmSettingsPanel', () => {
 
     expect(await screen.findByText('Connection set')).toBeInTheDocument();
     expect(screen.queryByText('Credential set')).not.toBeInTheDocument();
-    const user = userEvent.setup();
+    const user = setupUser();
     await selectOption(user, 'OpenAI-compatible endpoint');
     expect(screen.getByLabelText('API key')).toHaveAttribute('placeholder', 'API key');
   });

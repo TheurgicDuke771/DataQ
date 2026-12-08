@@ -1,12 +1,12 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Connection, listConnections } from '../../src/api/connections';
 import { getSuite, type Suite, updateSuite } from '../../src/api/suites';
 import { SuiteEdit } from '../../src/pages/SuiteEdit';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -61,7 +61,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe('SuiteEdit', () => {
   it('prefills, locks the connection, updates, and navigates back', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockGetSuite.mockResolvedValue(suite());
     mockUpdate.mockResolvedValue(suite({ name: 'orders-suite-2' }));
@@ -85,7 +85,7 @@ describe('SuiteEdit', () => {
   });
 
   it('prefills the existing target and round-trips it on save', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockGetSuite.mockResolvedValue(
       suite({ target: { table: 'ANALYTICS.ORDERS', schema: 'PUBLIC' } }),
@@ -107,7 +107,7 @@ describe('SuiteEdit', () => {
   });
 
   it('refuses to clear an existing target (backend keeps the last one)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockListConnections.mockResolvedValue([connection]);
     mockGetSuite.mockResolvedValue(suite({ target: { table: 'ANALYTICS.ORDERS' } }));
     renderPage();

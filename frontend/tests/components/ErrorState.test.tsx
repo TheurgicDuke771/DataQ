@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ErrorState } from '../../src/components/feedback/ErrorState';
+import { setupUser } from '../support/user';
 
 function renderState(ui: React.ReactNode) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -41,7 +41,7 @@ describe('ErrorState', () => {
   it('uses the retry handler when provided', async () => {
     const onRetry = vi.fn();
     renderState(<ErrorState code={500} onRetry={onRetry} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
 });

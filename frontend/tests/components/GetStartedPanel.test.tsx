@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getOnboardingStatus, type OnboardingStatus } from '../../src/api/dashboard';
 import * as me from '../../src/auth/useMe';
 import { GetStartedPanel } from '../../src/components/dashboard/GetStartedPanel';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/dashboard', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/api/dashboard')>()),
@@ -57,7 +57,7 @@ describe('GetStartedPanel', () => {
       'Hide',
       'Add a connection',
     ]);
-    await userEvent.click(screen.getByRole('button', { name: 'Add a connection' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Add a connection' }));
     expect(screen.getByText('new connection page')).toBeInTheDocument();
   });
 
@@ -76,7 +76,7 @@ describe('GetStartedPanel', () => {
     renderPanel();
 
     expect(await screen.findByText('Get started — 1 of 4 done')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'New suite' }));
+    await setupUser().click(screen.getByRole('button', { name: 'New suite' }));
     expect(screen.getByText('new suite page')).toBeInTheDocument();
   });
 
@@ -122,7 +122,7 @@ describe('GetStartedPanel', () => {
     asRole('admin');
     mockGet.mockResolvedValue(NOTHING);
     const first = renderPanel();
-    await userEvent.click(await screen.findByRole('button', { name: 'Hide' }));
+    await setupUser().click(await screen.findByRole('button', { name: 'Hide' }));
     expect(screen.queryByTestId('get-started-panel')).not.toBeInTheDocument();
     first.unmount();
 

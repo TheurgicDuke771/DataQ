@@ -1,11 +1,11 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { cancelRun, getRunProgress, type RunProgress, type RunStatus } from '../../src/api/runs';
 import { LiveRunProgress } from '../../src/components/runs/LiveRunProgress';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/runs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/runs')>();
@@ -125,7 +125,7 @@ describe('LiveRunProgress', () => {
       worst_severity: null,
       failure_reason: null,
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderDrawer();
     await screen.findByText('not-null id');
 
@@ -159,7 +159,7 @@ describe('LiveRunProgress', () => {
       worst_severity: null,
       failure_reason: null,
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     renderDrawer({ pollMs: 5 });
     await screen.findByText('not-null id');
 

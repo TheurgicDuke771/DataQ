@@ -1,6 +1,5 @@
 import { App as AntApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +12,7 @@ import {
   updateConnection,
 } from '../../src/api/connections';
 import { ConnectionEdit } from '../../src/pages/ConnectionEdit';
+import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/connections', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/connections')>();
@@ -81,7 +81,7 @@ describe('ConnectionEdit', () => {
   });
 
   it('prefills, submits a PATCH, and navigates back to the list', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGet.mockResolvedValue(existing);
     mockUpdate.mockResolvedValue({ ...existing, name: 'sf-dev-2' });
     renderPage();
@@ -105,7 +105,7 @@ describe('ConnectionEdit', () => {
   });
 
   it('opens the version-history drawer from the History button (#654)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGet.mockResolvedValue(existing);
     const versions: ConnectionVersion[] = [
       {
@@ -147,7 +147,7 @@ describe('ConnectionEdit', () => {
   });
 
   it('surfaces a history load error inside the drawer (#654)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGet.mockResolvedValue(existing);
     mockVersions.mockRejectedValue(new Error('versions down'));
     renderPage();
@@ -160,7 +160,7 @@ describe('ConnectionEdit', () => {
   });
 
   it('shows an empty history state for a pre-versioning connection (#654)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGet.mockResolvedValue(existing);
     mockVersions.mockResolvedValue([]);
     renderPage();
@@ -183,7 +183,7 @@ describe('ConnectionEdit', () => {
   });
 
   it('refetches + reseeds when the route param changes (no stale prior connection)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const other: Connection = {
       ...existing,
       id: 'c2',
@@ -216,7 +216,7 @@ describe('ConnectionEdit', () => {
   // field (rotation is the Re-auth flow) and any config edits here are unsaved.
 
   it('tests the SAVED connection by id, not the unsaved form edits', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGet.mockResolvedValue(existing);
     mockTest.mockResolvedValue({ ok: true });
     renderPage();
@@ -237,7 +237,7 @@ describe('ConnectionEdit', () => {
   it('clears a stale Connected badge as soon as a field changes after testing green', async () => {
     // #351 review: config edits here are unsaved, so a Connected badge from BEFORE the edit no
     // longer describes what a Save would actually persist.
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGet.mockResolvedValue(existing);
     mockTest.mockResolvedValue({ ok: true });
     renderPage();
@@ -252,7 +252,7 @@ describe('ConnectionEdit', () => {
   });
 
   it('surfaces a failed saved-connection test inline', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockGet.mockResolvedValue(existing);
     mockTest.mockRejectedValue(new Error('connection test failed'));
     renderPage();

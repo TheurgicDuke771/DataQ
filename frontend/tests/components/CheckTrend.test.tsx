@@ -307,8 +307,8 @@ describe('CheckTrend', () => {
       ),
     ).toBeInTheDocument();
 
-    const { default: userEvent } = await import('@testing-library/user-event');
-    await userEvent.setup().click(screen.getByText('Table'));
+    const { setupUser } = await import('../support/user');
+    await setupUser().click(screen.getByText('Table'));
     expect(await screen.findByText('Source')).toBeInTheDocument();
     // Newest first: the one point a run measured leads, the rest of the page is seeded.
     expect(screen.getAllByText('Measured by a run')).toHaveLength(1);
@@ -394,8 +394,8 @@ describe('CheckTrend', () => {
     render(<CheckTrend suiteId="s1" check={expectationCheck} />);
     await screen.findByText('Chart');
 
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
+    const { setupUser } = await import('../support/user');
+    const user = setupUser();
     await user.click(screen.getByText('Table'));
 
     const table = await screen.findByRole('table');
@@ -425,8 +425,8 @@ describe('CheckTrend', () => {
     expect(await screen.findByTestId('metric-masked-note')).toHaveTextContent(
       '1 reading(s) not plotted',
     );
-    const { default: userEvent } = await import('@testing-library/user-event');
-    await userEvent.setup().click(screen.getByText('Table'));
+    const { setupUser } = await import('../support/user');
+    await setupUser().click(screen.getByText('Table'));
     const rows = within(await screen.findByRole('table')).getAllByRole('row');
     expect(within(rows[1]).getByText('Masked')).toBeInTheDocument();
     expect(within(rows[1]).queryByText('—')).not.toBeInTheDocument();
@@ -457,8 +457,8 @@ describe('CheckTrend', () => {
     render(<CheckTrend suiteId="s1" check={anomalyCheck} />);
     await screen.findByText('Chart');
 
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
+    const { setupUser } = await import('../support/user');
+    const user = setupUser();
     await user.click(screen.getByText('Table'));
 
     expect(await screen.findByText('Anomaly baseline points, newest first')).toBeInTheDocument();
@@ -617,10 +617,10 @@ describe('CheckTrend — per-period seasonal overlays', () => {
 
   it('lists the scored-against band, expected value and declared period in the table view', async () => {
     seed();
-    const { default: userEvent } = await import('@testing-library/user-event');
+    const { setupUser } = await import('../support/user');
     render(<CheckTrend suiteId="s1" check={yearlyCheck} />);
     await screen.findByTestId('seasonal-caption');
-    await userEvent.setup().click(screen.getByText('Table'));
+    await setupUser().click(screen.getByText('Table'));
     expect(await screen.findByText('Scored against (centre ± spread)')).toBeInTheDocument();
     expect(screen.getByText('5050.00 ± 125.00')).toBeInTheDocument();
     expect(screen.getByText('5000.00')).toBeInTheDocument();
@@ -658,8 +658,8 @@ describe('CheckTrend — per-period seasonal overlays', () => {
     mockDetected.mockResolvedValue(DETECTED);
     mockPromote.mockResolvedValue({ ...BLACK_FRIDAY, id: 'new' });
     const onAttached = vi.fn();
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
+    const { setupUser } = await import('../support/user');
+    const user = setupUser();
     render(
       <AntApp>
         <WithMe role="admin">
@@ -692,8 +692,8 @@ describe('CheckTrend — per-period seasonal overlays', () => {
     mockDetected.mockResolvedValue(DETECTED);
     mockPromote.mockResolvedValue({ ...BLACK_FRIDAY, id: 'new' });
     const onAttached = vi.fn();
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
+    const { setupUser } = await import('../support/user');
+    const user = setupUser();
     render(
       <AntApp>
         <WithMe role="admin">
@@ -818,8 +818,8 @@ describe('CheckTrend — per-period seasonal overlays', () => {
         },
       }),
     );
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
+    const { setupUser } = await import('../support/user');
+    const user = setupUser();
     render(
       <AntApp>
         <WithMe role="admin">
