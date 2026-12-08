@@ -1,0 +1,38 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "10402b454ece",
+  "strategy": "manual-commit",
+  "branch": "fix/derive-image-owner",
+  "checkpoints_count": 1,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/10/402b454ece/0/metadata.json",
+      "transcript": "/10/402b454ece/0/full.jsonl",
+      "compact_transcript": "/10/402b454ece/0/transcript.jsonl",
+      "content_hash": "/10/402b454ece/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 6946,
+    "cache_read_tokens": 1254836,
+    "output_tokens": 4993,
+    "api_call_count": 7
+  },
+  "redaction": {
+    "replacements": 24,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 8,
+      "entropy": 1,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
