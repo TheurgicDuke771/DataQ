@@ -15,8 +15,10 @@
 # Production-like on purpose: the UI (:3000) is the only way in, as in a real deployment
 # (ADR 0028 §5). The api, database, Redis and vault publish no host port; the api is reached
 # through the UI's /api, /mcp and /healthz proxy. The inbox (:8025) is the one other port.
+#
+# Images from a fork or a mirror: set DATAQ_IMAGE_OWNER to its lowercase GHCR owner.
 
-x-backend-image: &backend-image "ghcr.io/theurgicduke771/dataq-backend:${DATAQ_BACKEND_TAG:-latest}"
+x-backend-image: &backend-image "ghcr.io/${DATAQ_IMAGE_OWNER:-theurgicduke771}/dataq-backend:${DATAQ_BACKEND_TAG:-latest}"
 
 # Every backend container mounts the local CA's public certificate to verify the stack's own
 # servers (Postgres, Redis, SMTP).
@@ -373,7 +375,7 @@ services:
 
   # The UI image (nginx), and the stack's only public surface.
   frontend:
-    image: "ghcr.io/theurgicduke771/dataq-frontend:${DATAQ_FRONTEND_TAG:-latest}"
+    image: "ghcr.io/${DATAQ_IMAGE_OWNER:-theurgicduke771}/dataq-frontend:${DATAQ_FRONTEND_TAG:-latest}"
     restart: unless-stopped
     environment:
       # The SECOND of the two coordinated mode selectors (ADR 0032 decision 2) — the backend cannot

@@ -2,8 +2,10 @@
 # beat (the sole schedule dispatcher, its own Container App), and the migrate Job.
 
 locals {
-  backend_image   = "${var.backend_image_repo}:${var.image_tag}"
-  azure_tenant_id = var.azure_tenant_id != "" ? var.azure_tenant_id : data.azurerm_client_config.current.tenant_id
+  backend_image_repo  = coalesce(var.backend_image_repo, "ghcr.io/${var.image_owner}/dataq-backend")
+  frontend_image_repo = coalesce(var.frontend_image_repo, "ghcr.io/${var.image_owner}/dataq-frontend")
+  backend_image       = "${local.backend_image_repo}:${var.image_tag}"
+  azure_tenant_id     = var.azure_tenant_id != "" ? var.azure_tenant_id : data.azurerm_client_config.current.tenant_id
 
   # Inline secrets shared by api + worker (+ DATABASE_URL also on the migrate job).
   app_secrets = [

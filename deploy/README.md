@@ -147,7 +147,7 @@ Browser ─► dataq-app-frontend (Container App: nginx SPA, external ingress :8
               ├─► PostgreSQL Flexible Server  (DATABASE_URL)
               ├─► Key Vault                   (SECRET_STORE=azure_key_vault, managed identity)
               └─► Application Insights        (APPLICATIONINSIGHTS_CONNECTION_STRING)
-        GHCR — ghcr.io/theurgicduke771/dataq-{backend,frontend}:<tag>, public, pulled anonymously
+        GHCR — ghcr.io/<owner>/dataq-{backend,frontend}:<tag>, public, pulled anonymously
 ```
 
 The api, worker, beat and migrate job run the same [backend image](../backend/Dockerfile).
@@ -222,9 +222,12 @@ and no build-time frontend config.
 Both stack READMEs push these from `tofu output` with `gh` (Azure has no output for
 `BEAT_APP_NAME`: it is `dataq-app-beat`). A missing variable fails the workflow's first step.
 
-Both workflows push to the fixed `ghcr.io/theurgicduke771/dataq-{backend,frontend}` paths
-(`env.IMAGE`), the stacks' `backend_image_repo` / `frontend_image_repo` defaults. Deploying
-from another repository means changing both.
+Both workflows push to and deploy `ghcr.io/<owner>/dataq-{backend,frontend}`, where `<owner>`
+is the lowercased owner of the repository the workflow runs in, so a fork builds and deploys
+its own images. Point the stacks at the same images with `image_owner` (default
+`theurgicduke771`, the upstream images); `backend_image_repo` / `frontend_image_repo` replace
+the whole path, for a registry other than GHCR. For the compose stack and the kind smoke, set
+`DATAQ_IMAGE_OWNER`.
 
 ## Going live
 
