@@ -122,12 +122,15 @@ def test_the_sweep(tmp_path: Path) -> None:
     assert act is True
     assert lines == [
         "js-yaml: still needed (@eslint/eslintrc@3.3.5 wants >= 4.0.0)",
-        "nanoid: no dependent's range goes below >=3.3.8 <4; remove it",
+        (
+            "nanoid: no dependent's range goes below >=3.3.8 <4; remove it if `pnpm audit` "
+            "stays clean without it"
+        ),
         "pinned: unchecked, '1.2.3' has no >= floor to compare against",
         "postcss: still needed (vite@8.3.8 wants ^8.4.0)",
         (
-            "undici: no dependent's range goes below >=7.29.0 <8; remove it; its cap holds back "
-            "jsdom@31.0.1 wants ^8.12.3"
+            "undici: no dependent's range goes below >=7.29.0 <8; remove it if `pnpm audit` "
+            "stays clean without it; its cap holds back jsdom@31.0.1 wants ^8.12.3"
         ),
         "zod@4: still needed (eslint-plugin@1.0.0 wants ^3.25.0 || ^4.0.2)",
     ]
