@@ -17,6 +17,7 @@ section below.
 
 ### Added
 
+- A schedule whose cron expression stops giving a next run time is still turned off, and everyone who can see the suite now gets an in-app notification naming the expression, instead of the schedule going quiet with only a server log line.
 - **Operators can recount the dashboard's hourly result table in full.** `python -m backend.scripts.recount_result_rollup` reports drift beyond the daily 48-hour recount, for example after a restore; `--apply` repairs it.
 
 ### Changed
