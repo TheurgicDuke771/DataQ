@@ -152,7 +152,16 @@ class ResultRead(ApiModel):
             "Null means `metric_value` is as recorded."
         ),
     )
-    duration_ms: int | None
+    duration_ms: int | None = Field(
+        description=(
+            "The check's share of the wall time of the step that evaluated it, in milliseconds. "
+            "Checks evaluated together (a suite's expectations in one batch, its monitors, one "
+            "platform-native engine's checks) split that step's time evenly, so the shares of a "
+            "run add up to its evaluation time; a check evaluated alone (a comparison, an "
+            "anomaly, schema-drift or PII-drift monitor) gets its own. Null on results recorded "
+            "before runtimes were kept."
+        ),
+    )
     observed_value: dict[str, Any] | None
     expected_value: dict[str, Any] | None
     expected_value_redaction: svc.RedactionReason | None = Field(

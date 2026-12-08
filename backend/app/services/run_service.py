@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import time
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
@@ -98,6 +99,7 @@ def _build_result(
     *,
     zero_sample: bool,
     coverage: SuiteCoverage | None = None,
+    duration_ms: int | None = None,
 ) -> Result:
     """Map a check + its GX outcome to a `Result`, deriving the severity tier
     (ADR 0005/0016; the scalar persists as `metric_value`, ADR 0012).
@@ -157,6 +159,7 @@ def _build_result(
         check_id=check.id,
         status=status,
         metric_value=metric,
+        duration_ms=duration_ms,
         observed_value=observed,
         expected_value=sanitize_json(outcome.expected_value),
         sample_failures=sample,
@@ -393,6 +396,14 @@ def latest_evaluated_observed(session: Session, checks: list[Check]) -> list[dic
     return [latest.get(c.id) for c in checks]
 
 
+def _duration_share(elapsed_s: float, n_checks: int) -> int | None:
+    """Each check's share of the wall time of the phase that evaluated it: checks evaluated
+    together (one GX batch, the monitors, a native engine's batch) split it evenly."""
+    if n_checks == 0:
+        return None
+    return round(elapsed_s * 1000 / n_checks)
+
+
 def _cancelled_mid_run(session: Session, run: Run) -> bool:
     """Did a cancel commit (from the API session) while this run was executing?"""
     if session.scalar(select(Run.status).where(Run.id == run.id)) != "cancelled":
@@ -455,7 +466,7 @@ def execute_run(
     # them exists (#2476), so the whole run lands in the terminal commit instead.
     hold_until_terminal = any(c.kind == PII_DRIFT for c in checks)
     try:
-        for phase in _run_outcome_phases(
+        phases = _run_outcome_phases(
             runner,
             table=table,
             schema=schema,
@@ -465,10 +476,22 @@ def execute_run(
             stateful_monitor_executor=stateful_monitor_executor,
             value_signal_gate=value_signal_gate,
             native_previous=lambda batch: latest_evaluated_observed(session, batch),
-        ):
+        )
+        while True:
+            # Only the phase's own evaluation is timed, not the persisting below.
+            started = time.monotonic()
+            phase = next(phases, None)
+            if phase is None:
+                break
+            share = _duration_share(time.monotonic() - started, len(phase.resolved))
             rows = [
                 _build_result(
-                    run.id, checks[i], check_outcome, zero_sample=zero_sample, coverage=coverage
+                    run.id,
+                    checks[i],
+                    check_outcome,
+                    zero_sample=zero_sample,
+                    coverage=coverage,
+                    duration_ms=share,
                 )
                 for i, check_outcome in phase.resolved
             ]
