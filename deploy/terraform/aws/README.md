@@ -44,7 +44,7 @@ tofu init
 # last IMAGE-BEARING main commit, not the branch tip, and verify the tag
 # exists before applying:
 IMG_SHA=$(git log origin/main -1 --format=%H -- backend frontend pyproject.toml)
-docker manifest inspect "ghcr.io/theurgicduke771/dataq-backend:main-${IMG_SHA}" > /dev/null  # must succeed
+docker manifest inspect "ghcr.io/theurgicduke771/dataq-backend:main-${IMG_SHA}" > /dev/null  # must succeed (a fork: its own owner, and -var="image_owner=<owner>")
 TF_VAR_app_db_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" \
 tofu plan -input=false -out=tfplan \
   -var="image_tag=main-${IMG_SHA}" \
