@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
+from sqlalchemy.engine.default import DefaultDialect
 from sqlalchemy.exc import StatementError
 
 from backend.app.core.auth import get_current_user
@@ -2247,6 +2248,8 @@ def _patch_anomaly_scalar(monkeypatch: pytest.MonkeyPatch, scalar: Any) -> None:
     from backend.app.services import anomaly
 
     class _Conn:
+        dialect = DefaultDialect()
+
         @staticmethod
         def execute(statement: Any) -> Any:
             class _Res:

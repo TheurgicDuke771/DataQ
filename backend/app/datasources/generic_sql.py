@@ -37,12 +37,17 @@ from backend.app.datasources.base import (
 )
 from backend.app.datasources.monitors import AGGREGATE, FRESHNESS, VOLUME, run_monitors_over_engine
 from backend.app.datasources.query_timeout import query_timeout_s
-from backend.app.datasources.sql import LazyEngine, is_sql_identifier, object_type
+from backend.app.datasources.sql import (
+    LazyEngine,
+    is_sql_identifier,
+    object_type,
+    quotes_reserved,
+)
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from sqlalchemy.engine import URL
+    from sqlalchemy.engine import URL, Dialect
 
 log = get_logger(__name__)
 
@@ -737,11 +742,14 @@ class GenericSqlCheckRunner:
                         **self._spec.run_engine_options,
                     },
                 )
+                dialect = datasource.get_engine().dialect
                 if gx_schema is not None and gx_schema != gx_schema.lower():
-                    asset = _add_exact_schema_table_asset(datasource, table=table, schema=gx_schema)
+                    asset = _add_exact_schema_table_asset(
+                        datasource, table=table, schema=gx_schema, dialect=dialect
+                    )
                 else:
                     asset = datasource.add_table_asset(
-                        name=table, table_name=gx_table_name(table), schema_name=gx_schema
+                        name=table, table_name=gx_table_name(table, dialect), schema_name=gx_schema
                     )
                 batch_definition = asset.add_batch_definition_whole_table(name="whole_table")
                 return run_expectations(
@@ -826,20 +834,23 @@ class GxConnectionSource:
         self._source.dispose()
 
 
-def gx_table_name(table: str) -> str:
+def gx_table_name(table: str, dialect: Dialect | None = None) -> str:
     """The table name as GX must be handed it so the name is resolved exactly as spelled.
 
-    GX lower-cases an unquoted name; a name bracketed by quotes is unwrapped into a
-    `quoted_name(quote=True)` the dialect re-quotes in its own style (backticks on MySQL). An
-    all-lower-case name stays bare — the same decision `sql.folding_identifier` makes for the
-    Core statements, so a check and a monitor on one target resolve the same object.
+    GX lower-cases an unquoted name and renders it bare; a name bracketed by quotes is unwrapped
+    into a `quoted_name(quote=True)` the dialect re-quotes in its own style (backticks on MySQL).
+    An all-lower-case name stays bare unless it is one of ``dialect``'s reserved words — the same
+    decision `sql.folding_identifier` makes for the Core statements, so a check and a monitor on
+    one target resolve the same object.
     """
     if not is_sql_identifier(table):
         raise ValueError(f"invalid table identifier: {table[:128]!r}")
-    return table if table == table.lower() else f'"{table}"'
+    return table if table == table.lower() and not quotes_reserved(table, dialect) else f'"{table}"'
 
 
-def _add_exact_schema_table_asset(datasource: Any, *, table: str, schema: str) -> Any:
+def _add_exact_schema_table_asset(
+    datasource: Any, *, table: str, schema: str, dialect: Dialect | None = None
+) -> Any:
     """A GX table asset on a mixed-case ``schema``, resolved exactly as spelled (#2137).
 
     Only engines that cannot scope a session to a schema (SQL Server) hand GX the schema at all.
@@ -871,7 +882,9 @@ def _add_exact_schema_table_asset(datasource: Any, *, table: str, schema: str) -
     if not is_sql_identifier(schema):
         raise ValueError(f"invalid schema identifier: {schema[:128]!r}")
     asset = _ExactSchemaTableAsset(
-        name=table, table_name=gx_table_name(table), schema_name=quoted_name(schema, quote=True)
+        name=table,
+        table_name=gx_table_name(table, dialect),
+        schema_name=quoted_name(schema, quote=True),
     )
     datasource._add_asset(asset)
     return asset

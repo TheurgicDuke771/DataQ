@@ -520,9 +520,11 @@ character, in every part of the target and in every SQL path (checks, monitors, 
   MySQL follow their collation (see each section above).
 
 Names must be plain identifiers (letters, digits, `_` and `$`, not starting with a digit). A
-name with spaces, dots or other characters is refused when you save. A reserved word used as a
-name (`order`) is not refused at save and can fail when the check runs. In both cases, alias the
-column in a view and check the view.
+name with spaces, dots or other characters is refused when you save; alias the column in a view
+and check the view. A lower-case reserved word used as a table, schema or column name (`order`)
+is quoted for you on every engine except Snowflake. Snowflake stores unquoted names in upper
+case, so a check on a table or column named with a reserved word can fail there when it runs;
+alias it in a view.
 
 ## Run targets
 

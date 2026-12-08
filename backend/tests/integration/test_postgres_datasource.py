@@ -61,6 +61,9 @@ class PgTarget:
     role: str
 
 
+_RESERVED_SCHEMA = "group"
+
+
 def _seed_sql(schema: str, hidden: str) -> list[str]:
     return [
         f'CREATE SCHEMA "{schema}"',
@@ -97,6 +100,14 @@ def _seed_sql(schema: str, hidden: str) -> list[str]:
         # whoever can CREATE there. It must never be the one DataQ's SQL resolves to.
         f'CREATE FUNCTION "{schema}".upper(text) RETURNS text'
         " LANGUAGE sql IMMUTABLE AS $$ SELECT 'HIJACKED'::text $$",
+        # Lower case but reserved, every part: valid only quoted. PostgreSQL accepts a keyword
+        # after a dot, so the schema is reserved too, or a qualified name would hide it.
+        # A fixed name, so an aborted run's copy is dropped first.
+        f'DROP SCHEMA IF EXISTS "{_RESERVED_SCHEMA}" CASCADE',
+        f'CREATE SCHEMA "{_RESERVED_SCHEMA}"',
+        f'CREATE TABLE "{_RESERVED_SCHEMA}"."order" ("select" integer, "user" timestamptz)',
+        f'INSERT INTO "{_RESERVED_SCHEMA}"."order" VALUES'
+        " (1, now()), (NULL, now() - interval '2 hours')",
         f'CREATE SCHEMA "{hidden}"',
         f'CREATE TABLE "{hidden}".secret_stuff (x integer)',
     ]
@@ -119,6 +130,8 @@ def pg() -> Iterator[PgTarget]:
         conn.execute(text(f'GRANT CONNECT ON DATABASE "{database}" TO {role}'))
         conn.execute(text(f'GRANT USAGE ON SCHEMA "{schema}" TO {role}'))
         conn.execute(text(f'GRANT SELECT ON ALL TABLES IN SCHEMA "{schema}" TO {role}'))
+        conn.execute(text(f'GRANT USAGE ON SCHEMA "{_RESERVED_SCHEMA}" TO {role}'))
+        conn.execute(text(f'GRANT SELECT ON ALL TABLES IN SCHEMA "{_RESERVED_SCHEMA}" TO {role}'))
     config = {
         "host": url.host or "localhost",
         "port": url.port or 5432,
@@ -134,6 +147,7 @@ def pg() -> Iterator[PgTarget]:
         with admin.begin() as conn:
             conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
             conn.execute(text(f'DROP SCHEMA IF EXISTS "{hidden}" CASCADE'))
+            conn.execute(text(f'DROP SCHEMA IF EXISTS "{_RESERVED_SCHEMA}" CASCADE'))
             conn.execute(text(f"DROP OWNED BY {role}"))
             conn.execute(text(f"DROP ROLE IF EXISTS {role}"))
         admin.dispose()
@@ -409,6 +423,52 @@ def test_a_lower_case_table_resolves_bare(pg: PgTarget) -> None:
         runner.close()
     assert not result.errored
     assert result.success is False  # id 2 appears twice
+
+
+def test_a_reserved_word_table_and_columns_are_quoted_on_every_path(pg: PgTarget) -> None:
+    """A lower-case reserved word passes the identifier allowlist, so it must reach the SQL
+    quoted, on the GX path and on the monitors' Core statements alike (#2830)."""
+    runner = _runner(pg)
+    try:
+        [not_null] = runner.run_checks(
+            table="order",
+            schema=_RESERVED_SCHEMA,
+            checks=[CheckSpec("expect_column_values_to_not_be_null", {"column": "select"})],
+        ).checks
+        volume, fresh, top = runner.run_monitors(
+            table="order",
+            schema=_RESERVED_SCHEMA,
+            monitors=[
+                MonitorSpec("volume", {"min_rows": 1, "max_rows": 5}),
+                MonitorSpec("freshness", {"column": "user"}),
+                MonitorSpec("aggregate", {"column": "select", "aggregate": "max", "max_value": 5}),
+            ],
+        )
+    finally:
+        runner.close()
+    assert not not_null.errored and not_null.success is False  # one NULL
+    assert volume.observed_value == {"row_count": 2, "deviation_pct": 0.0}
+    assert not fresh.errored, fresh.error_message
+    assert fresh.metric_value is not None and fresh.metric_value < 0.5
+    assert not top.errored and top.metric_value == 1
+    # A comparison check reads each side through the dataset reader.
+    frame = read_dataset(
+        _connection(pg),
+        DatasetSpec(table="order", schema=_RESERVED_SCHEMA),
+        max_rows=10,
+        secret_store=_store(pg),
+    )
+    assert len(frame) == 2
+    # The column profile builds its own statements.
+    profile = profile_service.profile_table(
+        _connection(pg),
+        table="order",
+        schema=_RESERVED_SCHEMA,
+        columns=["select"],
+        top_n=3,
+        secret_store=_store(pg),
+    )
+    assert profile.row_count == 2 and profile.columns[0].null_count == 1
 
 
 def test_a_missing_table_raises_a_config_classified_error(pg: PgTarget) -> None:
