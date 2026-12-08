@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "0fcb924e4caf",
+  "strategy": "manual-commit",
+  "branch": "fix/bigquery-gx-byte-cap-explained",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "backend/app/datasources/bigquery.py",
+    "backend/app/datasources/generic_sql.py",
+    "backend/app/datasources/monitors.py",
+    "backend/app/datasources/mssql.py",
+    "backend/tests/datasources/test_bigquery.py",
+    "backend/tests/datasources/test_mssql.py",
+    "changelog.d/2878.fixed.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0f/cb924e4caf/0/metadata.json",
+      "transcript": "/0f/cb924e4caf/0/full.jsonl",
+      "compact_transcript": "/0f/cb924e4caf/0/transcript.jsonl",
+      "content_hash": "/0f/cb924e4caf/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 72,
+    "cache_creation_tokens": 35376,
+    "cache_read_tokens": 6582458,
+    "output_tokens": 18585,
+    "api_call_count": 36,
+    "subagent_tokens": {
+      "input_tokens": 40,
+      "cache_creation_tokens": 131449,
+      "cache_read_tokens": 1340323,
+      "output_tokens": 10144,
+      "api_call_count": 20
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 6,
+      "entropy": 0,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
