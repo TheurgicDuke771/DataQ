@@ -27,6 +27,7 @@ from sqlalchemy import make_url
 from backend.app.core.errors import SafeMonitorError
 from backend.app.core.jsonsafe import sanitize_json
 from backend.app.datasources import generic_sql, mssql, mssql_tds, registry
+from backend.app.datasources.base import CheckOutcome, SuiteOutcome
 from backend.app.datasources.engines import engines_for
 from backend.app.datasources.generic_sql import (
     GenericSqlCheckRunner,
@@ -513,6 +514,53 @@ def test_the_runner_explains_a_fabric_failure(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(runner._engine, "get", lambda: None)
     with pytest.raises(KnownDatasourceLimitationError):
         runner.run_monitors(table="orders", schema=None, monitors=[])
+
+
+def test_a_fabric_login_refusal_inside_a_gx_check_is_explained(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GX catches a metric's exception per expectation — a refused login included — so the
+    explanation applies to the check's recorded error too (#2878)."""
+    runner = GenericSqlCheckRunner(MSSQL, _config(_SP, host=_FABRIC_HOST, driver="odbc"), "s")
+    refused = "Login failed for user '<token-identified principal>'. (18456)"
+    outcome = SuiteOutcome(
+        success=False,
+        checks=[
+            CheckOutcome(
+                "expect_column_values_to_not_be_null", False, errored=True, error_message=refused
+            ),
+            CheckOutcome(
+                "expect_column_values_to_not_be_null",
+                False,
+                errored=True,
+                error_message="Invalid object name 'dbo.nope'.",
+            ),
+        ],
+    )
+    monkeypatch.setattr(runner, "_run_checks", lambda **_: outcome)
+    login, other = runner.run_checks(table="orders", schema=None, checks=[]).checks
+    assert login.error_message == FABRIC_LOGIN_PREREQUISITES
+    assert other.error_message == "Invalid object name 'dbo.nope'."
+
+
+def test_a_check_s_own_error_on_python_tds_is_not_called_the_fabric_login_limitation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """That limitation is a refused login, which happens before any session; a check's error
+    comes from an open one."""
+    runner = GenericSqlCheckRunner(MSSQL, _config(_SP, host=_FABRIC_HOST), "s")
+    message = "Invalid column name 'nope'."
+    outcome = SuiteOutcome(
+        success=False,
+        checks=[
+            CheckOutcome(
+                "expect_column_values_to_not_be_null", False, errored=True, error_message=message
+            )
+        ],
+    )
+    monkeypatch.setattr(runner, "_run_checks", lambda **_: outcome)
+    (check,) = runner.run_checks(table="orders", schema=None, checks=[]).checks
+    assert check.error_message == message
 
 
 def test_the_runner_leaves_other_engines_failures_alone(monkeypatch: pytest.MonkeyPatch) -> None:

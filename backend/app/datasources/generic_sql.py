@@ -20,7 +20,7 @@ import ipaddress
 import re
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -333,7 +333,8 @@ class SqlEngineSpec:
     credential_noun: str = "password"
     #: Turns a failure whose cause the ENGINE knows (a documented driver limitation, a missing
     #: optional driver) into a DataQ-authored message that is safe to show verbatim. ``None`` —
-    #: or a ``None`` return — leaves the failure to the generic classifier.
+    #: or a ``None`` return — leaves the failure to the generic classifier. An error GX reported
+    #: for one check arrives as a `CheckReportedError`: its text only, from an open session.
     explain_failure: Callable[[GenericSqlConfig, BaseException], str | None] | None = None
     #: How the SQL generator names the dialect to the model, when ``"<display_name> SQL"`` would
     #: not say enough (T-SQL has no LIMIT and quotes with brackets).
@@ -484,6 +485,11 @@ class SqlEngineSpec:
         return ".".join(parts)
 
 
+class CheckReportedError(RuntimeError):
+    """An error GX caught while evaluating one check and reported as text: no exception type or
+    cause survives, and the session it ran on had opened."""
+
+
 class KnownDatasourceLimitationError(SafeMonitorError, RuntimeError):
     """A failure the engine explained (`SqlEngineSpec.explain_failure`), or a precondition it
     checked: the message is DataQ-authored, so it reaches the user verbatim. The driver error, if
@@ -593,7 +599,7 @@ class GenericSqlCheckRunner:
         value_signal_gate: ValueSignalGate | None = None,
     ) -> SuiteOutcome:
         try:
-            return self._run_checks(
+            outcome = self._run_checks(
                 table=table,
                 schema=schema,
                 checks=checks,
@@ -605,6 +611,20 @@ class GenericSqlCheckRunner:
             if reason is exc:
                 raise
             raise reason from exc
+        if self._spec.explain_failure is None:
+            return outcome
+        return replace(outcome, checks=[self._explained_check(c) for c in outcome.checks])
+
+    def _explained_check(self, check: CheckOutcome) -> CheckOutcome:
+        """GX catches an expectation's own exception and reports only its text, so the engine's
+        explanation is applied to that text here."""
+        if not check.errored or not check.error_message:
+            return check
+        raised = CheckReportedError(check.error_message)
+        reason = explained(self._spec, self._config, raised)
+        if reason is raised:
+            return check
+        return replace(check, error_message=str(reason))
 
     def _run_checks(
         self,
@@ -755,6 +775,7 @@ class GenericSqlCheckRunner:
                 schema=schema or self._config.default_schema,
                 catalog=None,
                 monitors=monitors,
+                explain=lambda exc: explained(self._spec, self._config, exc),
             )
         except Exception as exc:
             reason = explained(self._spec, self._config, exc)
