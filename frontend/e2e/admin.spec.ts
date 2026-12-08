@@ -258,12 +258,20 @@ test.describe('Admin control centre', () => {
       .locator('table')
       .filter({ has: page.getByRole('columnheader', { name: 'Source', exact: true }) });
 
+  // The button renders before the list loads, and the alerts that arrive with the list push it
+  // down; a click mid-shift can land on nothing. Under dev-bypass one of the two
+  // "not enforced" alerts is always there once the list has loaded.
+  const openAddMember = async (page: import('@playwright/test').Page) => {
+    await expect(page.getByText(/^Membership is not enforced/)).toBeVisible();
+    await page.getByRole('button', { name: 'Add member' }).click();
+  };
+
   test('admits a member, shows it pending, then removes it', async ({ page }) => {
     await page.goto('/admin/members');
     const email = `e2e-${Date.now()}@dataq.local`;
 
     await expect(page.getByText('Workspace membership')).toBeVisible();
-    await page.getByRole('button', { name: 'Add member' }).click();
+    await openAddMember(page);
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('person@example.com').fill(email);
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -295,7 +303,7 @@ test.describe('Admin control centre', () => {
     // harmless when it is not, then removes its own row.
     await page.goto('/admin/members');
     const email = `e2e-import-${Date.now()}@dataq.local`;
-    await page.getByRole('button', { name: 'Add member' }).click();
+    await openAddMember(page);
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('person@example.com').fill(email);
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
