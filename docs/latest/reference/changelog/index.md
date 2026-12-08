@@ -12,6 +12,7 @@ section below.
 
 ### Security
 
+- Upgraded the frontend's development-only `minimatch` dependency to 11.0.11 for a high-severity advisory (quadratic compile time for long wildcard patterns) and three lesser ones. The built frontend and the container images never included it.
 - Upgraded the frontend's development-only `cross-spawn` dependency to 7.1.2 for a critical advisory (command injection on Windows when spawning batch files). The built frontend and the container images never included it.
 
 ### Added
