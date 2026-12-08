@@ -15,7 +15,7 @@
 #     pins. No second list to keep in step (#2080).
 
 anthropic==2.14.0
-fastapi==0.165.0
+fastapi==0.165.1
 fastapi-azure-auth==5.3.0
 fastmcp==4.2.6
 # fastmcp 4's mcp SDK depends on httpx2, not httpx, so httpx — imported directly by 11
