@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "78f511fb86f6",
+  "strategy": "manual-commit",
+  "branch": "ci/apt-mirror-fallback",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".github/workflows/ci.yml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/78/f511fb86f6/0/metadata.json",
+      "transcript": "/78/f511fb86f6/0/full.jsonl",
+      "compact_transcript": "/78/f511fb86f6/0/transcript.jsonl",
+      "content_hash": "/78/f511fb86f6/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 293108,
+    "cache_read_tokens": 1711442,
+    "output_tokens": 4682,
+    "api_call_count": 7,
+    "subagent_tokens": {
+      "input_tokens": 24,
+      "cache_creation_tokens": 350418,
+      "cache_read_tokens": 387035,
+      "output_tokens": 4751,
+      "api_call_count": 11
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 59,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 16,
+      "credentialed_uri": 8,
+      "entropy": 23,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
