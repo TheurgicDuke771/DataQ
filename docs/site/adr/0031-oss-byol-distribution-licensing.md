@@ -38,6 +38,14 @@ So the only distribution-compliance obligation is notice preservation (MIT/BSD c
 - Free users still generate support expectations — set them explicitly (SUPPORT.md, community channels).
 - A future pivot to a restrictive license would be practically irreversible for already-published versions; this decision treats that door as closed.
 
+## Amendment 2026-12-09: SOC 2 and penetration testing are deferred until demand
+
+There is no SOC 2 attestation and no independent penetration test, by decision. DataQ is
+self-hosted, so the system a buyer would audit is their own deployment, which they control and
+audit themselves. The project's own controls are the ones CI enforces (static analysis, secret
+and dependency scanning, licence gates). This is revisited when a hosted offer exists or a buyer
+requires either.
+
 ## Alternatives considered
 
 - **Dual licensing (AGPL + commercial)** — rejected. AGPL chills exactly the enterprise/self-hosted adoption BYOL targets, and dual licensing requires CLA overhead plus ownership discipline over every contribution for the commercial grant to stay clean.

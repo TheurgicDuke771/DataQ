@@ -132,6 +132,7 @@ Client setup for Claude, VS Code / Copilot and Cursor: [MCP setup →](https://t
 ## Support, privacy & upgrading
 
 - **Support:** community, best effort — see [SUPPORT.md](.github/SUPPORT.md).
+- **Conduct:** contributors follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 - **Privacy:** DataQ is self-hosted and sends nothing to its authors — no licence check, no update check, and its optional usage telemetry (off by default) goes only to a sink you run ([what can leave a deployment](https://theurgicduke771.github.io/DataQ/docs/latest/security/overview/#what-can-move-data-out)).
 - **Upgrading:** see [Upgrade, back up & roll back](https://theurgicduke771.github.io/DataQ/docs/latest/operate/backup-restore-upgrade/).
 
