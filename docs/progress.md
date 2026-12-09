@@ -22,7 +22,7 @@ history before 2026-11-29.
 |---|---|
 | **Cycle** | v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features ([context/roadmap-v1.4.md](../context/roadmap-v1.4.md)). v1.5 starts 2027-01-04 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Since 2026-12-01 a BigQuery **sandbox** project (no billing account) gives a live BigQuery lane; its tables expire after 60 days and are re-seeded from the harness. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 44 (2026-12-08, Week 1 closed): v1.4 Week 2: 16 · v1.5: 19 · Parked (blocked on cloud infrastructure): 9. `v1.3 Backlog` is closed. |
+| **Open issues** | 38 (2026-12-09, Week 2 items decided): v1.5: 29 · Parked (blocked on cloud infrastructure): 9. Week 2 has no open issues; the `v1.4.0` close remains. |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 
@@ -94,26 +94,34 @@ Milestone `v1.4 Week 2 — measure & decide, docs & release`.
 
 | | Item | PR |
 |---|---|---|
-| ⬜ | Perf findings, measured then fixed or closed with the numbers ([#2816](https://github.com/TheurgicDuke771/DataQ/issues/2816), [#2818](https://github.com/TheurgicDuke771/DataQ/issues/2818)–[#2822](https://github.com/TheurgicDuke771/DataQ/issues/2822)) | |
-| ⬜ | Iceberg sampling: build in v1.5 or record as permanent ([#2817](https://github.com/TheurgicDuke771/DataQ/issues/2817)) | |
-| ⬜ | WCAG 2.1 AA conformance report ([#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520)) | |
-| ⬜ | Marketplace-listing readiness checklist ([#732](https://github.com/TheurgicDuke771/DataQ/issues/732)) | |
-| ⬜ | conda → uv evaluation write-up; the decision rolls to v1.5 ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | |
-| ⬜ | Stretch: Babelfish stand-in for the SQL Server lane ([#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312)) | |
-| ⬜ | Carried from Week 1: dompurify override ([#2895](https://github.com/TheurgicDuke771/DataQ/issues/2895)), WebKit comparison-editor flake ([#2902](https://github.com/TheurgicDuke771/DataQ/issues/2902)), index-binding audit flake ([#2909](https://github.com/TheurgicDuke771/DataQ/issues/2909)), Free Edition UC re-verification scope ([#2936](https://github.com/TheurgicDuke771/DataQ/issues/2936)), slow apt mirror in `playwright install-deps` ([#2937](https://github.com/TheurgicDuke771/DataQ/issues/2937)) | |
+| ✅ | Flat-file monitors read only the columns they name, Parquet only ([#2816](https://github.com/TheurgicDuke771/DataQ/issues/2816)) | [#2945](https://github.com/TheurgicDuke771/DataQ/pull/2945) |
+| ✅ | Admission row prices measured on the 2 GiB rig: 4 KiB a sampled row, 2 KiB a comparison side row, per-check `max_rows` ([#2822](https://github.com/TheurgicDuke771/DataQ/issues/2822)) | [#2947](https://github.com/TheurgicDuke771/DataQ/pull/2947) |
+| ➡️ | Perf findings measured and documented, fix rolled to v1.5: widely-failing checks at the Parquet cap peak at 1,888 MiB ([#2818](https://github.com/TheurgicDuke771/DataQ/issues/2818)); `contain_set` pulls the whole distinct set (+608 MiB on PostgreSQL) ([#2819](https://github.com/TheurgicDuke771/DataQ/issues/2819)); Iceberg dictionary-text blind spot, 0.37× at worst ([#2820](https://github.com/TheurgicDuke771/DataQ/issues/2820)) | [#2948](https://github.com/TheurgicDuke771/DataQ/pull/2948) |
+| ➡️ | Audit-chain verify memory, ~575 B a row: needs an index-backed walk ([#2821](https://github.com/TheurgicDuke771/DataQ/issues/2821)) | — |
+| ➡️ | Iceberg sampling: decided to build in v1.5, through the Arrow batch reader ([#2817](https://github.com/TheurgicDuke771/DataQ/issues/2817)) | — |
+| ➡️ | WCAG 2.1 AA conformance report: needs a person at a screen reader ([#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520)) | — |
+| ✅ | Marketplace-listing readiness checklist: Code of Conduct, SOC 2 / pen test deferred until demand (ADR 0031 amendment); listing steps wait for a hosted offer ([#732](https://github.com/TheurgicDuke771/DataQ/issues/732)) | [#2950](https://github.com/TheurgicDuke771/DataQ/pull/2950) |
+| ➡️ | conda → uv evaluation written up; the decision rolls to v1.5 ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | — |
+| ➡️ | Stretch: Babelfish stand-in for the SQL Server lane ([#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312)) | — |
+| ✅ | Carried from Week 1: dompurify floor ([#2895](https://github.com/TheurgicDuke771/DataQ/issues/2895)), WebKit comparison-editor flake ([#2902](https://github.com/TheurgicDuke771/DataQ/issues/2902)), index-binding audit flake ([#2909](https://github.com/TheurgicDuke771/DataQ/issues/2909)), Free Edition UC re-verification scope ([#2936](https://github.com/TheurgicDuke771/DataQ/issues/2936)), slow apt mirror ([#2937](https://github.com/TheurgicDuke771/DataQ/issues/2937)) | [#2940](https://github.com/TheurgicDuke771/DataQ/pull/2940) · [#2943](https://github.com/TheurgicDuke771/DataQ/pull/2943) · [#2939](https://github.com/TheurgicDuke771/DataQ/pull/2939) · [#2944](https://github.com/TheurgicDuke771/DataQ/pull/2944) · [#2942](https://github.com/TheurgicDuke771/DataQ/pull/2942) |
 | ⬜ | Close: `v1.4.0`, changelog, CLAUDE.md §13, this file, retro | |
 
 Rolled to v1.5 by name: the resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
 with all its children (an epic's children follow the epic; it holds a net-new surface and a
-cloud-blocked item), #2860, #2528, #2498, #2490, #1689, #1690, #717, #2275, #1708. Parked as
+cloud-blocked item), #2860, #2528, #2498, #2490, #1689, #1690, #717, #2275 (and #1708, since closed as deferred until demand). Parked as
 blocked on cloud infrastructure: #2224, #2834, #2827, #2641, #2613, #505, #2309, and since
 Week 1 #2901 (pyathena 5.x) and #2919 (Snowflake reserved words).
+
+Filed in Week 2, all v1.5: [#2941](https://github.com/TheurgicDuke771/DataQ/issues/2941) (the openapi-python-client httpx conflict), [#2946](https://github.com/TheurgicDuke771/DataQ/issues/2946) (range
+reads aren't pinned to one object version), [#2949](https://github.com/TheurgicDuke771/DataQ/issues/2949) (the Iceberg row cap is width-blind). [#1708](https://github.com/TheurgicDuke771/DataQ/issues/1708)
+(external pen test) is closed as deferred until demand, per the ADR 0031 amendment. Dependabot
+[#2884](https://github.com/TheurgicDuke771/DataQ/pull/2884) was closed: the Azure exporter caps the OpenTelemetry SDK below the 1.46 it proposed.
 
 ## Carried over from v1.3
 
 - **Waiting on a cloud instance ([#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224)):** [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) SQLAlchemy 2.1 · [#2613](https://github.com/TheurgicDuke771/DataQ/issues/2613) Redshift statement timeout · [#505](https://github.com/TheurgicDuke771/DataQ/issues/505) AWS + GCP deploy IaC · [#2309](https://github.com/TheurgicDuke771/DataQ/issues/2309) keyless auth.
-- **Waiting on a person or a third party:** [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) manual screen-reader pass · [#1708](https://github.com/TheurgicDuke771/DataQ/issues/1708) external pen test · [#732](https://github.com/TheurgicDuke771/DataQ/issues/732) listing decisions.
-- **Decided for v1.4:** [#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit) · ~~[#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7~~ (done in Week 1) · [#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in.
+- **Waiting on a person or a third party:** [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) manual screen-reader pass · ~~[#1708](https://github.com/TheurgicDuke771/DataQ/issues/1708) external pen test~~ (deferred until demand) · ~~[#732](https://github.com/TheurgicDuke771/DataQ/issues/732) listing decisions~~ (decided in Week 2).
+- **Decided for v1.4:** ~~[#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit)~~ (written up, decision in v1.5) · ~~[#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7~~ (done in Week 1) · ~~[#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in~~ (rolled to v1.5).
 - Everything else open is in `v1.3 Backlog`, to be re-homed by the v1.4 plan.
 
 ## Updating this file

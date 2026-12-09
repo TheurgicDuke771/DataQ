@@ -25,8 +25,9 @@ now, and a planned trial window later.
     issues and to #2641, which keeps #2636 open.
   - Decide whether one is worth opening, and when.
 - **Decisions on filed items:**
-  - #2523: conda → uv, from the v1.4 write-up.
-  - #2817: Iceberg sampling, if v1.4 deferred it.
+  - #2523: conda → uv, from the v1.4 write-up. The options are stay, conda plus a hashed lock of
+    the transitive dependencies (the write-up's recommendation: 75 of 216 drifted), or the full
+    uv move with an ADR.
   - An OpenLineage receiver: yes or no, with an ADR if yes.
 
 ## W3–W4 (01-18 → 01-30): resilience epic #2636
@@ -65,6 +66,16 @@ epic). Priority order, from the epic:
 | #2498, #2490 | Yearly-comparison explanation and detected seasonal periods for whole-table anomaly checks |
 | #1689, #1690 | Test-management publishing; governance-catalog integration (demand-gated) |
 | #717 | Iceberg v3, behind a capability gate (pyiceberg support decides it) |
+| #2817 | Iceberg sampling, head and random, through the Arrow batch reader (decided in v1.4) |
+| #2949, #2820 | A width-aware Iceberg frame cap, with the estimate's dictionary-text blind spot |
+| #2818 | Widely-failing checks on a Parquet object at the cap (1,888 MiB on the 2 GiB rig) |
+| #2819 | Push `contain_set` down on the SQL lanes, bounded by the set, not the column |
+| #2821 | Audit-chain verify without a link map held in memory (an index on `row_hash`) |
+| #2946 | Pin range reads to one object version (ETag / generation preconditions) |
+| #2941 | The openapi-python-client httpx conflict |
+| #2520 | Conformance report: the VPAT skeleton with automated evidence, then a human screen-reader pass |
+| #2312 | A Babelfish stand-in for the SQL Server lane (needs a vetted image first) |
+| #2907, #2759 | cryptography 51; unskip the Firefox axe scan on the Playwright 1.66 bump |
 
 ## W8 (02-22 → 02-27): close
 
@@ -73,7 +84,8 @@ resources unless a $0 configuration is kept deliberately.
 
 ## Named non-goals (carried over, so they are not re-argued)
 
-SCIM / IdP-group provisioning · SOC 2 · ITSM tier 2 · the adapter tail without a prospect ·
+SCIM / IdP-group provisioning · SOC 2 and an independent pen test (ADR 0031 amendment: until a
+hosted offer or a buyer's requirement) · ITSM tier 2 · the adapter tail without a prospect ·
 commercial licensing (ADR 0031). Hosting DataQ on a free cloud tier is also a non-goal: the
 static demo covers showing it, and no free tier fits the stack. The GCP e2-micro has 1 GB of
 memory, and Oracle's ARM allowance was cut in 2026 and reclaims idle instances.
