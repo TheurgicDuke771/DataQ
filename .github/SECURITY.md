@@ -6,6 +6,8 @@
 
 Report vulnerabilities privately via **[GitHub Security Advisories](https://github.com/TheurgicDuke771/DataQ/security/advisories/new)**.
 
+The same form takes conduct reports: a report with "Conduct" in its title is handled under the [Code of Conduct](CODE_OF_CONDUCT.md), not as a vulnerability, and is never published.
+
 You will receive a response within **5 business days** acknowledging the report. We aim to release a fix within **30 days** for critical issues and **90 days** for lower-severity issues, depending on complexity.
 
 ## What to include
