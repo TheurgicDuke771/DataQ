@@ -1,0 +1,6366 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="DataQ — a single-tenant data-quality control plane built on Great Expectations. User-friendly guides + developer references.">
+      
+      
+      
+        <link rel="canonical" href="https://theurgicduke771.github.io/DataQ/docs/v1.4.0/architecture/perf-baseline/">
+      
+      
+        <link rel="prev" href="../evidence-card/">
+      
+      
+        <link rel="next" href="../partial-indexes-and-the-driver/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Performance baseline - DataQ</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#performance-baseline-all-datasources" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="DataQ" class="md-header__button md-logo" aria-label="DataQ" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            DataQ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Performance baseline
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard="" data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"></path></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TheurgicDuke771/DataQ" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    TheurgicDuke771/DataQ
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../get-started/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Get started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Architecture
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security &amp; compliance
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operate/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operate
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="DataQ" class="md-nav__button md-logo" aria-label="DataQ" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    DataQ
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TheurgicDuke771/DataQ" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    TheurgicDuke771/DataQ
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../get-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/first-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/first-alert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first alert
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/connect-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run it automatically
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/ask-assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ask an AI assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/datasources-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasources &amp; checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/scheduling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scheduling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Orchestration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/data-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data contracts (ODCS)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/notifications/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications &amp; alerting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mcp-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI assistants (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/ai-features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI features (LLM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/api-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API keys (PATs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/python-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python client &amp; CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin control centre
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/best-practices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Best practices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/check-types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check types
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/feature-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/rest-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/suite-document/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Suite document
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api-compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/mcp-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision records (ADRs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-honesty/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP tool design (honesty)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evidence-card/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incident evidence card
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance baseline
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance baseline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#current-ceilings-and-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current ceilings and defaults
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Current ceilings and defaults">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#per-datasource" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per datasource
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#resource-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resource defaults
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pushdown-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pushdown datasources
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pushdown datasources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#snowflake" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snowflake
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unity-catalog-pushed-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog, pushed down
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#engine-generic-sql-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Engine-generic SQL datasources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#failing-rows-on-the-sql-lanes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failing rows on the SQL lanes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#column-listing-and-profiling-share-one-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column listing and profiling share one login
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-load-flat-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full-load flat files
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Full-load flat files">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-full-read-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a full read fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#store-bytes-to-worker-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Store bytes to worker memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-caps-and-why-they-are-where-they-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The caps, and why they are where they are
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sampling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sampling
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-each-mode-asks-the-store-for" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What each mode asks the store for
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#failing-checks-on-the-frame-lanes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failing checks on the frame lanes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#monitors-on-flat-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitors on flat files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#batch-resolution-and-the-profiler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batch resolution and the profiler
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unity-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unity Catalog">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-lane-a-check-takes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which lane a check takes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pushdown-against-the-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pushdown against the frame
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#width-and-the-frame-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Width and the frame cap
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apache-iceberg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apache Iceberg
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Apache Iceberg">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-row-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The row cap
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#admission-estimate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admission estimate
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worker-concurrency-and-run-admission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worker concurrency and run admission
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worker concurrency and run admission">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-overlapping-runs-want" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What overlapping runs want
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-decision-a-pool-of-2-and-a-memory-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The decision: a pool of 2 and a memory budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-admission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run admission
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#row-shaped-estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Row-shaped estimates
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database reads
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Database reads">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#list-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        List pages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-total-count-and-suite-visibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The total count and suite visibility
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-dashboard-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The dashboard summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-latest-run-of-each-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The latest run of each suite
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verifying-the-audit-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the audit chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scheduler-dispatch-and-concurrent-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scheduler dispatch and concurrent publish
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scheduler dispatch and concurrent publish">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-tick-dispatches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a tick dispatches
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-database-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The database side
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#concurrent-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concurrent publish
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-ceiling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The ceiling
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regression-baseline-and-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regression baseline and budget
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Regression baseline and budget">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-it-measures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it measures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-is-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is gated
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#warehouse-tiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Warehouse tiers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-iceberg-curve-under-the-real-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Iceberg curve under the real limit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#running-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../partial-indexes-and-the-driver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Partial indexes and the driver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../security/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security &amp; compliance
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security &amp; compliance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security &amp; data handling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3">
+        
+          
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compliance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/sub-processors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sub-processor disclosure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/dpia-input-sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DPIA input sheet
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/data-subject-rights-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data-subject-rights runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/breach-notification-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Breach-notification runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/dpa-baa-templates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DPA / BAA templates (counsel-gated)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/third-party-notices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Third-party notices &amp; SBOM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operate/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install on Kubernetes (Helm)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/backup-restore-upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade, back up &amp; roll back
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#current-ceilings-and-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current ceilings and defaults
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Current ceilings and defaults">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#per-datasource" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per datasource
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#resource-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resource defaults
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pushdown-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pushdown datasources
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pushdown datasources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#snowflake" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snowflake
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unity-catalog-pushed-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog, pushed down
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#engine-generic-sql-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Engine-generic SQL datasources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#failing-rows-on-the-sql-lanes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failing rows on the SQL lanes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#column-listing-and-profiling-share-one-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column listing and profiling share one login
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-load-flat-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full-load flat files
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Full-load flat files">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-full-read-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a full read fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#store-bytes-to-worker-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Store bytes to worker memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-caps-and-why-they-are-where-they-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The caps, and why they are where they are
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sampling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sampling
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-each-mode-asks-the-store-for" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What each mode asks the store for
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#failing-checks-on-the-frame-lanes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failing checks on the frame lanes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#monitors-on-flat-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitors on flat files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#batch-resolution-and-the-profiler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batch resolution and the profiler
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unity-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unity Catalog">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-lane-a-check-takes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which lane a check takes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pushdown-against-the-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pushdown against the frame
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#width-and-the-frame-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Width and the frame cap
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apache-iceberg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apache Iceberg
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Apache Iceberg">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-row-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The row cap
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#admission-estimate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admission estimate
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worker-concurrency-and-run-admission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worker concurrency and run admission
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worker concurrency and run admission">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-overlapping-runs-want" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What overlapping runs want
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-decision-a-pool-of-2-and-a-memory-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The decision: a pool of 2 and a memory budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-admission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run admission
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#row-shaped-estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Row-shaped estimates
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database reads
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Database reads">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#list-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        List pages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-total-count-and-suite-visibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The total count and suite visibility
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-dashboard-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The dashboard summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-latest-run-of-each-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The latest run of each suite
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verifying-the-audit-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the audit chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scheduler-dispatch-and-concurrent-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scheduler dispatch and concurrent publish
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scheduler dispatch and concurrent publish">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-tick-dispatches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a tick dispatches
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-database-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The database side
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#concurrent-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concurrent publish
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-ceiling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The ceiling
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regression-baseline-and-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regression baseline and budget
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Regression baseline and budget">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-it-measures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it measures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-is-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is gated
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#warehouse-tiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Warehouse tiers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-iceberg-curve-under-the-real-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Iceberg curve under the real limit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#running-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+    
+    
+    
+    
+    
+    <div class="dq-actions">
+      <a class="dq-action" href="index.md" target="_blank" rel="noopener" title="Open this page as raw Markdown">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.56 18H3.44C2.65 18 2 17.37 2 16.59V7.41C2 6.63 2.65 6 3.44 6h17.12c.79 0 1.44.63 1.44 1.41v9.18c0 .78-.65 1.41-1.44 1.41M3.44 6.94c-.26 0-.48.21-.48.47v9.19c0 .25.22.46.48.46h17.12c.26 0 .48-.21.48-.46V7.41c0-.26-.22-.47-.48-.47zm1.45 8.25V8.81h1.92l1.92 2.35 1.92-2.35h1.93v6.38h-1.93v-3.66l-1.92 2.35-1.92-2.35v3.66zm12.01 0-2.9-3.1h1.94V8.81h1.92v3.28h1.93z"></path></svg> Markdown
+      </a>
+      <button class="dq-action" type="button" data-dq-copy="" title="Copy this page as Markdown">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12z"></path></svg> Copy
+      </button>
+      <div class="dq-ask">
+        <button class="dq-action" type="button" data-dq-ask="" aria-haspopup="menu" aria-expanded="false" title="Open this page in your own AI assistant">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17.5 15.5c0 1.11-.89 2-2 2s-2-.89-2-2 .9-2 2-2 2 .9 2 2m-9-2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.89 2-2-.89-2-2-2M23 15v3c0 .55-.45 1-1 1h-1v1c0 1.11-.89 2-2 2H5a2 2 0 0 1-2-2v-1H2c-.55 0-1-.45-1-1v-3c0-.55.45-1 1-1h1c0-3.87 3.13-7 7-7h1V5.73c-.6-.34-1-.99-1-1.73 0-1.1.9-2 2-2s2 .9 2 2c0 .74-.4 1.39-1 1.73V7h1c3.87 0 7 3.13 7 7h1c.55 0 1 .45 1 1m-2 1h-2v-2c0-2.76-2.24-5-5-5h-4c-2.76 0-5 2.24-5 5v2H3v1h2v3h14v-3h2z"></path></svg> Ask AI <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.58 12 13.17l4.59-4.59L18 10l-6 6-6-6z"></path></svg>
+        </button>
+        <div class="dq-ask__menu" role="menu" hidden="">
+          <a href="https://claude.ai/new?q=Read%20the%20DataQ%20documentation%20page%20%22Performance%20baseline%22%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/architecture/perf-baseline/%20%28a%20plain%20Markdown%20copy%20is%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/architecture/perf-baseline/index.md%29%20and%20help%20me%20with%20questions%20about%20it." target="_blank" rel="noopener">Claude</a>
+          <a href="https://chatgpt.com/?q=Read%20the%20DataQ%20documentation%20page%20%22Performance%20baseline%22%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/architecture/perf-baseline/%20and%20help%20me%20with%20questions%20about%20it." target="_blank" rel="noopener">ChatGPT</a>
+          <a href="https://github.com/copilot?prompt=Read%20the%20DataQ%20documentation%20page%20%22Performance%20baseline%22%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/architecture/perf-baseline/%20%28a%20plain%20Markdown%20copy%20is%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/architecture/perf-baseline/index.md%29%20and%20help%20me%20with%20questions%20about%20it." target="_blank" rel="noopener">GitHub Copilot</a>
+          <a href="../../guides/mcp-setup/" title="Cursor, Claude Desktop and others read these pages over MCP">Connect your assistant (MCP)</a>
+        </div>
+      </div>
+    </div>
+  
+  
+                  
+
+
+  
+  
+
+
+<h1 id="performance-baseline-all-datasources">Performance baseline — all datasources<a class="headerlink" href="#performance-baseline-all-datasources" title="Permanent link">¶</a></h1>
+<p>This page records, per datasource, how far DataQ's run path scales, what limits it on a
+standard worker, and what happens past that limit. It also records the measurements every
+memory and throughput default rests on, so a deployment can size its workers and tune the caps
+from evidence.</p>
+<p><strong>What was measured, and where.</strong></p>
+<ul>
+<li><strong>The 2 GiB rig</strong> is a container pinned to the production worker's shape: 1 CPU, 2 GiB,
+  swap off (so the kernel kills rather than pages), driven through the real REST API or the
+  real runner. The worker's prefork pool was 4 when the early campaigns ran and is 2 now (see
+  <a href="#worker-concurrency-and-run-admission">Worker concurrency and run admission</a>).</li>
+<li><strong>The development machine</strong> is a 14-core / 48 GiB laptop. Its absolute wall clock and
+  memory say nothing about production. Its value is the shape of a curve and the deterministic
+  counters (statements, store calls, rows read), which do not depend on the machine.</li>
+<li><strong>Live warehouse numbers</strong> for Snowflake, an Iceberg catalog on ADLS and the Azure
+  deployment's logs were taken in 2026 on a test estate that no longer exists. Nothing in them
+  depends on that estate, but a re-run needs a new cloud test instance. The Unity Catalog numbers
+  come from a Databricks Free Edition workspace (a serverless Starter warehouse), which is still
+  available, so they can be re-run.</li>
+</ul>
+<p><strong>The standard shape.</strong> Unless a section says otherwise, the data is a 6-column order-lines
+table (<code>line_id</code>, <code>order_id</code>, <code>sku_id</code>, <code>qty</code>, <code>unit_price</code>, <code>line_ts</code>), and the suite is five
+expectations: not-null ×2, between ×2, unique ×1. The regression harness generates the same
+shape.</p>
+<h2 id="current-ceilings-and-defaults">Current ceilings and defaults<a class="headerlink" href="#current-ceilings-and-defaults" title="Permanent link">¶</a></h2>
+<h3 id="per-datasource">Per datasource<a class="headerlink" href="#per-datasource" title="Permanent link">¶</a></h3>
+<p>"Largest tested" is where a campaign stopped or a run died. "What bounds it" is the guardrail in
+force today.</p>
+<table>
+<thead>
+<tr>
+<th>Datasource</th>
+<th>How checks run</th>
+<th>Largest tested</th>
+<th>What bounds it on a 2 GiB worker</th>
+<th>Past the bound</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Snowflake</strong></td>
+<td>SQL pushdown</td>
+<td><strong>200M rows</strong>, worker memory flat</td>
+<td>the warehouse, not the worker</td>
+<td>none found</td>
+</tr>
+<tr>
+<td><strong>Unity Catalog</strong>, pushdown types and custom SQL</td>
+<td>SQL on the SQL warehouse</td>
+<td><strong>200M rows</strong>, worker memory flat</td>
+<td>the warehouse, not the worker</td>
+<td>none found</td>
+</tr>
+<tr>
+<td><strong>Unity Catalog</strong>, frame lane (other types, sampled suites, <code>UC_SQL_PUSHDOWN=false</code>)</td>
+<td>Arrow read into pandas</td>
+<td>1M rows; a 16-column 1M-row view peaks at 1,185 MiB</td>
+<td><code>RUN_MAX_SCAN_ROWS</code> (1.5M rows) and <code>RUN_MAX_FRAME_BYTES</code> (1.25 GiB, estimated from column types)</td>
+<td>refused before the read</td>
+</tr>
+<tr>
+<td><strong>PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Athena, Redshift, BigQuery</strong></td>
+<td>SQL pushdown</td>
+<td>not measured on this page</td>
+<td>the engine</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Flat file, CSV</strong> (ADLS, S3, GCS)</td>
+<td>full read into pandas</td>
+<td>on the 2 GiB rig, 2M rows (121 MB) passed and 5M rows (304 MB) was killed</td>
+<td><code>RUN_MAX_SCAN_BYTES</code> (128 MiB of object, about 2.2–2.8M rows of the standard shape)</td>
+<td>refused before the download</td>
+</tr>
+<tr>
+<td><strong>Flat file, Parquet</strong></td>
+<td>full read into pandas</td>
+<td>on the 2 GiB rig, 5M rows (131 MB) passed and 10M rows (263 MB) killed the container</td>
+<td><code>RUN_MAX_SCAN_BYTES</code> (about 5–6M rows of the standard shape)</td>
+<td>refused before the download</td>
+</tr>
+<tr>
+<td><strong>Flat file, JSON</strong> (JSON Lines, top-level arrays)</td>
+<td>full read into pandas</td>
+<td>no ramp; the memory expansion is measured</td>
+<td><code>RUN_MAX_SCAN_BYTES</code></td>
+<td>refused before the download</td>
+</tr>
+<tr>
+<td><strong>Flat file, sampled</strong> (any format)</td>
+<td>the sample only</td>
+<td>5M-row objects at 405–611 MiB</td>
+<td>the sample size, which must be under <code>RUN_MAX_SCAN_ROWS</code></td>
+<td>refused before the read</td>
+</tr>
+<tr>
+<td><strong>Apache Iceberg</strong> (native)</td>
+<td>whole current snapshot via <code>pyiceberg</code>, then Arrow</td>
+<td>5M rows survived the 2 GiB rig at 1,065 MiB; on the deployed worker a wider table passed 2M and was killed at 5M</td>
+<td><code>RUN_MAX_SCAN_ROWS_ICEBERG</code> (3M rows, from manifest counts)</td>
+<td>refused before the read</td>
+</tr>
+</tbody>
+</table>
+<p>Notes:</p>
+<ul>
+<li><strong>Pushdown is a different regime, not a faster version of the same one.</strong> At 200M rows the
+  worker holds a verdict, not the table, and its memory does not move. Every lane that loads
+  rows into the worker has a ceiling between 1M and 10M rows, depending on format and width.</li>
+<li><strong>A cap counts what it can count cheaply.</strong> The flat-file cap is on object bytes and the
+  Unity Catalog row cap is on rows, so a wide table reaches memory limits sooner than the cap
+  suggests. The Unity Catalog frame cap and the Iceberg admission estimate price width by
+  column type for that reason.</li>
+<li><strong>If a run still runs out of memory</strong>, the worker loss marks the run <code>failed</code> at once, with a
+  reason that says the dataset probably did not fit in worker memory. It does not wait for the
+  stuck-run reaper.</li>
+<li><strong>S3 and GCS</strong> run the same flat-file code as ADLS. The memory numbers above come from ADLS and
+  from local files; no scale campaign was run against S3 or GCS.</li>
+</ul>
+<h3 id="resource-defaults">Resource defaults<a class="headerlink" href="#resource-defaults" title="Permanent link">¶</a></h3>
+<p>Every default below can be changed per deployment. Change a memory default only with the
+worker's memory limit in hand.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>What it bounds</th>
+<th>The measurement behind it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WORKER_CONCURRENCY</code></td>
+<td>2</td>
+<td>prefork children per worker container</td>
+<td>four overlapping 1M-row CSV runs want ~3.1 GiB against a 2 GiB worker (<a href="#worker-concurrency-and-run-admission">concurrency</a>)</td>
+</tr>
+<tr>
+<td><code>WORKER_MAX_MEMORY_PER_CHILD_KB</code></td>
+<td>1,500,000 (~1.43 GiB)</td>
+<td>a child is recycled past this resident size, between tasks</td>
+<td>worker memory crept 956 → 1,188 → 1,666 MiB over three flat-file runs (<a href="#how-a-full-read-fails">full-load flat files</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_MAX_SCAN_BYTES</code></td>
+<td>128 MiB</td>
+<td>one flat file's object size for a full read; also the CSV head-read window</td>
+<td>128 MiB admits every rung measured to pass and refuses every rung measured to die; a 256 MiB first draft admitted a 249 MB CSV that peaks at 2.2 GiB (<a href="#the-caps-and-why-they-are-where-they-are">caps</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_MAX_SCAN_ROWS</code></td>
+<td>1,500,000</td>
+<td>rows of a Unity Catalog frame read, and the size of any sample</td>
+<td>on the original Unity Catalog read, 1M rows passed at 1,681 MiB and 2M was killed (<a href="#the-caps-and-why-they-are-where-they-are">caps</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_MAX_SCAN_ROWS_ICEBERG</code></td>
+<td>unset: 2 × <code>RUN_MAX_SCAN_ROWS</code> = 3,000,000</td>
+<td>rows of an Iceberg snapshot read</td>
+<td>the Iceberg memory curve; 3M projects to ~1,600 MiB on a deployed worker (<a href="#the-row-cap">Iceberg</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_MAX_FRAME_BYTES</code></td>
+<td>1.25 GiB</td>
+<td>estimated resident bytes of a Unity Catalog frame</td>
+<td>per-type costs on the 2 GiB rig; leaves ~400 MiB over the ~360 MiB process baseline (<a href="#width-and-the-frame-cap">Unity Catalog</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_BUDGET_BYTES</code></td>
+<td>1 GiB</td>
+<td>the sum of estimates across one container's children</td>
+<td><code>RUN_MAX_SCAN_BYTES</code> × the CSV expansion: one at-the-cap CSV read at a time (<a href="#run-admission">admission</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_EXPANSION_CSV</code></td>
+<td>8.0</td>
+<td>object bytes → worker bytes, CSV</td>
+<td>5M-row CSV: +1,881 MiB over the floor for a 249 MB object (<a href="#store-bytes-to-worker-memory">expansion</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_EXPANSION_PARQUET</code></td>
+<td>9.0</td>
+<td>the same, Parquet</td>
+<td>5M-row Parquet: +961 MiB over the floor for a 114 MB object</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_EXPANSION_JSON</code></td>
+<td>6.5</td>
+<td>the same, JSON</td>
+<td>JSON Lines expands 0.76 × as much per byte as CSV on the 2 GiB rig; 0.76 × 8, rounded up</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_EXPANSION_DEFAULT</code></td>
+<td>9.0</td>
+<td>any other file, and a batch target bounded by the cap</td>
+<td>the largest measured factor</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_ROW_BYTES</code></td>
+<td>4,096</td>
+<td>a sampled flat-file read, per row</td>
+<td>sampled reads of tables up to 20 columns measured 0.4–3.3 KB a row on the 2 GiB rig; 50 columns with text measured up to 6.8 KB (<a href="#row-shaped-estimates">row-shaped estimates</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_COMPARISON_ROW_BYTES</code></td>
+<td>2,048</td>
+<td>each side row of a comparison check</td>
+<td>comparison sides of tables up to 20 columns measured 0.6–1.5 KB a side row; 50 columns measured 3.2 KB (<a href="#row-shaped-estimates">row-shaped estimates</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_LEASE_SECONDS</code></td>
+<td>1,800</td>
+<td>how long a reservation outlives a child that never released it</td>
+<td>an OOM kill never runs the release</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_MAX_WAIT_SECONDS</code> / <code>_RETRY_SECONDS</code></td>
+<td>600 / 15</td>
+<td>how long a run waits for memory, and how often it retries</td>
+<td>kept well under the 60-minute stuck-run threshold</td>
+</tr>
+<tr>
+<td><code>UC_SQL_PUSHDOWN</code></td>
+<td>true</td>
+<td>Unity Catalog's audited expectation types run on the warehouse</td>
+<td>1M rows: +15 MiB pushed down against +824 MiB on the frame (<a href="#pushdown-against-the-frame">Unity Catalog</a>)</td>
+</tr>
+<tr>
+<td>Schedule dispatch batch / tick budget</td>
+<td>500 schedules / 45 s</td>
+<td>per transaction / per beat tick</td>
+<td>(<a href="#scheduler-dispatch-and-concurrent-publish">scheduler</a>)</td>
+</tr>
+<tr>
+<td>Concurrent publish</td>
+<td>8 threads, when the median broker wait is ≥ 0.5 ms and ≥ the median CPU time</td>
+<td>per tick</td>
+<td>3.5–6.4× faster at 2.8–7 ms round-trips; slower on loopback (<a href="#concurrent-publish">concurrent publish</a>)</td>
+</tr>
+<tr>
+<td>Batch-target listing</td>
+<td>500,000 objects</td>
+<td>objects listed to resolve the latest batch</td>
+<td>resolution is linear at ~3M keys/s with no knee below it (<a href="#batch-resolution-and-the-profiler">flat files</a>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="pushdown-datasources">Pushdown datasources<a class="headerlink" href="#pushdown-datasources" title="Permanent link">¶</a></h2>
+<p>On a pushdown lane the warehouse evaluates every metric and the worker receives scalars and a
+bounded sample of failing rows. Cost scales with the warehouse, not the worker. These lanes hold
+no dataset in the worker, so run admission does not meter their own batch (a comparison check
+still is, because its two sides are read into the worker on every datasource).</p>
+<h3 id="snowflake">Snowflake<a class="headerlink" href="#snowflake" title="Permanent link">¶</a></h3>
+<p>Live on an XSMALL warehouse, the 2 GiB rig, the standard suite plus volume and freshness
+monitors:</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Wall (trigger → terminal)</th>
+<th>Checks</th>
+<th>Worker memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.2M</td>
+<td>12.2 s</td>
+<td>6 + volume, pass</td>
+<td>&lt; 50 MB delta</td>
+</tr>
+<tr>
+<td>50M</td>
+<td>12.1 s (repeat 12.1 s)</td>
+<td>7/7 pass</td>
+<td>923 → 926 MiB</td>
+</tr>
+<tr>
+<td>100M</td>
+<td>16.2 s</td>
+<td>7/7 pass</td>
+<td>flat (≤ +2 MiB)</td>
+</tr>
+<tr>
+<td>200M</td>
+<td>16.2 s</td>
+<td>7/7 pass</td>
+<td>flat (≤ +2 MiB)</td>
+</tr>
+</tbody>
+</table>
+<p>About 167× more rows bought about 4 s of wall clock, which is GX orchestration and connection
+setup, not the scan. Generating the 350M+ rows and running the whole campaign cost about 0.46
+Snowflake credits.</p>
+<p>The same through the regression harness, read-only against Snowflake's TPC-H sample share
+(<code>LINEITEM</code> at scale factors 1 and 10), development machine, medians of 3:</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Checks</th>
+<th>Run wall</th>
+<th>Worker peak RSS</th>
+<th>Statements</th>
+<th>Rows returned to the worker</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6,001,215</td>
+<td>5/5 pass</td>
+<td>5.2 s</td>
+<td>378 MiB</td>
+<td>13</td>
+<td>28</td>
+</tr>
+<tr>
+<td>59,986,052</td>
+<td>5/5 pass</td>
+<td>5.6 s</td>
+<td>383 MiB</td>
+<td>13</td>
+<td>28</td>
+</tr>
+</tbody>
+</table>
+<p>Ten times the rows costs 0.4 s and 5 MiB, and the same 28 rows come back. Peak RSS is the empty
+process baseline with GX and the connector loaded.</p>
+<p><strong>Column profiler</strong> (count, nulls, distinct, min, max, top-10). Four columns on the 2 GiB rig:</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Cold</th>
+<th>Warm repeat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.2M</td>
+<td>2.6 s</td>
+<td>—</td>
+</tr>
+<tr>
+<td>50M</td>
+<td>15.7 s</td>
+<td>2.9 s</td>
+</tr>
+<tr>
+<td>200M</td>
+<td>24.6 s</td>
+<td>2.5 s</td>
+</tr>
+</tbody>
+</table>
+<p>The warm numbers are Snowflake's result cache; the app adds about 2.5 s of fixed overhead. Sixteen
+columns of the 6M-row TPC-H table take 2.8 s in 2 statements, at 383 MiB.</p>
+<h3 id="unity-catalog-pushed-down">Unity Catalog, pushed down<a class="headerlink" href="#unity-catalog-pushed-down" title="Permanent link">¶</a></h3>
+<p>The audited expectation types run on the Databricks SQL warehouse by default
+(<code>UC_SQL_PUSHDOWN=true</code>). There are 21 of them, including not-null, unique, between, in-set,
+length, regex, row count, the column-pair and multicolumn types, and the distinct-value set
+types. Custom SQL (<code>unexpected_rows_expectation</code>) always runs on the SQL warehouse, because GX
+has no pandas implementation of it. A new type defaults to pushdown once it has been verified
+against a live warehouse.</p>
+<p>Live, Databricks Free Edition serverless SQL warehouse, the 2 GiB rig:</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Checks</th>
+<th>Outcome</th>
+<th>Wall</th>
+<th>Worker peak</th>
+<th>Over idle baseline</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1M</td>
+<td>5 pushdown</td>
+<td>5/5 pass</td>
+<td>17.7 s</td>
+<td>935 MiB</td>
+<td>+15 MiB</td>
+</tr>
+<tr>
+<td>2M</td>
+<td>5 pushdown</td>
+<td>5/5 pass</td>
+<td>16.6 s</td>
+<td>942 MiB</td>
+<td>+22 MiB</td>
+</tr>
+<tr>
+<td>50M</td>
+<td>5 pushdown</td>
+<td>5/5 pass</td>
+<td>20.2 s</td>
+<td>968 MiB</td>
+<td>+48 MiB</td>
+</tr>
+<tr>
+<td>100M</td>
+<td>5 pushdown + 1 custom SQL</td>
+<td>6/6 pass</td>
+<td>26.9 s</td>
+<td>962 MiB</td>
+<td>+2 MiB</td>
+</tr>
+<tr>
+<td>200M</td>
+<td>5 pushdown + 1 custom SQL</td>
+<td>6/6 pass</td>
+<td>37.1 s</td>
+<td>968 MiB</td>
+<td>+8 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>A 200× increase in rows moved worker memory by about 35 MiB. 200M is where the campaign stopped,
+not a ceiling; nothing in the mechanism suggests a worker-side limit higher up, but it was not
+tested. Wall clock is dominated by fixed orchestration and connection overhead once the warehouse
+is warm. The frame-lane comparison on the same tables is in
+<a href="#pushdown-against-the-frame">Pushdown against the frame</a>.</p>
+<h3 id="engine-generic-sql-datasources">Engine-generic SQL datasources<a class="headerlink" href="#engine-generic-sql-datasources" title="Permanent link">¶</a></h3>
+<p>PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Athena, Redshift and BigQuery use the same
+pushdown model and bypass admission the same way. No scale campaign for them is recorded here.</p>
+<h3 id="failing-rows-on-the-sql-lanes">Failing rows on the SQL lanes<a class="headerlink" href="#failing-rows-on-the-sql-lanes" title="Permanent link">¶</a></h3>
+<p>Every SQL lane runs GX's <code>SUMMARY</code> result format with <code>partial_unexpected_count</code> set to the sample
+cap, which puts a <code>LIMIT</code> on both the failing-values and the failing-locator queries. The row
+sample GX also sends carries <code>LIMIT 200</code> in SQL. Measured on both warehouses with a widely-failing
+check: 400,000 failing rows produced → 200 returned on Unity Catalog, and 34,680 → 200 on
+Snowflake, with the failing-row count unchanged. SQL Server keeps GX's client-side bound only,
+because T-SQL rejects an <code>ORDER BY</code> inside a derived table. A custom-SQL check's <code>COUNT</code> is the
+user's own statement, so its warehouse cost is theirs.</p>
+<p>One expectation is not pushed down this way. <code>expect_column_distinct_values_to_contain_set</code>
+fetches the column's whole distinct set into the worker and finds the missing values there, on
+every lane, so its cost grows with the column's cardinality. On PostgreSQL, a column of 2M
+distinct 32-character values added 608 MiB to the worker, on a lane that run admission prices at
+nothing. <code>expect_column_distinct_values_to_be_in_set</code> pushes its <code>NOT IN</code> down and added nothing
+measurable. Use <code>contain_set</code> on low-cardinality columns (codes, statuses); on a column with
+millions of distinct values, check membership with custom SQL instead.</p>
+<h3 id="column-listing-and-profiling-share-one-login">Column listing and profiling share one login<a class="headerlink" href="#column-listing-and-profiling-share-one-login" title="Permanent link">¶</a></h3>
+<p>Redaction-policy suggestion (the REST route, the MCP tool and the worker's auto-classify) and the
+LLM prompt builders list a table's columns and then profile them. Both run inside one shared
+connection per datasource. After a failed statement the connection is rolled back and probed
+with <code>SELECT 1</code>; if it does not answer it is dropped and the next call logs in again. The probe
+is needed because the Snowflake and Databricks dialects never mark a dropped session invalid.</p>
+<p>Live on a warm Unity Catalog SQL warehouse, a 7-column table:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Sessions opened</th>
+<th>Wall (run 1 / run 2)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two connections (list, then profile)</td>
+<td>2</td>
+<td>9.85 s / 4.20–4.48 s</td>
+</tr>
+<tr>
+<td><code>suggest_policy_for_target</code></td>
+<td>1</td>
+<td>2.82–3.20 s</td>
+</tr>
+<tr>
+<td>The LLM prompt shape (<code>top_n=0</code> profile)</td>
+<td>1</td>
+<td>2.27–2.58 s</td>
+</tr>
+</tbody>
+</table>
+<p>The gap is the second session's open, about 1.5 s. Snowflake's <code>QUERY_HISTORY</code> showed the same: 2
+sessions with two connections, 1 shared.</p>
+<h2 id="full-load-flat-files">Full-load flat files<a class="headerlink" href="#full-load-flat-files" title="Permanent link">¶</a></h2>
+<p>ADLS Gen2, S3 (and S3-compatible stores) and GCS share one flat-file runner. A full read
+downloads the object and parses it into a pandas frame in the worker, so memory scales with the
+object. Sampling and the caps are what keep that bounded.</p>
+<h3 id="how-a-full-read-fails">How a full read fails<a class="headerlink" href="#how-a-full-read-fails" title="Permanent link">¶</a></h3>
+<p>The ramp on the 2 GiB rig (pool of 4 at the time). "Fresh" is a freshly started worker, idling at
+750–870 MiB; "warm" is one that had already run suites:</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Status</th>
+<th>Wall</th>
+<th>Worker peak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV 1M rows (60 MB)</td>
+<td>pass</td>
+<td>4.0 s</td>
+<td>1,186 MiB</td>
+</tr>
+<tr>
+<td>CSV 2M (121 MB), warm</td>
+<td>child killed</td>
+<td>—</td>
+<td>1,671 MiB</td>
+</tr>
+<tr>
+<td>CSV 2M, fresh</td>
+<td>pass</td>
+<td>6.1 s</td>
+<td>1,211 MiB</td>
+</tr>
+<tr>
+<td>CSV 5M (304 MB), fresh</td>
+<td>child killed</td>
+<td>—</td>
+<td>1,838 MiB</td>
+</tr>
+<tr>
+<td>Parquet 1M (26 MB)</td>
+<td>pass</td>
+<td>4.0 s</td>
+<td>1,295 MiB</td>
+</tr>
+<tr>
+<td>Parquet 2M (53 MB)</td>
+<td>pass</td>
+<td>6.0 s</td>
+<td>1,666 MiB</td>
+</tr>
+<tr>
+<td>Parquet 5M (131 MB), warm</td>
+<td>child killed</td>
+<td>—</td>
+<td>1,915 MiB</td>
+</tr>
+<tr>
+<td>Parquet 5M, fresh</td>
+<td>pass</td>
+<td>8.1 s</td>
+<td>1,508 MiB</td>
+</tr>
+<tr>
+<td>Parquet 10M (263 MB), fresh</td>
+<td>container killed</td>
+<td>—</td>
+<td>worker restarted mid-run</td>
+</tr>
+</tbody>
+</table>
+<p>Two things this showed, and what answers each today:</p>
+<ul>
+<li><strong>The ceiling fell with worker uptime.</strong> A prefork child does not hand pandas allocations back,
+  so its baseline crept run over run (956 → 1,188 → 1,666 MiB at the start of three runs), and a
+  file that passed on a fresh worker could be killed on a long-lived one. A child is now recycled,
+  between tasks, once it passes <code>WORKER_MAX_MEMORY_PER_CHILD_KB</code>.</li>
+<li><strong>A killed run used to sit in <code>running</code></strong> for up to 60 minutes until the stuck-run reaper failed
+  it, with no reason. Today the size probe refuses an over-cap object before the download, and a
+  child that dies anyway marks its run <code>failed</code> at once with a memory-attributed reason. Tasks are
+  acknowledged early, so a run that kills its child is not redelivered to a fresh one.</li>
+</ul>
+<h3 id="store-bytes-to-worker-memory">Store bytes to worker memory<a class="headerlink" href="#store-bytes-to-worker-memory" title="Permanent link">¶</a></h3>
+<p>Run admission turns a flat file's size probe into a memory estimate with a per-format factor.
+The CSV and Parquet factors come from a 5M-row object run through the real <code>FlatFileCheckRunner</code>
+with the store pointed at a local file. Peak memory is the child's own <code>ru_maxrss</code>; the floor
+(interpreter, GX and pyarrow, measured on a refused run that loads nothing) is 329 MiB.</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Mode</th>
+<th>Outcome</th>
+<th>Wall</th>
+<th>Peak RSS</th>
+<th>Over the floor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV 249 MB</td>
+<td>full, cap off</td>
+<td>5/5 pass</td>
+<td>4.26 s</td>
+<td>2,210 MiB</td>
+<td>+1,881 MiB</td>
+</tr>
+<tr>
+<td>CSV 249 MB</td>
+<td>full, cap on</td>
+<td>refused</td>
+<td>0.00 s</td>
+<td>329 MiB</td>
+<td>+0</td>
+</tr>
+<tr>
+<td>CSV 249 MB</td>
+<td><code>head</code>, 100k rows</td>
+<td>5/5 pass, sampled</td>
+<td>0.15 s</td>
+<td>411 MiB</td>
+<td>+82 MiB</td>
+</tr>
+<tr>
+<td>CSV 249 MB</td>
+<td><code>random</code>, 100k rows</td>
+<td>5/5 pass, sampled</td>
+<td>1.98 s</td>
+<td>550 MiB</td>
+<td>+221 MiB</td>
+</tr>
+<tr>
+<td>Parquet 114 MB</td>
+<td>full, cap off</td>
+<td>5/5 pass</td>
+<td>2.11 s</td>
+<td>1,290 MiB</td>
+<td>+961 MiB</td>
+</tr>
+<tr>
+<td>Parquet 114 MB</td>
+<td>full, cap on</td>
+<td>5/5 pass (under the cap)</td>
+<td>2.07 s</td>
+<td>1,278 MiB</td>
+<td>+949 MiB</td>
+</tr>
+<tr>
+<td>Parquet 114 MB</td>
+<td><code>head</code>, 100k rows</td>
+<td>5/5 pass, sampled</td>
+<td>0.10 s</td>
+<td>405 MiB</td>
+<td>+76 MiB</td>
+</tr>
+<tr>
+<td>Parquet 114 MB</td>
+<td><code>random</code>, 100k rows</td>
+<td>5/5 pass, sampled</td>
+<td>0.18 s</td>
+<td>468 MiB</td>
+<td>+139 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>1,881 MiB over a 249 MB CSV is about 7.9× the object; 961 MiB over a 114 MB Parquet file is
+about 8.8×. Those set <code>RUN_ADMISSION_EXPANSION_CSV=8</code> and <code>RUN_ADMISSION_EXPANSION_PARQUET=9</code>.</p>
+<p><strong>JSON</strong> was measured with the regression harness's slope method on the 2 GiB rig: JSON Lines
+expands 3.73× per byte against CSV's 4.91× on the same rig, a ratio of 0.76. JSON text is about
+2.4× the size of a CSV with the same rows, so it costs more per row and less per byte.
+0.76 × the shipped CSV factor of 8 is 6.08, rounded up to <code>RUN_ADMISSION_EXPANSION_JSON=6.5</code>. A
+file's factor follows the reader's own format decision, so a <code>.jsonl</code> or <code>.pq</code> path is priced as
+what it becomes in memory.</p>
+<h3 id="the-caps-and-why-they-are-where-they-are">The caps, and why they are where they are<a class="headerlink" href="#the-caps-and-why-they-are-where-they-are" title="Permanent link">¶</a></h3>
+<p><code>RUN_MAX_SCAN_BYTES = 128 MiB</code> is checked by a one-call size probe before the download. An
+over-cap object ends the run <code>failed</code> with a message naming the file, both numbers and the knob.</p>
+<ul>
+<li><strong>The first draft was 256 MiB and was wrong.</strong> The 249 MB CSV above passes a 256 MiB cap and
+  still peaks at 2,210 MiB, over the whole worker before its own baseline.</li>
+<li><strong>128 MiB sits on the measured pass/fail boundary.</strong> At ~8–9× expansion a full read lands near
+  1.2–1.3 GiB. It admits every rung measured to pass (121 MB CSV, 131 MB Parquet) and refuses
+  every rung measured to die (263 MB Parquet, 304 MB CSV). A 114 MB Parquet file is under the cap
+  and peaks at 1,278 MiB: that is the boundary, not a miss.</li>
+<li>A deployment on a smaller worker should lower it; one on a larger worker can raise it. <code>0</code>
+  disables the cap and the probe. A sampled run bypasses it, because the sample bounds the read.</li>
+<li>The same setting bounds the CSV head read's growing window (the column profiler and a sampled
+  run's head read). No window is requested larger than the cap, so a cap that is a power-of-two
+  multiple of 1 MiB keeps every byte usable.</li>
+</ul>
+<p><code>RUN_MAX_SCAN_ROWS = 1,500,000</code> is a row cap because a warehouse <code>COUNT(*)</code> is exact and cheap,
+where counting a CSV's rows would cost the scan being avoided. It came from the original Unity
+Catalog frame read: 1M rows passed at 1,681 MiB (about 925 MiB over the worker's idle baseline)
+and 2M killed the child within seconds. For flat files it bounds the size of a sample.</p>
+<h3 id="sampling">Sampling<a class="headerlink" href="#sampling" title="Permanent link">¶</a></h3>
+<p>A run target can declare <code>sampling</code> (<code>head</code> or <code>random</code>, with a row count and seed) on flat-file
+and Unity Catalog targets. The verdict then covers a sample, and the result records that it does:
+<code>head</code> reports <code>total_rows: null</code> because it stopped reading, and <code>random</code> reports the population
+it walked.</p>
+<p>From the regression baseline (development machine, medians of 5, floor ~370 MiB with a 100k-row
+frame). The 25-check suite has 8 checks that fail widely:</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Rows</th>
+<th>Mode</th>
+<th>Wall, 5 checks</th>
+<th>Peak RSS</th>
+<th>Wall, 25 checks (8 failing)</th>
+<th>Peak RSS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV</td>
+<td>100k (4.6 MB)</td>
+<td>full</td>
+<td>0.09 s</td>
+<td>392 MiB</td>
+<td>0.29 s</td>
+<td>410 MiB</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>1M (48 MB)</td>
+<td>full</td>
+<td>0.64 s</td>
+<td>754 MiB</td>
+<td>1.54 s</td>
+<td>990 MiB</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>5M (245 MB)</td>
+<td>full</td>
+<td>4.26 s</td>
+<td>2,109 MiB</td>
+<td>8.74 s</td>
+<td>2,563 MiB</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>1M</td>
+<td><code>head</code> 100k</td>
+<td>0.15 s</td>
+<td>444 MiB</td>
+<td>0.35 s</td>
+<td>472 MiB</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>5M</td>
+<td><code>head</code> 100k</td>
+<td>0.15 s</td>
+<td>463 MiB</td>
+<td>0.36 s</td>
+<td>483 MiB</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>5M</td>
+<td><code>random</code> 100k</td>
+<td>1.73 s</td>
+<td>563 MiB</td>
+<td>2.00 s</td>
+<td>611 MiB</td>
+</tr>
+<tr>
+<td>Parquet</td>
+<td>100k (2.4 MB)</td>
+<td>full</td>
+<td>0.12 s</td>
+<td>369 MiB</td>
+<td>0.41 s</td>
+<td>391 MiB</td>
+</tr>
+<tr>
+<td>Parquet</td>
+<td>1M (21 MB)</td>
+<td>full</td>
+<td>0.48 s</td>
+<td>557 MiB</td>
+<td>2.23 s</td>
+<td>808 MiB</td>
+</tr>
+<tr>
+<td>Parquet</td>
+<td>5M (105 MB)</td>
+<td>full</td>
+<td>2.06 s</td>
+<td>1,274 MiB</td>
+<td>10.14 s</td>
+<td>1,858 MiB</td>
+</tr>
+<tr>
+<td>Parquet</td>
+<td>1M</td>
+<td><code>head</code> 100k</td>
+<td>0.10 s</td>
+<td>401 MiB</td>
+<td>0.38 s</td>
+<td>409 MiB</td>
+</tr>
+<tr>
+<td>Parquet</td>
+<td>5M</td>
+<td><code>head</code> 100k</td>
+<td>0.10 s</td>
+<td>406 MiB</td>
+<td>0.38 s</td>
+<td>432 MiB</td>
+</tr>
+<tr>
+<td>Parquet</td>
+<td>5M</td>
+<td><code>random</code> 100k</td>
+<td>0.18 s</td>
+<td>501 MiB</td>
+<td>0.46 s</td>
+<td>512 MiB</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Throughput is flat in row count.</strong> All-passing, the runner sustains 1.2–2.5M rows/s at every
+  tier.</li>
+<li><strong>Sampling removes the volume axis.</strong> <code>head</code> costs the same at 1M and 5M rows, because it stops
+  reading.</li>
+<li><strong>CSV <code>random</code> is the one sampled path that still scales with the object.</strong> It streams the whole
+  file once to draw uniformly (a reservoir draw that samples and counts in the same pass). Parquet
+  reads its row count from the footer, so its <code>random</code> costs little more than <code>head</code>.</li>
+</ul>
+<p>Pushdown remains strictly better where it exists, so Snowflake and the engine-generic SQL
+datasources do not accept a <code>sampling</code> block at all: a sampled verdict there would be a worse
+answer for no saving. Iceberg targets cannot be sampled either; a large Iceberg table must be
+narrowed to a smaller target. Comparison sources cannot be sampled, by decision: two independent
+draws from two large sides share almost no keys and would report everything as a mismatch (see
+<a href="../../adr/0015-two-connection-comparison-check-model/#amendment-2026-09-16-comparison-sources-do-not-support-sampling">ADR 0015's amendment</a>).
+<code>COMPARISON_MAX_ROWS</code> and a query filter on the source are the alternatives.</p>
+<h3 id="what-each-mode-asks-the-store-for">What each mode asks the store for<a class="headerlink" href="#what-each-mode-asks-the-store-for" title="Permanent link">¶</a></h3>
+<p>Deterministic, and therefore gated by the regression budget:</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Mode</th>
+<th>Bytes read</th>
+<th>Store calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV 5M (245 MB)</td>
+<td>full</td>
+<td>245,055,978</td>
+<td>1</td>
+</tr>
+<tr>
+<td>CSV 5M</td>
+<td><code>head</code> 100k</td>
+<td>8,388,608</td>
+<td>6</td>
+</tr>
+<tr>
+<td>CSV 5M</td>
+<td><code>random</code> 100k</td>
+<td>245,055,978</td>
+<td>32</td>
+</tr>
+<tr>
+<td>Parquet 5M (105 MB)</td>
+<td>full</td>
+<td>104,861,528</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Parquet 5M</td>
+<td><code>head</code> 100k</td>
+<td>31,920,512</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Parquet 5M</td>
+<td><code>random</code> 100k</td>
+<td>104,985,982</td>
+<td>9</td>
+</tr>
+</tbody>
+</table>
+<p>The sampled readers fetch as little as their result needs:</p>
+<ul>
+<li>The CSV <code>random</code> draw reads the object once. Counting first and then taking the drawn rows used
+  to read it twice (500 MB fetched for a 250 MB file, now 250 MB).</li>
+<li>The growing <code>head</code> window fetches only the new bytes on each step, not the whole prefix again.</li>
+<li>The delimiter sniff reads the stream's own first chunk, so it costs no request.</li>
+<li>One store client serves a whole logical read, seeded with the file metadata the runner already
+  fetched, so a run with checks and monitors asks for the object's metadata once.</li>
+</ul>
+<h3 id="failing-checks-on-the-frame-lanes">Failing checks on the frame lanes<a class="headerlink" href="#failing-checks-on-the-frame-lanes" title="Permanent link">¶</a></h3>
+<p>The frame lanes (flat file, Iceberg, the Unity Catalog frame) run GX's <code>SUMMARY</code> result format
+with a partial-unexpected count of 5,000, the deepest any reader of that list needs (the
+value-signal summary scans the first 5,000 failing rows). Before that, <code>COMPLETE</code> made GX build a
+locator entry for every failing row: a check failing on 1M of 1M rows cost 12.40 s and 1,525 MiB
+against 0.55 s and 751 MiB for the same suite passing, and the 5M-row case peaked at 5.4 GiB. The
+table above is the bounded capture.</p>
+<p>A widely-failing check still costs about 2.6× a passing one at 1M rows, because two costs are
+inside GX: its boolean-mask filter copies the failing subset of the frame per failing check, and
+with an identifier column configured it assembles the full locator list before slicing it. An
+<code>observed_value</code> that is itself a list is capped when DataQ stores it, but GX builds the whole list
+first.</p>
+<p>At the scan cap the residual matters on Parquet, which packs about twice the rows of CSV into
+<code>RUN_MAX_SCAN_BYTES</code>. On the 2 GiB rig, peak RSS of the run's process:</p>
+<table>
+<thead>
+<tr>
+<th>Object, just under the cap</th>
+<th>5 checks, all passing</th>
+<th>25 checks, 8 failing widely</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV, 2.6M rows (126 MB)</td>
+<td>752 MiB</td>
+<td>1,164 MiB</td>
+</tr>
+<tr>
+<td>Parquet, 6M rows (126 MB)</td>
+<td>1,121 MiB</td>
+<td>1,888 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Admission runs an at-the-cap read only when nothing else holds budget, but a second worker child
+that has run anything still holds its own ~370 MiB. So a suite with many widely-failing checks over
+a Parquet object near the cap can be killed on a 2 GiB worker with <code>WORKER_CONCURRENCY=2</code>. Until the
+residual is removed, run such suites on a larger worker, with <code>WORKER_CONCURRENCY=1</code>, or under a
+lower <code>RUN_MAX_SCAN_BYTES</code>.</p>
+<p>GX also fingerprints every pandas batch under 1 GB by hashing the whole frame. DataQ never reads
+that fingerprint and turns it off on every frame lane (see
+<a href="#width-and-the-frame-cap">Width and the frame cap</a> for what it cost).</p>
+<h3 id="monitors-on-flat-files">Monitors on flat files<a class="headerlink" href="#monitors-on-flat-files" title="Permanent link">¶</a></h3>
+<p>Volume counts rows with a streamed walk (range reads, no download) unless another monitor in the
+suite needs the frame anyway. Arrival-time freshness reads the object's metadata only.
+Column-freshness and aggregate monitors read every row. On Parquet they read only the columns the
+suite's monitors name: the footer and those columns' chunks, fetched with range reads, with no
+download. On a 1,000,000-row, 8-column Parquet file (56 MiB), one aggregate monitor peaks at 31 MiB
+over the process's baseline, against 486 MiB when it read every column. The scan-size cap still
+weighs the whole object, not the columns read. CSV and JSON are still downloaded and parsed whole:
+projecting a CSV parse would stop pandas rejecting a row with too many fields, which the checks on
+the same file refuse.</p>
+<h3 id="batch-resolution-and-the-profiler">Batch resolution and the profiler<a class="headerlink" href="#batch-resolution-and-the-profiler" title="Permanent link">¶</a></h3>
+<p><strong>Latest-batch resolution</strong> (listing, regex and rank) against a list-backed store:</p>
+<table>
+<thead>
+<tr>
+<th>Object keys</th>
+<th>Wall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000</td>
+<td>0.4 ms</td>
+</tr>
+<tr>
+<td>10,000</td>
+<td>3.3 ms</td>
+</tr>
+<tr>
+<td>100,000</td>
+<td>33.7 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Linear at about 3M keys/s, with no knee below the 500,000-object hard refusal. This is DataQ's
+own work on the keys; the store's paging latency, the real cost of a 100k-object listing on S3 or
+ADLS, is not measured.</p>
+<p><strong>The column profiler</strong> samples the first 100k rows. On a 200,000-row wide table, profiling every
+column:</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Columns</th>
+<th>Wall</th>
+<th>Peak RSS</th>
+<th>Bytes read</th>
+<th>Store calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV (39 MB)</td>
+<td>50</td>
+<td>0.14 s</td>
+<td>510 MiB</td>
+<td>23,424,942</td>
+<td>3</td>
+</tr>
+<tr>
+<td>CSV (156 MB)</td>
+<td>200</td>
+<td>0.52 s</td>
+<td>903 MiB</td>
+<td>90,637,164</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Parquet (13 MB)</td>
+<td>50</td>
+<td>0.10 s</td>
+<td>427 MiB</td>
+<td>12,828,601</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Parquet (51 MB)</td>
+<td>200</td>
+<td>0.38 s</td>
+<td>625 MiB</td>
+<td>51,211,169</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>The CSV path shares the sampled run's bounded head read. Its window grows by a projection from
+the bytes per row the first window reveals rather than by blind doubling, so the 200-column case
+reaches its sample in 3 calls (doubling took 9). Against downloading the whole object it reads
+42% fewer bytes at about the same peak; against blind doubling it is half the peak (903 against
+1,847 MiB) and 2.4× faster. The Parquet path projects columns and streams range requests.</p>
+<h2 id="unity-catalog">Unity Catalog<a class="headerlink" href="#unity-catalog" title="Permanent link">¶</a></h2>
+<h3 id="which-lane-a-check-takes">Which lane a check takes<a class="headerlink" href="#which-lane-a-check-takes" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>Lane</th>
+<th>What runs on it</th>
+<th>Worker memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQL pushdown</td>
+<td>the 21 audited expectation types, when <code>UC_SQL_PUSHDOWN=true</code> (the default)</td>
+<td>flat</td>
+</tr>
+<tr>
+<td>SQL batch</td>
+<td>custom SQL, always</td>
+<td>flat</td>
+</tr>
+<tr>
+<td>Frame</td>
+<td>every other expectation type (for example <code>expect_column_values_to_be_of_type</code>, which compares pandas dtypes), every non-custom-SQL check of a sampled suite, and every non-custom-SQL check when <code>UC_SQL_PUSHDOWN=false</code></td>
+<td>the frame</td>
+</tr>
+</tbody>
+</table>
+<p>The frame lane fetches through the connector's Arrow interface and converts to the same dtypes
+<code>pd.read_sql_table</code> produced. BINARY and nested columns keep their native values.</p>
+<h3 id="pushdown-against-the-frame">Pushdown against the frame<a class="headerlink" href="#pushdown-against-the-frame" title="Permanent link">¶</a></h3>
+<p>Live, read-only against <code>samples.tpch.part</code> (exactly 1,000,000 rows, 9 columns, six of them
+strings), the same table and suite on both lanes, serverless Starter warehouse, warm. Medians of
+3 on the development machine plus one run of each on the 2 GiB rig:</p>
+<table>
+<thead>
+<tr>
+<th>Lane</th>
+<th>Checks</th>
+<th>Run wall</th>
+<th>Worker peak RSS (dev / 2 GiB rig)</th>
+<th>Statements at capture</th>
+<th>Rows in the worker</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQL pushdown</td>
+<td>5/5 pass</td>
+<td>12.0 s</td>
+<td>368 / 359 MiB</td>
+<td>17</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Frame (<code>UC_SQL_PUSHDOWN=false</code>)</td>
+<td>5/5 pass</td>
+<td>26–36 s</td>
+<td>2,021 / 1,689 MiB</td>
+<td>9</td>
+<td>1,000,000</td>
+</tr>
+</tbody>
+</table>
+<p>This frame number was taken on the original <code>pd.read_sql_table</code> read; the Arrow read below costs
+much less. On the 6-column standard table, the isolated comparison on fresh workers (2 GiB rig)
+was +15 MiB over the idle baseline pushed down against +824 MiB on the frame, and with pushdown
+off a 2M-row table was refused by the row cap in 1.7 s. Pushdown issues more statements because
+the warehouse evaluates each metric, and still finishes in under half the frame's wall time. The
+frame's wall clock was bimodal (26.1–27.2 s and 32.3–36.4 s) while its peak stayed within 16 MiB,
+so the spread was the warehouse's fetch path. The Databricks driver reports no <code>rowcount</code>, so the
+harness records result rows as unknown rather than zero.</p>
+<p>The 1M-row run was repeated in December 2026 on the development machine, with the Arrow read,
+against a 1M-row table of the workspace's own rather than <code>samples.tpch.part</code>. Five checks
+passed on both lanes. Pushed down: 13–14 s, worker peak RSS about 390 MiB. Frame: 24–25 s, about
+800 MiB. The frame's peak is less than half the 2,021 MiB above, taken on the original
+<code>pd.read_sql_table</code> read, but the table is not the same one, so the two do not compare exactly.</p>
+<h3 id="width-and-the-frame-cap">Width and the frame cap<a class="headerlink" href="#width-and-the-frame-cap" title="Permanent link">¶</a></h3>
+<p>The row cap is width-blind: the 6-column table cost about 860 B/row on the original read and the
+9-column one about 1,390. So before reading, the runner estimates the frame's resident bytes from
+the column types and refuses it if the estimate exceeds <code>RUN_MAX_FRAME_BYTES</code> (1.25 GiB). Run
+admission reserves the same estimate.</p>
+<p>Measured on the 2 GiB rig over <code>samples.tpch</code> views: peak RSS over the process baseline, whole GX
+run included, one process per view. The pure-type views are 8 columns × 400k rows:</p>
+<table>
+<thead>
+<tr>
+<th>View</th>
+<th>Original read, B/row</th>
+<th>Arrow read, B/row</th>
+<th>Arrow read, fingerprint off (current), B/row</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8 × BIGINT</td>
+<td>1,111</td>
+<td>311</td>
+<td>292</td>
+</tr>
+<tr>
+<td>8 × DECIMAL(18,2)</td>
+<td>2,119</td>
+<td>355</td>
+<td>443</td>
+</tr>
+<tr>
+<td>8 × STRING, ~19 chars</td>
+<td>1,583</td>
+<td>980</td>
+<td>699</td>
+</tr>
+<tr>
+<td>4 × STRING, ~160 chars</td>
+<td>2,058</td>
+<td>1,999</td>
+<td>1,347</td>
+</tr>
+<tr>
+<td><code>o_comment</code> (49 chars, unique) + 2 × BIGINT</td>
+<td>—</td>
+<td>804</td>
+<td>250</td>
+</tr>
+<tr>
+<td><code>o_clerk</code> + 2 × BIGINT</td>
+<td>—</td>
+<td>226</td>
+<td>131</td>
+</tr>
+<tr>
+<td>lineitem (16 cols)</td>
+<td>2,196</td>
+<td>928</td>
+<td>752</td>
+</tr>
+<tr>
+<td>orders (9 cols)</td>
+<td>1,372</td>
+<td>1,039</td>
+<td>508</td>
+</tr>
+<tr>
+<td>part (9 cols)</td>
+<td>1,619</td>
+<td>926</td>
+<td>455</td>
+</tr>
+</tbody>
+</table>
+<p>The original read built a Python object per cell, so even 8 BIGINT columns (64 B/row once read)
+peaked at 1,111 B/row. With the Arrow read, most of the remaining text cost turned out to be GX's
+whole-frame fingerprint: checks on two integer columns peaked at 626 B/row when the table also
+held a unique 49-character column and at 74 B/row without it. DECIMAL is the one shape that rose
+once the fingerprint was off; its float cast now sets the peak. A 1M-row lineitem view that was
+killed on the original read completes at a 1,185 MiB peak. Costs are linear in rows.</p>
+<p>The model fitted to the current column (per cell):</p>
+<table>
+<thead>
+<tr>
+<th>Column type</th>
+<th>Priced at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fixed-width (integer, float, date, timestamp)</td>
+<td>44 B</td>
+</tr>
+<tr>
+<td>DECIMAL</td>
+<td>62 B</td>
+</tr>
+<tr>
+<td>BOOLEAN</td>
+<td>14 B</td>
+</tr>
+<tr>
+<td>text and any other type</td>
+<td>42 B + 3 × the sampled mean length</td>
+</tr>
+<tr>
+<td>LIST, MAP, STRUCT</td>
+<td>170 B + 6.5 × the sampled mean printed length</td>
+</tr>
+</tbody>
+</table>
+<p>Across the 15 measured views the estimate reads 1.11–1.58× the measurement and never under.
+Nested cells stay native Python objects in the frame: two nested views measured about
+142 + 5.3 × the printed length per cell, priced with 1.2× headroom.</p>
+<p><strong>Mean lengths come from two places.</strong> A <code>LIMIT 1000</code> head reads the first files, so a table whose
+later loads hold longer text would be priced from the short ones. When the head fills its limit
+and the table has variable-width columns, the probe also runs one aggregate over a Bernoulli
+<code>TABLESAMPLE</code> draw of about 10,000 rows, and each column takes the longer of the two means. The
+draw has no <code>LIMIT</code>, because with one the warehouse kept the files it read first. Live, result
+cache off, against the same model evaluated at each table's exact mean lengths:</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Rows</th>
+<th>Head only</th>
+<th>Head + draw</th>
+<th>Probe time, head only</th>
+<th>Head + draw</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Skewed: 20k 5-char rows, then 20k 2,000-char</td>
+<td>40,000</td>
+<td>0.04×</td>
+<td>0.99×</td>
+<td>1.35 s</td>
+<td>2.38 s</td>
+</tr>
+<tr>
+<td>The same as a view with ARRAY / MAP / STRUCT</td>
+<td>40,000</td>
+<td>0.04×</td>
+<td>0.99×</td>
+<td>1.37 s</td>
+<td>2.57 s</td>
+</tr>
+<tr>
+<td><code>samples.tpch.lineitem</code></td>
+<td>29,999,795</td>
+<td>1.00×</td>
+<td>1.00×</td>
+<td>2.49 s</td>
+<td>3.81 s</td>
+</tr>
+<tr>
+<td><code>samples.tpch.orders</code></td>
+<td>7,500,000</td>
+<td>1.01×</td>
+<td>1.01×</td>
+<td>1.50 s</td>
+<td>2.46 s</td>
+</tr>
+<tr>
+<td><code>samples.tpch.part</code></td>
+<td>1,000,000</td>
+<td>1.00×</td>
+<td>1.00×</td>
+<td>1.52 s</td>
+<td>2.50 s</td>
+</tr>
+<tr>
+<td><code>samples.tpch.customer</code></td>
+<td>750,000</td>
+<td>1.00×</td>
+<td>1.00×</td>
+<td>3.75 s</td>
+<td>3.68 s</td>
+</tr>
+</tbody>
+</table>
+<p>The draw adds about a second per probe; Bernoulli sampling still scans the variable-width columns
+in full. A sampled suite's probe also counts the table, about half a second more.</p>
+<p><strong>Admission for a frame suite</strong> uses the runner's own probes: rows (or the sample's rows) × the
+estimated bytes per row. A frame the runner would refuse reserves nothing, and a 10k-row frame
+reserves a few MiB rather than the whole cap. A probe that fails (a waking warehouse) reserves the
+whole frame cap, since the runner's own probes may succeed moments later. A deferred run carries
+its estimate, so a re-queue does not probe again.</p>
+<h2 id="apache-iceberg">Apache Iceberg<a class="headerlink" href="#apache-iceberg" title="Permanent link">¶</a></h2>
+<p>The native Iceberg runner reads the table's whole current snapshot with <code>pyiceberg</code> into Arrow.
+Freshness and volume monitors answer from snapshot metadata and stay cheap at every size tested.</p>
+<h3 id="the-row-cap">The row cap<a class="headerlink" href="#the-row-cap" title="Permanent link">¶</a></h3>
+<p><code>RUN_MAX_SCAN_ROWS_ICEBERG</code> defaults to twice <code>RUN_MAX_SCAN_ROWS</code>: 3,000,000 rows, lowered or
+disabled with the shared cap unless set on its own. The probe plans the scan's files and sums
+their manifest record counts, so it never reads data, and it refuses an over-cap read before
+<code>to_arrow()</code> on the expectation path and on both monitor fallbacks. It is deliberately not the
+scan's own <code>count()</code>, which materialises a merge-on-read task in full to count it.</p>
+<p>The curve on the 2 GiB rig (real <code>IcebergCheckRunner</code>, five expectations, one fresh process per
+rung, a local SQL-catalog table of the standard shape):</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Peak RSS</th>
+<th>Wall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1M</td>
+<td>541 MiB</td>
+<td>1.9 s</td>
+</tr>
+<tr>
+<td>2M</td>
+<td>697 MiB</td>
+<td>2.4 s</td>
+</tr>
+<tr>
+<td>3M</td>
+<td>845 MiB</td>
+<td>2.9 s</td>
+</tr>
+<tr>
+<td>4M</td>
+<td>940 MiB</td>
+<td>3.4 s</td>
+</tr>
+<tr>
+<td>5M</td>
+<td>1,065 MiB</td>
+<td>3.8 s</td>
+</tr>
+</tbody>
+</table>
+<p>No rung died. The read is linear, about 130 MiB per million rows on a ~410 MiB process baseline
+for this narrow schema. A deployed worker is in a different position: it idled near 1 GiB before
+reading anything, and the wider table of the deployed campaign cost about 190 MiB per million
+(1,218 MiB at 1M, 1,408 MiB at 2M, the replica killed at 5M). Both agree on the ceiling:
+(2,048 − ~1,030) / 190 ≈ 5.3M rows. 3M projects to about 1,600 MiB on a deployed worker, about
+450 MiB of margin for a wider table or a concurrent sibling, and still admits the 2M rung measured
+to work. Sharing Unity Catalog's 1.5M cap would have refused it.</p>
+<p>Live against a SQL catalog on Postgres with an ADLS Gen2 warehouse (the production shape of the
+connection), a 1M-row table of the standard shape, development machine, medians of 3:</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Checks</th>
+<th>Run wall</th>
+<th>Worker peak RSS</th>
+<th>Statements</th>
+<th>Rows in the worker</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000,000</td>
+<td>5/5 pass</td>
+<td>13.5 s (12.6–15.2)</td>
+<td>569 MiB</td>
+<td>3</td>
+<td>1,000,000</td>
+</tr>
+</tbody>
+</table>
+<p>Memory matches the local curve (541 MiB at 1M): reading the data files from ADLS adds wall clock,
+not memory. The three statements are the catalog's metadata lookups.</p>
+<h3 id="admission-estimate">Admission estimate<a class="headerlink" href="#admission-estimate" title="Permanent link">¶</a></h3>
+<p>An Iceberg run reserves:</p>
+<blockquote>
+<p>140 MiB + planned rows × the per-row cost of the table's Arrow schema</p>
+</blockquote>
+<p>The row count comes from the same manifest plan the row cap reads. Fixed-width columns are priced
+from the schema alone: 8 B per boolean cell, 14 B per integer, float or temporal cell of 32 bits
+or fewer, 26 B at 64 bits, 34 B per decimal. Strings, binary and nested columns cost
+8 B + 3 × their mean Arrow size per cell.</p>
+<p>That size has to be sampled, because no metadata records it. The manifests carry on-disk sizes and
+bounds truncated to 16 characters, and the Parquet footer's "uncompressed" size is still the
+dictionary-encoded size: a dictionary-encoded column of 20 distinct 100-character labels is about
+160 KB per 250k rows on disk and 26 MiB decoded. So the estimate reads the first 1,000 rows of up
+to three data files straight from Parquet, one column at a time: the first planned file, the
+largest, and the one with the most on-disk bytes per row. Each column is priced at the widest
+file's mean. Columns match by field id, or by name in a file written without ids.</p>
+<ul>
+<li>A <code>pyiceberg</code> scan with a row limit was rejected: it applies the limit after reading whole
+  files, and sampling a long-text table that way peaked at 0.9 GiB before the run had reserved
+  anything. Read directly, the sample never peaked above 22 MiB or took more than 123 ms, locally
+  or over S3.</li>
+<li>A column no sampled file holds, or a file that cannot be sampled, is priced at 128 Arrow bytes
+  per cell (a 100-character string). A failed read logs <code>iceberg_width_sample_failed</code> and still
+  reserves. A table whose columns are all fixed-width reads no data.</li>
+<li>A table over the row cap reserves nothing, because the cap refuses it before any read; so does a
+  table with no snapshot.</li>
+<li>A suite of freshness and volume monitors reserves nothing (<code>run_admission_iceberg_metadata_only</code>),
+  unless the snapshot cannot prove there are no row-level deletes. Then the volume monitor falls
+  back to a materialising count, which is reserved like a full read and logged as
+  <code>run_admission_iceberg_monitor_fallback</code>.</li>
+</ul>
+<p>On a 20-file, 400k-row table where 3 files hold 1,200-character text and the head file holds 8,
+reading only the head file priced the table at 0.61× its decoded size; the three-file sample
+prices it at 17.1×, in 19.7 ms. Equal files resolve to one file and cost nothing extra. The skewed
+case over-reserves, which defers a run but never refuses one.</p>
+<p>The remaining blind spot is a file of long dictionary-encoded text that is neither the largest nor
+the widest on disk, because it is small there. At its worst, the three sampled files hold short
+text in a column that every other file fills with long labels. For 8 such columns (4 random
+characters in the sampled files, 100-character labels from 20 values elsewhere) and 2 integer
+keys, a 1M-row table would be estimated at 525 MiB, against the 1,428 MiB measured for the same
+table with long labels in every file (0.37×). That needs text columns that change shape from file
+to file. Such a table also outgrows a 2 GiB worker near 1.5M rows, well under the 3M-row cap,
+because the row cap was set from narrow tables and does not weigh width.</p>
+<p><strong>How the per-cell costs were measured.</strong> On the 2 GiB rig, against a local SQLite catalog over a
+<code>file://</code> warehouse, the real runner with five expectations (unique on one <code>int64</code> key, not-null
+and between on another, not-null on two columns of the type under test). Each shape is 2 key
+columns plus 8 columns of one type (4 for the 160-character text), at two row counts; the per-cell
+cost is the slope between them with the key columns taken out:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Arrow B/cell</th>
+<th>Measured B/cell</th>
+<th>Priced at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>boolean</td>
+<td>—</td>
+<td>9.6</td>
+<td>8</td>
+</tr>
+<tr>
+<td>int32</td>
+<td>—</td>
+<td>15.9</td>
+<td>14</td>
+</tr>
+<tr>
+<td>date</td>
+<td>—</td>
+<td>11.7</td>
+<td>14</td>
+</tr>
+<tr>
+<td>int64</td>
+<td>—</td>
+<td>20.5</td>
+<td>26</td>
+</tr>
+<tr>
+<td>double</td>
+<td>—</td>
+<td>25.9</td>
+<td>26</td>
+</tr>
+<tr>
+<td>timestamp</td>
+<td>—</td>
+<td>28.6</td>
+<td>26</td>
+</tr>
+<tr>
+<td>timestamptz</td>
+<td>—</td>
+<td>23.7</td>
+<td>26</td>
+</tr>
+<tr>
+<td>decimal(18,2)</td>
+<td>—</td>
+<td>35.1</td>
+<td>34</td>
+</tr>
+<tr>
+<td>string, 4 random chars</td>
+<td>12</td>
+<td>23.8</td>
+<td>44</td>
+</tr>
+<tr>
+<td>string, 20 random chars</td>
+<td>28</td>
+<td>60.0</td>
+<td>92</td>
+</tr>
+<tr>
+<td>string, 160 random chars</td>
+<td>168</td>
+<td>502</td>
+<td>512</td>
+</tr>
+<tr>
+<td>string, 8 chars, 20 distinct values</td>
+<td>16</td>
+<td>19.5</td>
+<td>56</td>
+</tr>
+<tr>
+<td>string, 32 chars, 20 distinct values</td>
+<td>40</td>
+<td>62.5</td>
+<td>128</td>
+</tr>
+<tr>
+<td>string, 100 chars, 20 distinct values</td>
+<td>108</td>
+<td>143</td>
+<td>332</td>
+</tr>
+<tr>
+<td>binary, 16 random bytes</td>
+<td>24</td>
+<td>63.6</td>
+<td>80</td>
+</tr>
+<tr>
+<td>list of 3 int64</td>
+<td>32</td>
+<td>48.4</td>
+<td>104</td>
+</tr>
+<tr>
+<td>struct of int64 + double</td>
+<td>16</td>
+<td>33.3</td>
+<td>56</td>
+</tr>
+</tbody>
+</table>
+<p>Incompressible text and binary cost 2–3× their Arrow size, because the compressed pages are held
+while they decode; dictionary-encoded text costs 1.2–1.6×. The priced rate covers the
+incompressible case, so dictionary-encoded columns are over-reserved. The prices and the 140 MiB
+intercept were fitted together by a grid search that minimises the worst over-reservation while
+keeping every measured run, and every shape extrapolated along its own slope to the 3M-row cap,
+at least 3% over its measured peak. A few fixed-width prices sit just under their slope; the
+intercept covers that up to the cap (1.10–1.27× over at 3M rows).</p>
+<p>The estimate against every measured table (MiB, ratio to the measured peak):</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Cols</th>
+<th>Rows</th>
+<th>Data files</th>
+<th>Measured</th>
+<th>Estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>order lines (the curve)</td>
+<td>6</td>
+<td>1M</td>
+<td>16.5 MiB</td>
+<td>181</td>
+<td>289 (1.60×)</td>
+</tr>
+<tr>
+<td>order lines</td>
+<td>6</td>
+<td>2M</td>
+<td>33.0 MiB</td>
+<td>319</td>
+<td>438 (1.37×)</td>
+</tr>
+<tr>
+<td>order lines</td>
+<td>6</td>
+<td>3M</td>
+<td>49.5 MiB</td>
+<td>481</td>
+<td>586 (1.22×)</td>
+</tr>
+<tr>
+<td>order lines</td>
+<td>6</td>
+<td>4M</td>
+<td>66.0 MiB</td>
+<td>628</td>
+<td>735 (1.17×)</td>
+</tr>
+<tr>
+<td>order lines</td>
+<td>6</td>
+<td>5M</td>
+<td>82.5 MiB</td>
+<td>740</td>
+<td>884 (1.19×)</td>
+</tr>
+<tr>
+<td>10 × int64</td>
+<td>10</td>
+<td>1M</td>
+<td>64.6 MiB</td>
+<td>276</td>
+<td>388 (1.41×)</td>
+</tr>
+<tr>
+<td>2 × int64 + 8 × int32</td>
+<td>10</td>
+<td>1M</td>
+<td>49.7 MiB</td>
+<td>206</td>
+<td>296 (1.44×)</td>
+</tr>
+<tr>
+<td>2 × int64 + 8 × boolean</td>
+<td>10</td>
+<td>1M</td>
+<td>4.5 MiB</td>
+<td>147</td>
+<td>251 (1.70×)</td>
+</tr>
+<tr>
+<td>2 × int64 + 8 × decimal</td>
+<td>10</td>
+<td>1M</td>
+<td>50.6 MiB</td>
+<td>345</td>
+<td>449 (1.30×)</td>
+</tr>
+<tr>
+<td>8 × string, 4 random chars</td>
+<td>10</td>
+<td>1M</td>
+<td>41.5 MiB</td>
+<td>421</td>
+<td>525 (1.25×)</td>
+</tr>
+<tr>
+<td>8 × string, 20 random chars</td>
+<td>10</td>
+<td>1M</td>
+<td>118.8 MiB</td>
+<td>717</td>
+<td>891 (1.24×)</td>
+</tr>
+<tr>
+<td>8 × string, 8 chars, 20 values</td>
+<td>10</td>
+<td>1M</td>
+<td>8.2 MiB</td>
+<td>330</td>
+<td>617 (1.87×)</td>
+</tr>
+<tr>
+<td>8 × string, 32 chars, 20 values</td>
+<td>10</td>
+<td>1M</td>
+<td>8.2 MiB</td>
+<td>616</td>
+<td>1,166 (1.89×)</td>
+</tr>
+<tr>
+<td>8 × string, 100 chars, 20 values</td>
+<td>10</td>
+<td>500k</td>
+<td>4.1 MiB</td>
+<td>862</td>
+<td>1,431 (1.66×)</td>
+</tr>
+<tr>
+<td>8 × string, 100 chars, 20 values</td>
+<td>10</td>
+<td>1M</td>
+<td>8.3 MiB</td>
+<td>1,428</td>
+<td>2,723 (1.91×)</td>
+</tr>
+<tr>
+<td>4 × string, 160 random chars</td>
+<td>6</td>
+<td>500k</td>
+<td>208.9 MiB</td>
+<td>994</td>
+<td>1,141 (1.15×)</td>
+</tr>
+<tr>
+<td>8 × binary, 16 bytes</td>
+<td>10</td>
+<td>1M</td>
+<td>138.6 MiB</td>
+<td>659</td>
+<td>800 (1.21×)</td>
+</tr>
+<tr>
+<td>8 × list of 3 int64</td>
+<td>10</td>
+<td>500k</td>
+<td>16.1 MiB</td>
+<td>494</td>
+<td>562 (1.14×)</td>
+</tr>
+<tr>
+<td>8 × struct</td>
+<td>10</td>
+<td>1M</td>
+<td>86.0 MiB</td>
+<td>371</td>
+<td>617 (1.66×)</td>
+</tr>
+<tr>
+<td>20 × string, 8 random chars</td>
+<td>22</td>
+<td>1M</td>
+<td>140.8 MiB</td>
+<td>733</td>
+<td>1,258 (1.72×)</td>
+</tr>
+<tr>
+<td>20 × string, 10 chars, 20 values</td>
+<td>22</td>
+<td>1M</td>
+<td>15.2 MiB</td>
+<td>733</td>
+<td>1,372 (1.87×)</td>
+</tr>
+<tr>
+<td>40 × string, 8 random chars</td>
+<td>42</td>
+<td>500k</td>
+<td>139.0 MiB</td>
+<td>743</td>
+<td>1,233 (1.66×)</td>
+</tr>
+</tbody>
+</table>
+<p>Across all 49 runs over 21 table shapes (every shape at both row counts, the whole curve, and four
+repeats against a local MinIO warehouse), the estimate reads 1.07–2.14× the measured peak and
+never under. A flat estimate from row count alone read 0.57–6.63× on the same tables. On MinIO,
+peaks came within 5% of the <code>file://</code> warehouse, so object storage adds no memory of its own.</p>
+<h2 id="worker-concurrency-and-run-admission">Worker concurrency and run admission<a class="headerlink" href="#worker-concurrency-and-run-admission" title="Permanent link">¶</a></h2>
+<h3 id="what-overlapping-runs-want">What overlapping runs want<a class="headerlink" href="#what-overlapping-runs-want" title="Permanent link">¶</a></h3>
+<p>The scan caps bound one run. A worker container runs several at once, one per prefork child.
+Overlapping 1M-row CSV runs on the development machine:</p>
+<table>
+<thead>
+<tr>
+<th>Overlapping 1M-row CSV runs</th>
+<th>Sum of child peak RSS</th>
+<th>Largest child</th>
+<th>Wall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>1,485 MiB</td>
+<td>774 MiB</td>
+<td>3.03 s</td>
+</tr>
+<tr>
+<td>4</td>
+<td>3,096 MiB</td>
+<td>802 MiB</td>
+<td>3.31 s</td>
+</tr>
+</tbody>
+</table>
+<p>Four overlapping runs want about 3.1 GiB of child resident memory; the worker container has
+2 GiB in total. On the 2 GiB rig the same run measured 1,186 MiB per child, more than this
+machine's figure. A schedule collision, or a manual run beside a scheduled one, could exhaust the
+worker. Running beat as its own service protects the scheduler from that, not the runs.</p>
+<h3 id="the-decision-a-pool-of-2-and-a-memory-budget">The decision: a pool of 2 and a memory budget<a class="headerlink" href="#the-decision-a-pool-of-2-and-a-memory-budget" title="Permanent link">¶</a></h3>
+<p>Neither change is enough alone, so both ship.</p>
+<p><strong>The pool is 2, not 4.</strong> At the measured per-child peak, four children do not fit a 2 GiB
+container and two do not reliably either, so pool size alone was never the whole answer. A pool
+of 1 would give up all parallelism for a bound the budget provides more cheaply. Celery's default
+is the host's core count, not the container's, so the pool is pinned in the worker's own Celery
+config from <code>WORKER_CONCURRENCY</code> and ships with the image.</p>
+<p>On the 2 GiB rig's 1,186 MiB per 1M-row CSV child and a ~930 MiB idle worker:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Per-child peak × pool</th>
+<th>Plus idle baseline</th>
+<th>Against 2,048 MiB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pool 4, no budget</td>
+<td>4,744 MiB</td>
+<td>5,674 MiB</td>
+<td>2.8× over</td>
+</tr>
+<tr>
+<td>Pool 2, no budget</td>
+<td>2,372 MiB</td>
+<td>3,302 MiB</td>
+<td>1.6× over</td>
+</tr>
+<tr>
+<td>Pool 2, budget 1 GiB</td>
+<td>≤ 1,024 MiB reserved</td>
+<td>1,954 MiB</td>
+<td>fits</td>
+</tr>
+</tbody>
+</table>
+<h3 id="run-admission">Run admission<a class="headerlink" href="#run-admission" title="Permanent link">¶</a></h3>
+<p>Before a run reads anything, it claims its estimated resident cost from a budget held in Redis
+and shared by one container's children, and releases it when it finishes. The estimate comes from
+the size probe the read path already does:</p>
+<table>
+<thead>
+<tr>
+<th>Datasource</th>
+<th>Estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flat file, full read</td>
+<td>object size (clamped to <code>RUN_MAX_SCAN_BYTES</code>) × the format's expansion factor</td>
+</tr>
+<tr>
+<td>Flat file, sampled</td>
+<td>sample rows × <code>RUN_ADMISSION_ROW_BYTES</code>, with no probe</td>
+</tr>
+<tr>
+<td>Flat file, batch target</td>
+<td><code>RUN_MAX_SCAN_BYTES</code> × the default factor, so the store is not listed twice</td>
+</tr>
+<tr>
+<td>Unity Catalog frame</td>
+<td>rows × estimated bytes per row, from the width probe</td>
+</tr>
+<tr>
+<td>Iceberg</td>
+<td>140 MiB + planned rows × per-row Arrow cost</td>
+</tr>
+<tr>
+<td>Pushdown lanes</td>
+<td>nothing for the suite's own batch</td>
+</tr>
+<tr>
+<td>Any comparison check</td>
+<td>2 × the largest comparison check's row cap (its <code>max_rows</code>, else <code>COMPARISON_MAX_ROWS</code>) × <code>RUN_ADMISSION_COMPARISON_ROW_BYTES</code>, added to the above</td>
+</tr>
+</tbody>
+</table>
+<p>The 1 GiB default is <code>RUN_MAX_SCAN_BYTES</code> × 8: it admits one at-the-cap CSV read and leaves the
+second child for pushdown and smaller work. A 100k-row sample reserves about 390 MiB and a
+comparison at the default row cap about 390 MiB, so either runs beside a full read of a CSV of up
+to about 79 MiB. An at-the-cap Parquet read, a
+batch target and a Unity Catalog frame near its cap all estimate above the whole budget, so they
+run only when nothing else holds any. That is intended: their measured peaks (1,278 MiB for 5M
+rows of Parquet, 1,681 MiB for the original 1M-row Unity Catalog frame) do not fit beside anything
+on a 2 GiB worker either. Large reads are serialised, not refused.</p>
+<ul>
+<li><strong>Pressure never fails a run.</strong> An over-budget run is re-queued, retrying every 15 s. Past
+  <code>RUN_ADMISSION_MAX_WAIT_SECONDS</code> it proceeds anyway and logs <code>run_admission_timeout</code>. A run whose
+  estimate exceeds the whole budget is admitted when nothing else holds any.</li>
+<li><strong>Waiting is visible as waiting.</strong> The run stays <code>queued</code> with
+  <code>queued_reason: awaiting_worker_memory</code>, so <code>/runs</code> does not show "running" for a run that has
+  read nothing.</li>
+<li><strong>The budget fails open, and a dead child does not leak it.</strong> An unreachable Redis admits and
+  logs <code>run_admission_store_unavailable</code>. Every reservation is a lease, because an OOM kill never
+  runs the release.</li>
+<li><strong>A size the store will not report</strong> (or an uncapped batch target) is treated as unknown, not
+  zero: the run may start only when nothing else holds budget.</li>
+</ul>
+<h3 id="row-shaped-estimates">Row-shaped estimates<a class="headerlink" href="#row-shaped-estimates" title="Permanent link">¶</a></h3>
+<p>A sampled flat-file read and the two sides of a comparison are priced per row, because neither
+probes the object, each at its own rate. On the 2 GiB rig, peak RSS over a warmed floor in the same process, 100k-row
+samples from a 500k-row object, and two 100k-row Parquet sides joined on their key:</p>
+<table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>CSV <code>head</code></th>
+<th>CSV <code>random</code></th>
+<th>Parquet <code>head</code></th>
+<th>Parquet <code>random</code></th>
+<th>JSONL <code>head</code></th>
+<th>JSONL <code>random</code></th>
+<th>Comparison, per side row</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6 columns (the standard shape)</td>
+<td>364 B</td>
+<td>1,026 B</td>
+<td>688 B</td>
+<td>932 B</td>
+<td>2,042 B</td>
+<td>2,749 B</td>
+<td>639 B</td>
+</tr>
+<tr>
+<td>20 columns: 10 int, 5 float, 5 × 20-char text</td>
+<td>658 B</td>
+<td>2,072 B</td>
+<td>2,433 B</td>
+<td>3,239 B</td>
+<td>1,856 B</td>
+<td>3,259 B</td>
+<td>1,512 B</td>
+</tr>
+<tr>
+<td>50 columns: 25 int, 25 × 30-char text</td>
+<td>2,497 B</td>
+<td>3,719 B</td>
+<td>4,929 B</td>
+<td>6,780 B</td>
+<td>2,788 B</td>
+<td>4,933 B</td>
+<td>3,215 B</td>
+</tr>
+</tbody>
+</table>
+<p><code>random</code> costs more than <code>head</code> because it streams the whole object to draw the sample. The
+sample default of 4,096 B and the comparison default of 2,048 B a side row cover every measured
+shape up to 20 columns; the 50-column shape is under-priced by up to 1.7× and 1.6×, so a
+deployment sampling or comparing wide tables should raise them. The single 1,024 B both used
+before covered only the standard shape's CSV and Parquet samples.</p>
+<h2 id="database-reads">Database reads<a class="headerlink" href="#database-reads" title="Permanent link">¶</a></h2>
+<p>All measured on PostgreSQL 16 against a scratch database seeded with <code>generate_series</code>, either by
+<code>EXPLAIN (ANALYZE, BUFFERS)</code> over the statements the service layer compiles or through the
+regression harness's <code>db_read</code> cases.</p>
+<h3 id="list-pages">List pages<a class="headerlink" href="#list-pages" title="Permanent link">¶</a></h3>
+<p><code>/runs</code> and <code>/pipeline_runs</code> page by <code>created_at DESC, id DESC</code>; <code>/incidents</code> pages by
+<code>last_seen_at DESC, id DESC</code>, its most recent breach. Each has an index in exactly that order, so
+page 1 is an ordered index scan that stops at the page. Without them, an unfiltered page 1 was a
+parallel sequential scan plus a top-N sort (30.5 ms on <code>/runs</code> at 150,000 rows, against 0.08 ms
+with the index).</p>
+<p>Filter-leading composite indexes were built, measured and dropped. The ordering index alone turns
+every filtered page 1 into an ordered index scan (0.02–0.13 ms), because the filters are not
+selective enough to beat walking the order and skipping. A composite pays off only at a deep
+offset on a filtered list (<code>?state=open</code> at offset 10k: 4.3 ms against 11.6 ms), a request no
+product surface makes, and each would add write amplification on a high-write table.</p>
+<p>Page 1 by table size (p50 / p95 in ms, regression harness, development machine):</p>
+<table>
+<thead>
+<tr>
+<th>Service-layer read</th>
+<th>10k runs</th>
+<th>100k runs</th>
+<th>1M runs</th>
+<th>Statements</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/runs</code> list (50)</td>
+<td>1.10 / 1.27</td>
+<td>1.23 / 1.34</td>
+<td>1.14 / 1.29</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>/runs</code> <code>X-Total-Count</code></td>
+<td>1.04 / 1.35</td>
+<td>6.10 / 7.90</td>
+<td>22.20 / 23.66</td>
+<td>1</td>
+</tr>
+<tr>
+<td>run detail (<code>list_results</code>)</td>
+<td>0.57 / 0.61</td>
+<td>0.56 / 0.60</td>
+<td>0.96 / 1.10</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>/incidents</code> list (100)</td>
+<td>2.08 / 2.29</td>
+<td>2.19 / 2.54</td>
+<td>2.24 / 2.46</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>/incidents</code> <code>X-Total-Count</code></td>
+<td>1.35 / 1.43</td>
+<td>5.88 / 6.10</td>
+<td>7.02 / 7.16</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>/pipeline_runs</code> list (50)</td>
+<td>0.95 / 1.05</td>
+<td>1.07 / 1.23</td>
+<td>1.71 / 1.80</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>/pipeline_runs</code> <code>X-Total-Count</code></td>
+<td>0.57 / 0.70</td>
+<td>2.51 / 2.58</td>
+<td>3.29 / 3.37</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>Every list read is flat in table size. The incident and pipeline-run counts stop growing only
+because those tables are capped at 120k rows in the seed.</p>
+<p><strong>Deep pages use a cursor.</strong> <code>OFFSET</code> makes the database walk and discard every skipped index
+entry. A cursor names the last row a client saw by the list's total order (timestamp, then id),
+and the next page is <code>(timestamp, id) &lt; cursor</code> on the same index: one descent at any depth. At
+1,000,000 runs and 120,000 pipeline runs and incidents, page of 50, p50:</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>By <code>offset</code></th>
+<th>By cursor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/runs</code>, first page</td>
+<td>0.7 ms</td>
+<td>0.8 ms</td>
+</tr>
+<tr>
+<td><code>/runs</code>, 10,000 deep</td>
+<td>3.1 ms</td>
+<td>1.1 ms</td>
+</tr>
+<tr>
+<td><code>/runs</code>, 90,000 deep</td>
+<td>15.7 ms</td>
+<td>0.9 ms</td>
+</tr>
+<tr>
+<td><code>/runs</code>, 500,000 deep</td>
+<td>79.0 ms</td>
+<td>1.1 ms</td>
+</tr>
+<tr>
+<td><code>/pipeline_runs</code>, 90,000 deep</td>
+<td>8.9 ms</td>
+<td>1.1 ms</td>
+</tr>
+<tr>
+<td><code>/incidents</code>, 90,000 deep</td>
+<td>10.9 ms</td>
+<td>1.4 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Both return identical rows at every depth measured. A cursor page does not repeat the
+<code>X-Total-Count</code> (the count is its own cost), so the saving holds end to end. Offset paging stays,
+because the app's numbered pages need it and its first pages are as cheap. Two things a cursor can
+miss: a row takes its timestamp when its transaction starts, so one that commits after a cursor
+has passed its timestamp is not returned to that reader; and an incident's <code>last_seen_at</code> moves,
+so a reader can miss an incident that jumps ahead of the cursor (it never sees one twice).</p>
+<h3 id="the-total-count-and-suite-visibility">The total count and suite visibility<a class="headerlink" href="#the-total-count-and-suite-visibility" title="Permanent link">¶</a></h3>
+<p><code>X-Total-Count</code> is an exact count, so it is linear in the matching rows: 22 ms on <code>/runs</code> at 1M
+runs, against about 1 ms for the page. It is already an index-only scan with no heap fetches,
+which is the floor for an exact count.</p>
+<p>Every <code>/runs</code> and <code>/incidents</code> read, page and count, is scoped to the caller's accessible suites.
+The predicate is <code>suite_id = ANY (ARRAY(SELECT id FROM suites WHERE …))</code>, which PostgreSQL
+evaluates once as an InitPlan and uses as an index condition. The <code>IN (SELECT …)</code> form it replaced
+was planned as a hash join against every candidate row and cost about twice as much (at 150,000
+runs, the <code>/runs</code> count went 20.4 → 8.9 ms and page 90k 22.0 → 9.2 ms). For a workspace admin the
+predicate is skipped: <code>suite_id</code> is a <code>NOT NULL</code> foreign key, so "every suite" excludes nothing.</p>
+<p>At 150,000 runs and 120,000 incidents:</p>
+<table>
+<thead>
+<tr>
+<th>Count (<code>X-Total-Count</code>)</th>
+<th>ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/runs</code> unfiltered</td>
+<td>8.9</td>
+</tr>
+<tr>
+<td><code>/runs</code> workspace admin</td>
+<td>8.7</td>
+</tr>
+<tr>
+<td><code>/runs</code> <code>?status=failed</code></td>
+<td>3.8</td>
+</tr>
+<tr>
+<td><code>/runs</code> <code>?suite_id=</code></td>
+<td>0.9</td>
+</tr>
+<tr>
+<td><code>/incidents</code> unfiltered</td>
+<td>7.8</td>
+</tr>
+<tr>
+<td><code>/incidents</code> workspace admin</td>
+<td>7.0</td>
+</tr>
+<tr>
+<td><code>/incidents</code> <code>?state=open</code></td>
+<td>3.6</td>
+</tr>
+<tr>
+<td><code>/pipeline_runs</code> unfiltered (no suite scoping)</td>
+<td>6.8</td>
+</tr>
+</tbody>
+</table>
+<p>Every combined-filter shape the filter helpers build improved as well (for example <code>/runs</code> with a
+7-day window, 13.36 → 10.15 ms). The array form stays ahead as the accessible set grows:</p>
+<table>
+<thead>
+<tr>
+<th>Accessible suites</th>
+<th><code>= ANY (ARRAY(…))</code></th>
+<th><code>IN (SELECT …)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td>8.3 ms</td>
+<td>11.3 ms</td>
+</tr>
+<tr>
+<td>100</td>
+<td>8.7 ms</td>
+<td>11.3 ms</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>9.4 ms</td>
+<td>12.9 ms</td>
+</tr>
+<tr>
+<td>5,000</td>
+<td>12.6 ms</td>
+<td>15.2 ms</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>26.0 ms</td>
+<td>27.6 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Rejected alternatives, each measured or reasoned:</p>
+<ul>
+<li><strong>One statement with <code>count(*) OVER ()</code></strong>: the window function consumes every matching row
+  before <code>LIMIT</code>, which discards the ordering index (48.9 ms against 8.9 + 0.05 ms).</li>
+<li><strong>Counting only on the first page</strong> of an offset list: the app reads the total on every fetch
+  (the pagination control and the "loaded N of M" banner), so dropping it is a visible change.</li>
+<li><strong>An estimated count above a threshold</strong>: a header named <code>X-Total-Count</code> that sometimes holds an
+  estimate is a confident wrong answer.</li>
+</ul>
+<h3 id="the-dashboard-summary">The dashboard summary<a class="headerlink" href="#the-dashboard-summary" title="Permanent link">¶</a></h3>
+<p>The summary is the first thing a user loads, and the one read that grows with history. It is 7
+statements. The result-status histogram, its largest piece, reads <code>result_status_hourly</code>: result
+counts per suite, UTC hour and status, over succeeded runs.</p>
+<ul>
+<li><strong>Always exact.</strong> A run's results are added in the transaction that marks it <code>succeeded</code>. A run
+  that is not in the table (history from before the table, a failed add) is counted from <code>results</code>
+  by the reader, and a beat task adds such runs every five minutes in batches of 2,000. While more
+  than 200 succeeded runs are missing, the reader counts from <code>results</code> alone.</li>
+<li><strong>Hourly buckets.</strong> A window starts at a moment, not at midnight, so the two part-hours at its
+  edges are counted from <code>results</code> through a btree on <code>created_at</code> (21 MB at 1M rows). Daily
+  buckets left two edge days costing about 80 ms.</li>
+<li><strong>Writers keep it equal.</strong> Deleting a check subtracts its results first, locking runs and buckets
+  in the order every writer takes them. Cancelling a run, the reaper and the worker-loss path
+  re-read the run under a row lock, so a run that just succeeded is not overwritten from a stale
+  copy. A failed batch add falls back to adding runs one by one.</li>
+<li><strong>A daily reconcile repairs drift.</strong> It recounts the last 48 hours from <code>results</code> and repairs any
+  count that differs, logging <code>result_rollup_drift_repaired</code>. Detection is one read-only statement
+  that locks nothing; a repair locks only the drifted counts and moves each by the difference, so a
+  run that finishes during the repair keeps its results.</li>
+</ul>
+<p>At 1,000,000 runs and 1,000,000 results, p50 of 15:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Counting from <code>results</code></th>
+<th>From the hourly table</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The histogram statement, 7-day window</td>
+<td>128 ms</td>
+<td>8.5 ms</td>
+</tr>
+<tr>
+<td>The histogram statement, 30-day window</td>
+<td>128 ms</td>
+<td>10 ms</td>
+</tr>
+<tr>
+<td><code>dashboard_summary</code>, 7-day window</td>
+<td>361 ms</td>
+<td>261 ms</td>
+</tr>
+<tr>
+<td><code>dashboard_summary</code>, 30-day window</td>
+<td>484 ms</td>
+<td>385 ms</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Reconcile, 1,000,000 results in the 48-hour span</th>
+<th>p50</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nothing drifted (the daily run)</td>
+<td>65 ms</td>
+</tr>
+<tr>
+<td>Every hour recounted, nothing drifted</td>
+<td>64 ms</td>
+</tr>
+<tr>
+<td>50 drifted counts found and repaired</td>
+<td>336 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Backfilling 1,000,000 results (200,000 runs) took 14–20 s. The repair costs about five times the
+detection because a writing statement runs without parallel workers. Both grow with the results
+inside the span, not with the size of <code>results</code>.</p>
+<p>What remains linear is the run count and mean-duration pass and the run trend, each in the
+window's runs. The two windows the period-over-period deltas compare are read in one scan with a
+<code>FILTER</code> per window (this took the statement count from 10 to 6 before the hourly table added
+one). The histogram cannot be bounded from the <code>runs</code> side: a result is written during its run, so
+a result inside the window can belong to a run that started before it. Covering indexes on
+<code>results (created_at, run_id, status)</code> and <code>runs (suite_id, status, id)</code> were measured on the
+counting form and gave about 2% (345 → 328 ms), not worth the write amplification on the two
+tables every run writes.</p>
+<h3 id="the-latest-run-of-each-suite">The latest run of each suite<a class="headerlink" href="#the-latest-run-of-each-suite" title="Permanent link">¶</a></h3>
+<p>The dashboard's per-suite performance, the asset view, connection scores, contract status and
+three MCP tools start from "the newest run of each suite". It is one index descent per suite: for
+each suite in scope, a correlated <code>ORDER BY created_at DESC, id DESC LIMIT 1</code> on the existing
+<code>(suite_id, created_at DESC, id DESC)</code> index, then a primary-key read. The cost follows the number
+of suites, not the workspace's history. At 1,000,000 runs across 10 suites, p50 of 15:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>DISTINCT ON (suite_id)</code> (walks every run)</th>
+<th>One descent per suite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latest run of each suite (full rows)</td>
+<td>293 ms</td>
+<td>1.7 ms</td>
+</tr>
+<tr>
+<td>Dashboard per-suite performance</td>
+<td>103 ms</td>
+<td>3.5 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The plan reads 73 buffers in all. A plan test fails if the statement goes back to reading every
+run.</p>
+<h3 id="verifying-the-audit-chain">Verifying the audit chain<a class="headerlink" href="#verifying-the-audit-chain" title="Permanent link">¶</a></h3>
+<p><code>GET /admin/audit-events/verify</code> and the daily <code>verify_audit_chain</code> task walk the hash chain back
+from its head. The walk keeps only each row's hash, id and previous hash, and loads full rows 500
+at a time in walk order. A real chain of 100,000 rows with ~1 KB payloads:</p>
+<table>
+<thead>
+<tr>
+<th>100,000 rows</th>
+<th>Loading every row first</th>
+<th>Batched walk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Peak Python memory</td>
+<td>460 MiB</td>
+<td>61 MiB</td>
+</tr>
+<tr>
+<td>Wall time</td>
+<td>32 s</td>
+<td>37 s</td>
+</tr>
+</tbody>
+</table>
+<p>The wall time is the hashing; the extra 5 s is the 200 batched reads. Memory is still linear in
+the number of rows, at about 0.6 KB per row. A recursive walk was not used because it would need an
+index on <code>row_hash</code> that every audit write would maintain.</p>
+<h2 id="scheduler-dispatch-and-concurrent-publish">Scheduler dispatch and concurrent publish<a class="headerlink" href="#scheduler-dispatch-and-concurrent-publish" title="Permanent link">¶</a></h2>
+<h3 id="how-a-tick-dispatches">How a tick dispatches<a class="headerlink" href="#how-a-tick-dispatches" title="Permanent link">¶</a></h3>
+<p>Beat triggers <code>dispatch_due_schedules</code> every 60 s; the task runs on a worker. It works in batches
+of up to 500:</p>
+<ol>
+<li>one <code>SELECT … ORDER BY next_run_at LIMIT 500 FOR UPDATE SKIP LOCKED</code>;</li>
+<li>the suites and connections for the batch in one query;</li>
+<li>every advance in one <code>UPDATE … FROM unnest(…)</code> and every queued run in one multi-row <code>INSERT</code>,
+   then commit;</li>
+<li>the broker publishes, one per run, after the commit;</li>
+<li>every task id written back in one <code>UPDATE … FROM unnest(…)</code>.</li>
+</ol>
+<p>The claim, advance and insert commit together, so a second dispatcher skips rows the first holds
+and each schedule fires exactly once. A batch that rolls back never reaches the broker and its
+schedules are still due on the next tick. The next fire is the next occurrence strictly after the
+tick's <code>now</code> in the schedule's own timezone (DST-aware, no backfill), computed once per distinct
+<code>(cron, timezone)</code> pair.</p>
+<ul>
+<li><strong>A tick has a 45 s budget</strong>, checked between batches. Past it the tick claims no further batch,
+  counts what is still due, and logs <code>schedules_dispatch_budget_exhausted</code>; the next tick picks the
+  residual up. A larger due set is delayed by a tick per budget-full, never dropped or run twice.</li>
+<li><strong>A down broker ends the tick.</strong> Three publish failures in a row fail the rest of the batch's
+  runs without another attempt and stop the tick, so a dead broker cannot hold a batch for minutes
+  of Celery's publish retries.</li>
+</ul>
+<h3 id="the-database-side">The database side<a class="headerlink" href="#the-database-side" title="Permanent link">¶</a></h3>
+<p>The regression harness, broker publish stubbed, development machine:</p>
+<table>
+<thead>
+<tr>
+<th>Due schedules</th>
+<th>Statements</th>
+<th>Wall</th>
+<th>Per schedule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td>5</td>
+<td>0.018 s</td>
+<td>1.76 ms</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>11</td>
+<td>0.086 s</td>
+<td>0.09 ms</td>
+</tr>
+<tr>
+<td>10,000</td>
+<td>101</td>
+<td>0.74 s</td>
+<td>0.07 ms</td>
+</tr>
+</tbody>
+</table>
+<p>With a real network round-trip in front of PostgreSQL (a <code>socat</code> relay with <code>tc netem</code> delay,
+calibrated by the median of 300 <code>SELECT 1</code>s; the compose port without it measures 0.19 ms), median
+of three runs:</p>
+<table>
+<thead>
+<tr>
+<th>Round-trip</th>
+<th>1,000 due</th>
+<th>10,000 due</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.19 ms</td>
+<td>0.09 s</td>
+<td>0.85 s</td>
+</tr>
+<tr>
+<td>0.5 ms</td>
+<td>0.09 s</td>
+<td>0.88 s</td>
+</tr>
+<tr>
+<td>2 ms</td>
+<td>0.13 s</td>
+<td>1.16 s</td>
+</tr>
+<tr>
+<td>5 ms</td>
+<td>0.21 s</td>
+<td>1.78 s</td>
+</tr>
+</tbody>
+</table>
+<p>The database side is a few statements per 500 schedules. One schedule per transaction, as the
+dispatcher used to work, cost about 13 round-trips per schedule: 31–72 ms per schedule at 2–5 ms,
+or 780–1,700 schedules per minute. What is left per schedule is one broker round-trip for the
+publish.</p>
+<h3 id="concurrent-publish">Concurrent publish<a class="headerlink" href="#concurrent-publish" title="Permanent link">¶</a></h3>
+<p>Each tick starts publishing serially and times every publish, splitting it into the dispatcher
+thread's CPU time and the rest, which is the wait on the broker. The first success pays for the
+connection and is not counted. After eight more, the tick switches to <strong>8 threads</strong> if the median
+wait is at least <strong>0.5 ms</strong> and at least the median CPU time; otherwise it stays serial. The
+decision and the thread pool last the whole tick.</p>
+<p>The rule looks at the wait, not the total, because threads overlap only the wait. Building a
+Celery message is CPU work under Python's global interpreter lock, and threads make it dearer
+through contention: on loopback, forced threads cost 0.87 ms per publish against 0.54 ms serial.</p>
+<p>Threads are safe because the Celery app has no result backend: a publish touches nothing shared
+except kombu's producer pool, which gives each thread its own producer and connection, and eight
+threads fit its limit of ten. (With a result backend, every publish subscribed on one shared
+<code>PubSub</code>, and a garbage collection inside that call could re-enter its lock and deadlock.) "Three
+failures in a row" is counted in the order publishes finish. Each threaded publish runs in a copy
+of the dispatcher's context, so the request id and trace context still reach the message headers.</p>
+<p>Measured with <code>schedule_dispatch._publish</code> over 4,000 or 10,000 queued runs to a real local Redis,
+checking the queue length against the count after each run. Round-trips came from an <code>asyncio</code>
+relay calibrated by the median of 300 <code>PING</code>s; its own overhead puts its lowest setting at about
+2.8 ms.</p>
+<table>
+<thead>
+<tr>
+<th>Round-trip (measured <code>PING</code>)</th>
+<th>Runs</th>
+<th>Serial, per publish</th>
+<th>Dispatcher, per publish</th>
+<th>Median wait / CPU it measured</th>
+<th>Speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.06 ms (loopback)</td>
+<td>10,000</td>
+<td>0.41 ms</td>
+<td>0.37 ms (stayed serial)</td>
+<td>0.06 / 0.29 ms</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2.8 ms</td>
+<td>4,000</td>
+<td>3.45 ms</td>
+<td>0.98 ms (threaded)</td>
+<td>3.04 / 0.68 ms</td>
+<td>3.5×</td>
+</tr>
+<tr>
+<td>7.0 ms</td>
+<td>4,000</td>
+<td>7.60 ms</td>
+<td>1.18 ms (threaded)</td>
+<td>6.85 / 0.75 ms</td>
+<td>6.4×</td>
+</tr>
+</tbody>
+</table>
+<p>Threaded, a publish settles at about 0.9–1.15 ms whatever the round-trip: the CPU cost of building
+messages is now the limit, not the network.</p>
+<h3 id="the-ceiling">The ceiling<a class="headerlink" href="#the-ceiling" title="Permanent link">¶</a></h3>
+<p>Publishes per 45 s tick budget, from the measured per-publish costs. The database side is small
+beside these.</p>
+<table>
+<thead>
+<tr>
+<th>Round-trip to the broker</th>
+<th>Serial</th>
+<th>With concurrent publish</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>~0.1 ms (same host)</td>
+<td>~110,000</td>
+<td>~110,000 (stays serial)</td>
+</tr>
+<tr>
+<td>~2.8 ms</td>
+<td>~13,000</td>
+<td>~46,000</td>
+</tr>
+<tr>
+<td>~7 ms</td>
+<td>~5,900</td>
+<td>~38,000</td>
+</tr>
+</tbody>
+</table>
+<p>These are development-machine numbers; a cloud broker has not been measured. On the retired Azure
+test deployment, before batching, an idle tick took about 0.15 s and a tick with one due schedule
+about 0.76 s (p50 over 30 days); it never had more than one schedule due at once, so the logs
+could not show a per-schedule cost at scale.</p>
+<p><code>backend/tests/worker/test_schedule_dispatch_publish.py</code> holds the safety evidence: 10 bursts of
+200 concurrent publishes to a real Redis with the garbage collector's threshold at 10 (so a
+collection lands inside nearly every publish) and the OpenTelemetry Celery instrumentation on;
+every burst must finish within 60 s and every message must arrive. It also covers ordering, the
+request id, a broker lost mid-batch, the decision lasting the tick, and staying serial on a fast
+broker or a CPU-bound publish.</p>
+<h2 id="regression-baseline-and-budget">Regression baseline and budget<a class="headerlink" href="#regression-baseline-and-budget" title="Permanent link">¶</a></h2>
+<p>The measurements above were mostly taken once, when something was fixed. The regression harness
+is the durable part: a parameterised benchmark, a committed baseline, and a budget that fails a
+build when a gated number moves.</p>
+<h3 id="what-it-measures">What it measures<a class="headerlink" href="#what-it-measures" title="Permanent link">¶</a></h3>
+<p><code>backend/scripts/perf_baseline.py</code>. The axes are datasource tier × volume tier × checks per suite.
+Each case drives the real code path (<code>FlatFileCheckRunner.run_checks</code>, the service-layer reads
+behind <code>/runs</code>, <code>/results</code>, <code>/dashboard/summary</code>, <code>/incidents</code> and <code>/pipeline_runs</code>,
+<code>profile_service.profile_file</code>, the schedule dispatcher, and the warehouse runners) in a <strong>fresh
+subprocess</strong>, so its peak RSS (<code>ru_maxrss</code>) belongs to that case alone. Output is one row per
+<code>(metric, value, unit, gate, tier, datasource, git_sha, timestamp)</code>, as JSON or CSV.</p>
+<p>Only the network is stood in for: the object-store seams (<code>file_stat</code>, <code>object_size</code>,
+<code>download_bytes</code>, <code>read_range</code>) read a local file. The database cases run against a scratch
+database, never the application one.</p>
+<h3 id="what-is-gated">What is gated<a class="headerlink" href="#what-is-gated" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Metrics</th>
+<th>Tolerance</th>
+<th>Enforced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exact</code></td>
+<td>the <strong>work</strong> a case reports: rows read, frames loaded, checks evaluated, objects listed, columns profiled, schedules claimed, whether the read was sampled</td>
+<td>none, in either direction</td>
+<td>CI, on every push</td>
+</tr>
+<tr>
+<td><code>strict</code></td>
+<td>the <strong>cost</strong> it incurred: statements per read, calls to the store</td>
+<td>none; only growth fails</td>
+<td>CI, on every push</td>
+</tr>
+<tr>
+<td><code>band</code></td>
+<td>platform-dependent sizes: peak RSS, bytes read from the store</td>
+<td>20%</td>
+<td>manual runs only</td>
+</tr>
+<tr>
+<td><code>observe</code></td>
+<td>wall clock, rows/s, p50/p95 latency, calibration</td>
+<td>never fails</td>
+<td>recorded in every run</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Work is two-sided, cost one-sided.</strong> Fewer statements is a win; a runner that evaluates 0 of 5
+  checks, or a dispatcher that claims 0 of 10 due schedules, is a defect that a one-sided gate
+  would pass.</li>
+<li><strong>Wall clock is not gated.</strong> Run to run on one machine its variation is several times larger
+  than the regression a budget would want to catch, so a wall-clock gate on a shared runner fails
+  falsely more often than truly. Deterministic counters replace it: an N+1 shows as a statement
+  count, a new full read as bytes asked of the store, a lost projection as rows read. Each run also
+  records <code>wall_calibrated</code> (wall divided by a fixed CPU micro-benchmark in the same process), so
+  machines can be roughly compared.</li>
+<li><strong>Sizes are gated only in manual runs.</strong> <code>ru_maxrss</code> depends on the allocator and shared
+  libraries, and a generated fixture's byte count depends on the pandas/pyarrow version that wrote
+  it, so a band from one machine says nothing about another.</li>
+<li><strong>A metric that cannot be compared fails.</strong> A gated metric with no baseline row, or a baseline
+  row the run did not produce, fails the check (unless <code>--allow-new</code> is passed for a new case), so
+  a renamed case cannot print "budget OK" after comparing nothing.</li>
+</ul>
+<p>The fast subset (<code>--tag ci</code>: 100k-row CSV and Parquet runs, the 10k-row database reads, 10 due
+schedules, a 1,000-key batch resolution, a 50-column Parquet profile) runs on every push inside
+the backend test job, as <code>check --gate exact --gate strict</code>. The full matrix is a manual run.</p>
+<p>The committed baseline, <code>backend/scripts/perf/baseline.json</code>, is the authoritative copy; the
+tables on this page are snapshots of it or of the campaigns. Each row's <code>git_sha</code> says which commit
+measured it. Refreshing it is deliberate, and a PR that does should say why the number moved.</p>
+<h3 id="warehouse-tiers">Warehouse tiers<a class="headerlink" href="#warehouse-tiers" title="Permanent link">¶</a></h3>
+<p>The warehouse tiers drive DataQ's own runners against a live warehouse named by the environment.
+Without it they emit an explicit <code>not_measured</code> row naming the missing variable, because a tier
+that is simply absent reads as "nothing to report". Their measured rows are in the committed
+baseline, so <code>check --tag warehouse</code> against a configured warehouse gates their <code>statements</code> and
+<code>checks_evaluated</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>How it runs</th>
+<th>Environment it needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake 1M / 50M, pushdown</td>
+<td><code>SnowflakeCheckRunner.run_checks</code>, the standard suite (or <code>PERF_SF_SUITE_JSON</code> for a table the harness did not build, with <code>PERF_SF_SCHEMA_&lt;tier&gt;</code> and <code>PERF_SF_ROWS_&lt;tier&gt;</code>)</td>
+<td><code>PERF_SF_ACCOUNT</code> <code>PERF_SF_USER</code> <code>PERF_SF_ROLE</code> <code>PERF_SF_DATABASE</code> <code>PERF_SF_SCHEMA</code> <code>PERF_SF_WAREHOUSE</code> <code>PERF_SF_TABLE_1M</code> / <code>PERF_SF_TABLE_50M</code>, secret in <code>PERF_SF_SECRET</code></td>
+</tr>
+<tr>
+<td>Unity Catalog 1M, pushdown and frame</td>
+<td><code>UnityCatalogCheckRunner.run_checks</code> twice over one table, differing only in <code>UC_SQL_PUSHDOWN</code> (or <code>PERF_UC_SUITE_JSON</code> + <code>PERF_UC_ROWS_1M</code>)</td>
+<td><code>PERF_UC_WORKSPACE_URL</code> <code>PERF_UC_WAREHOUSE_ID</code> <code>PERF_UC_CATALOG</code> <code>PERF_UC_SCHEMA</code> <code>PERF_UC_TABLE_1M</code>, secret in <code>PERF_UC_SECRET</code></td>
+</tr>
+<tr>
+<td>Iceberg 1M, <code>pyiceberg</code> snapshot</td>
+<td><code>IcebergCheckRunner.run_checks</code> against a real catalog</td>
+<td><code>PERF_ICEBERG_CATALOG_JSON</code> (the connection config) <code>PERF_ICEBERG_TABLE</code>, optional <code>PERF_ICEBERG_SECRET</code> (storage) and <code>PERF_ICEBERG_CATALOG_SECRET</code> (a SQL catalog's password)</td>
+</tr>
+<tr>
+<td>Warehouse profiler (batched rank-join)</td>
+<td><code>profile_service.profile_table</code>; the column listing is outside the clock</td>
+<td>the Snowflake set plus <code>PERF_SF_WIDE_TABLE</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each emits <code>statements</code>, wall clock, rows/s and peak RSS. <code>frame_rows</code>, the rows actually
+materialised in the worker, is emitted only where a reader seam exists: a pushdown lane has none,
+and reporting zero there would restate the claim under test as its own evidence. Secrets are read
+from the environment at run time only; a skip reason names the missing variable, never a value,
+and a test asserts no configured secret reaches an emitted row.</p>
+<h3 id="the-iceberg-curve-under-the-real-limit">The Iceberg curve under the real limit<a class="headerlink" href="#the-iceberg-curve-under-the-real-limit" title="Permanent link">¶</a></h3>
+<p>Finding where a runner dies needs the deployed memory limit: the development machine has tens of
+gigabytes, so it measures how much memory a rung wants, never whether the worker survives it.
+<code>perf_baseline gen-iceberg</code> builds a local SQLite catalog over a <code>file://</code> warehouse under
+<code>PERF_DATA_DIR</code>, in its own process (<code>ru_maxrss</code> is a high-water mark, so building a 5M-row fixture
+beside the measurement would be recorded as the measurement). The <code>iceberg_curve</code> tag registers
+rungs at 1M–5M rows and is not in the <code>ci</code> tag. <code>scripts/perf/run_in_rig.sh</code> runs a tag inside the
+backend image at the worker's shape (1 CPU / 2 GiB, swap off), with <code>PERF_DATA_DIR</code> mounted at the
+same absolute path, because a SQL catalog stores absolute file locations.</p>
+<p>A rung that is OOM-killed, or runs past the timeout, comes back as a <code>killed</code> row carrying the
+signal and exit status (<code>-SIGKILL</code> from a bare fork, <code>137</code> from a container runtime), and the run
+continues up the curve. An ordinary non-zero exit is not converted into a row: a traceback is a bad
+table name or an expired credential, not a ceiling. <code>check</code> fails on any <code>killed</code> row, since those
+rows carry the <code>observe</code> gate and would otherwise pass silently.</p>
+<p>Not measured by the harness at all: network and egress cost, warehouse-side compute cost per run,
+and anything that appears only under the production memory limit unless the case runs in the rig.</p>
+<h3 id="running-it">Running it<a class="headerlink" href="#running-it" title="Permanent link">¶</a></h3>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PERF_DATABASE_URL</span><span class="o">=</span>postgresql+psycopg2://&lt;user&gt;:&lt;pw&gt;@localhost:5432/dataq_perf<span class="w">   </span><span class="c1"># a SCRATCH database</span>
+python<span class="w"> </span>-m<span class="w"> </span>backend.scripts.perf_baseline<span class="w"> </span>create-db
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>backend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nv">DATABASE_URL</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PERF_DATABASE_URL</span><span class="s2">"</span><span class="w"> </span>alembic<span class="w"> </span>upgrade<span class="w"> </span>head<span class="o">)</span>
+
+python<span class="w"> </span>-m<span class="w"> </span>backend.scripts.perf_baseline<span class="w"> </span>list<span class="w">                              </span><span class="c1"># the case matrix</span>
+python<span class="w"> </span>-m<span class="w"> </span>backend.scripts.perf_baseline<span class="w"> </span>run<span class="w"> </span>--tag<span class="w"> </span>full<span class="w"> </span>--repeat<span class="w"> </span><span class="m">5</span><span class="w"> </span>--out<span class="w"> </span>/tmp/perf.json
+python<span class="w"> </span>-m<span class="w"> </span>backend.scripts.perf_baseline<span class="w"> </span>check<span class="w">                             </span><span class="c1"># the ci tag, every gate</span>
+python<span class="w"> </span>-m<span class="w"> </span>backend.scripts.perf_baseline<span class="w"> </span>check<span class="w"> </span>--gate<span class="w"> </span>exact<span class="w"> </span>--gate<span class="w"> </span>strict<span class="w">  </span><span class="c1"># what CI runs</span>
+
+<span class="c1"># the Iceberg curve, under the worker's limit</span>
+python<span class="w"> </span>-m<span class="w"> </span>backend.scripts.perf_baseline<span class="w"> </span>gen-iceberg
+scripts/perf/run_in_rig.sh<span class="w"> </span>--build<span class="w"> </span>--<span class="w"> </span>--tag<span class="w"> </span>iceberg_curve<span class="w"> </span>--out<span class="w"> </span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.cache/dataq-perf/curve.json"</span>
+
+<span class="c1"># refresh the committed baseline after an intentional change</span>
+python<span class="w"> </span>-m<span class="w"> </span>backend.scripts.perf_baseline<span class="w"> </span>run<span class="w"> </span>--tag<span class="w"> </span>ci<span class="w"> </span>--repeat<span class="w"> </span><span class="m">7</span><span class="w"> </span>--out<span class="w"> </span>backend/scripts/perf/baseline.json
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../evidence-card/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Incident evidence card">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Incident evidence card
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../partial-indexes-and-the-driver/" class="md-footer__link md-footer__link--next" aria-label="Next: Partial indexes and the driver">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Partial indexes and the driver
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.indexes", "navigation.sections", "navigation.top", "navigation.tracking", "navigation.instant", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "search.share"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+  
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../assets/clips.js"></script>
+      
+    
+  <script>
+    // Delegated on document: instant navigation swaps the content region without
+    // re-running this block, so per-element listeners would die after the first click.
+    (function () {
+      if (window.__dqActionsBound) return;
+      window.__dqActionsBound = true;
+      function closeMenus() {
+        document.querySelectorAll(".dq-ask__menu:not([hidden])").forEach(function (m) {
+          m.hidden = true;
+          m.previousElementSibling.setAttribute("aria-expanded", "false");
+        });
+      }
+      document.addEventListener("click", async function (e) {
+        var ask = e.target.closest("[data-dq-ask]");
+        if (ask) {
+          e.stopPropagation();
+          var menu = ask.nextElementSibling;
+          var open = menu.hidden;
+          closeMenus();
+          menu.hidden = !open;
+          ask.setAttribute("aria-expanded", String(open));
+          return;
+        }
+        closeMenus();
+        var copy = e.target.closest("[data-dq-copy]");
+        if (!copy) return;
+        var label = copy.innerHTML;
+        try {
+          // Relative to the page being viewed — works under mkdocs serve, forks and mirrors.
+          var md = await (await fetch("index.md")).text();
+          await navigator.clipboard.writeText(md);
+          copy.textContent = "Copied";
+        } catch (err) {
+          copy.textContent = "Copy failed";
+        }
+        setTimeout(function () { copy.innerHTML = label; }, 1500);
+      });
+    })();
+  </script>
+
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

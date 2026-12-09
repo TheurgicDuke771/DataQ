@@ -1,0 +1,5279 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="DataQ — a single-tenant data-quality control plane built on Great Expectations. User-friendly guides + developer references.">
+      
+      
+      
+        <link rel="canonical" href="https://theurgicduke771.github.io/DataQ/docs/v1.4.0/guides/datasources-checks/">
+      
+      
+        <link rel="prev" href="../features/">
+      
+      
+        <link rel="next" href="../scheduling/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Datasources &amp; checks - DataQ</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#datasources-checks" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="DataQ" class="md-header__button md-logo" aria-label="DataQ" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            DataQ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Datasources &amp; checks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard="" data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"></path></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TheurgicDuke771/DataQ" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    TheurgicDuke771/DataQ
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../get-started/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Get started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Architecture
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security &amp; compliance
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operate/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operate
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="DataQ" class="md-nav__button md-logo" aria-label="DataQ" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    DataQ
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TheurgicDuke771/DataQ" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    TheurgicDuke771/DataQ
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../get-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/first-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/first-alert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first alert
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/connect-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run it automatically
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/ask-assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ask an AI assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../get-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasources &amp; checks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasources &amp; checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#supported-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Supported datasources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a connection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a connection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-connection-is-tested-before-it-is-saved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A connection is tested before it is saved
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-connection-to-a-new-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving a connection to a new host
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#credential-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Credential health
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#query-time-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Query time limit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasources
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Datasources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#snowflake" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snowflake
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unity-catalog-databricks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog (Databricks)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adls-gen2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ADLS Gen2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#onelake-fabric-lakehouse-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OneLake (Fabric lakehouse files)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#s3-compatible-object-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amazon S3 and S3-compatible stores
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#google-cloud-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Google Cloud Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apache-iceberg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apache Iceberg
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostgreSQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mysql-mariadb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MySQL / MariaDB
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trino" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trino
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amazon-athena" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amazon Athena
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amazon-redshift" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amazon Redshift
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#google-bigquery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Google BigQuery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sql-server-azure-sql-fabric-t-sql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SQL Server / Azure SQL / Fabric (T-SQL)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#column-tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column tags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#identifier-casing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Identifier casing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run targets
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Run targets">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browsing-for-a-run-target" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browsing for a run target
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flat-file-targets-one-file-or-a-batch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flat-file targets: one file or a batch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flat-files-formats-and-csv-delimiters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flat files: formats and CSV delimiters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Flat files: formats and CSV delimiters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#json-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        JSON files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#very-large-targets-sampling-and-the-scan-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Very large targets: sampling and the scan cap
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#author-a-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Author a check
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Author a check">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gx-expectation-all-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GX expectation (all datasources)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#which-expectation-types-are-available" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which expectation types are available
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#type-names-for-expect_column_values_to_be_of_type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Type names for expect_column_values_to_be_of_type
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-sql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom SQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#snowflake-dmf-adr-0036" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snowflake DMF
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#databricks-dqx-adr-0036" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Databricks DQX
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#freshness-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Freshness monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#volume-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volume monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aggregate-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Aggregate monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schema-drift-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schema-drift monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pii-drift-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PII-drift monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#anomaly-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anomaly monitor
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Anomaly monitor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#column-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-period-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-period metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#yearly-seasonality" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Yearly seasonality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#declared-seasonal-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Declared seasonal periods
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#detected-seasonal-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detected seasonal periods
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparison-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparison check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dq-dimension-adr-0038" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DQ dimension
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#coverage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coverage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Coverage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#seeing-coverage-the-asset-scorecard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seeing coverage: the asset scorecard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#automatic-coverage-watch-every-table-without-writing-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automatic coverage: watch every table without writing checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Automatic coverage: watch every table without writing checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#coverage-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coverage settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#suggested-rules-incidents-and-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suggested rules, incidents and cost
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run it
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../scheduling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scheduling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Orchestration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data contracts (ODCS)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications &amp; alerting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI assistants (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai-features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI features (LLM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API keys (PATs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python client &amp; CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin control centre
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../best-practices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Best practices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/check-types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check types
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/feature-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/rest-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/suite-document/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Suite document
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api-compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/mcp-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../architecture/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision records (ADRs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/mcp-honesty/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP tool design (honesty)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/evidence-card/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incident evidence card
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/perf-baseline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance baseline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/partial-indexes-and-the-driver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Partial indexes and the driver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../security/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security &amp; compliance
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security &amp; compliance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security &amp; data handling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3">
+        
+          
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compliance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/sub-processors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sub-processor disclosure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/dpia-input-sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DPIA input sheet
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/data-subject-rights-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data-subject-rights runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/breach-notification-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Breach-notification runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/dpa-baa-templates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DPA / BAA templates (counsel-gated)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/third-party-notices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Third-party notices &amp; SBOM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operate/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install on Kubernetes (Helm)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/backup-restore-upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade, back up &amp; roll back
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#supported-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Supported datasources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a connection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a connection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-connection-is-tested-before-it-is-saved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A connection is tested before it is saved
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-connection-to-a-new-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving a connection to a new host
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#credential-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Credential health
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#query-time-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Query time limit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasources
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Datasources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#snowflake" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snowflake
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unity-catalog-databricks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog (Databricks)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adls-gen2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ADLS Gen2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#onelake-fabric-lakehouse-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OneLake (Fabric lakehouse files)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#s3-compatible-object-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amazon S3 and S3-compatible stores
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#google-cloud-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Google Cloud Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apache-iceberg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apache Iceberg
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostgreSQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mysql-mariadb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MySQL / MariaDB
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trino" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trino
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amazon-athena" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amazon Athena
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amazon-redshift" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amazon Redshift
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#google-bigquery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Google BigQuery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sql-server-azure-sql-fabric-t-sql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SQL Server / Azure SQL / Fabric (T-SQL)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#column-tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column tags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#identifier-casing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Identifier casing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run targets
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Run targets">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browsing-for-a-run-target" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browsing for a run target
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flat-file-targets-one-file-or-a-batch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flat-file targets: one file or a batch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flat-files-formats-and-csv-delimiters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flat files: formats and CSV delimiters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Flat files: formats and CSV delimiters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#json-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        JSON files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#very-large-targets-sampling-and-the-scan-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Very large targets: sampling and the scan cap
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#author-a-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Author a check
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Author a check">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gx-expectation-all-datasources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GX expectation (all datasources)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#which-expectation-types-are-available" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which expectation types are available
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#type-names-for-expect_column_values_to_be_of_type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Type names for expect_column_values_to_be_of_type
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-sql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom SQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#snowflake-dmf-adr-0036" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snowflake DMF
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#databricks-dqx-adr-0036" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Databricks DQX
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#freshness-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Freshness monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#volume-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volume monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aggregate-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Aggregate monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schema-drift-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schema-drift monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pii-drift-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PII-drift monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#anomaly-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anomaly monitor
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Anomaly monitor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#column-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-period-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-period metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#yearly-seasonality" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Yearly seasonality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#declared-seasonal-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Declared seasonal periods
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#detected-seasonal-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detected seasonal periods
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparison-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparison check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dq-dimension-adr-0038" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DQ dimension
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#coverage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coverage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Coverage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#seeing-coverage-the-asset-scorecard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seeing coverage: the asset scorecard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#automatic-coverage-watch-every-table-without-writing-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automatic coverage: watch every table without writing checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Automatic coverage: watch every table without writing checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#coverage-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coverage settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#suggested-rules-incidents-and-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suggested rules, incidents and cost
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run it
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+    
+    
+    
+    
+    
+    <div class="dq-actions">
+      <a class="dq-action" href="index.md" target="_blank" rel="noopener" title="Open this page as raw Markdown">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.56 18H3.44C2.65 18 2 17.37 2 16.59V7.41C2 6.63 2.65 6 3.44 6h17.12c.79 0 1.44.63 1.44 1.41v9.18c0 .78-.65 1.41-1.44 1.41M3.44 6.94c-.26 0-.48.21-.48.47v9.19c0 .25.22.46.48.46h17.12c.26 0 .48-.21.48-.46V7.41c0-.26-.22-.47-.48-.47zm1.45 8.25V8.81h1.92l1.92 2.35 1.92-2.35h1.93v6.38h-1.93v-3.66l-1.92 2.35-1.92-2.35v3.66zm12.01 0-2.9-3.1h1.94V8.81h1.92v3.28h1.93z"></path></svg> Markdown
+      </a>
+      <button class="dq-action" type="button" data-dq-copy="" title="Copy this page as Markdown">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12z"></path></svg> Copy
+      </button>
+      <div class="dq-ask">
+        <button class="dq-action" type="button" data-dq-ask="" aria-haspopup="menu" aria-expanded="false" title="Open this page in your own AI assistant">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17.5 15.5c0 1.11-.89 2-2 2s-2-.89-2-2 .9-2 2-2 2 .9 2 2m-9-2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.89 2-2-.89-2-2-2M23 15v3c0 .55-.45 1-1 1h-1v1c0 1.11-.89 2-2 2H5a2 2 0 0 1-2-2v-1H2c-.55 0-1-.45-1-1v-3c0-.55.45-1 1-1h1c0-3.87 3.13-7 7-7h1V5.73c-.6-.34-1-.99-1-1.73 0-1.1.9-2 2-2s2 .9 2 2c0 .74-.4 1.39-1 1.73V7h1c3.87 0 7 3.13 7 7h1c.55 0 1 .45 1 1m-2 1h-2v-2c0-2.76-2.24-5-5-5h-4c-2.76 0-5 2.24-5 5v2H3v1h2v3h14v-3h2z"></path></svg> Ask AI <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.58 12 13.17l4.59-4.59L18 10l-6 6-6-6z"></path></svg>
+        </button>
+        <div class="dq-ask__menu" role="menu" hidden="">
+          <a href="https://claude.ai/new?q=Read%20the%20DataQ%20documentation%20page%20%22Datasources%20%26%20checks%22%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/guides/datasources-checks/%20%28a%20plain%20Markdown%20copy%20is%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/guides/datasources-checks/index.md%29%20and%20help%20me%20with%20questions%20about%20it." target="_blank" rel="noopener">Claude</a>
+          <a href="https://chatgpt.com/?q=Read%20the%20DataQ%20documentation%20page%20%22Datasources%20%26%20checks%22%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/guides/datasources-checks/%20and%20help%20me%20with%20questions%20about%20it." target="_blank" rel="noopener">ChatGPT</a>
+          <a href="https://github.com/copilot?prompt=Read%20the%20DataQ%20documentation%20page%20%22Datasources%20%26%20checks%22%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/guides/datasources-checks/%20%28a%20plain%20Markdown%20copy%20is%20at%20https%3A//theurgicduke771.github.io/DataQ/docs/v1.4.0/guides/datasources-checks/index.md%29%20and%20help%20me%20with%20questions%20about%20it." target="_blank" rel="noopener">GitHub Copilot</a>
+          <a href="../../guides/mcp-setup/" title="Cursor, Claude Desktop and others read these pages over MCP">Connect your assistant (MCP)</a>
+        </div>
+      </div>
+    </div>
+  
+  
+                  
+
+
+  
+  
+
+
+<h1 id="datasources-checks">Datasources &amp; checks<a class="headerlink" href="#datasources-checks" title="Permanent link">¶</a></h1>
+<p>How to connect each datasource, point a suite at a target, and author each kind of check. For
+the one-page grid of what runs where, see the <a href="../../reference/feature-matrix/">feature matrix</a>;
+for every expectation type and its parameters, see the <a href="../../reference/check-types/">Check types reference</a>.</p>
+<h2 id="supported-datasources">Supported datasources<a class="headerlink" href="#supported-datasources" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>Datasource</th>
+<th>Connection fields</th>
+<th>Credential</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#snowflake">Snowflake</a></td>
+<td>account, user, database, schema, warehouse, role</td>
+<td>password or RSA key pair</td>
+</tr>
+<tr>
+<td><a href="#unity-catalog-databricks">Unity Catalog (Databricks)</a></td>
+<td>workspace URL, SQL warehouse ID</td>
+<td>personal access token</td>
+</tr>
+<tr>
+<td><a href="#adls-gen2">ADLS Gen2</a> (flat files), incl. <a href="#onelake-fabric-lakehouse-files">Fabric OneLake</a></td>
+<td>account URL, container</td>
+<td>SAS token or Entra service principal</td>
+</tr>
+<tr>
+<td><a href="#s3-compatible-object-stores">AWS S3 and S3-compatible stores</a> (flat files)</td>
+<td>bucket, region, access key ID, optional endpoint URL</td>
+<td>secret access key</td>
+</tr>
+<tr>
+<td><a href="#google-cloud-storage">Google Cloud Storage</a> (flat files)</td>
+<td>bucket, optional project ID and endpoint URL</td>
+<td>service-account key file, or anonymous</td>
+</tr>
+<tr>
+<td><a href="#apache-iceberg">Apache Iceberg</a></td>
+<td>catalog type (REST / SQL / Glue / Hive), catalog URI, warehouse, storage properties</td>
+<td>storage credential, optional catalog password</td>
+</tr>
+<tr>
+<td><a href="#postgresql">PostgreSQL</a></td>
+<td>host, port, database, user, TLS mode</td>
+<td>password</td>
+</tr>
+<tr>
+<td><a href="#mysql-mariadb">MySQL / MariaDB</a></td>
+<td>host, port, database, user, TLS mode</td>
+<td>password</td>
+</tr>
+<tr>
+<td><a href="#trino">Trino</a> (incl. Starburst)</td>
+<td>host, port, catalog, user, TLS, optional CA bundle</td>
+<td>password, JWT, or none</td>
+</tr>
+<tr>
+<td><a href="#sql-server-azure-sql-fabric-t-sql">SQL Server / Azure SQL / Synapse / Fabric SQL</a></td>
+<td>host, port, database, driver lane</td>
+<td>SQL login password or Entra client secret</td>
+</tr>
+<tr>
+<td><a href="#amazon-athena">Amazon Athena</a></td>
+<td>region, access key ID, optional workgroup, results location, data catalog</td>
+<td>secret access key</td>
+</tr>
+<tr>
+<td><a href="#amazon-redshift">Amazon Redshift</a></td>
+<td>endpoint, port, database, user, TLS mode</td>
+<td>password</td>
+</tr>
+<tr>
+<td><a href="#google-bigquery">Google BigQuery</a></td>
+<td>project, optional dataset and location, bytes-billed cap</td>
+<td>service-account key file</td>
+</tr>
+</tbody>
+</table>
+<p>Orchestration providers (ADF, Airflow, dbt) are connections too, but not datasources: see
+<a href="../orchestration/">Orchestration</a>.</p>
+<h2 id="add-a-connection">Add a connection<a class="headerlink" href="#add-a-connection" title="Permanent link">¶</a></h2>
+<p>Only the <strong>Admin</strong> workspace role can add, edit, delete or re-credential a connection
+(<a href="../../adr/0033-workspace-roles-rbac/">ADR 0033</a>): connections hold credentials and every suite
+runs on them. Members and Viewers see and reference connections, and Members can run <strong>Test</strong>
+on a saved one.</p>
+<p>Go to <strong>Connections → Add connection</strong>, pick the type, fill its fields and press <strong>Test</strong>.
+Credentials go to the secret store (Azure Key Vault, AWS Secrets Manager or OpenBao), never to
+the database.</p>
+<h3 id="a-connection-is-tested-before-it-is-saved">A connection is tested before it is saved<a class="headerlink" href="#a-connection-is-tested-before-it-is-saved" title="Permanent link">¶</a></h3>
+<p><strong>Create</strong> runs the same live test as <strong>Test</strong> and saves nothing if it fails; the form shows the
+reason. The same applies when you edit a connection's settings or credential (a rename alone is
+not tested) and when you <strong>re-authenticate</strong>: a new credential that does not work is refused and
+the stored one stays.</p>
+<p>If the test fails for a reason that does not mean the connection is wrong, an Admin can choose
+<strong>Create without testing</strong> (or <strong>Save without testing</strong> / <strong>Rotate without testing</strong>). Typical
+cases:</p>
+<ul>
+<li>the store is reachable from the workers but not from the API;</li>
+<li>an orchestrator is down while you register it;</li>
+<li>a new dbt project has not published <code>run_results.json</code> yet.</li>
+</ul>
+<p>A connection saved this way shows credential health <strong>Unknown</strong>, and the audit log records the
+skipped test. Over the API, send <code>skip_test: true</code> on create, update or re-auth (see the
+<a href="../../reference/rest-api/#connections">REST API</a>).</p>
+<h3 id="moving-a-connection-to-a-new-host">Moving a connection to a new host<a class="headerlink" href="#moving-a-connection-to-a-new-host" title="Permanent link">¶</a></h3>
+<p>Changing a field that decides where the credential is sent requires entering the credential
+again in the same save. The edit form asks for it; the API answers <code>422 credential_redirect</code>
+until you include it. A stored credential is never sent to a destination the caller changed, so
+an Admin who can rotate a credential still cannot read one by pointing the connection at a host
+they control.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields that count as a move</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake</td>
+<td><code>account</code></td>
+</tr>
+<tr>
+<td>Unity Catalog</td>
+<td><code>workspace_url</code></td>
+</tr>
+<tr>
+<td>ADLS Gen2</td>
+<td><code>account_url</code>, <code>auth_type</code>, <code>tenant_id</code>, <code>client_id</code></td>
+</tr>
+<tr>
+<td>S3</td>
+<td><code>endpoint_url</code></td>
+</tr>
+<tr>
+<td>GCS</td>
+<td><code>endpoint_url</code>, <code>auth_type</code></td>
+</tr>
+<tr>
+<td>Iceberg</td>
+<td><code>catalog_uri</code>, <code>warehouse</code>, <code>properties</code>, <code>secret_property</code></td>
+</tr>
+<tr>
+<td>PostgreSQL, MySQL, Redshift</td>
+<td><code>host</code>, <code>port</code></td>
+</tr>
+<tr>
+<td>Trino</td>
+<td><code>host</code>, <code>port</code>, <code>sslmode</code>, <code>ca_bundle</code>, <code>auth_type</code></td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td><code>host</code>, <code>port</code>, <code>auth_type</code>, <code>tenant_id</code>, <code>client_id</code>, <code>ca_bundle</code>, <code>driver</code></td>
+</tr>
+<tr>
+<td>Athena</td>
+<td><code>host</code>, <code>region</code>, <code>work_group</code>, <code>s3_staging_dir</code></td>
+</tr>
+<tr>
+<td>BigQuery</td>
+<td><code>endpoint_url</code>, <code>auth_type</code></td>
+</tr>
+<tr>
+<td>Airflow</td>
+<td><code>base_url</code></td>
+</tr>
+<tr>
+<td>dbt</td>
+<td><code>artifacts_uri</code>, <code>endpoint_url</code>, <code>account_url</code>, <code>auth_type</code>, <code>tenant_id</code>, <code>client_id</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="credential-health">Credential health<a class="headerlink" href="#credential-health" title="Permanent link">¶</a></h3>
+<p>Each datasource connection shows whether its stored credential is still accepted, so an expired
+or revoked one is visible without anyone pressing Test.</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Unknown</strong></td>
+<td>Nothing has run, dry-run, profiled or tested against the connection yet.</td>
+</tr>
+<tr>
+<td><strong>No credential needed</strong></td>
+<td>The connection uses no credential (GCS <code>anonymous</code>, Trino <code>none</code>, an Iceberg catalog with no secret).</td>
+</tr>
+<tr>
+<td><strong>Healthy</strong></td>
+<td>The datasource accepted the credential the last time DataQ used it.</td>
+</tr>
+<tr>
+<td><strong>Failing</strong></td>
+<td>The datasource rejected the credential. Shows the number of consecutive rejections and a classified reason, never raw driver text.</td>
+</tr>
+</tbody>
+</table>
+<p>The signal comes from work DataQ already does, not from a periodic probe, so it costs nothing
+and a connection nobody uses stays <strong>Unknown</strong>. Only credential rejections move it: a missing
+grant, an unreachable host or a wrong table name show up as the run's failure reason instead. A
+passing Test or re-authentication clears it at once; a credential rotated without testing resets
+it to Unknown. Admins see every connection's credential health on the admin health view.
+Orchestration connections report polling health instead.</p>
+<p>The connection card also shows a <strong>DQ score</strong>: 0–100 over every check that evaluated in the
+latest completed run of each suite on the connection, including suites you cannot open.</p>
+<h3 id="query-time-limit">Query time limit<a class="headerlink" href="#query-time-limit" title="Permanent link">¶</a></h3>
+<p>Every query DataQ sends a SQL datasource is cancelled after <code>DATASOURCE_QUERY_TIMEOUT_S</code>
+(default 1800 seconds), or sooner if the datasource sets a lower limit. The check then reports
+that it hit the limit rather than a driver error. Narrow the check or the target, or raise the
+setting.</p>
+<h2 id="datasources">Datasources<a class="headerlink" href="#datasources" title="Permanent link">¶</a></h2>
+<h3 id="snowflake">Snowflake<a class="headerlink" href="#snowflake" title="Permanent link">¶</a></h3>
+<ul>
+<li><strong>Fields:</strong> account, user, database, schema (where an unqualified target resolves),
+  warehouse and <strong>role</strong>. The role is required for every connection.</li>
+<li><strong>Auth:</strong> <strong>password</strong>, or <strong>key pair</strong>: paste the PEM private key, and fill <strong>Key passphrase</strong>
+  if the key is encrypted. Key and passphrase are stored as one secret and rotate together with
+  <strong>Re-auth</strong>.</li>
+<li><strong>Checks run in Snowflake.</strong> Expectations, monitors and custom SQL are queries; no rows reach
+  the worker, so a Snowflake target takes no sampling block.</li>
+<li><strong>Snowflake DMF.</strong> Testing or re-authenticating the connection also checks whether Data Metric
+  Functions are available (Enterprise Edition plus the grant) and lists the custom DMFs the role
+  can use. The check reads no rows: it asks Snowflake to <code>EXPLAIN</code> a DMF call over a table the
+  role can already see. If the role sees no table, the connection shows "couldn't determine".
+  See <a href="#snowflake-dmf-adr-0036">Snowflake DMF</a>.</li>
+<li><strong>Inventory sync</strong> (on by default) lists the connection database's tables and views daily.
+  Warehouse-native lineage is read from <code>OBJECT_DEPENDENCIES</code>, and on Enterprise from
+  <code>ACCESS_HISTORY</code> and <code>GET_LINEAGE</code> (see <a href="../orchestration/#lineage-from-the-warehouse-the-warehouselineageprovider-seam">Orchestration</a>).</li>
+</ul>
+<h3 id="unity-catalog-databricks">Unity Catalog (Databricks)<a class="headerlink" href="#unity-catalog-databricks" title="Permanent link">¶</a></h3>
+<ul>
+<li><strong>Fields:</strong> the workspace URL, the SQL warehouse ID, and a personal access token as the
+  secret. A target is <code>catalog.schema.table</code>.</li>
+<li><strong>Checks push down to the SQL warehouse</strong> by default: the warehouse evaluates the common
+  expectation types and the worker never holds the table. The type checks
+  (<code>to_be_of_type</code>, <code>in_type_list</code>), the date-format and JSON checks, and any suite with a
+  sampling block read the target into a DataFrame instead, under the
+  <a href="#very-large-targets-sampling-and-the-scan-cap">scan cap</a>. Setting <code>UC_SQL_PUSHDOWN=false</code> on
+  the worker sends every check down the DataFrame path.</li>
+<li><strong>Grants:</strong> <code>SELECT</code> on the tables you check. Inventory sync and browsing read
+  <code>system.information_schema</code>, and warehouse lineage reads <code>system.access.table_lineage</code> and
+  <code>column_lineage</code>; grant <code>SELECT</code> on those for the token's principal.</li>
+<li><strong>Databricks DQX</strong> needs workspace-file and serverless-job permissions, and an optional
+  <strong>DQX checkpoint volume</strong> for stream mode. See <a href="#databricks-dqx-adr-0036">Databricks DQX</a>.</li>
+</ul>
+<h3 id="adls-gen2">ADLS Gen2<a class="headerlink" href="#adls-gen2" title="Permanent link">¶</a></h3>
+<p>Two auth modes:</p>
+<ul>
+<li><strong>SAS token</strong> (the default).</li>
+<li><strong>Entra service principal:</strong> the <strong>Tenant ID</strong> and <strong>Client ID</strong>, with the app's client secret
+  as the credential. The principal needs a <em>data</em> role on the container, such as <em>Storage Blob
+  Data Reader</em>. <strong>Test</strong> lists one entry to prove it, because the container call alone also
+  succeeds for a principal that holds only the control-plane <em>Contributor</em> role.</li>
+</ul>
+<p>DataQ cannot read a client secret's expiry (it lives in Entra ID), so the card says <strong>expiry
+not visible</strong>; re-authenticate before it lapses. A wrong or expired secret is recorded as a
+rejected credential; a wrong tenant or client ID, or a missing data role, as a configuration or
+permission problem.</p>
+<h3 id="onelake-fabric-lakehouse-files">OneLake (Fabric lakehouse files)<a class="headerlink" href="#onelake-fabric-lakehouse-files" title="Permanent link">¶</a></h3>
+<p>An <strong>ADLS Gen2</strong> connection reads a Fabric lakehouse's <code>Files/</code> area, with every flat-file check,
+monitor, the profiler, browsing and batch targets. There is no separate connection type.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Account URL</td>
+<td><code>https://onelake.blob.fabric.microsoft.com</code></td>
+</tr>
+<tr>
+<td>Container</td>
+<td>the Fabric <strong>workspace</strong> name or ID</td>
+</tr>
+<tr>
+<td>Auth type</td>
+<td><strong>Service principal</strong> (OneLake does not accept a stored SAS)</td>
+</tr>
+<tr>
+<td>Run target path</td>
+<td><code>&lt;lakehouse&gt;.Lakehouse/Files/&lt;folder&gt;/&lt;file&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>In Fabric, enable the tenant setting <em>Service principals can use Fabric APIs</em> and add the
+principal to the workspace (Viewer is enough). OneLake reports a workspace the principal cannot
+see as <strong>not found</strong>, so a "path does not exist" error on a correct name usually means a missing
+workspace role. A batch prefix must reach inside an item (<code>&lt;lakehouse&gt;.Lakehouse/Files/...</code>);
+<strong>Browse</strong> can start at the workspace root. Only public-cloud Entra ID
+(<code>login.microsoftonline.com</code>) is supported.</p>
+<h3 id="s3-compatible-object-stores">Amazon S3 and S3-compatible stores<a class="headerlink" href="#s3-compatible-object-stores" title="Permanent link">¶</a></h3>
+<p>Leave <strong>Endpoint URL</strong> blank to address AWS. Set it to reach any store that speaks the S3 API
+(MinIO, Ceph/RadosGW, Cloudflare R2, Wasabi, Backblaze B2, SeaweedFS, an on-prem gateway); the
+same checks and monitors work unchanged.</p>
+<ul>
+<li><strong>Endpoint URL:</strong> the full base URL with scheme, e.g. <code>https://minio.example.com:9000</code>. It must
+  not embed a credential (<code>https://key:secret@host</code>); connection config is stored in plain text,
+  so that is refused at save time.</li>
+<li><strong>Addressing style:</strong> <code>auto</code> (default), <code>path</code> or <code>virtual</code>. <code>auto</code> uses path addressing when
+  an endpoint is set (MinIO and SeaweedFS need it) and AWS's default otherwise.</li>
+<li><strong>Region</strong> is required even where the store ignores it; <code>us-east-1</code> is the usual filler.</li>
+<li>An <code>http://</code> endpoint is accepted, but object bytes and signatures then travel in clear text.</li>
+<li>The worker's own AWS SDK configuration applies to whatever the connection does not set: an
+  AWS config file on the worker can add S3 settings, and with <strong>Endpoint URL</strong> blank an
+  <code>AWS_ENDPOINT_URL</code> or <code>AWS_ENDPOINT_URL_S3</code> variable redirects the connection. Keep those
+  unset unless every S3 connection should get them.</li>
+</ul>
+<p><strong>Asset identity.</strong> Without an endpoint the asset namespace is <code>s3://{bucket}</code>. With one it is
+<code>s3://{host[:port]}/{bucket}</code>, so two stores that share a bucket name stay separate assets
+(<a href="../../adr/0040-warehouse-inventory-sync-table-enumeration-seam/">ADR 0040</a> §6).</p>
+<p>A <strong>dbt</strong> orchestration connection whose <code>artifacts_uri</code> is <code>s3://…</code> takes the same two fields.</p>
+<h3 id="google-cloud-storage">Google Cloud Storage<a class="headerlink" href="#google-cloud-storage" title="Permanent link">¶</a></h3>
+<p>The third object store, on the same flat-file runner as ADLS Gen2 and S3.</p>
+<ul>
+<li><strong>Bucket:</strong> the bucket name. A target is a path inside it or a batch pattern.</li>
+<li><strong>Auth:</strong> a <strong>service-account key</strong> (the JSON key file, pasted whole) or <strong>anonymous</strong> for a
+  public bucket. DataQ requests the read-only Cloud Storage scope. Grant
+  <code>roles/storage.objectViewer</code> on the bucket; the connection test is a one-object listing so
+  that this role is enough. Workload identity and other keyless auth are not supported.</li>
+<li><strong>Project ID</strong> (optional): the project billed for reads of a Requester Pays bucket.</li>
+<li><strong>Endpoint URL</strong> (optional): an emulator such as <code>fake-gcs-server</code> or a GCS-compatible
+  endpoint. It must not embed a credential.</li>
+</ul>
+<p>Arrival-time freshness uses the object's creation time, so a metadata-only edit does not make a
+stale file look fresh. The asset namespace is <code>gs://{bucket}</code>, or <code>gs://{host[:port]}/{bucket}</code>
+with an endpoint.</p>
+<p>GCS has been verified against <code>fake-gcs-server</code> only, not against Google Cloud. A connection
+test and a dry-run show within seconds whether a real bucket works.</p>
+<h3 id="apache-iceberg">Apache Iceberg<a class="headerlink" href="#apache-iceberg" title="Permanent link">¶</a></h3>
+<p>DataQ reads Iceberg tables natively with <code>pyiceberg</code>, straight from object storage, with no query
+engine in front (<a href="../../adr/0030-iceberg-native-read-path/">ADR 0030</a>). A target is
+<code>namespace.table</code>.</p>
+<ul>
+<li><strong>Catalog:</strong> <code>rest</code>, <code>sql</code>, <code>glue</code> or <code>hive</code>. REST, SQL and Hive need a <strong>catalog URI</strong>; it must
+  not embed a password (put a catalog password in the secret store and name it in
+  <code>catalog_secret_name</code>).</li>
+<li><strong>Storage:</strong> <code>warehouse</code> and storage <code>properties</code> (endpoint, access key ID, region). The stored
+  credential is written into the property named by <code>secret_property</code>, e.g.
+  <code>s3.secret-access-key</code>. A catalog that vends credentials needs neither.</li>
+<li><strong>Test</strong> lists the catalog's namespaces and loads the first table it finds, which reads that
+  table's metadata file with the storage credential, so a wrong storage credential fails the
+  test. On a catalog with no tables, only the catalog itself is checked.</li>
+<li><strong>Unity Catalog's Iceberg REST endpoint</strong> (<code>/api/2.1/unity-catalog/iceberg-rest</code>) also serves
+  Delta UniForm tables. Reading their data files needs Unity Catalog to vend storage
+  credentials: the metastore must allow external data access and the principal needs
+  <code>EXTERNAL USE SCHEMA</code>.</li>
+<li>An Iceberg table registered in Snowflake or Unity Catalog can also be checked through that
+  connection.</li>
+</ul>
+<p><strong>On an S3-compatible store</strong> (MinIO, R2, Ceph) set <code>s3.endpoint</code>, <code>s3.access-key-id</code> and
+<code>s3.path-style-access=true</code>, with <code>secret_property: s3.secret-access-key</code>. If reads fail with
+<code>ACCESS_DENIED</code> while the store accepts the key elsewhere, add <code>s3.region</code> (e.g. <code>us-east-1</code>):
+pyarrow signs requests with a region, and some stores check it.</p>
+<h3 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">¶</a></h3>
+<p>Any PostgreSQL server, self-hosted or managed. It is the first engine on DataQ's generic SQL
+base (<a href="../../adr/0045-engine-generic-sql-datasource-base/">ADR 0045</a>), which the other SQL engines
+below share.</p>
+<ul>
+<li><strong>Fields:</strong> host (a bare hostname or IP), port (default 5432), database, user, optional default
+  schema (default <code>public</code>), and the password as the secret.</li>
+<li><strong>TLS:</strong> <code>require</code> by default. <code>verify-ca</code> and <code>verify-full</code> also check the certificate against
+  the system trust store. <code>disable</code> must be chosen explicitly; libpq's <code>prefer</code>, which falls back
+  to plain text, is not offered.</li>
+<li><strong>Read only.</strong> Every session sets <code>default_transaction_read_only</code>, so the server refuses writes.
+  Give DataQ its own role anyway:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">ROLE</span><span class="w"> </span><span class="n">dataq_reader</span><span class="w"> </span><span class="n">LOGIN</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">'…'</span><span class="p">;</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">CONNECT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="k">DATABASE</span><span class="w"> </span><span class="n">shop</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">USAGE</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="k">SCHEMA</span><span class="w"> </span><span class="n">sales</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="k">ALL</span><span class="w"> </span><span class="n">TABLES</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="k">SCHEMA</span><span class="w"> </span><span class="n">sales</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><strong>Name resolution.</strong> Each session's <code>search_path</code> is <code>pg_catalog</code>, the target's schema, then
+  <code>public</code>, so unqualified names in custom SQL resolve in the table's schema and extensions in
+  <code>public</code> still work. <code>pg_catalog</code> comes first so a function planted in a checked schema cannot
+  override a built-in. Do not give untrusted roles <code>CREATE</code> on schemas DataQ checks.</li>
+<li><strong>Names longer than 63 characters</strong> are refused when the suite is saved, because PostgreSQL
+  would truncate them and could resolve a different object.</li>
+<li><strong>Profiler:</strong> min/max is reported as unavailable for types with no ordering (<code>boolean</code>,
+  <code>json</code>/<code>jsonb</code>, <code>uuid</code>, geometric), and distinct count / top values for types with no equality
+  (<code>json</code>, <code>xml</code>, geometric). A domain is judged by its base type, an array by its element type.</li>
+<li><strong>Inventory sync</strong> lists tables, views, materialized views and foreign tables the user can
+  <code>SELECT</code> in schemas it has <code>USAGE</code> on; partitions are left out.</li>
+</ul>
+<h3 id="mysql-mariadb">MySQL / MariaDB<a class="headerlink" href="#mysql-mariadb" title="Permanent link">¶</a></h3>
+<p>Any MySQL 8 or MariaDB 10.6+ server, through the MIT-licensed PyMySQL driver.</p>
+<ul>
+<li><strong>Fields:</strong> host, port (default 3306), database, user, password. A MySQL schema is a database,
+  so a target's optional schema names another database.</li>
+<li><strong>TLS:</strong> the same modes as PostgreSQL, <code>require</code> by default. <code>require</code> refuses a server without
+  TLS; <code>verify-*</code> checks the certificate against the system trust store, so MySQL's
+  self-generated certificate fails them.</li>
+<li><strong>Read only, UTC.</strong> Every session runs <code>SET SESSION TRANSACTION READ ONLY</code> and
+  <code>time_zone = '+00:00'</code>, so <code>TIMESTAMP</code> values come back in UTC (<code>DATETIME</code> is read as UTC).</li>
+<li><strong>One exception:</strong> GX checks uniqueness on MySQL by copying the column into session temporary
+  tables, which a read-only transaction refuses. <em>Column values unique</em> therefore runs on its own
+  session without the read-only setting, and needs <code>CREATE TEMPORARY TABLES</code>. No SQL you wrote
+  runs there. Without the grant that one check errors.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">'dataq_reader'</span><span class="o">@</span><span class="s1">'%'</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">'…'</span><span class="p">;</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="k">SHOW</span><span class="w"> </span><span class="k">VIEW</span><span class="p">,</span><span class="w"> </span><span class="k">CREATE</span><span class="w"> </span><span class="k">TEMPORARY</span><span class="w"> </span><span class="n">TABLES</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">shop</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">'dataq_reader'</span><span class="o">@</span><span class="s1">'%'</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><strong>Collation decides equality.</strong> Under the default case-insensitive collation, <code>'a'</code> and <code>'A'</code>
+  are duplicates. Table and database names are case-sensitive on a Linux server; type them as the
+  server shows them.</li>
+<li><strong>Types:</strong> <code>BOOLEAN</code> is <code>TINYINT(1)</code>; MariaDB's <code>JSON</code> is <code>LONGTEXT</code>, which schema drift reports.</li>
+<li><strong>No median</strong> in the aggregate monitor (only an approximate percentile exists).</li>
+</ul>
+<h3 id="trino">Trino<a class="headerlink" href="#trino" title="Permanent link">¶</a></h3>
+<p>Any Trino cluster, including Starburst, and through it every store the cluster federates (Hive,
+Iceberg, Delta, PostgreSQL, MySQL, Kafka and others).</p>
+<ul>
+<li><strong>Fields:</strong> host, port (default 443, or 8080 with TLS disabled), <strong>catalog</strong>, user, optional
+  default schema (default <code>default</code>), auth type and secret. A connection reads one catalog, so a
+  target is <code>schema.table</code> and its asset is <code>catalog.schema.table</code>.</li>
+<li><strong>Auth:</strong> <code>password</code> (sent as HTTP basic), <code>jwt</code> (DataQ shows the token's expiry; rotate with
+  <strong>Re-authenticate</strong> before then) or <code>none</code>. A password or token is only ever sent over TLS;
+  <code>password</code>/<code>jwt</code> with TLS disabled is refused at save time.</li>
+<li><strong>TLS:</strong> <code>verify-full</code> by default, or <code>disable</code>. For a private CA, paste its PEM into <strong>CA
+  bundle</strong>; it replaces the system trust store for this connection and must be a well-formed CA
+  certificate with a <code>keyUsage</code> extension.</li>
+<li><strong>Not read-only at the session.</strong> Trino has no client read-only switch. Custom SQL still passes
+  DataQ's validator, but the guarantee is the Trino user's access control. For example, with
+  file-based rules:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"catalogs"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"user"</span><span class="p">:</span><span class="w"> </span><span class="s2">"dataq_reader"</span><span class="p">,</span><span class="w"> </span><span class="nt">"catalog"</span><span class="p">:</span><span class="w"> </span><span class="s2">"hive"</span><span class="p">,</span><span class="w"> </span><span class="nt">"allow"</span><span class="p">:</span><span class="w"> </span><span class="s2">"read-only"</span><span class="p">}],</span>
+<span class="w">  </span><span class="nt">"tables"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"user"</span><span class="p">:</span><span class="w"> </span><span class="s2">"dataq_reader"</span><span class="p">,</span><span class="w"> </span><span class="nt">"schema"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sales"</span><span class="p">,</span><span class="w"> </span><span class="nt">"privileges"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"SELECT"</span><span class="p">]}]</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Names are lower case.</strong> Trino folds every identifier, so catalog, schema and table must be
+  typed in lower case (mixed case is refused at save). For a connector over mixed-case names
+  (PostgreSQL, MySQL), enable its <code>case-insensitive-name-matching</code>. Column names fold like any
+  other.</li>
+<li><strong>Sessions run in UTC</strong>; comparisons are byte-wise (<code>'a'</code> ≠ <code>'A'</code>).</li>
+<li><strong>Cost:</strong> every check is a query on the cluster; a full scan of a large Hive table is a full
+  scan.</li>
+<li><strong>Profiler:</strong> min/max, distinct count and top values are unavailable for <code>json</code>, <code>map</code>, types
+  that contain them, and the sketch and geometry types.</li>
+<li><strong>No median</strong> in the aggregate monitor.</li>
+</ul>
+<h3 id="amazon-athena">Amazon Athena<a class="headerlink" href="#amazon-athena" title="Permanent link">¶</a></h3>
+<p>Serverless SQL over S3 through the AWS Glue catalog.</p>
+<ul>
+<li><strong>Fields:</strong> <strong>region</strong> (the endpoint follows from it), IAM <strong>access key ID</strong> with the <strong>secret
+  access key</strong> as the secret, and optionally a <strong>workgroup</strong> (default <code>primary</code>), a
+  <strong>query-results location</strong> (<code>s3://bucket/prefix/</code>, needed unless the workgroup sets one), a
+  <strong>data catalog</strong> (default <code>awsdatacatalog</code>) and a default database. A Glue database is the
+  schema, so a target is <code>database.table</code> and its asset is <code>catalog.database.table</code>.</li>
+<li><strong>Every check is a billed query</strong>, with Athena's per-query minimum, and takes seconds. That
+  includes monitors, profiling, browsing and inventory sync. Prefer Parquet or ORC and
+  partitioned tables.</li>
+<li><strong>Not read-only at the session; the IAM policy is the guarantee.</strong> Give DataQ a principal that
+  can only read:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"Statement"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"Effect"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Allow"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Resource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"*"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Action"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"athena:StartQueryExecution"</span><span class="p">,</span>
+<span class="w">      </span><span class="s2">"athena:GetQueryExecution"</span><span class="p">,</span><span class="w"> </span><span class="s2">"athena:GetQueryResults"</span><span class="p">,</span><span class="w"> </span><span class="s2">"athena:StopQueryExecution"</span><span class="p">,</span>
+<span class="w">      </span><span class="s2">"athena:GetWorkGroup"</span><span class="p">,</span><span class="w"> </span><span class="s2">"glue:GetDatabase"</span><span class="p">,</span><span class="w"> </span><span class="s2">"glue:GetDatabases"</span><span class="p">,</span><span class="w"> </span><span class="s2">"glue:GetTable"</span><span class="p">,</span>
+<span class="w">      </span><span class="s2">"glue:GetTables"</span><span class="p">,</span><span class="w"> </span><span class="s2">"glue:GetPartitions"</span><span class="p">]},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"Effect"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Allow"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Action"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"s3:GetBucketLocation"</span><span class="p">,</span><span class="w"> </span><span class="s2">"s3:ListBucket"</span><span class="p">],</span>
+<span class="w">     </span><span class="nt">"Resource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"arn:aws:s3:::your-bucket"</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"Effect"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Allow"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Action"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"s3:GetObject"</span><span class="p">],</span>
+<span class="w">     </span><span class="nt">"Resource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"arn:aws:s3:::your-bucket/your-data/*"</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"Effect"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Allow"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Action"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"s3:GetObject"</span><span class="p">,</span><span class="w"> </span><span class="s2">"s3:PutObject"</span><span class="p">],</span>
+<span class="w">     </span><span class="nt">"Resource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"arn:aws:s3:::your-bucket/athena-results/*"</span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Names are lower case</strong> (Glue folds them; mixed case is refused at save).</li>
+<li><strong>No median</strong> in the aggregate monitor.</li>
+</ul>
+<h3 id="amazon-redshift">Amazon Redshift<a class="headerlink" href="#amazon-redshift" title="Permanent link">¶</a></h3>
+<p>Provisioned clusters and Redshift Serverless workgroups. Redshift speaks the PostgreSQL protocol
+and behaves like the PostgreSQL connection in most respects.</p>
+<ul>
+<li><strong>Fields:</strong> endpoint host (without <code>:5439/dev</code>), port (default 5439), database, a database user,
+  optional default schema (default <code>public</code>), and the password as the secret. IAM authentication
+  is not supported.</li>
+<li><strong>TLS:</strong> <code>require</code> by default; every TLS mode checks the certificate chain against Amazon's
+  CAs, and <code>verify-full</code> also checks the hostname.</li>
+<li><strong>Read only.</strong> As on PostgreSQL, every session sets <code>default_transaction_read_only</code>.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">dataq_reader</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">'…'</span><span class="p">;</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">USAGE</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="k">SCHEMA</span><span class="w"> </span><span class="n">sales</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="k">ALL</span><span class="w"> </span><span class="n">TABLES</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="k">SCHEMA</span><span class="w"> </span><span class="n">sales</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span>
+<span class="k">ALTER</span><span class="w"> </span><span class="k">DEFAULT</span><span class="w"> </span><span class="k">PRIVILEGES</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="k">SCHEMA</span><span class="w"> </span><span class="n">sales</span><span class="w"> </span><span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">TABLES</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><strong>Names are lower case.</strong> A cluster with <code>enable_case_sensitive_identifier</code> is not supported.</li>
+<li><strong>Views:</strong> late-binding views work everywhere. A materialized view is listed as a view when you
+  browse, because Redshift's catalog cannot tell them apart in one query.</li>
+<li><strong>Profiler:</strong> min/max is unavailable for <code>BOOLEAN</code>, <code>SUPER</code>, <code>GEOMETRY</code>, <code>GEOGRAPHY</code> and
+  <code>HLLSKETCH</code>; distinct count and top values for the spatial and sketch types.</li>
+</ul>
+<h3 id="google-bigquery">Google BigQuery<a class="headerlink" href="#google-bigquery" title="Permanent link">¶</a></h3>
+<p>Google's serverless warehouse, through the <code>sqlalchemy-bigquery</code> dialect.</p>
+<ul>
+<li><strong>Fields:</strong> <strong>project ID</strong> (where query jobs run and are billed), optional <strong>default dataset</strong>,
+  optional <strong>location</strong> (<code>US</code>, <code>EU</code> or a region), <strong>maximum bytes billed</strong> per query, and the
+  service account's JSON key file as the secret. A dataset is the schema, so a target is
+  <code>dataset.table</code> and its asset is <code>project.dataset.table</code>. An optional endpoint URL points at an
+  emulator. Keyless auth is not supported.</li>
+<li><strong>Every query is capped.</strong> Each query DataQ runs carries the connection's
+  <code>maximum_bytes_billed</code> (default <strong>10 GiB</strong>, minimum 10 MiB). A query that would bill more is
+  refused before it runs and is not charged; the result names the cap. On capacity (slot)
+  pricing the cap does not bound cost. Browsing, inventory sync, column lists and schema drift
+  use the free metadata API, not queries.</li>
+<li><strong>Not read-only at the session; IAM roles are the guarantee.</strong> Grant only
+  <code>roles/bigquery.dataViewer</code> on the datasets (or project) and <code>roles/bigquery.jobUser</code> on the
+  project.</li>
+<li><strong>Names are case-sensitive</strong> and must be plain identifiers. A name with <code>$</code> (a partition
+  decorator) is refused at save.</li>
+<li><strong>Profiler:</strong> min/max, distinct count and top values are unavailable for <code>STRUCT</code>, <code>ARRAY</code>,
+  <code>GEOGRAPHY</code>, <code>JSON</code> and <code>RANGE</code> columns.</li>
+<li><strong>No median</strong> in the aggregate monitor: the exact percentile is a window function that sends
+  the whole table to one worker. Use the mean, or custom SQL with <code>APPROX_QUANTILES</code>.</li>
+<li><strong>Freshness on a <code>DATETIME</code></strong> column reads it as UTC; prefer <code>TIMESTAMP</code>.</li>
+<li><strong>Schema drift</strong> compares full types (struct fields, array element, length, precision);
+  <code>INTEGER</code> and <code>INT64</code> read the same; a <code>NULLABLE</code> / <code>REQUIRED</code> change is not reported.</li>
+</ul>
+<p>BigQuery was verified once against a real Google Cloud project in December 2026 (a sandbox,
+with no billing account); the opt-in integration lane runs against
+<code>goccy/bigquery-emulator</code>. The live run covered the connection test, catalog browsing, the
+profiler on <code>STRUCT</code> and <code>ARRAY</code> columns, column checks, freshness on <code>TIMESTAMP</code> and <code>DATETIME</code>,
+volume, aggregate, schema drift, custom SQL, mixed-case names, the byte cap refusing a query, and
+a <code>dataViewer</code> + <code>jobUser</code> identity being refused DDL. Billing was not exercised: neither
+on-demand charges (so not that a refused query costs nothing) nor capacity (slot) pricing.</p>
+<h3 id="sql-server-azure-sql-fabric-t-sql">SQL Server / Azure SQL / Fabric (T-SQL)<a class="headerlink" href="#sql-server-azure-sql-fabric-t-sql" title="Permanent link">¶</a></h3>
+<p>One connection type (<code>mssql</code>) for SQL Server, Azure SQL Database, Synapse dedicated pools and
+Microsoft Fabric SQL endpoints (Warehouse, Lakehouse SQL analytics endpoint, SQL database in
+Fabric). The driver choices are in <a href="../../adr/0044-mssql-tds-driver-and-entra-auth/">ADR 0044</a>.</p>
+<ul>
+<li><strong>Fields:</strong> host (a bare hostname; connect to a named instance by its port), port (default
+  1433), database, optional default schema (default <code>dbo</code>), and an auth mode:<ul>
+<li><strong>SQL login:</strong> user, with the password as the secret.</li>
+<li><strong>Entra service principal:</strong> <code>tenant_id</code> and <code>client_id</code>, with the client secret as the
+  secret. DataQ gets a token from Entra ID; the secret never goes to the database server.
+  Create the user in the database (<code>CREATE USER [app-name] FROM EXTERNAL PROVIDER</code>).
+  Managed identity and certificate credentials are not supported.</li>
+</ul>
+</li>
+<li><strong>TLS is always on and verified.</strong> The certificate must chain to a trusted CA (the public roots
+  DataQ ships, or a private CA you paste in) and match the hostname, so connecting by IP fails.
+  The shipped driver speaks TLS 1.2; TDS 8 strict encryption is not supported.</li>
+<li><strong>Not read-only at the session</strong> (TDS has no such setting). The guards are the custom-SQL
+  validator, which also refuses <code>OPENQUERY</code>, <code>OPENROWSET</code>, <code>BULK</code>, <code>DBCC</code>, <code>WAITFOR</code>,
+  <code>BACKUP</code>/<code>RESTORE</code> and similar, and a read-only login:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">dataq_reader</span><span class="w"> </span><span class="k">FOR</span><span class="w"> </span><span class="n">LOGIN</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span><span class="w">   </span><span class="c1">-- or FROM EXTERNAL PROVIDER for Entra</span>
+<span class="k">ALTER</span><span class="w"> </span><span class="k">ROLE</span><span class="w"> </span><span class="n">db_datareader</span><span class="w"> </span><span class="k">ADD</span><span class="w"> </span><span class="n">MEMBER</span><span class="w"> </span><span class="n">dataq_reader</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li>
+<p><strong>Driver lanes</strong> (<code>driver</code>):</p>
+<ul>
+<li><strong><code>python-tds</code></strong> (default): pure Python, MIT-licensed, shipped. SQL Server, Azure SQL and
+  Synapse.</li>
+<li><strong><code>odbc</code></strong>: Microsoft ODBC Driver 18 through <code>pyodbc</code>, which DataQ does not ship (its
+  licence does not allow redistribution). Build your own image on DataQ's:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">FROM</span><span class="w"> </span><span class="s">ghcr.io/theurgicduke771/dataq-backend:latest</span>
+<span class="k">USER</span><span class="w"> </span><span class="s">root</span>
+<span class="k">RUN</span><span class="w"> </span>apt-get<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>--no-install-recommends<span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>msodbcsql18<span class="w"> </span>unixodbc<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>pyodbc<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>rm<span class="w"> </span>-rf<span class="w"> </span>/var/lib/apt/lists/*
+<span class="k">USER</span><span class="w"> </span><span class="s">10001</span>
+</code></pre></div>
+<p>(add Microsoft's apt repository first). Set <code>driver: odbc</code>; <code>odbc_driver</code> names a different
+  installed driver. If the driver is missing, <strong>Test</strong> says so. DataQ's CI does not build or
+  test this lane.
+- <strong>Fabric SQL endpoints need the <code>odbc</code> lane.</strong> Fabric rejects the routed login from
+  <code>python-tds</code>, and Test and runs say so. Fabric accepts Entra ID only: enable the tenant setting
+  <em>Service principals can use Fabric APIs</em> and give the principal a workspace role. On a Fabric
+  endpoint, seven types are refused because GX evaluates them through a temporary table Fabric
+  does not support: <em>Column values unique</em>, <em>Compound columns unique</em>, <em>Values unique within
+  each row</em>, <em>Column A greater than column B</em>, <em>Column A equals column B</em>, <em>Column pair in set</em>
+  and <em>Columns sum to a total</em>. Use custom SQL, e.g.
+  <code>SELECT id FROM {batch} GROUP BY id HAVING COUNT(*) &gt; 1</code>.
+- <strong>No regex:</strong> T-SQL has no regex operator GX can use, so the four regex types are refused. Use
+  custom SQL with <code>LIKE</code> or <code>PATINDEX</code>. Length checks use <code>LEN</code>, which ignores trailing spaces.
+- <strong>Freshness</strong> reads <code>datetimeoffset</code> with its offset, <code>datetime2</code>/<code>datetime</code> as UTC and <code>date</code>
+  as midnight UTC.
+- <strong>Profiler:</strong> min/max is unavailable for <code>bit</code>, <code>xml</code>, spatial, <code>text</code>/<code>ntext</code>/<code>image</code>, <code>json</code>
+  and <code>vector</code>; distinct count and top values for all of those except <code>bit</code>.
+- <strong>Names</strong> follow the database's catalog collation; on a case-sensitive one (a Fabric Warehouse
+  by default) type them exactly.
+- <strong>Comparison queries</strong> are read as a derived table: name every computed column, and write a
+  <code>WITH</code> clause as a subquery (a query starting with <code>WITH</code> is refused).
+- <strong>No column tags:</strong> DataQ does not read <code>sys.sensitivity_classifications</code>.
+- <strong>Slow first login:</strong> a paused Azure SQL serverless database or an idle Fabric endpoint can take
+  up to a minute to log in. Runs wait; Test gives up after 10 seconds, so test again.
+- <strong>Latency:</strong> the shipped driver makes one network round trip per query, so a run far from the
+  database is dominated by latency.</p>
+</li>
+</ul>
+<h3 id="column-tags">Column tags<a class="headerlink" href="#column-tags" title="Permanent link">¶</a></h3>
+<p>Warehouse column tags (sensitivity classifications) are read from Snowflake and Unity Catalog
+only. On every other datasource, which columns are sensitive comes from the suite's column
+policy and DataQ's own classifier.</p>
+<h3 id="identifier-casing">Identifier casing<a class="headerlink" href="#identifier-casing" title="Permanent link">¶</a></h3>
+<p>Type a name exactly as the column dropdown or <strong>Browse</strong> shows it. An all-lower-case name is sent
+unquoted and folds as the engine folds it; any other name is quoted with the engine's quote
+character, in every part of the target and in every SQL path (checks, monitors, profiler).</p>
+<ul>
+<li>Snowflake stores unquoted names in upper case, so <code>ORDER_TS</code> as listed is right; a column
+  created as <code>"Amount"</code> is reachable only as <code>Amount</code>.</li>
+<li>PostgreSQL folds to lower case; <code>CustomerId</code> created quoted is quoted and matched exactly.</li>
+<li>Trino, Athena and Redshift need lower-case names; BigQuery is case-sensitive; SQL Server and
+  MySQL follow their collation (see each section above).</li>
+</ul>
+<p>Names must be plain identifiers (letters, digits, <code>_</code> and <code>$</code>, not starting with a digit). A
+name with spaces, dots or other characters is refused when you save; alias the column in a view
+and check the view. A lower-case reserved word used as a table, schema or column name (<code>order</code>)
+is quoted for you on every engine except Snowflake. Snowflake stores unquoted names in upper
+case, so a check on a table or column named with a reserved word can fail there when it runs;
+alias it in a view.</p>
+<h2 id="run-targets">Run targets<a class="headerlink" href="#run-targets" title="Permanent link">¶</a></h2>
+<p>A suite points at one target: a table (<code>schema.table</code>, or <code>catalog.schema.table</code> on Unity
+Catalog), an Iceberg <code>namespace.table</code>, or a flat file or batch pattern.</p>
+<h3 id="browsing-for-a-run-target">Browsing for a run target<a class="headerlink" href="#browsing-for-a-run-target" title="Permanent link">¶</a></h3>
+<p>The suite form has a picker beside the target fields on every datasource; typing still works.</p>
+<table>
+<thead>
+<tr>
+<th>Datasource</th>
+<th>Button</th>
+<th>Levels</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unity Catalog</td>
+<td><strong>Browse catalog…</strong></td>
+<td>catalog → schema → table (from <code>system.information_schema</code>; <code>system</code>, <code>samples</code> and <code>__databricks_internal</code> are hidden)</td>
+</tr>
+<tr>
+<td>Snowflake</td>
+<td><strong>Browse schemas…</strong></td>
+<td>schema → table, in the connection's database</td>
+</tr>
+<tr>
+<td>PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Redshift</td>
+<td><strong>Browse schemas…</strong></td>
+<td>schema → table, in the connection's database or catalog</td>
+</tr>
+<tr>
+<td>Athena</td>
+<td><strong>Browse schemas…</strong></td>
+<td>Glue database → table (each listing is a billed query)</td>
+</tr>
+<tr>
+<td>BigQuery</td>
+<td><strong>Browse schemas…</strong></td>
+<td>dataset → table (free metadata API)</td>
+</tr>
+<tr>
+<td>Iceberg</td>
+<td><strong>Browse schemas…</strong></td>
+<td>namespace → table (top-level namespaces only; type a nested one)</td>
+</tr>
+<tr>
+<td>ADLS Gen2, S3, GCS</td>
+<td><strong>Browse files…</strong> / <strong>Browse folders…</strong></td>
+<td>folders → file (single file), or the folder for a batch prefix</td>
+</tr>
+</tbody>
+</table>
+<p>Listings show only what the connection's credential can see, so an empty level means "nothing
+visible", not "nothing exists". Anything that is not a plain table is tagged <strong>View</strong>,
+<strong>Materialized view</strong>, <strong>Dynamic table</strong> (Snowflake) or <strong>Streaming table</strong> (Unity Catalog); a
+monitor on a plain view re-runs the view's query each time. Each level returns up to 200 names
+and says when there are more; type the name in that case. A name DataQ cannot target is listed
+but not pickable.</p>
+<p>Browsing uses the stored credential, so it needs the <strong>Member</strong> role. Only names, sizes and
+timestamps come back. The API equivalents are <code>GET /connections/{id}/browse/catalog</code> and
+<code>GET /connections/{id}/browse/files</code>.</p>
+<h3 id="flat-file-targets-one-file-or-a-batch">Flat-file targets: one file or a batch<a class="headerlink" href="#flat-file-targets-one-file-or-a-batch" title="Permanent link">¶</a></h3>
+<ul>
+<li><strong>Single file:</strong> a path inside the container or bucket, e.g. <code>landing/orders.csv</code>.</li>
+<li><strong>Batch pattern:</strong> an optional <strong>prefix</strong> that scopes the listing, a <strong>filename pattern</strong> that
+  is a regular expression matched against each object path, and a <strong>strategy</strong>:<ul>
+<li><strong>Latest</strong> picks the match with the greatest value of the pattern's first capture group,
+  e.g. <code>orders_(\d{8})\.csv</code> picks the newest date. With no capture group it picks the most
+  recently modified match.</li>
+<li><strong>Specific</strong> picks the match whose capture group equals the <strong>batch key</strong> you give.</li>
+</ul>
+</li>
+</ul>
+<p>The suite form previews which file the pattern resolves to. A pattern is at most 200 characters,
+and nested quantifiers such as <code>(a+)+</code> are refused. A prefix that lists more than 500,000 objects
+fails; narrow it. Monitors and checks run over the one resolved file.</p>
+<h3 id="flat-files-formats-and-csv-delimiters">Flat files: formats and CSV delimiters<a class="headerlink" href="#flat-files-formats-and-csv-delimiters" title="Permanent link">¶</a></h3>
+<p>Flat-file connections read <code>.csv</code>, <code>.parquet</code>/<code>.pq</code>, and JSON as <code>.jsonl</code>/<code>.ndjson</code>/<code>.json</code>. A
+target's <strong>File format</strong> decides how every read treats the file, so a key such as <code>orders.dat</code>
+works once you pick its format; <strong>Infer from extension</strong> uses the extension.</p>
+<p>The CSV delimiter is detected per file from its header: comma, semicolon, tab or pipe. Anything
+else, or a file it cannot decide on, is read as comma-separated. If the column dropdown offers a
+single long name like <code>id;email;amount</code>, the separator was not recognised; convert the file to
+one of the four separators or to Parquet.</p>
+<h4 id="json-files">JSON files<a class="headerlink" href="#json-files" title="Permanent link">¶</a></h4>
+<p>Two shapes are read, told apart by the first character whatever the extension:</p>
+<ul>
+<li><strong>JSON Lines</strong> (one object per line). Prefer it: it streams, so sampling and counting never
+  hold the file.</li>
+<li><strong>A top-level array of objects</strong>, compact or pretty-printed.</li>
+</ul>
+<p>Each object is a row and each key a column. Refused, with a message that names the problem:</p>
+<ul>
+<li><strong>Nested values</strong> (an object or array in a column). Flatten upstream (<code>address_city</code>). A volume
+  monitor still counts such a file.</li>
+<li><strong>A column whose type changes</strong> between rows. <code>null</code> is fine anywhere, and integers mixed with
+  decimals read as decimals.</li>
+<li>An array of non-objects, a repeated key, a pretty-printed object in a <code>.jsonl</code> file, or text
+  that is not UTF-8.</li>
+</ul>
+<p>Numbers read as <code>int64</code> or <code>double</code>, <code>true</code>/<code>false</code> as <code>bool</code>, and every string as a string,
+including ISO timestamps; freshness parses timestamp strings as it does for CSV. A number too
+large for 64 bits loses precision; send large identifiers as strings.</p>
+<p>Sampling, column listing, the profiler and schema drift type a JSON file from its <strong>first
+1 MiB</strong>. A sampled run refuses a file whose later rows disagree with that (a field that first
+appears later, a column that is null early); turn sampling off or make the first rows
+representative.</p>
+<h3 id="very-large-targets-sampling-and-the-scan-cap">Very large targets: sampling and the scan cap<a class="headerlink" href="#very-large-targets-sampling-and-the-scan-cap" title="Permanent link">¶</a></h3>
+<p>Snowflake and the generic SQL engines never load rows into the worker. Unity Catalog pushes the
+common types down too (see <a href="#unity-catalog-databricks">Unity Catalog</a>). The DataFrame paths
+(flat files, Iceberg, and the Unity Catalog checks that need a frame) hold the target in worker
+memory, so two guards apply.</p>
+<p><strong>A scan cap, on by default.</strong> Before materialising anything, a run checks the file size (flat
+files), the table's <code>COUNT(*)</code> (Unity Catalog) or the snapshot's row count from metadata
+(Iceberg). Over the cap the run fails with a message naming the target, both numbers and what
+to do. Defaults: 128 MiB and 1.5 million rows, and 3 million rows for Iceberg, sized for a 2 GiB
+worker. Operators change them with <code>RUN_MAX_SCAN_BYTES</code>, <code>RUN_MAX_SCAN_ROWS</code> and
+<code>RUN_MAX_SCAN_ROWS_ICEBERG</code> on the worker.</p>
+<p><strong>Sampling, per suite.</strong> Add a <code>sampling</code> block to the run target of a flat-file or Unity
+Catalog suite and checks run on a bounded sample:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"landing/orders.csv"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"sampling"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"strategy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"head"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rows"</span><span class="p">:</span><span class="w"> </span><span class="mi">100000</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>head</code>: the first N rows. Cheapest, but not representative (files are usually ordered by load
+  time). Good for a smoke check, not for a uniqueness claim.</li>
+<li><code>random</code>: N rows drawn uniformly. Add <code>"seed": &lt;int&gt;</code> to make runs reproducible. On Unity
+  Catalog a seeded sample is pushed down as <code>TABLESAMPLE (p PERCENT) REPEATABLE (seed)</code>.</li>
+</ul>
+<p>Sampling replaces the scan cap for that suite. Every result says whether it was sampled, per
+check, and a sample larger than the data is reported as a complete read.</p>
+<p>Refused rather than silently wrong:</p>
+<ul>
+<li>A sampling block on any other datasource; those run by pushdown, so it would change nothing.</li>
+<li>Sampling a <strong>freshness</strong> monitor: the <code>MAX</code> of a sample is older than the real one.</li>
+<li><strong>Table row-count expectations</strong> on a sampled suite: they would measure the sample. Use a
+  volume monitor, which counts the whole dataset.</li>
+<li>Sampling a <strong>comparison</strong> check's source: two independent samples would share few keys. Use
+  <code>COMPARISON_MAX_ROWS</code> and a query filter instead
+  (<a href="../../adr/0015-two-connection-comparison-check-model/">ADR 0015</a>).</li>
+</ul>
+<h2 id="author-a-check">Author a check<a class="headerlink" href="#author-a-check" title="Permanent link">¶</a></h2>
+<p>Open a suite and choose <strong>Add check</strong>. Pick a <strong>category</strong>, then the type, then fill its fields.
+<strong>Dry-run</strong> previews pass/fail against live data without storing anything (expectations,
+aggregate, schema-drift, anomaly and PII-drift checks; not freshness, volume, comparison or DQX
+checks), and the <strong>column
+profiler</strong> (nulls, distinct count, min/max, top values) helps place thresholds.</p>
+<p>Categories: <em>Column values</em>, <em>Table shape</em>, <em>Freshness</em>, <em>Volume</em>, <em>Aggregate</em>, <em>Schema</em>,
+<em>Anomaly</em>, <em>Privacy</em> (PII drift), <em>Custom SQL</em>, <em>Comparison</em>, plus <em>Snowflake DMF</em> on Snowflake
+and <em>Databricks DQX</em> on Unity Catalog. A category is offered only where it can run (see the
+<a href="../../reference/feature-matrix/">feature matrix</a>).</p>
+<p><strong>Sensitive values in a check.</strong> Once a column is marked sensitive (by the suite's column policy
+or a warehouse tag), the values of that column in any check's configuration (accepted values,
+value pairs, regexes and LIKE patterns, the bounds of a range check, an aggregate on <code>min</code> or
+<code>max</code>) read as <code>&lt;redacted&gt;</code> in the editor, version history, export, API and MCP. The check keeps
+running with the real values. Bounds that are counts or lengths stay visible. Saving without
+touching the withheld values keeps them; to change them, enter them again. An export holding
+withheld values cannot be imported.</p>
+<h3 id="gx-expectation-all-datasources">GX expectation (all datasources)<a class="headerlink" href="#gx-expectation-all-datasources" title="Permanent link">¶</a></h3>
+<p>Pick a <em>Column values</em> or <em>Table shape</em> type (e.g. <em>Column values not null</em>), set the column,
+and optionally band severity with <strong>Warn ≥ / Fail ≥ / Critical ≥</strong> over the unexpected-%. Blank
+thresholds mean pass/fail.</p>
+<ul>
+<li><strong>Tolerance (<code>mostly</code>)</strong> is a fraction: <code>0.95</code> passes if 95% of rows conform. It moves the line
+  at which the check passes; it does not change the unexpected-% the bands read, so a warn band
+  below your tolerance can still warn on a passing run.</li>
+<li><strong>Negative rules:</strong> <em>Column values not in set</em>, <em>do not match regex</em>, <em>match none of a list of
+  regexes</em>, and <em>Column values null</em> (for a column that must stay empty).</li>
+<li><strong>Across columns:</strong> <em>Compound columns unique</em> (a multi-column key), <em>Column A greater than
+  column B</em>, <em>Column A equals column B</em>, <em>Columns sum to a total</em>, and <em>Values unique within each
+  row</em> (the listed columns differ within a row).</li>
+<li><strong>Set comparisons:</strong> <em>Column distinct values in set</em> / <em>contain set</em> compare the set of values
+  the column holds and report which are unexpected or missing. They have no unexpected-%, so
+  thresholds on them are ignored.</li>
+<li><strong>Text shape:</strong> <em>Column value lengths equal</em> for fixed-width codes; <em>match a list of regexes</em>
+  accepts any one (or all) of several formats.</li>
+<li><strong>Date formats and JSON:</strong> <em>Column values match a date format</em> (a Python <code>strftime</code> format) and
+  <em>Column values are valid JSON</em> run only on DataFrame batches: flat files, Iceberg and Unity
+  Catalog. They are hidden on Snowflake and the generic SQL engines; use custom SQL there.</li>
+</ul>
+<h3 id="which-expectation-types-are-available">Which expectation types are available<a class="headerlink" href="#which-expectation-types-are-available" title="Permanent link">¶</a></h3>
+<p>The generated <a href="../../reference/check-types/">Check types reference</a> lists every type with its
+parameters and datasources. DataQ offers a vetted subset of Great Expectations' built-ins, each
+executed on both a DataFrame and a SQL batch in CI. The editor, API, MCP and suite import all
+validate against the same list, and a refusal says whether a type is unknown or not enabled.</p>
+<p>Two groups are left out on purpose. GX's scalar aggregates (<code>expect_column_mean_to_be_between</code>
+and siblings) have no unexpected-% to band; use the <a href="#aggregate-monitor">aggregate monitor</a>.
+Whole-table column-set comparisons are what the <a href="#schema-drift-monitor">schema-drift monitor</a>
+does. For anything else, write custom SQL.</p>
+<h3 id="type-names-for-expect_column_values_to_be_of_type">Type names for <code>expect_column_values_to_be_of_type</code><a class="headerlink" href="#type-names-for-expect_column_values_to_be_of_type" title="Permanent link">¶</a></h3>
+<p>This also applies to <em>Column values are of one of several types</em>
+(<code>expect_column_values_to_be_in_type_list</code>). GX compares <code>type_</code> against a vocabulary that
+depends on the engine that runs the check, not the type your catalog shows:</p>
+<table>
+<thead>
+<tr>
+<th>Datasource</th>
+<th>Engine</th>
+<th><code>type_</code> to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake</td>
+<td>SQL (full dialect type)</td>
+<td><code>DECIMAL(38, 0)</code> for <code>NUMBER</code>, <code>VARCHAR(16777216)</code> for <code>VARCHAR</code></td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>SQL (full dialect type)</td>
+<td><code>NUMERIC(12, 2)</code>, <code>TIMESTAMP WITH TIME ZONE</code>, <code>TEXT</code>, <code>INTEGER</code></td>
+</tr>
+<tr>
+<td>MySQL / MariaDB</td>
+<td>SQL (type class)</td>
+<td><code>DECIMAL</code>, <code>VARCHAR</code>, <code>INTEGER</code>, <code>TIMESTAMP</code>, <code>DATETIME</code>, <code>TINYINT</code> for <code>BOOLEAN</code></td>
+</tr>
+<tr>
+<td>Trino</td>
+<td>SQL (full dialect type)</td>
+<td><code>DECIMAL(12, 2)</code>, <code>VARCHAR</code>, <code>TIMESTAMP(6)</code>, <code>TIMESTAMP(6) WITH TIME ZONE</code>, <code>BIGINT</code></td>
+</tr>
+<tr>
+<td>Amazon Athena</td>
+<td>SQL (bare name)</td>
+<td><code>DECIMAL</code>, <code>TIMESTAMP</code>, <code>VARCHAR</code>, <code>BIGINT</code>, <code>BOOLEAN</code></td>
+</tr>
+<tr>
+<td>Amazon Redshift</td>
+<td>SQL (bare name)</td>
+<td><code>DECIMAL</code> (not <code>NUMERIC</code>), <code>VARCHAR</code>, <code>BIGINT</code>, <code>TIMESTAMP</code>, <code>TIMESTAMPTZ</code>, <code>DATE</code>, <code>BOOLEAN</code>, <code>SUPER</code>, <code>GEOMETRY</code>; <code>VARBYTE</code> reads as <code>VARCHAR</code></td>
+</tr>
+<tr>
+<td>Google BigQuery</td>
+<td>SQL (BigQuery name)</td>
+<td><code>INTEGER</code> or <code>INT64</code>, <code>NUMERIC</code> (not <code>DECIMAL</code>), <code>STRING</code> (not <code>VARCHAR</code>), <code>TIMESTAMP</code>, <code>DATETIME</code>, <code>DATE</code>, <code>BOOLEAN</code> or <code>BOOL</code></td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td>SQL (bare name)</td>
+<td><code>DECIMAL</code>, <code>INTEGER</code> for <code>int</code>, <code>NVARCHAR</code>, <code>DATETIME2</code>, <code>DATETIMEOFFSET</code>, <code>BIT</code></td>
+</tr>
+<tr>
+<td>Unity Catalog</td>
+<td>pandas</td>
+<td><code>int64</code> for <code>BIGINT</code> (<strong><code>float64</code> if it holds NULLs</strong>), <code>object</code> or <code>str</code> for <code>STRING</code>, <code>date</code> for <code>DATE</code></td>
+</tr>
+<tr>
+<td>ADLS Gen2 / S3 / GCS (CSV)</td>
+<td>pandas</td>
+<td><code>int64</code> / <code>float64</code> / <code>bool</code> (NULLs turn integers into <code>float64</code>), <code>object</code> or <code>str</code> for strings</td>
+</tr>
+<tr>
+<td>ADLS Gen2 / S3 / GCS (Parquet), Iceberg</td>
+<td>pandas, Arrow-backed</td>
+<td>Arrow-flavoured names; <code>date</code> for <code>DATE</code> columns; confirm with a dry-run</td>
+</tr>
+<tr>
+<td>ADLS Gen2 / S3 / GCS (JSON)</td>
+<td>pandas, Arrow-backed</td>
+<td>Python type names: <code>int</code>, <code>float</code>, <code>str</code>, <code>bool</code>; <code>int64</code> and <code>object</code> do not pass</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Calibrate with a dry-run.</strong> On the SQL engines and the Arrow-backed sources, a failing result's
+observed value carries the exact string GX expected; copy it in. On Unity Catalog and CSV, a
+wrong guess fails with no observed value (the preview shows "—"): the column is <code>object</code>, so
+enter <code>object</code> or <code>str</code>. The editor's help text under the field gives the advice for the suite's
+connection type.</p>
+<p><code>DATE</code> columns on Unity Catalog, Parquet and Iceberg stay dates: write date bounds and value sets
+as dates (<code>2026-01-02</code>). A bound at midnight is read as that date; one with a time of day errors.</p>
+<h3 id="custom-sql">Custom SQL<a class="headerlink" href="#custom-sql" title="Permanent link">¶</a></h3>
+<p>On every SQL datasource (Snowflake, Unity Catalog and the generic SQL engines; ADR
+<a href="../../adr/0019-custom-sql-check-kind/">0019</a>). Write a read-only query in the editor: <strong>any rows
+returned are failures</strong>. Use <code>{batch}</code> for the suite's target, e.g.
+<code>SELECT * FROM {batch} WHERE amount &lt; 0</code>. One read-only statement is enforced on the server.</p>
+<p>The result is pass/fail plus the number of rows returned, with no severity bands. On Unity
+Catalog the run target must name a schema; without one the custom-SQL checks error (with that
+reason) and the suite's other checks still run.</p>
+<h3 id="snowflake-dmf-adr-0036">Snowflake DMF<a class="headerlink" href="#snowflake-dmf-adr-0036" title="Permanent link">¶</a></h3>
+<p>On a Snowflake connection, the <strong>Snowflake DMF</strong> category runs checks on Snowflake's own Data
+Metric Functions instead of GX (<a href="../../adr/0036-connection-anchored-check-engines/">ADR 0036</a>).
+The check's <code>engine</code> is <code>dmf</code>; its kind is still <code>expectation</code>, or <code>freshness</code> for the DMF
+freshness monitor.</p>
+<ul>
+<li><strong>System types:</strong> null count, null percent, duplicate count, unique count, blank count
+  (<code>VARCHAR</code>; empty or space-only strings, not NULLs), future-timestamp percent (<code>DATE</code>,
+  <code>TIMESTAMP_LTZ</code>, <code>TIMESTAMP_TZ</code>) and accepted values. Every type except unique count needs a
+  fail or critical threshold; unique count takes none, since it gets worse downwards.</li>
+<li><strong>Accepted values</strong> counts rows whose value is not in your list, through
+  <code>SYSTEM$DATA_METRIC_SCAN</code>, which needs no DMF attached to the table and only <code>SELECT</code>. NULLs
+  are not violations. It reads the column in full.</li>
+<li><code>SCHEMA_CHANGE_COUNT</code> is not offered: it works only as a DMF attached to the table, which needs
+  ownership DataQ's role lacks. Use the schema-drift monitor.</li>
+</ul>
+<p><strong>Custom DMF</strong> runs a function your team created with <code>CREATE DATA METRIC FUNCTION</code>. Give its
+fully qualified name and the table's columns in the order its <code>TABLE(...)</code> argument declares:</p>
+<div class="highlight"><pre><span></span><code><span class="k">SELECT</span><span class="w"> </span><span class="n">DATAQ_DB</span><span class="p">.</span><span class="n">QUALITY</span><span class="p">.</span><span class="n">NEG_AMOUNT</span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="n">AMOUNT</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">RETAIL</span><span class="p">.</span><span class="n">ORDERS</span><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li>Each name part and column must be a plain identifier; an all-lower-case name is left unquoted
+  (Snowflake reads it in upper case), any other is quoted as typed. Functions in the <code>SNOWFLAKE</code>
+  database are refused; use the system types.</li>
+<li>The return value is the metric, banded by the thresholds (higher is worse; fail or critical is
+  required) and shown unmasked, so return a count or a percentage, not a data value. The DQ
+  dimension starts blank.</li>
+<li>The role needs <code>USAGE</code> on the function, its database and schema, and <code>SELECT</code> on the table.</li>
+<li>Testing the connection lists the custom DMFs the role can use for the editor to suggest;
+  re-test after creating one. You can always type a name.</li>
+</ul>
+<p>DMF checks, custom ones included, can be dry-run.</p>
+<h3 id="databricks-dqx-adr-0036">Databricks DQX<a class="headerlink" href="#databricks-dqx-adr-0036" title="Permanent link">¶</a></h3>
+<p>On a Unity Catalog connection, the <strong>Databricks DQX</strong> category runs row rules with
+<a href="https://github.com/databrickslabs/dqx">Databricks Labs DQX</a> inside your own workspace: not
+null, not empty, not null or empty, in list, in range, matches regex, not less than, and not
+greater than. Each check reports the number of failing rows and fails on any; optional
+thresholds band that count.</p>
+<p><strong>Where it runs.</strong> DataQ does not contain or install DQX; its licence permits use only with
+Databricks services. When a run includes DQX checks, DataQ uploads a small notebook to
+<code>/Users/&lt;you&gt;/.dataq/</code> in the connection user's workspace and submits <strong>one serverless job for
+all of the run's DQX checks</strong>. The notebook installs a pinned DQX version and returns failing-row
+counts only. Expect about a minute of start-up per run. DQX checks have <strong>no dry-run</strong>.</p>
+<p><strong>Permissions:</strong> the token needs to create workspace files in its home folder and submit
+serverless jobs, plus <code>SELECT</code> on the table. A rule the workspace rejects errors only that check;
+a failed job errors every DQX check in the run. GX checks are unaffected.</p>
+<p><strong>Values are always literals.</strong> DQX evaluates a bare string as Spark SQL, so DataQ builds every
+rule itself: columns must be plain identifiers, list values are quoted literals, and limits are
+numbers or ISO dates.</p>
+<p><strong>Stream mode.</strong> Each DQX check has a <strong>Read</strong> setting. <strong>Snapshot</strong> (default) evaluates the whole
+table. <strong>Stream</strong> evaluates only rows appended since the check's last saved result, for Lakeflow
+streaming tables and append-only Delta tables. The job reads the table as a Delta stream
+(<code>availableNow</code>) and stops once caught up.</p>
+<ul>
+<li>DataQ records the Delta version reached with each result and resumes from it; a run whose
+  result was never saved is re-read. The first run reads the whole table.</li>
+<li>Counts cover only the new rows, and the result records the version range. A run with no new
+  rows is <code>skip</code>.</li>
+<li><strong>Setup:</strong> set the connection's <strong>DQX checkpoint volume</strong> (<code>catalog.schema.volume</code>) and grant
+  the token <code>READ VOLUME</code> and <code>WRITE VOLUME</code>. Without it, stream checks error on their own.</li>
+<li>Only appends are evaluated. A commit that rewrites rows (<code>UPDATE</code>, <code>DELETE</code>, <code>MERGE</code>,
+  overwrite) is skipped and counted in <code>change_commits_skipped</code>; use snapshot mode on such a
+  table. If the table was replaced or its history no longer reaches the recorded version, the
+  stream restarts from the whole table (<code>restarted</code>).</li>
+<li>Run a stream check more often than the table's <code>VACUUM</code> retention (7 days by default). To
+  restart from the whole table, run it once in snapshot mode.</li>
+</ul>
+<h3 id="freshness-monitor">Freshness monitor<a class="headerlink" href="#freshness-monitor" title="Permanent link">¶</a></h3>
+<p><em>How stale is the target?</em> Point it at a load or update <strong>timestamp column</strong>: the check measures
+hours since <code>MAX(column)</code> and bands that age. A <strong>fail or critical threshold is required</strong>.</p>
+<p>On a flat file the column is optional. Left blank, the check measures <strong>when the file last
+landed</strong> instead. The two catch different failures, and a landing zone usually wants both:</p>
+<table>
+<thead>
+<tr>
+<th>Blank column (arrival time)</th>
+<th>Named column (newest value in the file)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Catches "the producer stopped sending files". Costs a listing, no data read.</td>
+<td>Catches "files arrive but their data is stale". Reads the resolved file.</td>
+</tr>
+</tbody>
+</table>
+<p>In a CSV, timestamps are text and are parsed: use ISO-8601, since <code>06/07/2026</code> is ambiguous. A
+numeric column is refused rather than read as an epoch offset. On Snowflake the monitor can also
+run as a <a href="#snowflake-dmf-adr-0036">DMF</a>.</p>
+<h3 id="volume-monitor">Volume monitor<a class="headerlink" href="#volume-monitor" title="Permanent link">¶</a></h3>
+<p><em>Did the load deliver?</em> Set the expected <strong>minimum and maximum row count</strong>. Thresholds optionally
+band the percentage by which the count falls outside the range (a spike can exceed 100%);
+without them the check is pass/fail. On a flat file the count is over the one resolved file.</p>
+<h3 id="aggregate-monitor">Aggregate monitor<a class="headerlink" href="#aggregate-monitor" title="Permanent link">¶</a></h3>
+<p><em>Is this column's statistic where it should be?</em> Pick <strong>mean, median, sum, standard deviation,
+min or max</strong> over one numeric column and set <strong>two-sided bands</strong>: <em>Fail below / Fail above</em>,
+optionally a tighter <em>Warn</em> pair inside and a wider <em>Critical</em> pair outside. The bands must nest
+and are checked when you save. The usual warn/fail/critical thresholds do not apply and are
+hidden.</p>
+<p>The statistic is stored as the result's metric, so the trend view plots it with the bands.
+NULLs are skipped, standard deviation is the sample one (n − 1), and mean, median and standard
+deviation are computed in double precision. An empty table, an all-NULL column or a non-numeric
+column reports <code>error</code>, never a made-up pass. Warehouses compute it in one query; flat files and
+Iceberg read the one column under the scan cap.</p>
+<p><strong>Median</strong> is exact wherever it is offered, and not offered on MySQL/MariaDB, Trino, Athena or
+BigQuery. The DQ dimension starts blank. A <strong>min or max</strong> over a sensitive column has its value
+withheld on every read (run page, trend, comparison, incidents, alerts, API, MCP) with a
+<code>metric_value_redaction</code> naming the rule; the status still shows. Mean, median, sum and standard
+deviation are never withheld.</p>
+<h3 id="schema-drift-monitor">Schema-drift monitor<a class="headerlink" href="#schema-drift-monitor" title="Permanent link">¶</a></h3>
+<p><em>Did the shape change?</em> The first run captures a <strong>baseline</strong> of column names and types; each
+later run diffs against it and flags an added, dropped or retyped column. It reads metadata, not
+data: <code>information_schema</code> on most SQL engines (<code>svv_columns</code> on Redshift, the metadata API on
+BigQuery), the Parquet footer, a CSV header sample or a JSON file's first 1 MiB for flat files,
+and table metadata for Iceberg. The baseline never moves on its own; <strong>Re-baseline</strong> once a
+change is reviewed.</p>
+<h3 id="pii-drift-monitor">PII-drift monitor<a class="headerlink" href="#pii-drift-monitor" title="Permanent link">¶</a></h3>
+<p><em>Did a column that looks like personal data appear, unclassified?</em> In the <em>Privacy</em> category.
+Each run profiles every column of the target and flags columns whose values look like <strong>email
+addresses</strong> or <strong>encoded blobs</strong> and that nobody has classified: no warehouse tag, nothing
+inherited through lineage, not in the suite's PII columns, not dismissed
+(<a href="../../adr/0049-profiler-pii-classification-source/">ADR 0049</a>).</p>
+<p>The first run records the current set as the baseline and reports <code>skip</code>. Later runs report the
+columns new against that baseline as the metric. The baseline does not move on its own, so the
+check keeps failing until the column is classified, dismissed or ignored, or the check is
+re-baselined. On a SQL datasource the evidence is each column's top values; on flat files and
+Iceberg, the sampled rows. Only the two shapes are detected, so a column it does not flag is
+not thereby clean.</p>
+<h3 id="anomaly-monitor">Anomaly monitor<a class="headerlink" href="#anomaly-monitor" title="Permanent link">¶</a></h3>
+<p><em>Is this value abnormal for this table?</em> Where a volume monitor checks a range you chose, the
+anomaly monitor learns the range: it keeps a rolling mean and standard deviation of a metric and
+bands each run's <strong>z-score</strong> with the thresholds (fail or critical is required). Available on
+the SQL datasources only, since it takes its own measurement over a live SQL connection.</p>
+<p>Target metrics:</p>
+<ul>
+<li><code>row_count</code> and <code>freshness_age_hours</code> for the whole table;</li>
+<li><code>column_profile</code>: every column's null percentage and distinct count;</li>
+<li><code>period_row_count</code> and <code>period_sum</code>: a value per day or week.</li>
+</ul>
+<p><strong>Weekday seasonality</strong> compares each run with the same weekday, so a quiet Sunday is not an
+anomaly. Below <code>min_points</code> of history the check reports <strong>skip</strong>, never a made-up pass. If the
+history learned something it should not have (a bad load, a backfill), an editor can
+<strong>Re-baseline</strong> the check from the suite page; attached seasonal periods are kept. The <strong>trend
+view</strong> overlays the learned band on the metric history.</p>
+<h4 id="column-profile">Column profile<a class="headerlink" href="#column-profile" title="Permanent link">¶</a></h4>
+<p>One query per run measures each column's null percentage and distinct count, each with its own
+history. The result names the columns that moved, largest deviation first; its metric is the
+largest z-score.</p>
+<ul>
+<li>A null rate is flagged in either direction; a distinct count only when it <strong>falls</strong>.</li>
+<li>The spread is never taken as less than 1 percentage point (null rate) or 10% of the mean
+  (distinct count), so one stray null in a never-null column is not flagged.</li>
+<li>The first 100 columns in table order are measured. A column the engine cannot cast to a string
+  (Redshift <code>GEOMETRY</code>, <code>BOOLEAN</code>, <code>SUPER</code> objects) keeps its null rate and is listed under
+  <code>distinct_unavailable</code>.</li>
+</ul>
+<p>Example: with <code>{"target_metric": "column_profile", "window": 8, "min_points": 3}</code> on <code>orders</code>,
+three runs build the history; when a load leaves <code>customer_email</code> empty, the next run reports
+<code>customer_email</code> · <code>null_pct</code> · <code>100</code> against a mean of about <code>2</code>, and fails.</p>
+<h4 id="per-period-metrics">Per-period metrics<a class="headerlink" href="#per-period-metrics" title="Permanent link">¶</a></h4>
+<p><code>period_row_count</code> counts the rows whose date falls in each day or week; <code>period_sum</code> sums a
+numeric column over them. Use them for a table that only grows, where the whole-table count has
+no normal to return to.</p>
+<ul>
+<li><code>date_column</code> dates each row, <code>period</code> is <code>day</code> or <code>week</code> (Monday to Sunday), and <code>period_sum</code>
+  also takes <code>value_column</code>.</li>
+<li>Only <strong>complete</strong> periods are judged. <code>timezone</code> (an IANA name, default <code>UTC</code>) is the zone the
+  date values are written in and decides when a day ends; set it to the data's zone. A period is
+  judged once it has been closed for <code>settle_hours</code> (default 6).</li>
+<li>Each period gets <strong>one</strong> stored point, written the first time it is judged. Later runs report
+  it again but do not revise it; the result's <code>recorded</code> says whether this run stored a point. A
+  period with no rows counts as 0.</li>
+<li>A timestamp with a time zone is read in the warehouse session's zone, which DataQ does not set.</li>
+<li>Changing <code>date_column</code>, <code>period</code> or <code>value_column</code> restarts the history; changing <code>timezone</code> or
+  <code>settle_hours</code> does not.</li>
+<li><strong>Seeding:</strong> the first run reads up to three years of past periods from the table in one query,
+  so the check scores at once. Seeding starts at the period after the first one with rows (that
+  one is usually partial). Seeded points are marked <code>backfilled</code>, measured ones <code>observed</code>, and
+  each result's <code>history</code> says how many of each it used and how seeding went (<code>done</code>, <code>off</code>,
+  <code>failed</code>). Set <code>backfill: false</code> on a warehouse that bills per query; a failed seed is retried
+  on the next two runs.</li>
+<li>A per-period check keeps three years of periods beyond its window.</li>
+</ul>
+<h4 id="yearly-seasonality">Yearly seasonality<a class="headerlink" href="#yearly-seasonality" title="Permanent link">¶</a></h4>
+<p><code>yearly: true</code> (on the per-period metrics and on whole-table <code>row_count</code> and
+<code>freshness_age_hours</code>) also compares with the same time in earlier years, for data with a yearly
+rhythm such as a November sale.</p>
+<ul>
+<li>The check works out how this time last year ran against the days around it, and expects the
+  same ratio now. If last year's sale day ran at 2.4 times its surroundings, 2.4 times the
+  current level is expected; arriving flat fails.</li>
+<li>A peak gets room in proportion to its size; with two or three earlier years, their
+  disagreement widens it. The days after a peak are not judged against the peak.</li>
+<li>A day matches the same weekday nearest the same date a year back; a week, the week containing
+  that date. Two earlier years are averaged; with three, the median is used.</li>
+<li>Until a period has an earlier year, the check scores as without the setting and
+  <code>yearly.applied</code> is <code>false</code> with a <code>reason</code>. When applied, <code>yearly</code> gives the <code>level</code>,
+  <code>index</code>, <code>expected</code> value, the <code>matched</code> periods, their <code>ratios</code> and the number of <code>years</code>.</li>
+<li>A peak tied to a fixed date (25 December) or one that moves by more than a few days is not
+  lined up by this matching; use a declared seasonal period. Not available for the column
+  profile.</li>
+</ul>
+<p>Example: a daily <code>period_sum</code> on <code>orders.amount</code>, created on a table that holds last year's data.
+On the sale day it expects about 2.4 times the last fortnight's level because last year's sale
+day ran at 2.4 times its own; sales of 240 against a level of 100 pass, 100 fails.</p>
+<p><strong>On a whole-table row count or freshness age</strong>, which runs several times a day, the check keeps
+its run-by-run history and scores against it, plus a <strong>daily history</strong> used only for the yearly
+index: one value per calendar day (the median of that day's runs), in the check's <code>timezone</code>,
+kept for three years. Recent runs are scaled by their own day's index before the mean is taken,
+so the third day of a sale does not become a new normal. The daily history cannot be seeded, so
+the first yearly verdict comes a year after <code>yearly</code> is switched on; until then <code>yearly.reason</code>
+is <code>no_earlier_year</code> and <code>daily</code> says how many days are held. Switching <code>yearly</code> off keeps both
+histories.</p>
+<h4 id="declared-seasonal-periods">Declared seasonal periods<a class="headerlink" href="#declared-seasonal-periods" title="Permanent link">¶</a></h4>
+<p>A workspace calendar of known peaks, for those the weekday matching cannot line up: a sale that
+moves, or a fixed date. Workspace admins manage it in <strong>Admin → Calendar</strong> (or under
+<code>/api/v1/admin/seasonal-periods</code>); anyone signed in can read it, every change is audited, and AI
+assistants read it with <code>list_seasonal_periods</code>. An entry is <strong>recurring</strong> (a month-and-day range
+every year, which may wrap the year end; 29 February is taken as 28 February in other years) or
+<strong>dated</strong> (explicit start and end). Dated entries that share a <strong>series</strong> (case-insensitive) are
+one period across years.</p>
+<p>An entry changes nothing until it is attached: an anomaly check with yearly seasonality on has a
+<strong>Declared seasonal periods</strong> picker (the API field is <code>seasonal_periods</code>, a list of ids). An
+unknown id is refused at save, and an entry a check still names cannot be deleted. While
+attached:</p>
+<ul>
+<li>A day inside the period is compared with the same offset into its <strong>previous occurrence</strong>,
+  instead of the nearest weekday (<code>declared.inside</code> names the entry and the days matched). A
+  weekly check matches only weeks that lie wholly inside both occurrences.</li>
+<li>Days inside any attached period are left out of the level (<code>declared.excluded_from_level</code>).</li>
+<li><strong>First year:</strong> with no earlier occurrence, a value above the level is reported as within the
+  declared period and not banded (<code>skipped</code>, <code>reason: within_declared_period</code>); a value below it
+  is judged normally, so a failed load during a first-year sale still alerts.</li>
+<li>Every result carries <code>declared.z_score_without</code>, <code>declared.verdict_without</code> and
+  <code>declared.verdict_changed</code>, so you can see whether the calendar changed the verdict.</li>
+</ul>
+<p>A suite export carries the ids; importing into a workspace whose calendar lacks them is refused.</p>
+<h4 id="detected-seasonal-periods">Detected seasonal periods<a class="headerlink" href="#detected-seasonal-periods" title="Permanent link">¶</a></h4>
+<p>A per-period check's own history can show its peaks:
+<code>GET /api/v1/suites/{suite_id}/checks/{check_id}/seasonal-periods/detected</code> (view access), or the
+<code>get_detected_seasonal_periods</code> MCP tool. A period is detected where the value ran at <strong>1.5
+times</strong> its level or more for at least <strong>two days in a row</strong> (or one week on a weekly check).
+Seen at about the same time in two or more years it is <strong>recurring</strong>, otherwise <strong>seen once</strong>.
+The response lists occurrences by year with peak ratio and how many points were seeded, any
+attached entry that overlaps, and how much history stood behind it.</p>
+<p>Detection changes no verdict. An empty list with a <code>reason</code> (<code>not_a_per_period_metric</code>,
+<code>no_history</code>, <code>insufficient_history</code>, <code>invalid_config</code>) means nothing could be examined; with no
+reason, nothing reached 1.5 times for long enough. A peak longer than about half the window
+lifts the level with it and is reported shorter than it ran; attaching an entry over it fixes
+that.</p>
+<p>A workspace admin turns a detected period into an entry with <strong>Promote to calendar</strong> under the
+trend, or <code>POST /api/v1/admin/seasonal-periods/promote</code> with the check, the period's <code>start</code> and a
+<code>name</code>. The history is read again, so a period it no longer shows is refused, as is one an
+existing entry already covers. With <code>attach: true</code> the check names the new entry in the same
+change.</p>
+<p><strong>On the trend</strong>, a per-period check's baseline chart shows every stored period (filled points
+measured by a run, hollow ones seeded), the band each judged period was scored against, the
+yearly expected value as a dashed line, attached entries highlighted and detected periods
+outlined. The <strong>Table</strong> view gives the same numbers. In run detail, each result says which period
+it judged, its expected value, the entry it fell inside, and whether the calendar changed the
+verdict.</p>
+<h3 id="comparison-check">Comparison check<a class="headerlink" href="#comparison-check" title="Permanent link">¶</a></h3>
+<p><em>Does this dataset reconcile with that one?</em> A comparison check diffs the suite's target against
+a <strong>source</strong> on any other connection, cross-type and cross-environment (Snowflake DEV against QA,
+or a warehouse table against the file it was loaded from;
+<a href="../../adr/0015-two-connection-comparison-check-model/">ADR 0015</a>).</p>
+<ul>
+<li>Rows are joined on the <strong>key columns</strong> you pick; matched rows compare their remaining shared
+  columns, with an optional absolute or relative <strong>numeric tolerance</strong>.</li>
+<li>The result buckets rows as matched, mismatched, or present on one side only, with a
+  mismatch-% metric that bands through the usual thresholds.</li>
+<li>Either SQL side can be a read-only query instead of a table.</li>
+<li>Reads stop at a <strong>row cap</strong> per side (<code>COMPARISON_MAX_ROWS</code> by default) and fail rather than
+  compare a partial set. Duplicate keys on either side are refused.</li>
+<li>Samples are redacted like every failing-row sample, and a CSV or XLSX report of the
+  differences is built on demand, never stored.</li>
+</ul>
+<h3 id="dq-dimension-adr-0038">DQ dimension<a class="headerlink" href="#dq-dimension-adr-0038" title="Permanent link">¶</a></h3>
+<p>Every check carries a <strong>DQ dimension</strong>, the quality aspect it measures, separate from its kind
+and type (<a href="../../adr/0038-dq-dimension-classification/">ADR 0038</a>):</p>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Question it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accuracy</td>
+<td>Does the data match reality or a trusted source?</td>
+</tr>
+<tr>
+<td>Completeness</td>
+<td>Is all the expected data present?</td>
+</tr>
+<tr>
+<td>Consistency</td>
+<td>Do related datasets agree?</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td>Do relationships between datasets hold?</td>
+</tr>
+<tr>
+<td>Timeliness</td>
+<td>Is the data recent enough?</td>
+</tr>
+<tr>
+<td>Uniqueness</td>
+<td>Are there unexpected duplicates?</td>
+</tr>
+<tr>
+<td>Validity</td>
+<td>Does the data conform to its rules and formats?</td>
+</tr>
+</tbody>
+</table>
+<p>The editor fills it in from the check type (not null → Completeness, freshness → Timeliness),
+and you can change it at any time. <strong>Accuracy</strong> and <strong>Integrity</strong> are never guessed, and custom
+SQL, custom DMFs and aggregate monitors start blank. A blank dimension is recorded as
+<em>unclassified</em> and shows as a coverage gap, never silently filed under another dimension.</p>
+<h2 id="coverage">Coverage<a class="headerlink" href="#coverage" title="Permanent link">¶</a></h2>
+<h3 id="seeing-coverage-the-asset-scorecard">Seeing coverage: the asset scorecard<a class="headerlink" href="#seeing-coverage-the-asset-scorecard" title="Permanent link">¶</a></h3>
+<p>The <strong>asset page</strong> shows <em>Data quality by dimension</em>: a score and check count per dimension,
+and the dimensions with <strong>no checks at all</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A score bar</td>
+<td>Checks exist and evaluated in the latest run.</td>
+</tr>
+<tr>
+<td><strong>No signal</strong></td>
+<td>Checks exist but none evaluated (not yet run, or all skipped or errored). Not 0%.</td>
+</tr>
+<tr>
+<td>Listed under <strong>Not covered</strong></td>
+<td>No checks for that dimension. Not 0%, and not 100%.</td>
+</tr>
+</tbody>
+</table>
+<p>Coverage counts checks, not runs: a new check counts at once. The <code>3/5 passing</code> figure counts
+checks that passed in the latest run out of all checks; hover it to see what was excluded.
+Checks with no dimension are counted separately.</p>
+<p>The <strong>asset health score</strong> above the rows is one 0–100 number over every check that evaluated in
+each suite's latest <strong>completed</strong> run, with the workspace's severity weights. It includes checks
+with no dimension. An asset where nothing evaluated shows <strong>No signal</strong>. Beside it, <strong>vs 7 days
+ago</strong> compares with the same calculation a week earlier. The score is the same for everyone who
+can see the asset, whether or not they can open its suites.</p>
+<p>The <strong>Dashboard</strong> shows the same dimensions across the whole workspace, and <strong>Assets → All
+assets</strong> has a <strong>Score</strong> column with <strong>Sort by → Health score, lowest first</strong> (unscored assets
+last). The Dashboard's Data Integrity Score is different: it covers every run in a time window
+across your suites.</p>
+<h3 id="automatic-coverage-watch-every-table-without-writing-checks">Automatic coverage: watch every table without writing checks<a class="headerlink" href="#automatic-coverage-watch-every-table-without-writing-checks" title="Permanent link">¶</a></h3>
+<p>Switch on <strong>Automatic coverage</strong> on a Snowflake, Unity Catalog or generic SQL connection
+(PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Athena, Redshift, BigQuery) and every table its
+inventory lists is watched without hand-written checks
+(<a href="../../adr/0047-automated-coverage-loop/">ADR 0047</a>). Only an Admin can switch it on.</p>
+<p>For each table DataQ creates a suite marked <strong>Automatic</strong>, named <code>Auto: &lt;table&gt;</code>, with a daily
+schedule and checks that compare the table with its own history:</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>What it reports</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Row count is normal</td>
+<td>Row count against the same weekday in earlier weeks.</td>
+</tr>
+<tr>
+<td>Data is fresh</td>
+<td>Age of the newest value in a load or event timestamp column.</td>
+</tr>
+<tr>
+<td>Schema is unchanged</td>
+<td>Any added, removed or retyped column.</td>
+</tr>
+<tr>
+<td>Column profile is normal</td>
+<td>Each column's null rate and distinct count against their history.</td>
+</tr>
+</tbody>
+</table>
+<p>The row-count, freshness and column-profile checks are anomaly checks. By default they warn at 3
+standard deviations, fail at 4 and go critical at 6, over a window of 8 same-weekday runs, and
+skip until there are 4, so a new suite starts scoring in its fifth week. The freshness check is
+added after the first run, once the schema check has recorded the columns; it prefers a column
+like <code>loaded_at</code> or <code>updated_at</code> and says so if the table has none. A schema change fails.</p>
+<p>For example, with coverage on for a connection whose inventory lists <code>shop.public.orders</code>, the
+next daily pass creates <em>Auto: shop.public.orders</em> with the row-count, schema and column-profile
+checks; after its first run it adds <em>Data is fresh</em> on <code>ordered_at</code>.</p>
+<h4 id="coverage-settings">Coverage settings<a class="headerlink" href="#coverage-settings" title="Permanent link">¶</a></h4>
+<p>A workspace admin can change those defaults without editing checks. There are two groups:</p>
+<ul>
+<li><strong>Sensitivity:</strong> the warn, fail and critical deviations, separately for row count, freshness and
+  column profile.</li>
+<li><strong>Baseline shape:</strong> the window, the minimum history, weekday seasonality, and <strong>yearly
+  seasonality</strong> (off by default; row count and freshness only).</li>
+</ul>
+<p>Each group comes from the nearest level that sets it: the table's override (on its asset page,
+<em>Sensitivity of this table's automatic checks</em>), then the workspace setting (<strong>Admin → Settings →
+Automatic coverage</strong>), then the built-in default. A level sets a group whole or not at all; a
+table override that sets the shape without yearly has yearly off. In the API these are
+<code>PUT /admin/coverage</code>, <code>auto_coverage_config</code> on <code>PATCH /assets/{id}</code>, and
+<code>GET /assets/{id}/coverage-settings</code>, which shows what a table resolves to and where each group
+came from.</p>
+<p>Automatic checks <strong>inherit</strong> the settings on each run, so a change reaches every table on its
+next run. Each result records the values it was scored against. Such checks carry an <strong>Inherited
+thresholds</strong> tag. Editing a threshold or the shape of one check fixes all its values at what was
+in effect, with your change; renaming or disabling it does not. To hand it back, use <strong>Follow the
+coverage settings</strong> in the editor, or save it with <code>inherit_coverage_settings: true</code>. An exported
+suite records the flag and the current values; importing it as a new suite gives ordinary checks
+with those numbers.</p>
+<p>Shortening the window trims older history on the next run (the form warns first). Switching
+yearly on makes each table's row-count and freshness checks keep one value a day for three
+years, which is why it is off by default, and it needs a year of that history before it changes
+a verdict.</p>
+<h4 id="suggested-rules-incidents-and-cost">Suggested rules, incidents and cost<a class="headerlink" href="#suggested-rules-incidents-and-cost" title="Permanent link">¶</a></h4>
+<ul>
+<li><strong>Suggested rules wait for you.</strong> Once a week DataQ profiles each covered table and proposes
+  <em>never null</em> (no nulls in at least 100 rows), <em>unique</em> (an id-like column with all values
+  distinct) and <em>one of these values</em> (2 to 10 distinct values). They appear under <strong>Suggested
+  rules</strong> on the suite page with the reason. Accept to add the check; a rejected rule is never
+  proposed again. <strong>Suggest checks</strong> (the AI feature) saves its validated suggestions to the same
+  list, marked <strong>AI-suggested</strong>; DataQ never calls the model on its own. A sensitive column is
+  never proposed as a value set, and a value-set suggestion on a column marked sensitive later is
+  shown as <strong>Values withheld</strong> and can only be rejected.</li>
+<li><strong>Your changes win.</strong> Edit, snooze or share these suites like any other. DataQ only adds missing
+  checks; it never changes one you edited, and never re-adds one you deleted.</li>
+<li><strong>Leave a table out</strong> with <em>Include in automatic coverage</em> on its asset page. Its suite is
+  paused, not deleted. Switching coverage off for the connection pauses all its automatic suites.</li>
+<li><strong>Cost.</strong> Each table runs once a day, at a time spread across the day. Row count and freshness
+  are cheap aggregates, but the <strong>column-profile check reads the whole table</strong> (up to 100
+  columns). On Athena and BigQuery that is a full scan of every covered table every day: estimate
+  it first, and exclude large tables or delete their column-profile check. A connection covers at
+  most 500 tables (<code>AUTO_COVERAGE_MAX_ASSETS</code>); the first 500 by name are covered and the rest
+  logged.</li>
+<li><strong>Say what an incident was.</strong> Resolving any incident asks <em>What was it?</em>: <strong>Fixed</strong>, <strong>Expected
+  change</strong> or <strong>False positive</strong>. Unanswered is recorded as not stated.</li>
+<li><strong>Is it working?</strong> The Dashboard's <strong>Coverage</strong> panel shows <em>Assets watched</em> (the share of
+  inventory assets with a suite that completed a run evaluating at least one check in the last 7
+  days, split into authored and automatic-only) and <em>False positives</em> (of automatic-suite
+  incidents resolved in the last 30 days with a stated answer, the share marked false positive),
+  split by check and by connection. With no stated answers it says "Not measured". If the column
+  profile causes most false positives, loosen that check's sensitivity and leave the others.</li>
+<li><strong>Who can see them.</strong> Automatic suites have no human owner. Admins see and can share them;
+  everyone sees the asset health that includes them.</li>
+</ul>
+<h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">¶</a></h2>
+<p>Run a suite now, on a <a href="../scheduling/">cron schedule</a>, or when a pipeline triggers it
+(<a href="../orchestration/">Orchestration</a>). Results appear on the <strong>Results</strong> page, the asset and the
+<strong>Dashboard</strong>; failures alert per the suite's <a href="../notifications/">notification settings</a>.
+Severity comes from the thresholds (warn &lt; fail &lt; critical;
+<a href="../../adr/0016-severity-derivation-semantics/">ADR 0016</a>); see
+<a href="../best-practices/#5-make-severity-tiers-mean-something">Best practices</a> for choosing them.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../features/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Features overview">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Features overview
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../scheduling/" class="md-footer__link md-footer__link--next" aria-label="Next: Scheduling">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Scheduling
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.indexes", "navigation.sections", "navigation.top", "navigation.tracking", "navigation.instant", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "search.share"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+  
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../assets/clips.js"></script>
+      
+    
+  <script>
+    // Delegated on document: instant navigation swaps the content region without
+    // re-running this block, so per-element listeners would die after the first click.
+    (function () {
+      if (window.__dqActionsBound) return;
+      window.__dqActionsBound = true;
+      function closeMenus() {
+        document.querySelectorAll(".dq-ask__menu:not([hidden])").forEach(function (m) {
+          m.hidden = true;
+          m.previousElementSibling.setAttribute("aria-expanded", "false");
+        });
+      }
+      document.addEventListener("click", async function (e) {
+        var ask = e.target.closest("[data-dq-ask]");
+        if (ask) {
+          e.stopPropagation();
+          var menu = ask.nextElementSibling;
+          var open = menu.hidden;
+          closeMenus();
+          menu.hidden = !open;
+          ask.setAttribute("aria-expanded", String(open));
+          return;
+        }
+        closeMenus();
+        var copy = e.target.closest("[data-dq-copy]");
+        if (!copy) return;
+        var label = copy.innerHTML;
+        try {
+          // Relative to the page being viewed — works under mkdocs serve, forks and mirrors.
+          var md = await (await fetch("index.md")).text();
+          await navigator.clipboard.writeText(md);
+          copy.textContent = "Copied";
+        } catch (err) {
+          copy.textContent = "Copy failed";
+        }
+        setTimeout(function () { copy.innerHTML = label; }, 1500);
+      });
+    })();
+  </script>
+
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
