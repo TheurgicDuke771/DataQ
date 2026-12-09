@@ -32,6 +32,10 @@ section below.
 - **The datasources guide, features tour and feature matrix are rewritten and shorter.** Corrected: every Snowflake connection needs a role, sampling is available on flat files and Unity Catalog only, and batch file patterns are regular expressions.
 - **The security and architecture overviews describe the current system.** Corrected: the OIDC sign-up allowlist applies to generic OIDC only, the page lists every plaintext internal hop, personal access tokens always expire, and warehouse tags are re-read at most every 15 minutes.
 - **The performance baseline is organised by topic.** It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.
+- **Parquet freshness and aggregate monitors read only the columns they need.** A column-freshness
+  or aggregate monitor on a Parquet file now fetches the footer and the named columns with range
+  reads instead of downloading the file. On a wide 1M-row file the monitor's memory drops from
+  about 490 MiB to about 30 MiB.
 - **Recommended usage and Best practices are one guide.** It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.
 - **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
 - **Refreshing automatic-coverage suggestions signs in to the datasource once.** It opened a separate warehouse login for listing columns and for profiling them.
