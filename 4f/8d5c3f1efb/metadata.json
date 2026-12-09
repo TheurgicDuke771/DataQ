@@ -1,0 +1,51 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "4f8d5c3f1efb",
+  "strategy": "manual-commit",
+  "branch": "perf/flatfile-monitor-column-projection",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/datasources/flatfile.py",
+    "backend/tests/datasources/test_flatfile.py",
+    "changelog.d/2816.changed.md",
+    "docs/site/architecture/perf-baseline.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/4f/8d5c3f1efb/0/metadata.json",
+      "transcript": "/4f/8d5c3f1efb/0/full.jsonl",
+      "compact_transcript": "/4f/8d5c3f1efb/0/transcript.jsonl",
+      "content_hash": "/4f/8d5c3f1efb/0/content_hash.txt",
+      "prompt": "/4f/8d5c3f1efb/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 28,
+    "cache_creation_tokens": 17544,
+    "cache_read_tokens": 1931758,
+    "output_tokens": 11198,
+    "api_call_count": 14,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 97211,
+      "cache_read_tokens": 753419,
+      "output_tokens": 13146,
+      "api_call_count": 11
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 61,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 18,
+      "credentialed_uri": 8,
+      "entropy": 23,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
