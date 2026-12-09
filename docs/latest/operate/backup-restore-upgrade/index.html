@@ -2786,7 +2786,9 @@ does not contain:</p>
 <ol>
 <li><strong>Back up.</strong> It is also the rollback of last resort.</li>
 <li><strong>Read the changelog</strong> for every release between yours and the target, including any you
-   skip. You can skip versions: the migration step applies every migration in order.</li>
+   skip. You can skip versions: the migration step applies every migration in order. A
+   <strong>Breaking</strong> entry can name a read-only audit to run from the new image before you roll,
+   such as v1.4.0's <code>python -m backend.scripts.audit_cron_croniter7</code> for cron schedules.</li>
 <li><strong>Pull the target's images, pinned to its tag</strong>, and run the migration before rolling
    anything:</li>
 <li><strong>Prebuilt-image stack</strong> — the compose file and images change together, so take both

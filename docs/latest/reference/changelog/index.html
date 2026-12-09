@@ -1511,7 +1511,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v140-2026-12-09" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v1.4.0 — 2026-12-09
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="v1.4.0 — 2026-12-09">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2636,7 +2647,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v140-2026-12-09" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v1.4.0 — 2026-12-09
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="v1.4.0 — 2026-12-09">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2910,6 +2932,10 @@ section below.</p>
 <!-- changelog.d:unreleased -->
 
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
+<p><em>No changes recorded since the last release.</em></p>
+<h2 id="v140-2026-12-09">v1.4.0 — 2026-12-09<a class="headerlink" href="#v140-2026-12-09" title="Permanent link">¶</a></h2>
+<p>Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
+<code>c41f7a2d9e10</code></p>
 <h3 id="breaking">Breaking<a class="headerlink" href="#breaking" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>A cron step that starts at a field's maximum now means that one value.</strong> The cron library moved to a new major version, under which <code>59/15 * * * *</code> fires at minute 59 only (it fired every 15 minutes) and <code>* * * * 6/1</code> on Saturdays only (it fired every day); some expressions stop matching at all, and their schedules are turned off with a notification to everyone who can see the suite. Before starting the new beat, run <code>python -m backend.scripts.audit_cron_croniter7</code> from the new image against the database: it lists, read-only, every stored schedule whose meaning changes, so each can be rewritten with <code>*</code> or <code>*/N</code> first. A schedule already waiting for its next time under the old reading fires at that time once, then follows the new one.</li>

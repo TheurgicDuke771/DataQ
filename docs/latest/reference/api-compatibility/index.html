@@ -2727,6 +2727,11 @@ vulnerability open, the change can take effect immediately. It is still announce
 <td>A flat-file batch target's asset name includes its prefix (<code>orders/…</code>), so existing assets are renamed or split on upgrade.</td>
 <td>The old name merged different folders into one asset, mixing their health, lineage and incidents.</td>
 </tr>
+<tr>
+<td>v1.4.0</td>
+<td>A schedule's <code>cron</code> field reads a step that starts at a field's maximum as that one value: <code>59/15 * * * *</code> fires at minute 59 only, where it fired every 15 minutes. Some expressions no longer give a next run time, and their schedules are turned off with a notification.</td>
+<td>The change comes from the cron library's new major version, which DataQ cannot take in part. <code>python -m backend.scripts.audit_cron_croniter7</code> lists, read-only, every stored schedule whose meaning changes, so it can be rewritten before the upgrade.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="the-export-documents-version">The export document's <code>version</code><a class="headerlink" href="#the-export-documents-version" title="Permanent link">¶</a></h2>

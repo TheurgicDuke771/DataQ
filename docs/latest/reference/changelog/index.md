@@ -10,6 +10,13 @@ section below.
 
 ## Unreleased
 
+_No changes recorded since the last release._
+
+## v1.4.0 — 2026-12-09
+
+Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
+`c41f7a2d9e10`
+
 ### Breaking
 
 - **A cron step that starts at a field's maximum now means that one value.** The cron library moved to a new major version, under which `59/15 * * * *` fires at minute 59 only (it fired every 15 minutes) and `* * * * 6/1` on Saturdays only (it fired every day); some expressions stop matching at all, and their schedules are turned off with a notification to everyone who can see the suite. Before starting the new beat, run `python -m backend.scripts.audit_cron_croniter7` from the new image against the database: it lists, read-only, every stored schedule whose meaning changes, so each can be rewritten with `*` or `*/N` first. A schedule already waiting for its next time under the old reading fires at that time once, then follows the new one.

@@ -2568,8 +2568,9 @@ docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </
 <span class="c1"># From a running deployment.</span>
 curl<span class="w"> </span>-fsS<span class="w"> </span>https://&lt;your-dataq&gt;/third-party-notices<span class="w"> </span><span class="p">|</span><span class="w"> </span>head
 
-<span class="c1"># Re-derive the SBOM yourself and compare package lists with the release asset.</span>
-syft<span class="w"> </span>ghcr.io/theurgicduke771/dataq-backend:v1.3.0<span class="w"> </span>-o<span class="w"> </span>spdx-json<span class="w"> </span>&gt;<span class="w"> </span>local.spdx.json
+<span class="c1"># Re-derive the SBOM yourself and compare package lists with the release asset</span>
+<span class="c1"># (&lt;tag&gt; is the release you are checking, for example v1.4.0).</span>
+syft<span class="w"> </span>ghcr.io/theurgicduke771/dataq-backend:&lt;tag&gt;<span class="w"> </span>-o<span class="w"> </span>spdx-json<span class="w"> </span>&gt;<span class="w"> </span>local.spdx.json
 </code></pre></div>
 <h2 id="the-licence-gate">The licence gate<a class="headerlink" href="#the-licence-gate" title="Permanent link">¶</a></h2>
 <p>Continuous integration fails a change whose dependency tree — the backend's full

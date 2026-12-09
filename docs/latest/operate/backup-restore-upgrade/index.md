@@ -68,7 +68,9 @@ does not contain:
 
 1. **Back up.** It is also the rollback of last resort.
 2. **Read the changelog** for every release between yours and the target, including any you
-   skip. You can skip versions: the migration step applies every migration in order.
+   skip. You can skip versions: the migration step applies every migration in order. A
+   **Breaking** entry can name a read-only audit to run from the new image before you roll,
+   such as v1.4.0's `python -m backend.scripts.audit_cron_croniter7` for cron schedules.
 3. **Pull the target's images, pinned to its tag**, and run the migration before rolling
    anything:
    - **Prebuilt-image stack** — the compose file and images change together, so take both

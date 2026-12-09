@@ -4540,7 +4540,7 @@ result: trigger a suite, wait for it, and fail the pipeline step if a check fail
 
 ```bash
 # A released version: the wheel attached to the DataQ release matching your server's version
-VERSION=1.3.0   # your DataQ server's version
+VERSION=1.4.0   # your DataQ server's version
 pip install "https://github.com/TheurgicDuke771/DataQ/releases/download/v$VERSION/dataq_client-$VERSION-py3-none-any.whl"
 
 # The latest from main
@@ -4586,7 +4586,7 @@ A GitHub Actions step:
   env:
     DATAQ_URL: ${{ vars.DATAQ_URL }}
     DATAQ_PAT: ${{ secrets.DATAQ_PAT }}
-    DATAQ_VERSION: 1.3.0   # your server's version
+    DATAQ_VERSION: 1.4.0   # your server's version
     SUITE_ID: 7c1e…
 ```
 
@@ -4840,6 +4840,7 @@ Changes that took effect without the deprecation window above, and why:
 | v1.3.0 | A min/max `aggregate` result on a sensitive column returns `metric_value: null`, with `metric_value_redaction` naming the rule. | Security: that metric is one cell of the column. |
 | v1.3.0 | On a sensitive column, a result's `expected_value` reads `<redacted>` for every key that does not describe the check (a value set, a pattern, a bound, a DQX limit, a monitor's thresholds), in run results, MCP results, incident evidence and alert payloads, with `expected_value_redaction` naming the rule. | Security: those values are the column's own. |
 | v1.3.0 | A flat-file batch target's asset name includes its prefix (`orders/…`), so existing assets are renamed or split on upgrade. | The old name merged different folders into one asset, mixing their health, lineage and incidents. |
+| v1.4.0 | A schedule's `cron` field reads a step that starts at a field's maximum as that one value: `59/15 * * * *` fires at minute 59 only, where it fired every 15 minutes. Some expressions no longer give a next run time, and their schedules are turned off with a notification. | The change comes from the cron library's new major version, which DataQ cannot take in part. `python -m backend.scripts.audit_cron_croniter7` lists, read-only, every stored schedule whose meaning changes, so it can be rewritten before the upgrade. |
 
 ## The export document's `version`
 
@@ -4875,6 +4876,13 @@ section below.
 <!-- changelog.d:unreleased -->
 
 ## Unreleased
+
+_No changes recorded since the last release._
+
+## v1.4.0 — 2026-12-09
+
+Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
+`c41f7a2d9e10`
 
 ### Breaking
 
@@ -11758,8 +11766,9 @@ docker run --rm --entrypoint cat ghcr.io/theurgicduke771/dataq-frontend:latest /
 # From a running deployment.
 curl -fsS https://<your-dataq>/third-party-notices | head
 
-# Re-derive the SBOM yourself and compare package lists with the release asset.
-syft ghcr.io/theurgicduke771/dataq-backend:v1.3.0 -o spdx-json > local.spdx.json
+# Re-derive the SBOM yourself and compare package lists with the release asset
+# (<tag> is the release you are checking, for example v1.4.0).
+syft ghcr.io/theurgicduke771/dataq-backend:<tag> -o spdx-json > local.spdx.json
 ```
 
 ## The licence gate
@@ -11871,7 +11880,9 @@ does not contain:
 
 1. **Back up.** It is also the rollback of last resort.
 2. **Read the changelog** for every release between yours and the target, including any you
-   skip. You can skip versions: the migration step applies every migration in order.
+   skip. You can skip versions: the migration step applies every migration in order. A
+   **Breaking** entry can name a read-only audit to run from the new image before you roll,
+   such as v1.4.0's `python -m backend.scripts.audit_cron_croniter7` for cron schedules.
 3. **Pull the target's images, pinned to its tag**, and run the migration before rolling
    anything:
    - **Prebuilt-image stack** — the compose file and images change together, so take both
