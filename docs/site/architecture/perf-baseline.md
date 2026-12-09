@@ -16,8 +16,11 @@ from evidence.
   counters (statements, store calls, rows read), which do not depend on the machine.
 - **Live warehouse numbers** (Snowflake, Databricks Unity Catalog, an Iceberg catalog on ADLS,
   and the Azure deployment's logs) were taken in 2026 on a test estate that no longer exists.
-  They have not been re-run since. Nothing in them depends on that estate, but a re-run needs a
-  new cloud test instance.
+  Nothing in them depends on that estate, but a re-run needs a new cloud test instance.
+  Unity Catalog is the exception: a 1M-row run was repeated in December 2026 on a Databricks
+  Free Edition workspace, on a table of its own rather than the standard shape below, with five
+  checks passing on both lanes. Pushed down it took 13 to 14 s at a peak of about 390 MiB; on the
+  frame lane, 24 to 25 s at about 800 MiB.
 
 **The standard shape.** Unless a section says otherwise, the data is a 6-column order-lines
 table (`line_id`, `order_id`, `sku_id`, `qty`, `unit_price`, `line_ts`), and the suite is five
