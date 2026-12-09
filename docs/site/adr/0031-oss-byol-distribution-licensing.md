@@ -28,7 +28,7 @@ So the only distribution-compliance obligation is notice preservation (MIT/BSD c
 
 **Positive**
 
-- No entitlement/license-server build — the commercial *build* items ADR 0013 carried disappear; the marketplace path reduces to packaging + certification + the listing's legal terms. The rest of ADR 0013 §5's commercial/legal surface survives with per-item keep/defer/drop dispositions recorded separately (listing terms/EULA kept; DPA and tax/banking not needed while there is no hosted/paid tier — recorded, not dropped; SOC 2 / pen test remain an enterprise-buyer ask independent of price).
+- No entitlement/license-server build — the commercial *build* items ADR 0013 carried disappear; the marketplace path reduces to packaging + certification + the listing's legal terms. The rest of ADR 0013 §5's commercial/legal surface survives with per-item keep/defer/drop dispositions recorded separately (listing terms/EULA kept; DPA and tax/banking not needed while there is no hosted/paid tier — recorded, not dropped; SOC 2 / pen test remain an enterprise-buyer ask independent of price, deferred until demand by the 2026-12-09 amendment below).
 - Free offers are the lowest-friction marketplace listing type (no metering/transaction integration), and the OSS grant maximizes eval→adoption conversion — consistent with the anti-lock-in posture of ADR 0010/0013.
 - One coherent license story: repo, images, and marketplace artifact all carry the same MIT grant; the audit above confirms nothing in the tree contradicts it.
 
@@ -37,6 +37,14 @@ So the only distribution-compliance obligation is notice preservation (MIT/BSD c
 - **No direct license revenue, and anyone may fork, rebrand, or resell DataQ** — inherent to MIT and accepted knowingly; the countermove is execution and trust, not license enforcement.
 - Free users still generate support expectations — set them explicitly (SUPPORT.md, community channels).
 - A future pivot to a restrictive license would be practically irreversible for already-published versions; this decision treats that door as closed.
+
+## Amendment 2026-12-09: SOC 2 and penetration testing are deferred until demand
+
+There is no SOC 2 attestation and no independent penetration test, by decision. DataQ is
+self-hosted, so the system a buyer would audit is their own deployment, which they control and
+audit themselves. The project's own controls are the ones CI enforces (static analysis, secret
+and dependency scanning, licence gates). This is revisited when a hosted offer exists or a buyer
+requires either.
 
 ## Alternatives considered
 
