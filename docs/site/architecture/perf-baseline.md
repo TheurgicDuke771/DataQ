@@ -380,9 +380,14 @@ that fingerprint and turns it off on every frame lane (see
 ### Monitors on flat files
 
 Volume counts rows with a streamed walk (range reads, no download) unless another monitor in the
-suite needs the frame anyway. Arrival-time freshness reads the object's metadata only. A
-column-freshness or aggregate monitor still reads the whole object, every column, to compute one
-value; reading only the one column it needs (cheap for Parquet) is not done yet.
+suite needs the frame anyway. Arrival-time freshness reads the object's metadata only.
+Column-freshness and aggregate monitors read every row. On Parquet they read only the columns the
+suite's monitors name: the footer and those columns' chunks, fetched with range reads, with no
+download. On a 1,000,000-row, 8-column Parquet file (56 MiB), one aggregate monitor peaks at 31 MiB
+over the process's baseline, against 486 MiB when it read every column. The scan-size cap still
+weighs the whole object, not the columns read. CSV and JSON are still downloaded and parsed whole:
+projecting a CSV parse would stop pandas rejecting a row with too many fields, which the checks on
+the same file refuse.
 
 ### Batch resolution and the profiler
 
