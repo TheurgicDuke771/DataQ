@@ -355,16 +355,23 @@ table above is the bounded capture.
 
 A widely-failing check still costs about 2.6× a passing one at 1M rows, because two costs are
 inside GX: its boolean-mask filter copies the failing subset of the frame per failing check, and
-with an identifier column configured it assembles the full locator list before slicing it. That
-residual is accepted, because it fits at the scan cap. On the 2 GiB rig, a 2.6M-row object just
-under `RUN_MAX_SCAN_BYTES`:
+with an identifier column configured it assembles the full locator list before slicing it. An
+`observed_value` that is itself a list is capped when DataQ stores it, but GX builds the whole list
+first.
 
-| Object | 5 checks, all passing | 25 checks, 8 failing widely |
+At the scan cap the residual matters on Parquet, which packs about twice the rows of CSV into
+`RUN_MAX_SCAN_BYTES`. On the 2 GiB rig, peak RSS of the run's process:
+
+| Object, just under the cap | 5 checks, all passing | 25 checks, 8 failing widely |
 |---|---|---|
-| CSV (126 MB) | 752 MiB | 1,164 MiB |
-| Parquet (55 MB) | 709 MiB | 1,052 MiB |
+| CSV, 2.6M rows (126 MB) | 752 MiB | 1,164 MiB |
+| Parquet, 6M rows (126 MB) | 1,121 MiB | 1,888 MiB |
 
-The failing suite keeps about 900 MiB of headroom, and an at-the-cap read is admitted alone.
+Admission runs an at-the-cap read only when nothing else holds budget, but a second worker child
+that has run anything still holds its own ~370 MiB. So a suite with many widely-failing checks over
+a Parquet object near the cap can be killed on a 2 GiB worker with `WORKER_CONCURRENCY=2`. Until the
+residual is removed, run such suites on a larger worker, with `WORKER_CONCURRENCY=1`, or under a
+lower `RUN_MAX_SCAN_BYTES`.
 
 GX also fingerprints every pandas batch under 1 GB by hashing the whole frame. DataQ never reads
 that fingerprint and turns it off on every frame lane (see
@@ -598,9 +605,10 @@ The remaining blind spot is a file of long dictionary-encoded text that is neith
 the widest on disk, because it is small there. At its worst, the three sampled files hold short
 text in a column that every other file fills with long labels. For 8 such columns (4 random
 characters in the sampled files, 100-character labels from 20 values elsewhere) and 2 integer
-keys, a 1M-row table would be estimated at 525 MiB against a measured 1,428 MiB (0.37×). A
-table's text columns rarely change shape like that from file to file. When one does, the
-3M-row cap still bounds the read.
+keys, a 1M-row table would be estimated at 525 MiB, against the 1,428 MiB measured for the same
+table with long labels in every file (0.37×). That needs text columns that change shape from file
+to file. Such a table also outgrows a 2 GiB worker near 1.5M rows, well under the 3M-row cap,
+because the row cap was set from narrow tables and does not weigh width.
 
 **How the per-cell costs were measured.** On the 2 GiB rig, against a local SQLite catalog over a
 `file://` warehouse, the real runner with five expectations (unique on one `int64` key, not-null
