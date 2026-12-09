@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "289d759f2e9c",
+  "strategy": "manual-commit",
+  "branch": "docs/code-of-conduct-and-soc2-posture",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".github/CODE_OF_CONDUCT.md",
+    "README.md",
+    "docs/site/adr/0031-oss-byol-distribution-licensing.md",
+    "docs/site/adr/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/28/9d759f2e9c/0/metadata.json",
+      "transcript": "/28/9d759f2e9c/0/full.jsonl",
+      "compact_transcript": "/28/9d759f2e9c/0/transcript.jsonl",
+      "content_hash": "/28/9d759f2e9c/0/content_hash.txt",
+      "prompt": "/28/9d759f2e9c/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 66,
+    "cache_creation_tokens": 39480,
+    "cache_read_tokens": 9308137,
+    "output_tokens": 20379,
+    "api_call_count": 33
+  },
+  "redaction": {
+    "replacements": 66,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 8,
+      "entropy": 24,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
