@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "a2d62af659b0",
+  "strategy": "manual-commit",
+  "branch": "docs/v1.4-close",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "deploy/README.md",
+    "docs/site/operate/backup-restore-upgrade.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/a2/d62af659b0/0/metadata.json",
+      "transcript": "/a2/d62af659b0/0/full.jsonl",
+      "compact_transcript": "/a2/d62af659b0/0/transcript.jsonl",
+      "content_hash": "/a2/d62af659b0/0/content_hash.txt",
+      "prompt": "/a2/d62af659b0/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 96,
+    "cache_creation_tokens": 111085,
+    "cache_read_tokens": 8943329,
+    "output_tokens": 19240,
+    "api_call_count": 48
+  },
+  "redaction": {
+    "replacements": 66,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 8,
+      "entropy": 24,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

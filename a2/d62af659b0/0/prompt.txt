@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bakxncjx7</task-id>
+<tool-use-id>toolu_014PgPDKHvCmHH3LLfv2p8Mh</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/c8d6bbdd-77f2-458d-8413-76630a484674/tasks/bakxncjx7.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for #2950's CI" completed (exit code 0)</summary>
+</task-notification>
