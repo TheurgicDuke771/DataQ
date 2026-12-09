@@ -420,7 +420,9 @@ def test_comparison_checks_are_metered_even_on_a_pushdown_connection() -> None:
     assert estimate is not None
     assert estimate.basis == "comparison_sides"
     settings = get_settings()
-    assert estimate.bytes == 2 * settings.comparison_max_rows * settings.run_admission_row_bytes
+    assert estimate.bytes == (
+        2 * settings.comparison_max_rows * settings.run_admission_comparison_row_bytes
+    )
 
 
 def test_comparison_sides_add_to_the_suite_s_own_batch(stub_flat_file: Any) -> None:
@@ -434,8 +436,48 @@ def test_comparison_sides_add_to_the_suite_s_own_batch(stub_flat_file: Any) -> N
     assert estimate is not None
     assert estimate.basis == "flat_file_size"
     assert estimate.bytes == int(1 * MiB * settings.run_admission_expansion_csv) + (
-        2 * settings.comparison_max_rows * settings.run_admission_row_bytes
+        2 * settings.comparison_max_rows * settings.run_admission_comparison_row_bytes
     )
+
+
+def _comparisons(session: Any, *configs: dict[str, Any]) -> None:
+    template = session._checks[0]
+    session._checks = [
+        Check(
+            id=uuid.uuid4(),
+            suite_id=template.suite_id,
+            name=f"compare {i}",
+            kind="comparison",
+            expectation_type="comparison",
+            config=config,
+        )
+        for i, config in enumerate(configs)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("configs", "rows"),
+    [
+        (({"max_rows": 1_000},), 1_000),
+        (({"max_rows": 1_000_000},), 1_000_000),
+        (({},), None),
+        (({"max_rows": True},), None),
+        (({"max_rows": "5000"},), None),
+        (({"max_rows": 1_000}, {"max_rows": 300_000}, {}), 300_000),
+    ],
+)
+def test_comparison_sides_are_priced_at_the_largest_check_s_own_row_cap(
+    configs: tuple[dict[str, Any], ...], rows: int | None
+) -> None:
+    run, session = _graph("snowflake", target={"table": "ORDERS"})
+    _comparisons(session, *configs)
+
+    estimate = run_admission.estimate_run_memory(_sess(session), run)
+
+    settings = get_settings()
+    expected_rows = settings.comparison_max_rows if rows is None else rows
+    assert estimate is not None
+    assert estimate.bytes == 2 * expected_rows * settings.run_admission_comparison_row_bytes
 
 
 def test_a_flat_file_connection_without_a_credential_is_not_silently_unmetered(

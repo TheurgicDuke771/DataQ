@@ -252,11 +252,18 @@ def _comparison_bytes(checks: list[Check]) -> int:
     """Both sides of a comparison materialise in the worker whatever the datasource is
     (ADR 0015) — including on a pushdown connection, which otherwise holds nothing.
     """
-    if not any(c.kind == COMPARISON_KIND for c in checks):
-        return 0
     settings = get_settings()
-    # Two sides, each bounded by the comparison engine's own row cap.
-    return 2 * settings.comparison_max_rows * settings.run_admission_row_bytes
+    # Checks run one at a time and drop their sides, so the largest comparison is the peak.
+    rows = max((_comparison_rows(c) for c in checks if c.kind == COMPARISON_KIND), default=0)
+    return 2 * rows * settings.run_admission_comparison_row_bytes
+
+
+def _comparison_rows(check: Check) -> int:
+    """What each side is read up to: the check's own ``max_rows``, else the settings cap."""
+    rows = (check.config or {}).get("max_rows")
+    if isinstance(rows, int) and not isinstance(rows, bool) and rows > 0:
+        return rows
+    return get_settings().comparison_max_rows
 
 
 def estimate_run_memory(session: Session, run: Run) -> MemoryEstimate | None:
