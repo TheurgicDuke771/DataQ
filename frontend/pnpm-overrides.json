@@ -9,7 +9,7 @@
     "via": ["eslint-plugin-react-hooks"]
   },
   "dompurify": {
-    "why": "security floor added in #276, raised in #1211 and #2532",
+    "why": "security floor added in #276, raised in #1211, #2532 and #2895 (SAFE_FOR_TEMPLATES bypass, fixed in 3.5.0; monaco-editor pins 3.4.17)",
     "via": ["monaco-editor", "@monaco-editor/react"]
   },
   "js-yaml": {

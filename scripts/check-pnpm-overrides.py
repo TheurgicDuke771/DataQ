@@ -8,7 +8,8 @@ the declared range of every installed package, and of the frontend itself, for e
 package, and reports for each override one of:
 
 - still needed: a range admits a version below the floor (or a range it can't read)
-- remove it: no range goes below the floor any more
+- remove it: no range goes below the floor any more. The floor may be stale, so relock without
+  it and run `pnpm audit` before removing
 - its cap holds back: a range wants a version at or above the override's `<N` cap
 - unchecked: the override has no `>=` floor to compare against
 
@@ -156,7 +157,10 @@ def sweep(frontend: Path = FRONTEND) -> tuple[list[str], bool]:
         if below:
             lines.append(f"{key}: still needed ({'; '.join(sorted(below))}){held}")
         else:
-            lines.append(f"{key}: no dependent's range goes below {spec}; remove it{held}")
+            lines.append(
+                f"{key}: no dependent's range goes below {spec}; remove it only if a relock "
+                f"without it keeps `pnpm audit` clean{held}"
+            )
     return lines, act
 
 
