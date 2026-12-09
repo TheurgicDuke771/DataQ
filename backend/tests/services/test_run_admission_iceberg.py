@@ -565,6 +565,10 @@ def test_an_iceberg_run_reserves_its_rows_priced_by_schema_plus_the_overhead(
     assert "run_admission_no_estimator" not in logged
 
 
+#: The flat price a row the per-type estimate replaced (#2146); the premise of the tests below.
+_FLAT_ROW_BYTES = 1024
+
+
 def test_a_narrow_numeric_row_is_not_priced_at_the_flat_row_factor(
     catalog: Any,
 ) -> None:
@@ -572,7 +576,7 @@ def test_a_narrow_numeric_row_is_not_priced_at_the_flat_row_factor(
     cat, _ = catalog
     table = _narrow(cat, "sales.orders", 5)
 
-    assert snapshot_row_bytes(table) < get_settings().run_admission_row_bytes
+    assert snapshot_row_bytes(table) < _FLAT_ROW_BYTES
 
 
 def test_dictionary_encoded_strings_reserve_at_least_their_decoded_size(
@@ -584,7 +588,7 @@ def test_dictionary_encoded_strings_reserve_at_least_their_decoded_size(
     table = _low_cardinality(cat, "sales.labels", rows)
     settings = get_settings()
     decoded = _decoded_bytes(table)
-    assert rows * settings.run_admission_row_bytes < decoded
+    assert rows * _FLAT_ROW_BYTES < decoded
     assert _data_file_bytes(table) * settings.run_admission_expansion_parquet < decoded
 
     estimate = _estimate(properties, "sales.labels")

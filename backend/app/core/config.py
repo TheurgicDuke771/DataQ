@@ -334,8 +334,8 @@ class Settings(BaseSettings):
     run_admission_expansion_json: float = Field(default=6.5, gt=0)
     run_admission_expansion_default: float = Field(default=9.0, gt=0)
     # Row-shaped estimates (a sampled flat-file read, comparison sides). UC and Iceberg price rows
-    # by type instead.
-    run_admission_row_bytes: int = Field(default=1024, gt=0)
+    # by type instead. Covers every measured shape up to 20 columns on the 2 GiB rig.
+    run_admission_row_bytes: int = Field(default=4096, gt=0)
     # A reservation outlives the child holding it by at most this long: an OOM SIGKILL never
     # runs the release, so the lease is what frees the budget.
     run_admission_lease_seconds: int = Field(default=1800, gt=0)

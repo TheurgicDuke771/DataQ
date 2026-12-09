@@ -76,7 +76,7 @@ worker's memory limit in hand.
 | `RUN_ADMISSION_EXPANSION_PARQUET` | 9.0 | the same, Parquet | 5M-row Parquet: +961 MiB over the floor for a 114 MB object |
 | `RUN_ADMISSION_EXPANSION_JSON` | 6.5 | the same, JSON | JSON Lines expands 0.76 × as much per byte as CSV on the 2 GiB rig; 0.76 × 8, rounded up |
 | `RUN_ADMISSION_EXPANSION_DEFAULT` | 9.0 | any other file, and a batch target bounded by the cap | the largest measured factor |
-| `RUN_ADMISSION_ROW_BYTES` | 1,024 | row-shaped estimates: a sampled flat-file read, comparison sides | not derived from a measurement on this page; sampled 100k-row reads measured +76 to +221 MiB over the floor ([sampling](#sampling)) |
+| `RUN_ADMISSION_ROW_BYTES` | 4,096 | row-shaped estimates: a sampled flat-file read, comparison sides | sampled reads and comparison sides of tables up to 20 columns measured 0.4–3.3 KB a row on the 2 GiB rig; 50 columns with text measured up to 6.8 KB ([row-shaped estimates](#row-shaped-estimates)) |
 | `RUN_ADMISSION_LEASE_SECONDS` | 1,800 | how long a reservation outlives a child that never released it | an OOM kill never runs the release |
 | `RUN_ADMISSION_MAX_WAIT_SECONDS` / `_RETRY_SECONDS` | 600 / 15 | how long a run waits for memory, and how often it retries | kept well under the 60-minute stuck-run threshold |
 | `UC_SQL_PUSHDOWN` | true | Unity Catalog's audited expectation types run on the warehouse | 1M rows: +15 MiB pushed down against +824 MiB on the frame ([Unity Catalog](#pushdown-against-the-frame)) |
@@ -691,7 +691,8 @@ the size probe the read path already does:
 | Any comparison check | 2 × `COMPARISON_MAX_ROWS` × `RUN_ADMISSION_ROW_BYTES`, added to the above |
 
 The 1 GiB default is `RUN_MAX_SCAN_BYTES` × 8: it admits one at-the-cap CSV read and leaves the
-second child for pushdown and sampled work, which costs nothing. An at-the-cap Parquet read, a
+second child for pushdown work, which costs nothing. A 100k-row sample reserves 400 MiB, so it
+waits for an at-the-cap read to finish rather than run beside it. An at-the-cap Parquet read, a
 batch target and a Unity Catalog frame near its cap all estimate above the whole budget, so they
 run only when nothing else holds any. That is intended: their measured peaks (1,278 MiB for 5M
 rows of Parquet, 1,681 MiB for the original 1M-row Unity Catalog frame) do not fit beside anything
@@ -708,6 +709,23 @@ on a 2 GiB worker either. Large reads are serialised, not refused.
   runs the release.
 - **A size the store will not report** (or an uncapped batch target) is treated as unknown, not
   zero: the run may start only when nothing else holds budget.
+
+### Row-shaped estimates
+
+A sampled flat-file read and the two sides of a comparison are priced per row, because neither
+probes the object. On the 2 GiB rig, peak RSS over a warmed floor in the same process, 100k-row
+samples from a 500k-row object, and two 100k-row Parquet sides joined on their key:
+
+| Shape | CSV `head` | CSV `random` | Parquet `head` | Parquet `random` | JSONL `head` | JSONL `random` | Comparison, per side row |
+|---|---|---|---|---|---|---|---|
+| 6 columns (the standard shape) | 364 B | 1,026 B | 688 B | 932 B | 2,042 B | 2,749 B | 639 B |
+| 20 columns: 10 int, 5 float, 5 × 20-char text | 658 B | 2,072 B | 2,433 B | 3,239 B | 1,856 B | 3,259 B | 1,512 B |
+| 50 columns: 25 int, 25 × 30-char text | 2,497 B | 3,719 B | 4,929 B | 6,780 B | 2,788 B | 4,933 B | 3,215 B |
+
+`random` costs more than `head` because it streams the whole object to draw the sample. The
+default of 4,096 B covers every measured shape up to 20 columns. The 50-column shape is
+under-priced by up to 1.7×, so a deployment with wide sampled tables should raise it. The earlier
+1,024 B covered only the standard shape's CSV and Parquet reads.
 
 ## Database reads
 
