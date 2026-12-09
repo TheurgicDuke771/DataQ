@@ -691,7 +691,7 @@ export const EXPECTATION_CATALOG: ExpectationSpec[] = [
     dimension: 'completeness',
     label: 'Column distinct values contain set',
     description:
-      'Every value in the given set appears at least once in the column — catches a category that stopped arriving. The column may also contain other values.',
+      'Every value in the given set appears at least once in the column — catches a category that stopped arriving. The column may also contain other values. Reads every distinct value of the column into the worker, so use it on low-cardinality columns.',
     category: 'Column values',
     fields: [
       COLUMN,
