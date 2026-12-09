@@ -78,6 +78,7 @@ Changes that took effect without the deprecation window above, and why:
 | v1.3.0 | A min/max `aggregate` result on a sensitive column returns `metric_value: null`, with `metric_value_redaction` naming the rule. | Security: that metric is one cell of the column. |
 | v1.3.0 | On a sensitive column, a result's `expected_value` reads `<redacted>` for every key that does not describe the check (a value set, a pattern, a bound, a DQX limit, a monitor's thresholds), in run results, MCP results, incident evidence and alert payloads, with `expected_value_redaction` naming the rule. | Security: those values are the column's own. |
 | v1.3.0 | A flat-file batch target's asset name includes its prefix (`orders/…`), so existing assets are renamed or split on upgrade. | The old name merged different folders into one asset, mixing their health, lineage and incidents. |
+| v1.4.0 | A schedule's `cron` field reads a step that starts at a field's maximum as that one value: `59/15 * * * *` fires at minute 59 only, where it fired every 15 minutes. Some expressions no longer give a next run time, and their schedules are turned off with a notification. | The change comes from the cron library's new major version, which DataQ cannot take in part. `python -m backend.scripts.audit_cron_croniter7` lists, read-only, every stored schedule whose meaning changes, so it can be rewritten before the upgrade. |
 
 ## The export document's `version`
 

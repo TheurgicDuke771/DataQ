@@ -8,6 +8,65 @@ section below.
 
 <!-- changelog.d:unreleased -->
 
+## v1.4.0 — 2026-12-09
+
+Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
+`c41f7a2d9e10`
+
+### Breaking
+
+- **A cron step that starts at a field's maximum now means that one value.** The cron library moved to a new major version, under which `59/15 * * * *` fires at minute 59 only (it fired every 15 minutes) and `* * * * 6/1` on Saturdays only (it fired every day); some expressions stop matching at all, and their schedules are turned off with a notification to everyone who can see the suite. Before starting the new beat, run `python -m backend.scripts.audit_cron_croniter7` from the new image against the database: it lists, read-only, every stored schedule whose meaning changes, so each can be rewritten with `*` or `*/N` first. A schedule already waiting for its next time under the old reading fires at that time once, then follows the new one.
+
+### Security
+
+- Upgraded the frontend's development-only `minimatch` dependency to 11.0.11 for a high-severity advisory (quadratic compile time for long wildcard patterns) and three lesser ones. The built frontend and the container images never included it.
+- Upgraded the frontend's development-only `cross-spawn` dependency to 7.1.2 for a critical advisory (command injection on Windows when spawning batch files). The built frontend and the container images never included it.
+
+### Added
+
+- A schedule whose cron expression stops giving a next run time is still turned off, and everyone who can see the suite now gets an in-app notification naming the expression, instead of the schedule going quiet with only a server log line.
+- **Operators can recount the dashboard's hourly result table in full.** `python -m backend.scripts.recount_result_rollup` reports drift beyond the daily 48-hour recount, for example after a restore; `--apply` repairs it.
+
+### Changed
+
+- **SQL Server certificates are verified against the November 2026 CA bundle.** Following the Mozilla root program, it no longer trusts Buypass Class 2 and Class 3, Certigna, QuoVadis Root CA 1 G3 and 3 G3, emSign ECC Root CA - C3 and emSign Root CA - C1. A SQL Server whose certificate chains to one of them fails verification until its connection carries that root in **CA bundle (PEM)**.
+- **The deployment runbook and the settings template are rewritten against the current code.** Every setting keeps its value; `WAREHOUSE_LINEAGE_ENABLED` is documented as on by default, which it always was.
+- **A fork deploys its own images without editing paths.** The deploy and image workflows use the lowercased owner of the repository they run in, the OpenTofu stacks take one `image_owner` variable (the full `backend_image_repo` / `frontend_image_repo` still override it), and the prebuilt-image compose stack and the Kubernetes smoke read `DATAQ_IMAGE_OWNER`. Every default is still the upstream images.
+- **The datasources guide, features tour and feature matrix are rewritten and shorter.** Corrected: every Snowflake connection needs a role, sampling is available on flat files and Unity Catalog only, and batch file patterns are regular expressions.
+- **The security and architecture overviews describe the current system.** Corrected: the OIDC sign-up allowlist applies to generic OIDC only, the page lists every plaintext internal hop, personal access tokens always expire, and warehouse tags are re-read at most every 15 minutes.
+- **The performance baseline is organised by topic.** It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.
+- **Sampled reads and comparisons reserve measured memory.** A sampled flat-file read is priced at
+  4 KiB a row (`RUN_ADMISSION_ROW_BYTES`, was 1 KiB), and each side row of a comparison at 2 KiB
+  (new `RUN_ADMISSION_COMPARISON_ROW_BYTES`), as measured on a 2 GiB worker for tables up to 20
+  columns. A comparison check is now priced at its own `max_rows` when it sets one. Raise either for
+  wider tables.
+- **"Column distinct values contain set" warns about its cost.** The check reads every distinct value
+  of the column into the worker, on every datasource, so the check editor and the check-type
+  reference now advise using it on low-cardinality columns. On a column with millions of distinct
+  values, check membership with custom SQL instead.
+- **Parquet freshness and aggregate monitors read only the columns they need.** A column-freshness
+  or aggregate monitor on a Parquet file now fetches the footer and the named columns with range
+  reads instead of downloading the file. On a wide 1M-row file the monitor's memory drops from
+  about 490 MiB to about 30 MiB.
+- **Recommended usage and Best practices are one guide.** It walks through setting up a workspace in order, each step saying what to do and why; the old Recommended usage address redirects to it.
+- **The Operate docs are reorganised into five pages.** Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.
+- **Refreshing automatic-coverage suggestions signs in to the datasource once.** It opened a separate warehouse login for listing columns and for profiling them.
+
+### Fixed
+
+- Each check result now records its runtime in `duration_ms`, which was always empty. Checks evaluated together (a suite's expectations, its freshness, volume and aggregate monitors, its DQX checks) record an even share of that step's time, so a run's results add up to its evaluation time. A skipped check, or one whose engine was unavailable, records none.
+- A BigQuery check or monitor that the connection's `maximum_bytes_billed` refuses now records DataQ's explanation (the cap, the bytes the query needed, and that it was not run or charged) instead of the raw driver error, or a monitor's "failed to execute". A Fabric service-principal login refused during a check names the Fabric prerequisites the same way.
+- **`dataq-client` installs next to httpx 0.29.** The client capped httpx below 0.29, so pip refused to install it into an environment that already had the new release. The range now allows 0.29, and CI tests the built wheel against the newest httpx that range resolves to.
+- **A MAP or VARIANT column no longer fails a whole Unity Catalog profile.** Databricks cannot compare MAP or VARIANT values, so the profile's MIN, MAX and top-values queries failed as soon as one such column was selected, and every other column lost its profile too. DataQ now reads each column's type from the catalog's `information_schema` and profiles these columns, including ones nested inside an array or struct, with null counts only, as it already does on PostgreSQL, Trino, SQL Server, Redshift and BigQuery.
+- **Profiling a Unity Catalog ARRAY column no longer fails.** The connector returns an array value as a numpy array, and DataQ tried to read it as a single number, so the profile request returned an internal error. Array values now appear as lists in the profile's minimum, maximum and top values, and in failing samples.
+- **A Unity Catalog query cut off by the query limit now reports the limit.** A serverless SQL warehouse returns "Statement has timed out after N seconds" when `STATEMENT_TIMEOUT` cancels a query. DataQ did not recognise that text, so the check showed the raw driver error instead of the `DATASOURCE_QUERY_TIMEOUT_S` message.
+- A table, schema or column whose lower-case name is a reserved word (`order`, `select`) now works: DataQ quotes it in checks, monitors, profiles and anomaly baselines, where it used to fail with a syntax error when the check ran. Snowflake is the exception, because quoting changes what a lower-case name means there. The datasources guide says so.
+- **Connection errors no longer cite internal project history.** Choosing `managed_identity` on ADLS or `iam_role` on S3 now says the option is not supported yet and names the supported ones.
+- **The admin data-transfer disclosure states what check suggestions send.** It said only masked aggregate statistics; check-suggestion prompts also include each column's minimum, maximum and most frequent values, masked on columns classified as sensitive.
+- **Ended sign-in sessions are deleted after a week.** A daily sweep removes sessions that expired or were signed out more than `AUTH_SESSIONS_RETENTION_DAYS` (default 7) ago; until now they were kept indefinitely.
+- **LLM output is no longer kept indefinitely.** A daily sweep clears what a model returned, and the free text of a SQL-generation request, after `LLM_CONTENT_RETENTION_DAYS` (default 90). A root-cause narrative is kept while its incident is open or acknowledged. The record of each call (requester, kind, suite, token counts) is deleted with the audit log, after `AUDIT_RETENTION_DAYS`. The incident page shows a cleared narrative as cleared, and the narrative API has a new `content_cleared` field.
+- **Exporting a v3.0 data contract that uses a legacy rule spelling works.** A contract imported with `rule: validValues` (or another v3.0 rule name) failed export validation; the export now writes the current `metric` form.
+
 ## v1.3.0 — 2026-11-28
 
 Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target

@@ -322,6 +322,13 @@ Confirm the change is *ready and green* before you push it to prod:
   each one's docstring, run what it says and confirm the result. Today one revision has one:
   **`7d25617cfaf0`** (v1.1.0: nullable `aad_object_id`, unique `lower(email)`) needs a
   duplicate-email audit first, or the index creation fails and the migrate job aborts.
+- [ ] **Release steps before the new beat starts have been run.** A release's **Breaking**
+  changelog entries name any step that must run before its beat schedules anything. Each is
+  read-only and safe to re-run:
+
+  | Script | Since | What it does |
+  |---|---|---|
+  | `python -m backend.scripts.audit_cron_croniter7` (from the new image) | v1.4.0 | lists every stored schedule whose meaning changes under the new cron library, so each can be rewritten with `*` or `*/N` first |
 - [ ] **Distribution compliance is automatic — confirm it ran.** Both images carry
   `/THIRD-PARTY-NOTICES.md` (the frontend also serves it at `/third-party-notices`), and on a
   release tag `publish-images.yml` attaches the notices plus a Syft SPDX SBOM per image to the

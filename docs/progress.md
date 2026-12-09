@@ -20,9 +20,9 @@ history before 2026-11-29.
 
 | | |
 |---|---|
-| **Cycle** | v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features ([context/roadmap-v1.4.md](../context/roadmap-v1.4.md)). v1.5 starts 2027-01-04 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). |
+| **Cycle** | v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features ([context/roadmap-v1.4.md](../context/roadmap-v1.4.md)). **Closed 2026-12-09 with `v1.4.0`**, a week early. v1.5 starts 2027-01-04 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Since 2026-12-01 a BigQuery **sandbox** project (no billing account) gives a live BigQuery lane; its tables expire after 60 days and are re-seeded from the harness. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 38 (2026-12-09, Week 2 items decided): v1.5: 29 · Parked (blocked on cloud infrastructure): 9. Week 2 has no open issues; the `v1.4.0` close remains. |
+| **Open issues** | 38 (2026-12-09, v1.4 closed): v1.5: 29 · Parked (blocked on cloud infrastructure): 9. Every v1.4 milestone is closed once this close merges. |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 
@@ -104,7 +104,7 @@ Milestone `v1.4 Week 2 — measure & decide, docs & release`.
 | ➡️ | conda → uv evaluation written up; the decision rolls to v1.5 ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | — |
 | ➡️ | Stretch: Babelfish stand-in for the SQL Server lane ([#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312)) | — |
 | ✅ | Carried from Week 1: dompurify floor ([#2895](https://github.com/TheurgicDuke771/DataQ/issues/2895)), WebKit comparison-editor flake ([#2902](https://github.com/TheurgicDuke771/DataQ/issues/2902)), index-binding audit flake ([#2909](https://github.com/TheurgicDuke771/DataQ/issues/2909)), Free Edition UC re-verification scope ([#2936](https://github.com/TheurgicDuke771/DataQ/issues/2936)), slow apt mirror ([#2937](https://github.com/TheurgicDuke771/DataQ/issues/2937)) | [#2940](https://github.com/TheurgicDuke771/DataQ/pull/2940) · [#2943](https://github.com/TheurgicDuke771/DataQ/pull/2943) · [#2939](https://github.com/TheurgicDuke771/DataQ/pull/2939) · [#2944](https://github.com/TheurgicDuke771/DataQ/pull/2944) · [#2942](https://github.com/TheurgicDuke771/DataQ/pull/2942) |
-| ⬜ | Close: `v1.4.0`, changelog, CLAUDE.md §13, this file, retro | |
+| ✅ | Close: `v1.4.0`, changelog, CLAUDE.md §13, this file, retro | [#2952](https://github.com/TheurgicDuke771/DataQ/pull/2952) |
 
 Rolled to v1.5 by name: the resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
 with all its children (an epic's children follow the epic; it holds a net-new surface and a
@@ -122,7 +122,48 @@ reads aren't pinned to one object version), [#2949](https://github.com/TheurgicD
 - **Waiting on a cloud instance ([#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224)):** [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) SQLAlchemy 2.1 · [#2613](https://github.com/TheurgicDuke771/DataQ/issues/2613) Redshift statement timeout · [#505](https://github.com/TheurgicDuke771/DataQ/issues/505) AWS + GCP deploy IaC · [#2309](https://github.com/TheurgicDuke771/DataQ/issues/2309) keyless auth.
 - **Waiting on a person or a third party:** [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) manual screen-reader pass · ~~[#1708](https://github.com/TheurgicDuke771/DataQ/issues/1708) external pen test~~ (deferred until demand) · ~~[#732](https://github.com/TheurgicDuke771/DataQ/issues/732) listing decisions~~ (decided in Week 2).
 - **Decided for v1.4:** ~~[#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit)~~ (written up, decision in v1.5) · ~~[#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7~~ (done in Week 1) · ~~[#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in~~ (rolled to v1.5).
-- Everything else open is in `v1.3 Backlog`, to be re-homed by the v1.4 plan.
+- ~~Everything else open is in `v1.3 Backlog`, to be re-homed by the v1.4 plan.~~ (re-homed; `v1.3 Backlog` is closed)
+
+## Retro — v1.4 (2026-12-02 → 2026-12-09)
+
+Planned as two weeks of clearance; closed a week early. Each of the 44 issues open at the plan
+has a decision: fixed, closed with a reason, rolled to v1.5 by name, or parked as blocked on
+cloud infrastructure. 98 PRs merged after `v1.3.0`, this close included. No migration, so `v1.4.0`
+rolls back to `v1.3.0` images on the same schema.
+
+**What worked**
+
+- **Measuring before deciding changed answers.** The Week 2 perf findings were each run on the
+  2 GiB rig before a verdict. Two verdicts moved because of it: the failing-check residual looked
+  acceptable at the CSV cap (1,164 MiB) and was not at the Parquet cap (1,888 MiB), and the
+  row-shaped admission price split into a sample price (4 KiB) and a comparison price (2 KiB)
+  once comparisons were measured on their own.
+- **Review on every PR caught real defects, not style.** Projecting a CSV read let a ragged row
+  through that the checks refuse; a comparison estimate ignored the check's own `max_rows`; a
+  claimed headroom figure left out the second worker child; a conduct-report route depended on
+  a repository setting nobody had turned on.
+- **Decisions the maintainer owns were asked once, with a recommendation**, and recorded where
+  they bind: Iceberg sampling (build in v1.5), the Code of Conduct contact, and SOC 2 / pen
+  testing deferred until demand (ADR 0031 amendment).
+
+**What didn't**
+
+- **A verdict was written before the deciding measurement.** "Accepted" went into the first
+  draft of the frame-lane decision on a Parquet object at half the cap. Measure the case the
+  cap admits, not the convenient one.
+- **A squash merge closed two issues the PR had rolled.** The first commit said `Closes`; a
+  fixup changed the decision and the PR body, but the squash message keeps every commit
+  message. Keep closing keywords out of commit messages on a PR whose outcome can change.
+- **Local tooling cost time twice:** a formatter that is not the repo's (Black, not
+  `ruff format`) reformatted untouched code, and the `git checkout` that undid it also dropped
+  the unstaged edits.
+
+**Carried into v1.5**
+
+The rolled items are in [context/roadmap-v1.5.md](../context/roadmap-v1.5.md): Iceberg sampling
+and a width-aware Iceberg cap, the four perf residuals with their numbers, range reads pinned to
+one object version, the conda → uv decision, the conformance report's human pass, and the
+Babelfish stand-in.
 
 ## Updating this file
 

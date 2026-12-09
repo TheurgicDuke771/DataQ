@@ -1,7 +1,7 @@
-# DataQ roadmap — v1.4: clearance (DRAFT, 2026-12-01)
+# DataQ roadmap — v1.4: clearance (CLOSED 2026-12-09, `v1.4.0`)
 
-> Internal planning document (in `context/`, never published). Draft for review: nothing is
-> scheduled until the milestones exist. Together with [roadmap-v1.5.md](roadmap-v1.5.md) it
+> Internal planning document (in `context/`, never published). Planned 2026-12-01, closed
+> 2026-12-09; the outcome per item and the retro are in the tracker. Together with [roadmap-v1.5.md](roadmap-v1.5.md) it
 > replaces `roadmap-v1.2-v1.3.md` (kept in git history). Status lives on the GitHub milestones
 > and in [docs/progress.md](../docs/progress.md).
 

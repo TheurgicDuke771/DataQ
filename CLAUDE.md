@@ -26,7 +26,7 @@ orchestration providers. MIT-licensed, bring-your-own-licence (ADR 0031).
 | **MCP** (ADR 0008) | FastMCP at `/mcp`: 59 tools — 35 read-only, 18 that change state, 6 live probes gated like writes |
 | **LLM** (ADR 0042) | `LLMProvider` seam: Anthropic and OpenAI-compatible endpoints |
 
-Releases: `v1.0.0` 2026-07-04 · `v1.1.0` 2026-08-21 · `v1.2.0` 2026-10-04 · `v1.3.0` 2026-11-28.
+Releases: `v1.0.0` 2026-07-04 · `v1.1.0` 2026-08-21 · `v1.2.0` 2026-10-04 · `v1.3.0` 2026-11-28 · `v1.4.0` 2026-12-09.
 
 ---
 
@@ -281,12 +281,11 @@ with status). Open the ADR whenever a decision bears on your change.
 
 Task-level status is in [docs/progress.md](docs/progress.md); this section holds the headline.
 
-**Current cycle: v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features**
-([context/roadmap-v1.4.md](context/roadmap-v1.4.md)). Every open issue is fixed, closed with a
-reason, rolled to v1.5 by name, or parked in `Parked — blocked on cloud infrastructure`
-(label `blocked/infra`). v1.5 starts 2027-01-04.
-- **Exit gate (every week):** each item shipped or rolled by name with a reason, meeting
-  rules 44 and 45.
+**v1.4 closed 2026-12-09: `v1.4.0` released** (clearance, planned to 12-16, closed a week
+early). Every issue open at the plan was fixed, closed with a reason, rolled to v1.5 by name,
+or parked in `Parked — blocked on cloud infrastructure` (label `blocked/infra`).
+**Next cycle: v1.5, from 2027-01-04** ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)):
+weeks are planned there; one milestone so far, its per-week milestones come at kickoff.
 - **Active blockers:** none.
 
 **Environment.** The project's own cloud test estate was retired 2026-10-03. Users are still
