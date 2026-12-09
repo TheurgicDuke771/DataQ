@@ -32,6 +32,11 @@ section below.
 - **The datasources guide, features tour and feature matrix are rewritten and shorter.** Corrected: every Snowflake connection needs a role, sampling is available on flat files and Unity Catalog only, and batch file patterns are regular expressions.
 - **The security and architecture overviews describe the current system.** Corrected: the OIDC sign-up allowlist applies to generic OIDC only, the page lists every plaintext internal hop, personal access tokens always expire, and warehouse tags are re-read at most every 15 minutes.
 - **The performance baseline is organised by topic.** It opens with the current ceiling per datasource and a table of every resource default with the measurement behind it.
+- **Sampled reads and comparisons reserve measured memory.** A sampled flat-file read is priced at
+  4 KiB a row (`RUN_ADMISSION_ROW_BYTES`, was 1 KiB), and each side row of a comparison at 2 KiB
+  (new `RUN_ADMISSION_COMPARISON_ROW_BYTES`), as measured on a 2 GiB worker for tables up to 20
+  columns. A comparison check is now priced at its own `max_rows` when it sets one. Raise either for
+  wider tables.
 - **Parquet freshness and aggregate monitors read only the columns they need.** A column-freshness
   or aggregate monitor on a Parquet file now fetches the footer and the named columns with range
   reads instead of downloading the file. On a wide 1M-row file the monitor's memory drops from

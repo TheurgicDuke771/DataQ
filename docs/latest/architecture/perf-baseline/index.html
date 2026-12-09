@@ -2080,6 +2080,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#row-shaped-estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Row-shaped estimates
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3310,6 +3321,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#row-shaped-estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Row-shaped estimates
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3767,9 +3789,15 @@ worker's memory limit in hand.</p>
 </tr>
 <tr>
 <td><code>RUN_ADMISSION_ROW_BYTES</code></td>
-<td>1,024</td>
-<td>row-shaped estimates: a sampled flat-file read, comparison sides</td>
-<td>not derived from a measurement on this page; sampled 100k-row reads measured +76 to +221 MiB over the floor (<a href="#sampling">sampling</a>)</td>
+<td>4,096</td>
+<td>a sampled flat-file read, per row</td>
+<td>sampled reads of tables up to 20 columns measured 0.4–3.3 KB a row on the 2 GiB rig; 50 columns with text measured up to 6.8 KB (<a href="#row-shaped-estimates">row-shaped estimates</a>)</td>
+</tr>
+<tr>
+<td><code>RUN_ADMISSION_COMPARISON_ROW_BYTES</code></td>
+<td>2,048</td>
+<td>each side row of a comparison check</td>
+<td>comparison sides of tables up to 20 columns measured 0.6–1.5 KB a side row; 50 columns measured 3.2 KB (<a href="#row-shaped-estimates">row-shaped estimates</a>)</td>
 </tr>
 <tr>
 <td><code>RUN_ADMISSION_LEASE_SECONDS</code></td>
@@ -5347,12 +5375,14 @@ the size probe the read path already does:</p>
 </tr>
 <tr>
 <td>Any comparison check</td>
-<td>2 × <code>COMPARISON_MAX_ROWS</code> × <code>RUN_ADMISSION_ROW_BYTES</code>, added to the above</td>
+<td>2 × the largest comparison check's row cap (its <code>max_rows</code>, else <code>COMPARISON_MAX_ROWS</code>) × <code>RUN_ADMISSION_COMPARISON_ROW_BYTES</code>, added to the above</td>
 </tr>
 </tbody>
 </table>
 <p>The 1 GiB default is <code>RUN_MAX_SCAN_BYTES</code> × 8: it admits one at-the-cap CSV read and leaves the
-second child for pushdown and sampled work, which costs nothing. An at-the-cap Parquet read, a
+second child for pushdown and smaller work. A 100k-row sample reserves about 390 MiB and a
+comparison at the default row cap about 390 MiB, so either runs beside a full read of a CSV of up
+to about 79 MiB. An at-the-cap Parquet read, a
 batch target and a Unity Catalog frame near its cap all estimate above the whole budget, so they
 run only when nothing else holds any. That is intended: their measured peaks (1,278 MiB for 5M
 rows of Parquet, 1,681 MiB for the original 1M-row Unity Catalog frame) do not fit beside anything
@@ -5370,6 +5400,61 @@ on a 2 GiB worker either. Large reads are serialised, not refused.</p>
 <li><strong>A size the store will not report</strong> (or an uncapped batch target) is treated as unknown, not
   zero: the run may start only when nothing else holds budget.</li>
 </ul>
+<h3 id="row-shaped-estimates">Row-shaped estimates<a class="headerlink" href="#row-shaped-estimates" title="Permanent link">¶</a></h3>
+<p>A sampled flat-file read and the two sides of a comparison are priced per row, because neither
+probes the object, each at its own rate. On the 2 GiB rig, peak RSS over a warmed floor in the same process, 100k-row
+samples from a 500k-row object, and two 100k-row Parquet sides joined on their key:</p>
+<table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>CSV <code>head</code></th>
+<th>CSV <code>random</code></th>
+<th>Parquet <code>head</code></th>
+<th>Parquet <code>random</code></th>
+<th>JSONL <code>head</code></th>
+<th>JSONL <code>random</code></th>
+<th>Comparison, per side row</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6 columns (the standard shape)</td>
+<td>364 B</td>
+<td>1,026 B</td>
+<td>688 B</td>
+<td>932 B</td>
+<td>2,042 B</td>
+<td>2,749 B</td>
+<td>639 B</td>
+</tr>
+<tr>
+<td>20 columns: 10 int, 5 float, 5 × 20-char text</td>
+<td>658 B</td>
+<td>2,072 B</td>
+<td>2,433 B</td>
+<td>3,239 B</td>
+<td>1,856 B</td>
+<td>3,259 B</td>
+<td>1,512 B</td>
+</tr>
+<tr>
+<td>50 columns: 25 int, 25 × 30-char text</td>
+<td>2,497 B</td>
+<td>3,719 B</td>
+<td>4,929 B</td>
+<td>6,780 B</td>
+<td>2,788 B</td>
+<td>4,933 B</td>
+<td>3,215 B</td>
+</tr>
+</tbody>
+</table>
+<p><code>random</code> costs more than <code>head</code> because it streams the whole object to draw the sample. The
+sample default of 4,096 B and the comparison default of 2,048 B a side row cover every measured
+shape up to 20 columns; the 50-column shape is under-priced by up to 1.7× and 1.6×, so a
+deployment sampling or comparing wide tables should raise them. The single 1,024 B both used
+before covered only the standard shape's CSV and Parquet samples.</p>
 <h2 id="database-reads">Database reads<a class="headerlink" href="#database-reads" title="Permanent link">¶</a></h2>
 <p>All measured on PostgreSQL 16 against a scratch database seeded with <code>generate_series</code>, either by
 <code>EXPLAIN (ANALYZE, BUFFERS)</code> over the statements the service layer compiles or through the
