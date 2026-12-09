@@ -4025,6 +4025,13 @@ check: 400,000 failing rows produced → 200 returned on Unity Catalog, and 34,6
 Snowflake, with the failing-row count unchanged. SQL Server keeps GX's client-side bound only,
 because T-SQL rejects an <code>ORDER BY</code> inside a derived table. A custom-SQL check's <code>COUNT</code> is the
 user's own statement, so its warehouse cost is theirs.</p>
+<p>One expectation is not pushed down this way. <code>expect_column_distinct_values_to_contain_set</code>
+fetches the column's whole distinct set into the worker and finds the missing values there, on
+every lane, so its cost grows with the column's cardinality. On PostgreSQL, a column of 2M
+distinct 32-character values added 608 MiB to the worker, on a lane that run admission prices at
+nothing. <code>expect_column_distinct_values_to_be_in_set</code> pushes its <code>NOT IN</code> down and added nothing
+measurable. Use <code>contain_set</code> on low-cardinality columns (codes, statuses); on a column with
+millions of distinct values, check membership with custom SQL instead.</p>
 <h3 id="column-listing-and-profiling-share-one-login">Column listing and profiling share one login<a class="headerlink" href="#column-listing-and-profiling-share-one-login" title="Permanent link">¶</a></h3>
 <p>Redaction-policy suggestion (the REST route, the MCP tool and the worker's auto-classify) and the
 LLM prompt builders list a table's columns and then profile them. Both run inside one shared
@@ -4470,8 +4477,36 @@ table above is the bounded capture.</p>
 <p>A widely-failing check still costs about 2.6× a passing one at 1M rows, because two costs are
 inside GX: its boolean-mask filter copies the failing subset of the frame per failing check, and
 with an identifier column configured it assembles the full locator list before slicing it. An
-<code>observed_value</code> that is itself a list (the distinct-values expectations) is bounded only when it
-is captured.</p>
+<code>observed_value</code> that is itself a list is capped when DataQ stores it, but GX builds the whole list
+first.</p>
+<p>At the scan cap the residual matters on Parquet, which packs about twice the rows of CSV into
+<code>RUN_MAX_SCAN_BYTES</code>. On the 2 GiB rig, peak RSS of the run's process:</p>
+<table>
+<thead>
+<tr>
+<th>Object, just under the cap</th>
+<th>5 checks, all passing</th>
+<th>25 checks, 8 failing widely</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV, 2.6M rows (126 MB)</td>
+<td>752 MiB</td>
+<td>1,164 MiB</td>
+</tr>
+<tr>
+<td>Parquet, 6M rows (126 MB)</td>
+<td>1,121 MiB</td>
+<td>1,888 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Admission runs an at-the-cap read only when nothing else holds budget, but a second worker child
+that has run anything still holds its own ~370 MiB. So a suite with many widely-failing checks over
+a Parquet object near the cap can be killed on a 2 GiB worker with <code>WORKER_CONCURRENCY=2</code>. Until the
+residual is removed, run such suites on a larger worker, with <code>WORKER_CONCURRENCY=1</code>, or under a
+lower <code>RUN_MAX_SCAN_BYTES</code>.</p>
 <p>GX also fingerprints every pandas batch under 1 GB by hashing the whole frame. DataQ never reads
 that fingerprint and turns it off on every frame lane (see
 <a href="#width-and-the-frame-cap">Width and the frame cap</a> for what it cost).</p>
@@ -4944,8 +4979,15 @@ file's mean. Columns match by field id, or by name in a file written without ids
 <p>On a 20-file, 400k-row table where 3 files hold 1,200-character text and the head file holds 8,
 reading only the head file priced the table at 0.61× its decoded size; the three-file sample
 prices it at 17.1×, in 19.7 ms. Equal files resolve to one file and cost nothing extra. The skewed
-case over-reserves, which defers a run but never refuses one. The remaining blind spot is a file
-of long dictionary-encoded text that is neither the largest nor the widest on disk.</p>
+case over-reserves, which defers a run but never refuses one.</p>
+<p>The remaining blind spot is a file of long dictionary-encoded text that is neither the largest nor
+the widest on disk, because it is small there. At its worst, the three sampled files hold short
+text in a column that every other file fills with long labels. For 8 such columns (4 random
+characters in the sampled files, 100-character labels from 20 values elsewhere) and 2 integer
+keys, a 1M-row table would be estimated at 525 MiB, against the 1,428 MiB measured for the same
+table with long labels in every file (0.37×). That needs text columns that change shape from file
+to file. Such a table also outgrows a 2 GiB worker near 1.5M rows, well under the 3M-row cap,
+because the row cap was set from narrow tables and does not weigh width.</p>
 <p><strong>How the per-cell costs were measured.</strong> On the 2 GiB rig, against a local SQLite catalog over a
 <code>file://</code> warehouse, the real runner with five expectations (unique on one <code>int64</code> key, not-null
 and between on another, not-null on two columns of the type under test). Each shape is 2 key

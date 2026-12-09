@@ -37,6 +37,10 @@ section below.
   (new `RUN_ADMISSION_COMPARISON_ROW_BYTES`), as measured on a 2 GiB worker for tables up to 20
   columns. A comparison check is now priced at its own `max_rows` when it sets one. Raise either for
   wider tables.
+- **"Column distinct values contain set" warns about its cost.** The check reads every distinct value
+  of the column into the worker, on every datasource, so the check editor and the check-type
+  reference now advise using it on low-cardinality columns. On a column with millions of distinct
+  values, check membership with custom SQL instead.
 - **Parquet freshness and aggregate monitors read only the columns they need.** A column-freshness
   or aggregate monitor on a Parquet file now fetches the footer and the named columns with range
   reads instead of downloading the file. On a wide 1M-row file the monitor's memory drops from
