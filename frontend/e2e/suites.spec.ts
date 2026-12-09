@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { submitNewCheck } from './support/checks';
+
 // Seeded suite + checks (backend/scripts/demo_data.py) read through the real API.
 test.describe('Suites page', () => {
   test.beforeEach(async ({ page }) => {
@@ -39,10 +41,9 @@ test.describe('Suites page', () => {
     await page.getByLabel('Column', { exact: true }).fill('order_id');
     // The dry-run preview is wired + enabled (the seeded suite has a Snowflake table target).
     await expect(page.getByRole('button', { name: 'Dry-run preview' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Create check' }).click();
+    await submitNewCheck(page);
 
     // Back on the suite detail, the new check is listed.
-    await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
     const row = page.locator('[role="listitem"]').filter({ hasText: name });
     await expect(row).toBeVisible();
 

@@ -27,14 +27,19 @@ What runs where, on one page. For the tour of everything DataQ offers see
 | DQ dimension + asset scorecard | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Dry-run preview (expectations, aggregate, schema drift, anomaly, PII drift — not freshness, volume or comparison)ʲ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-**How the ticks were earned.** A tick means an executed run, not only a unit test.
-PostgreSQL 16, MySQL 8.4 and MariaDB 11.8 run the datasource battery in CI on every change.
-Trino, Athena, Redshift, SQL Server, BigQuery and GCS each have an opt-in integration lane.
-Snowflake, Unity Catalog, Athena, Redshift Serverless, Azure SQL and Fabric SQL were verified
-against live accounts on a 2026 test estate that has since been retired, so those lanes need a
-cloud account to run again. BigQuery's lane runs against `goccy/bigquery-emulator`; it was also
-verified once against a real Google Cloud project in December 2026 (a sandbox, with no billing
-account). GCS has been verified against `fake-gcs-server` only, never against Google Cloud.
+**How the ticks were earned.** A tick means an executed run, not only a unit test. PostgreSQL
+16, MySQL 8.4 and MariaDB 11.8 run the datasource battery in CI on every change. Trino, Athena,
+Redshift, SQL Server, BigQuery and GCS each have an opt-in integration lane. Snowflake, Athena,
+Redshift Serverless, Azure SQL and Fabric SQL were verified against live accounts on a 2026 test
+estate that has since been retired, so those lanes need a cloud account to run again. Unity
+Catalog was verified on that estate too, and re-verified in November and December 2026 on a
+Databricks Free Edition workspace: browsing, profiling, dry runs, pushed-down and frame-lane
+checks (complex types included), custom SQL, the freshness, volume, aggregate and schema-drift
+monitors, DQX in snapshot and stream mode, tag masking, warehouse lineage and a 1M-row run on
+both lanes. Its Iceberg REST endpoint was not part of that run. BigQuery's lane runs against
+`goccy/bigquery-emulator`; it was also verified once against a real Google Cloud project in
+December 2026 (a sandbox, with no billing account). GCS has been verified against
+`fake-gcs-server` only, never against Google Cloud.
 
 ˣ **GX expectations.** The full list of types, with the datasources each runs on, is the
 [Check types reference](check-types.md). Two types (*match a date format*, *valid JSON*) run
