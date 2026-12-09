@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { submitNewCheck } from './support/checks';
+
 // The check-editor variants beyond the plain expectation form (already covered in suites.spec.ts):
 // the freshness + volume + anomaly monitor kinds (ADR 0012, #593) and the Monaco-backed custom-SQL
 // editor (ADR 0019).
@@ -35,9 +37,7 @@ test.describe('Check editor variants', () => {
     // requireFailOrCritical: a freshness check without a fail/critical band
     // can never fail — the form enforces it, so band at 24h stale.
     await page.getByLabel('Fail ≥').fill('24');
-    await page.getByRole('button', { name: 'Create check' }).click();
-
-    await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
+    await submitNewCheck(page);
     const row = page.locator('[role="listitem"]').filter({ hasText: name });
     await expect(row).toBeVisible();
     await expect(row.getByText('monitor:freshness')).toBeVisible();
@@ -53,9 +53,7 @@ test.describe('Check editor variants', () => {
     await page.getByLabel('Name').fill(name);
     await page.getByLabel('Minimum rows').fill('100');
     await page.getByLabel('Maximum rows').fill('50000');
-    await page.getByRole('button', { name: 'Create check' }).click();
-
-    await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
+    await submitNewCheck(page);
     const row = page.locator('[role="listitem"]').filter({ hasText: name });
     await expect(row).toBeVisible();
     await expect(row.getByText('monitor:volume')).toBeVisible();
@@ -80,9 +78,7 @@ test.describe('Check editor variants', () => {
     await expect(page.getByLabel('Timestamp column')).toHaveCount(0);
     // requireFailOrCritical, like freshness — band at a 3-sigma deviation.
     await page.getByLabel('Fail ≥').fill('3');
-    await page.getByRole('button', { name: 'Create check' }).click();
-
-    await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
+    await submitNewCheck(page);
     const row = page.locator('[role="listitem"]').filter({ hasText: name });
     await expect(row).toBeVisible();
     await expect(row.getByText('monitor:anomaly')).toBeVisible();
@@ -103,8 +99,7 @@ test.describe('Check editor variants', () => {
     await editor.click();
     await page.keyboard.type('SELECT * FROM {batch} WHERE amount < 0');
 
-    await page.getByRole('button', { name: 'Create check' }).click();
-    await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
+    await submitNewCheck(page);
     const row = page.locator('[role="listitem"]').filter({ hasText: name });
     await expect(row).toBeVisible();
     await deleteCheck(page, name);
@@ -127,9 +122,7 @@ test.describe('Check editor variants', () => {
     await page.getByLabel('Join key columns').click();
     await page.keyboard.type('order_id');
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Create check' }).click();
-
-    await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
+    await submitNewCheck(page);
     const row = page.locator('[role="listitem"]').filter({ hasText: name });
     await expect(row).toBeVisible();
     await expect(row.getByText('comparison:records')).toBeVisible();
