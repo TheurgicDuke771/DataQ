@@ -171,6 +171,14 @@ Snowflake, with the failing-row count unchanged. SQL Server keeps GX's client-si
 because T-SQL rejects an `ORDER BY` inside a derived table. A custom-SQL check's `COUNT` is the
 user's own statement, so its warehouse cost is theirs.
 
+One expectation is not pushed down this way. `expect_column_distinct_values_to_contain_set`
+fetches the column's whole distinct set into the worker and finds the missing values there, on
+every lane, so its cost grows with the column's cardinality. On PostgreSQL, a column of 2M
+distinct 32-character values added 608 MiB to the worker, on a lane that run admission prices at
+nothing. `expect_column_distinct_values_to_be_in_set` pushes its `NOT IN` down and added nothing
+measurable. Use `contain_set` on low-cardinality columns (codes, statuses); on a column with
+millions of distinct values, check membership with custom SQL instead.
+
 ### Column listing and profiling share one login
 
 Redaction-policy suggestion (the REST route, the MCP tool and the worker's auto-classify) and the
@@ -349,8 +357,22 @@ table above is the bounded capture.
 A widely-failing check still costs about 2.6× a passing one at 1M rows, because two costs are
 inside GX: its boolean-mask filter copies the failing subset of the frame per failing check, and
 with an identifier column configured it assembles the full locator list before slicing it. An
-`observed_value` that is itself a list (the distinct-values expectations) is bounded only when it
-is captured.
+`observed_value` that is itself a list is capped when DataQ stores it, but GX builds the whole list
+first.
+
+At the scan cap the residual matters on Parquet, which packs about twice the rows of CSV into
+`RUN_MAX_SCAN_BYTES`. On the 2 GiB rig, peak RSS of the run's process:
+
+| Object, just under the cap | 5 checks, all passing | 25 checks, 8 failing widely |
+|---|---|---|
+| CSV, 2.6M rows (126 MB) | 752 MiB | 1,164 MiB |
+| Parquet, 6M rows (126 MB) | 1,121 MiB | 1,888 MiB |
+
+Admission runs an at-the-cap read only when nothing else holds budget, but a second worker child
+that has run anything still holds its own ~370 MiB. So a suite with many widely-failing checks over
+a Parquet object near the cap can be killed on a 2 GiB worker with `WORKER_CONCURRENCY=2`. Until the
+residual is removed, run such suites on a larger worker, with `WORKER_CONCURRENCY=1`, or under a
+lower `RUN_MAX_SCAN_BYTES`.
 
 GX also fingerprints every pandas batch under 1 GB by hashing the whole frame. DataQ never reads
 that fingerprint and turns it off on every frame lane (see
@@ -583,8 +605,16 @@ file's mean. Columns match by field id, or by name in a file written without ids
 On a 20-file, 400k-row table where 3 files hold 1,200-character text and the head file holds 8,
 reading only the head file priced the table at 0.61× its decoded size; the three-file sample
 prices it at 17.1×, in 19.7 ms. Equal files resolve to one file and cost nothing extra. The skewed
-case over-reserves, which defers a run but never refuses one. The remaining blind spot is a file
-of long dictionary-encoded text that is neither the largest nor the widest on disk.
+case over-reserves, which defers a run but never refuses one.
+
+The remaining blind spot is a file of long dictionary-encoded text that is neither the largest nor
+the widest on disk, because it is small there. At its worst, the three sampled files hold short
+text in a column that every other file fills with long labels. For 8 such columns (4 random
+characters in the sampled files, 100-character labels from 20 values elsewhere) and 2 integer
+keys, a 1M-row table would be estimated at 525 MiB, against the 1,428 MiB measured for the same
+table with long labels in every file (0.37×). That needs text columns that change shape from file
+to file. Such a table also outgrows a 2 GiB worker near 1.5M rows, well under the 3M-row cap,
+because the row cap was set from narrow tables and does not weigh width.
 
 **How the per-cell costs were measured.** On the 2 GiB rig, against a local SQLite catalog over a
 `file://` warehouse, the real runner with five expectations (unique on one `int64` key, not-null
