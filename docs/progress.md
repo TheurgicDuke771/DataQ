@@ -22,7 +22,7 @@ history before 2026-11-29.
 |---|---|
 | **Cycle** | v1.4 — clearance, 2026-12-02 → 2026-12-16, no new features ([context/roadmap-v1.4.md](../context/roadmap-v1.4.md)). **Closed 2026-12-09 with `v1.4.0`**, a week early. v1.5 starts 2027-01-04 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Since 2026-11-29 a Databricks **Free Edition** workspace gives a live Unity Catalog lane. Its warehouse stays stopped and is started only for a live-verification window, because the free quota is small. Since 2026-12-01 a BigQuery **sandbox** project (no billing account) gives a live BigQuery lane; its tables expire after 60 days and are re-seeded from the harness. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 38 (2026-12-09, v1.4 closed): v1.5: 29 · Parked (blocked on cloud infrastructure): 9. Every v1.4 milestone is closed. |
+| **Open issues** | 38 (2026-12-09, v1.4 closed): v1.5: 29 · Parked (blocked on cloud infrastructure): 9. Every v1.4 milestone is closed once this close merges. |
 
 ## Week 0 — repo tidy-up (2026-11-29)
 

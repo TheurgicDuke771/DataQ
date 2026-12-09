@@ -284,8 +284,8 @@ Task-level status is in [docs/progress.md](docs/progress.md); this section holds
 **v1.4 closed 2026-12-09: `v1.4.0` released** (clearance, planned to 12-16, closed a week
 early). Every issue open at the plan was fixed, closed with a reason, rolled to v1.5 by name,
 or parked in `Parked — blocked on cloud infrastructure` (label `blocked/infra`).
-**Next cycle: v1.5, from 2027-01-04** ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)),
-not yet broken into weeks.
+**Next cycle: v1.5, from 2027-01-04** ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)):
+weeks are planned there; one milestone so far, its per-week milestones come at kickoff.
 - **Active blockers:** none.
 
 **Environment.** The project's own cloud test estate was retired 2026-10-03. Users are still

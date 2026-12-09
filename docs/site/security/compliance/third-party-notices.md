@@ -28,8 +28,9 @@ docker run --rm --entrypoint cat ghcr.io/theurgicduke771/dataq-frontend:latest /
 # From a running deployment.
 curl -fsS https://<your-dataq>/third-party-notices | head
 
-# Re-derive the SBOM yourself and compare package lists with the release asset.
-syft ghcr.io/theurgicduke771/dataq-backend:v1.3.0 -o spdx-json > local.spdx.json
+# Re-derive the SBOM yourself and compare package lists with the release asset
+# (<tag> is the release you are checking, for example v1.4.0).
+syft ghcr.io/theurgicduke771/dataq-backend:<tag> -o spdx-json > local.spdx.json
 ```
 
 ## The licence gate
