@@ -2376,6 +2376,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#amendment-2026-12-09-soc-2-and-penetration-testing-are-deferred-until-demand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment 2026-12-09: SOC 2 and penetration testing are deferred until demand
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#alternatives-considered" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2470,7 +2481,7 @@
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">¶</a></h2>
 <p><strong>Positive</strong></p>
 <ul>
-<li>No entitlement/license-server build — the commercial <em>build</em> items ADR 0013 carried disappear; the marketplace path reduces to packaging + certification + the listing's legal terms. The rest of ADR 0013 §5's commercial/legal surface survives with per-item keep/defer/drop dispositions recorded separately (listing terms/EULA kept; DPA and tax/banking not needed while there is no hosted/paid tier — recorded, not dropped; SOC 2 / pen test remain an enterprise-buyer ask independent of price).</li>
+<li>No entitlement/license-server build — the commercial <em>build</em> items ADR 0013 carried disappear; the marketplace path reduces to packaging + certification + the listing's legal terms. The rest of ADR 0013 §5's commercial/legal surface survives with per-item keep/defer/drop dispositions recorded separately (listing terms/EULA kept; DPA and tax/banking not needed while there is no hosted/paid tier — recorded, not dropped; SOC 2 / pen test remain an enterprise-buyer ask independent of price, deferred until demand by the 2026-12-09 amendment below).</li>
 <li>Free offers are the lowest-friction marketplace listing type (no metering/transaction integration), and the OSS grant maximizes eval→adoption conversion — consistent with the anti-lock-in posture of ADR 0010/0013.</li>
 <li>One coherent license story: repo, images, and marketplace artifact all carry the same MIT grant; the audit above confirms nothing in the tree contradicts it.</li>
 </ul>
@@ -2480,6 +2491,12 @@
 <li>Free users still generate support expectations — set them explicitly (SUPPORT.md, community channels).</li>
 <li>A future pivot to a restrictive license would be practically irreversible for already-published versions; this decision treats that door as closed.</li>
 </ul>
+<h2 id="amendment-2026-12-09-soc-2-and-penetration-testing-are-deferred-until-demand">Amendment 2026-12-09: SOC 2 and penetration testing are deferred until demand<a class="headerlink" href="#amendment-2026-12-09-soc-2-and-penetration-testing-are-deferred-until-demand" title="Permanent link">¶</a></h2>
+<p>There is no SOC 2 attestation and no independent penetration test, by decision. DataQ is
+self-hosted, so the system a buyer would audit is their own deployment, which they control and
+audit themselves. The project's own controls are the ones CI enforces (static analysis, secret
+and dependency scanning, licence gates). This is revisited when a hosted offer exists or a buyer
+requires either.</p>
 <h2 id="alternatives-considered">Alternatives considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">¶</a></h2>
 <ul>
 <li><strong>Dual licensing (AGPL + commercial)</strong> — rejected. AGPL chills exactly the enterprise/self-hosted adoption BYOL targets, and dual licensing requires CLA overhead plus ownership discipline over every contribution for the commercial grant to stay clean.</li>
