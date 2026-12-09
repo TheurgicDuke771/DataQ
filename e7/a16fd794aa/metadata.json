@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "e7a16fd794aa",
+  "strategy": "manual-commit",
+  "branch": "docs/uc-free-edition-verified",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "docs/site/architecture/perf-baseline.md",
+    "docs/site/reference/feature-matrix.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/e7/a16fd794aa/0/metadata.json",
+      "transcript": "/e7/a16fd794aa/0/full.jsonl",
+      "compact_transcript": "/e7/a16fd794aa/0/transcript.jsonl",
+      "content_hash": "/e7/a16fd794aa/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 13661,
+    "cache_read_tokens": 3982530,
+    "output_tokens": 5598,
+    "api_call_count": 12
+  },
+  "redaction": {
+    "replacements": 59,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 16,
+      "credentialed_uri": 8,
+      "entropy": 23,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
