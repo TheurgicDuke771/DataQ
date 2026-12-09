@@ -795,9 +795,9 @@ def read_dataframe(
 ) -> Any:
     """Parse the file into pandas (live seam); `ValueError` on an unknown format.
 
-    Every row is read. ``columns`` projects the read to the names the file has (the rest are
-    skipped, not an error); a Parquet projection fetches only those column chunks. JSON is
-    always read whole.
+    Every row is read. ``columns`` projects a Parquet read to the names the file has (the rest
+    are skipped, not an error), fetching only the footer and those column chunks. CSV and JSON
+    are read whole: pandas' ``usecols`` stops rejecting rows with too many fields.
     """
     import pandas as pd
 
@@ -810,10 +810,7 @@ def read_dataframe(
         )
     raw = io.BytesIO(download_bytes(conn_type=conn_type, config=config, path=path, secret=secret))
     if fmt == "csv":
-        if columns is None:
-            return read_csv_bytes(raw)
-        wanted = frozenset(columns)
-        return read_csv_bytes(raw, usecols=lambda name: name in wanted)
+        return read_csv_bytes(raw)
     if fmt == "json":
         return jsonfile.to_frame(jsonfile.read_table(_rewinder(raw)))
     return pd.read_parquet(raw, dtype_backend="pyarrow")
@@ -832,10 +829,12 @@ def _read_parquet_columns(
 
     reader = RangeReader(conn_type=conn_type, config=config, path=path, secret=secret)
     with closing(reader):
+        parquet = pq.ParquetFile(reader)
         wanted = frozenset(columns)
-        present = [name for name in pq.ParquetFile(reader).schema_arrow.names if name in wanted]
-        reader.seek(0)
-        return pd.read_parquet(reader, columns=present, dtype_backend="pyarrow")
+        present = [name for name in parquet.schema_arrow.names if name in wanted]
+        # What pd.read_parquet(dtype_backend="pyarrow") does, without parsing the footer twice.
+        table = parquet.read(columns=present, use_pandas_metadata=True)
+        return table.to_pandas(types_mapper=pd.ArrowDtype)
 
 
 def _rewinder(raw: io.BytesIO) -> jsonfile.RawOpener:
@@ -1467,9 +1466,9 @@ class FlatFileCheckRunner:
         wanted_columns = {column for column in map(_frame_column, monitors) if column is not None}
 
         def rows() -> int:
-            # Volume reads off a frame something else pulls anyway, but a projection
-            # that matched no column can't count CSV rows (0 x 0).
-            if wanted_columns and len(dataframe().columns):
+            # Volume reads off a frame something else pulls anyway; a Parquet projection
+            # keeps every row even when it matched no column.
+            if wanted_columns:
                 return len(dataframe())
             # Memoized like the frame: no per-monitor re-scans or read retries.
             return int(_memoized(counted, lambda: self._counted_rows(table)))

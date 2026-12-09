@@ -4058,15 +4058,13 @@ def _spy_frames(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     return frames
 
 
-@pytest.mark.parametrize("path", ["raw/orders.csv", "raw/orders.parquet"])
-def test_a_monitor_frame_holds_only_the_columns_its_monitors_name(
-    monkeypatch: pytest.MonkeyPatch, path: str
+def test_a_parquet_monitor_frame_holds_only_the_columns_its_monitors_name(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    content = _AMOUNT_CSV if path.endswith(".csv") else _amount_parquet()
-    _patch_store(monkeypatch, content=content)
+    _patch_store(monkeypatch, content=_amount_parquet())
     frames = _spy_frames(monkeypatch)
     out = _monitor_runner().run_monitors(
-        table=path,
+        table="raw/orders.parquet",
         schema=None,
         monitors=[
             _spec("aggregate", aggregate="max", column="amount", min_value=0),
@@ -4113,7 +4111,6 @@ def test_a_parquet_monitor_fetches_its_column_not_the_object(
 def test_a_projection_that_matches_no_column_still_counts_every_row(
     monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
-    """A CSV parsed with no column kept has no rows either; volume must not read 0 off it."""
     content = _AMOUNT_CSV if path.endswith(".csv") else _amount_parquet()
     _patch_store(monkeypatch, content=content)
     volume, freshness = _monitor_runner().run_monitors(
@@ -4123,6 +4120,42 @@ def test_a_projection_that_matches_no_column_still_counts_every_row(
     )
     assert volume.observed_value == {"row_count": 4, "deviation_pct": 0.0}
     assert "not in" in str(freshness.error_message)
+
+
+def test_a_csv_monitor_still_refuses_a_row_with_too_many_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The checks on the same file refuse it; a monitor reading it must not pass it."""
+    _patch_store(monkeypatch, content=b"a,b\n1,2\n3,4,5\n")
+    out = _monitor_runner().run_monitors(
+        table="raw/ragged.csv",
+        schema=None,
+        monitors=[_spec("aggregate", aggregate="max", column="a", min_value=0)],
+    )
+    assert out[0].errored is True
+    assert out[0].metric_value is None
+
+
+def test_a_projected_parquet_read_keeps_the_full_reads_dtypes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = pd.DataFrame(
+        {
+            "ts": pd.to_datetime(["2026-01-01", "2026-01-02"]),
+            "tz": pd.to_datetime(["2026-01-01", "2026-01-02"]).tz_localize("UTC"),
+            "s": ["a", "b"],
+            "d": [Decimal("1.5"), None],
+            "f": [1.0, None],
+        },
+        index=pd.Index([10, 11], name="k"),
+    )
+    buf = io.BytesIO()
+    frame.to_parquet(buf)
+    _patch_store(monkeypatch, content=buf.getvalue())
+    kwargs: dict[str, Any] = {"conn_type": "s3", "config": {}, "path": "x.parquet", "secret": "s"}
+    full = flatfile.read_dataframe(**kwargs)
+    projected = flatfile.read_dataframe(**kwargs, columns=list(frame.columns))
+    pd.testing.assert_frame_equal(projected, full)
 
 
 # ───────────────────────── GCS seams (#1683) ─────────────────────────

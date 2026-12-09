@@ -358,17 +358,13 @@ that fingerprint and turns it off on every frame lane (see
 
 Volume counts rows with a streamed walk (range reads, no download) unless another monitor in the
 suite needs the frame anyway. Arrival-time freshness reads the object's metadata only.
-Column-freshness and aggregate monitors read every row, but only the columns the suite's monitors
-name. On Parquet that is the footer and those columns' chunks, fetched with range reads. A CSV is
-still downloaded whole and parsed for the named columns only. JSON is read whole. On a
-1,000,000-row, 8-column file, one aggregate monitor:
-
-| Object | Every column | Named column only |
-|---|---|---|
-| Parquet (56 MiB) | 486 MiB | 31 MiB, no download |
-| CSV (228 MiB) | 276 MiB | 45 MiB, plus the downloaded object |
-
-Peak memory over the process's baseline; the CSV rows leave out the download, which both share.
+Column-freshness and aggregate monitors read every row. On Parquet they read only the columns the
+suite's monitors name: the footer and those columns' chunks, fetched with range reads, with no
+download. On a 1,000,000-row, 8-column Parquet file (56 MiB), one aggregate monitor peaks at 31 MiB
+over the process's baseline, against 486 MiB when it read every column. The scan-size cap still
+weighs the whole object, not the columns read. CSV and JSON are still downloaded and parsed whole:
+projecting a CSV parse would stop pandas rejecting a row with too many fields, which the checks on
+the same file refuse.
 
 ### Batch resolution and the profiler
 
