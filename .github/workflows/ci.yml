@@ -592,17 +592,27 @@ jobs:
           pnpm exec playwright install $BROWSERS
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure* || true
           echo 'Acquire::http::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99ci-timeout >/dev/null
-          # #2937: a slow mirror answers, so apt never falls through its list; each retry gets its
-          # own mirror. The runner image reads the list from apt-mirrors.txt (`mirror+file:`).
-          mirrors=(keep http://azure.archive.ubuntu.com/ubuntu/ http://archive.ubuntu.com/ubuntu/)
+          # #2937: a slow mirror answers, so apt never falls through its list; each retry puts a
+          # different mirror first in apt-mirrors.txt (the runner image's `mirror+file:` list),
+          # never the one that just failed, and keeps the runner's own entries behind it.
+          list=/etc/apt/apt-mirrors.txt
+          own=$(cat "$list" 2>/dev/null || true)
+          first=$(printf '%s\n' "$own" | awk 'NF {print $1; exit}')
+          mirrors=(keep)
+          for m in http://azure.archive.ubuntu.com/ubuntu/ http://archive.ubuntu.com/ubuntu/ \
+                   http://us.archive.ubuntu.com/ubuntu/; do
+            [ "${m#http:}" = "${first#http*:}" ] || mirrors+=("$m")
+          done
           for attempt in 1 2 3; do
             mirror=${mirrors[attempt-1]}
             if [ "$mirror" != keep ]; then
-              if [ -f /etc/apt/apt-mirrors.txt ]; then
+              if [ -n "$own" ]; then
                 echo "retrying against $mirror"
-                echo "$mirror" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+                { printf '%s\tpriority:1\n' "$mirror"
+                  printf '%s\n' "$own" | awk -v m="$mirror" 'NF && $1 != m {print $1 "\tpriority:" NR + 1}'
+                } | sudo tee "$list" >/dev/null
               else
-                echo "no /etc/apt/apt-mirrors.txt: retrying the same sources"
+                echo "no $list: retrying the same sources"
               fi
             fi
             # #1484: a stalled apt mirror hangs rather than exits non-zero, which the retry loop
