@@ -3,7 +3,7 @@ existingSecret: dataq-env
 extraEnvFromSecrets: [dataq-extra]
 image:
   backend:
-    tag: v1.3.0
+    tag: v1.4.0
 auth:
   otp:
     smtpHost: smtp.internal.example.com
