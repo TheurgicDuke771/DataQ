@@ -75,6 +75,7 @@ epic). Priority order, from the epic:
 | #2941 | The openapi-python-client httpx conflict |
 | #2520 | Conformance report: the VPAT skeleton with automated evidence, then a human screen-reader pass |
 | #2312 | A Babelfish stand-in for the SQL Server lane (needs a vetted image first) |
+| #2907, #2759 | cryptography 51; unskip the Firefox axe scan on the Playwright 1.66 bump |
 
 ## W8 (02-22 → 02-27): close
 
@@ -83,7 +84,8 @@ resources unless a $0 configuration is kept deliberately.
 
 ## Named non-goals (carried over, so they are not re-argued)
 
-SCIM / IdP-group provisioning · SOC 2 and an independent pen test (ADR 0031 amendment: until a hosted offer or a buyer's requirement) · ITSM tier 2 · the adapter tail without a prospect ·
+SCIM / IdP-group provisioning · SOC 2 and an independent pen test (ADR 0031 amendment: until a
+hosted offer or a buyer's requirement) · ITSM tier 2 · the adapter tail without a prospect ·
 commercial licensing (ADR 0031). Hosting DataQ on a free cloud tier is also a non-goal: the
 static demo covers showing it, and no free tier fits the stack. The GCP e2-micro has 1 GB of
 memory, and Oracle's ARM allowance was cut in 2026 and reclaims idle instances.

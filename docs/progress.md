@@ -108,7 +108,7 @@ Milestone `v1.4 Week 2 — measure & decide, docs & release`.
 
 Rolled to v1.5 by name: the resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
 with all its children (an epic's children follow the epic; it holds a net-new surface and a
-cloud-blocked item), #2860, #2528, #2498, #2490, #1689, #1690, #717, #2275, #1708. Parked as
+cloud-blocked item), #2860, #2528, #2498, #2490, #1689, #1690, #717, #2275 (and #1708, since closed as deferred until demand). Parked as
 blocked on cloud infrastructure: #2224, #2834, #2827, #2641, #2613, #505, #2309, and since
 Week 1 #2901 (pyathena 5.x) and #2919 (Snowflake reserved words).
 
@@ -121,7 +121,7 @@ reads aren't pinned to one object version), [#2949](https://github.com/TheurgicD
 
 - **Waiting on a cloud instance ([#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224)):** [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) SQLAlchemy 2.1 · [#2613](https://github.com/TheurgicDuke771/DataQ/issues/2613) Redshift statement timeout · [#505](https://github.com/TheurgicDuke771/DataQ/issues/505) AWS + GCP deploy IaC · [#2309](https://github.com/TheurgicDuke771/DataQ/issues/2309) keyless auth.
 - **Waiting on a person or a third party:** [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) manual screen-reader pass · ~~[#1708](https://github.com/TheurgicDuke771/DataQ/issues/1708) external pen test~~ (deferred until demand) · ~~[#732](https://github.com/TheurgicDuke771/DataQ/issues/732) listing decisions~~ (decided in Week 2).
-- **Decided for v1.4:** ~~[#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit)~~ (written up, decision in v1.5) · ~~[#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7~~ (done in Week 1) · [#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in.
+- **Decided for v1.4:** ~~[#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) conda → uv (revisit)~~ (written up, decision in v1.5) · ~~[#2804](https://github.com/TheurgicDuke771/DataQ/issues/2804) croniter 7~~ (done in Week 1) · ~~[#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312) Babelfish stand-in~~ (rolled to v1.5).
 - Everything else open is in `v1.3 Backlog`, to be re-homed by the v1.4 plan.
 
 ## Updating this file
