@@ -170,6 +170,14 @@ Snowflake, with the failing-row count unchanged. SQL Server keeps GX's client-si
 because T-SQL rejects an `ORDER BY` inside a derived table. A custom-SQL check's `COUNT` is the
 user's own statement, so its warehouse cost is theirs.
 
+One expectation is not pushed down this way. `expect_column_distinct_values_to_contain_set`
+fetches the column's whole distinct set into the worker and finds the missing values there, on
+every lane, so its cost grows with the column's cardinality. On PostgreSQL, a column of 2M
+distinct 32-character values added 608 MiB to the worker, on a lane that run admission prices at
+nothing. `expect_column_distinct_values_to_be_in_set` pushes its `NOT IN` down and added nothing
+measurable. Use `contain_set` on low-cardinality columns (codes, statuses); on a column with
+millions of distinct values, check membership with custom SQL instead.
+
 ### Column listing and profiling share one login
 
 Redaction-policy suggestion (the REST route, the MCP tool and the worker's auto-classify) and the
@@ -347,9 +355,16 @@ table above is the bounded capture.
 
 A widely-failing check still costs about 2.6× a passing one at 1M rows, because two costs are
 inside GX: its boolean-mask filter copies the failing subset of the frame per failing check, and
-with an identifier column configured it assembles the full locator list before slicing it. An
-`observed_value` that is itself a list (the distinct-values expectations) is bounded only when it
-is captured.
+with an identifier column configured it assembles the full locator list before slicing it. That
+residual is accepted, because it fits at the scan cap. On the 2 GiB rig, a 2.6M-row object just
+under `RUN_MAX_SCAN_BYTES`:
+
+| Object | 5 checks, all passing | 25 checks, 8 failing widely |
+|---|---|---|
+| CSV (126 MB) | 752 MiB | 1,164 MiB |
+| Parquet (55 MB) | 709 MiB | 1,052 MiB |
+
+The failing suite keeps about 900 MiB of headroom, and an at-the-cap read is admitted alone.
 
 GX also fingerprints every pandas batch under 1 GB by hashing the whole frame. DataQ never reads
 that fingerprint and turns it off on every frame lane (see
@@ -577,8 +592,15 @@ file's mean. Columns match by field id, or by name in a file written without ids
 On a 20-file, 400k-row table where 3 files hold 1,200-character text and the head file holds 8,
 reading only the head file priced the table at 0.61× its decoded size; the three-file sample
 prices it at 17.1×, in 19.7 ms. Equal files resolve to one file and cost nothing extra. The skewed
-case over-reserves, which defers a run but never refuses one. The remaining blind spot is a file
-of long dictionary-encoded text that is neither the largest nor the widest on disk.
+case over-reserves, which defers a run but never refuses one.
+
+The remaining blind spot is a file of long dictionary-encoded text that is neither the largest nor
+the widest on disk, because it is small there. At its worst, the three sampled files hold short
+text in a column that every other file fills with long labels. For 8 such columns (4 random
+characters in the sampled files, 100-character labels from 20 values elsewhere) and 2 integer
+keys, a 1M-row table would be estimated at 525 MiB against a measured 1,428 MiB (0.37×). A
+table's text columns rarely change shape like that from file to file. When one does, the
+3M-row cap still bounds the read.
 
 **How the per-cell costs were measured.** On the 2 GiB rig, against a local SQLite catalog over a
 `file://` warehouse, the real runner with five expectations (unique on one `int64` key, not-null
