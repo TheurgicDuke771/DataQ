@@ -1237,9 +1237,12 @@ def test_volume_and_column_freshness_together_read_the_object_once(
     off that frame rather than issuing a second, independent read of the same file.
     """
     reads: list[int] = []
-    ranges: list[tuple[int, int]] = []
-    _patch_store(monkeypatch, content=_parquet(), reads=reads, ranges=ranges)
+    _patch_store(monkeypatch, content=_parquet(), reads=reads)
 
+    def _second_read(**_k: Any) -> int:
+        raise AssertionError("a second read was issued alongside the frame the run already had")
+
+    monkeypatch.setattr(flatfile, "row_count", _second_read)
     out = _monitor_runner().run_monitors(
         table="raw/orders.parquet",
         schema=None,
@@ -1247,8 +1250,7 @@ def test_volume_and_column_freshness_together_read_the_object_once(
     )
 
     assert [o.errored for o in out] == [False, False]
-    assert len(reads) == 1
-    assert ranges == [], "a second read was issued alongside the frame the run already had"
+    assert reads == [], "a projected Parquet read fetches column chunks, not the whole object"
 
 
 def test_a_failing_row_count_is_attempted_once_not_once_per_monitor(
@@ -4042,6 +4044,85 @@ def test_a_volume_beside_an_aggregate_counts_off_the_frame_the_aggregate_reads(
     assert volume.observed_value == {"row_count": 4, "deviation_pct": 0.0}
     assert mean.metric_value == pytest.approx(61 / 3)
     assert (len(reads), ranges) == (1, [])
+
+
+def _spy_frames(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    frames: list[Any] = []
+    real = flatfile.read_dataframe
+
+    def spy(**kwargs: Any) -> Any:
+        frames.append(real(**kwargs))
+        return frames[-1]
+
+    monkeypatch.setattr(flatfile, "read_dataframe", spy)
+    return frames
+
+
+@pytest.mark.parametrize("path", ["raw/orders.csv", "raw/orders.parquet"])
+def test_a_monitor_frame_holds_only_the_columns_its_monitors_name(
+    monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    content = _AMOUNT_CSV if path.endswith(".csv") else _amount_parquet()
+    _patch_store(monkeypatch, content=content)
+    frames = _spy_frames(monkeypatch)
+    out = _monitor_runner().run_monitors(
+        table=path,
+        schema=None,
+        monitors=[
+            _spec("aggregate", aggregate="max", column="amount", min_value=0),
+            _spec("aggregate", aggregate="max", column="nope", min_value=0),
+        ],
+    )
+    assert [o.errored for o in out] == [False, True]
+    assert "not in" in str(out[1].error_message)
+    assert [list(f.columns) for f in frames] == [["amount"]]
+
+
+def test_a_parquet_monitor_fetches_its_column_not_the_object(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    rows = 20_000
+    buf = io.BytesIO()
+    pq.write_table(
+        pa.table({"amount": pa.array(range(rows), pa.int64()), "payload": ["x" * 200] * rows}),
+        buf,
+        compression="none",
+        use_dictionary=False,
+    )
+    content = buf.getvalue()
+    reads: list[int] = []
+    ranges: list[tuple[int, int]] = []
+    _patch_store(monkeypatch, content=content, reads=reads, ranges=ranges)
+    out = _monitor_runner().run_monitors(
+        table="raw/wide.parquet",
+        schema=None,
+        monitors=[
+            _spec("aggregate", aggregate="max", column="amount", min_value=0),
+            _spec("volume", min_rows=1, max_rows=rows),
+        ],
+    )
+    assert [o.metric_value for o in out] == [rows - 1, 0.0]
+    assert reads == []
+    assert sum(length for _start, length in ranges) < len(content) / 10
+
+
+@pytest.mark.parametrize("path", ["raw/orders.csv", "raw/orders.parquet"])
+def test_a_projection_that_matches_no_column_still_counts_every_row(
+    monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    """A CSV parsed with no column kept has no rows either; volume must not read 0 off it."""
+    content = _AMOUNT_CSV if path.endswith(".csv") else _amount_parquet()
+    _patch_store(monkeypatch, content=content)
+    volume, freshness = _monitor_runner().run_monitors(
+        table=path,
+        schema=None,
+        monitors=[_spec("volume", min_rows=1, max_rows=10), _spec("freshness", column="nope")],
+    )
+    assert volume.observed_value == {"row_count": 4, "deviation_pct": 0.0}
+    assert "not in" in str(freshness.error_message)
 
 
 # ───────────────────────── GCS seams (#1683) ─────────────────────────

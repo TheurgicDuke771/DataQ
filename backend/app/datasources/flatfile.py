@@ -6,7 +6,7 @@ import csv
 import io
 import re
 import time
-from collections.abc import Callable, Generator, Iterable, Iterator
+from collections.abc import Callable, Collection, Generator, Iterable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -791,21 +791,51 @@ def read_dataframe(
     path: str,
     secret: str | None,
     file_format: str | None = None,
+    columns: Collection[str] | None = None,
 ) -> Any:
-    """Download and parse the whole file into pandas (live seam); `ValueError` on
-    an unknown format. Checks need every row/column — counts must be exact.
+    """Parse the file into pandas (live seam); `ValueError` on an unknown format.
+
+    Every row is read. ``columns`` projects the read to the names the file has (the rest are
+    skipped, not an error); a Parquet projection fetches only those column chunks. JSON is
+    always read whole.
     """
     import pandas as pd
 
     fmt = resolve_format(path, file_format)
     if fmt is None:
         raise ValueError(f"unsupported flat-file format for path {path!r}")
+    if columns is not None and fmt == "parquet":
+        return _read_parquet_columns(
+            conn_type=conn_type, config=config, path=path, secret=secret, columns=columns
+        )
     raw = io.BytesIO(download_bytes(conn_type=conn_type, config=config, path=path, secret=secret))
     if fmt == "csv":
-        return read_csv_bytes(raw)
+        if columns is None:
+            return read_csv_bytes(raw)
+        wanted = frozenset(columns)
+        return read_csv_bytes(raw, usecols=lambda name: name in wanted)
     if fmt == "json":
         return jsonfile.to_frame(jsonfile.read_table(_rewinder(raw)))
     return pd.read_parquet(raw, dtype_backend="pyarrow")
+
+
+def _read_parquet_columns(
+    *,
+    conn_type: str,
+    config: dict[str, Any],
+    path: str,
+    secret: str | None,
+    columns: Collection[str],
+) -> Any:
+    import pandas as pd
+    import pyarrow.parquet as pq
+
+    reader = RangeReader(conn_type=conn_type, config=config, path=path, secret=secret)
+    with closing(reader):
+        wanted = frozenset(columns)
+        present = [name for name in pq.ParquetFile(reader).schema_arrow.names if name in wanted]
+        reader.seek(0)
+        return pd.read_parquet(reader, columns=present, dtype_backend="pyarrow")
 
 
 def _rewinder(raw: io.BytesIO) -> jsonfile.RawOpener:
@@ -1418,27 +1448,28 @@ class FlatFileCheckRunner:
                     path=table,
                     secret=self._secret,
                     file_format=self._file_format,
+                    columns=wanted_columns,
                 ),
             )
 
-        def _wants_frame(spec: MonitorSpec) -> bool:
-            if spec.kind == AGGREGATE:
-                return True
-            if spec.kind != FRESHNESS:
-                return False
+        def _frame_column(spec: MonitorSpec) -> str | None:
             try:
-                return freshness_column(spec.config) is not None
+                if spec.kind == AGGREGATE:
+                    return aggregate_params(spec.config).column
+                if spec.kind == FRESHNESS:
+                    return freshness_column(spec.config)
             except MonitorConfigError:
-                # A malformed column config must error inside run_monitor_specs'
-                # per-monitor guard — escaping here would fail the whole run.
-                return False
+                # A malformed config must error inside run_monitor_specs' per-monitor
+                # guard — escaping here would fail the whole run.
+                pass
+            return None
 
-        # Decided up front: if anything will pull the frame anyway, volume reads
-        # off it instead of issuing a second read of the same object.
-        frame_is_needed = any(_wants_frame(spec) for spec in monitors)
+        wanted_columns = {column for column in map(_frame_column, monitors) if column is not None}
 
         def rows() -> int:
-            if frame_is_needed:
+            # Volume reads off a frame something else pulls anyway, but a projection
+            # that matched no column can't count CSV rows (0 x 0).
+            if wanted_columns and len(dataframe().columns):
                 return len(dataframe())
             # Memoized like the frame: no per-monitor re-scans or read retries.
             return int(_memoized(counted, lambda: self._counted_rows(table)))
