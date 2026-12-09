@@ -565,7 +565,7 @@ def test_an_iceberg_run_reserves_its_rows_priced_by_schema_plus_the_overhead(
     assert "run_admission_no_estimator" not in logged
 
 
-#: The flat price a row the per-type estimate replaced (#2146); the premise of the tests below.
+#: The flat per-row price the per-type Iceberg estimate replaced; the premise of the tests below.
 _FLAT_ROW_BYTES = 1024
 
 
