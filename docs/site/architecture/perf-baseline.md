@@ -14,10 +14,11 @@ from evidence.
 - **The development machine** is a 14-core / 48 GiB laptop. Its absolute wall clock and
   memory say nothing about production. Its value is the shape of a curve and the deterministic
   counters (statements, store calls, rows read), which do not depend on the machine.
-- **Live warehouse numbers** (Snowflake, Databricks Unity Catalog, an Iceberg catalog on ADLS,
-  and the Azure deployment's logs) were taken in 2026 on a test estate that no longer exists.
-  They have not been re-run since. Nothing in them depends on that estate, but a re-run needs a
-  new cloud test instance.
+- **Live warehouse numbers** for Snowflake, an Iceberg catalog on ADLS and the Azure
+  deployment's logs were taken in 2026 on a test estate that no longer exists. Nothing in them
+  depends on that estate, but a re-run needs a new cloud test instance. The Unity Catalog numbers
+  come from a Databricks Free Edition workspace (a serverless Starter warehouse), which is still
+  available, so they can be re-run.
 
 **The standard shape.** Unless a section says otherwise, the data is a 6-column order-lines
 table (`line_id`, `order_id`, `sku_id`, `qty`, `unit_price`, `line_ts`), and the suite is five
@@ -424,6 +425,12 @@ the warehouse evaluates each metric, and still finishes in under half the frame'
 frame's wall clock was bimodal (26.1–27.2 s and 32.3–36.4 s) while its peak stayed within 16 MiB,
 so the spread was the warehouse's fetch path. The Databricks driver reports no `rowcount`, so the
 harness records result rows as unknown rather than zero.
+
+The 1M-row run was repeated in December 2026 on the development machine, with the Arrow read,
+against a 1M-row table of the workspace's own rather than `samples.tpch.part`. Five checks
+passed on both lanes. Pushed down: 13–14 s, worker peak RSS about 390 MiB. Frame: 24–25 s, about
+800 MiB. The frame's peak is less than half the 2,021 MiB above, taken on the original
+`pd.read_sql_table` read, but the table is not the same one, so the two do not compare exactly.
 
 ### Width and the frame cap
 
