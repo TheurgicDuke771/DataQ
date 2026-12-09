@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "5559c9f8b692",
+  "strategy": "manual-commit",
+  "branch": "perf/admission-row-bytes-measured",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".env.app.example",
+    "backend/app/core/config.py",
+    "backend/tests/services/test_run_admission_iceberg.py",
+    "changelog.d/2822.changed.md",
+    "deploy/README.md",
+    "docs/site/architecture/perf-baseline.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/55/59c9f8b692/0/metadata.json",
+      "transcript": "/55/59c9f8b692/0/full.jsonl",
+      "compact_transcript": "/55/59c9f8b692/0/transcript.jsonl",
+      "content_hash": "/55/59c9f8b692/0/content_hash.txt",
+      "prompt": "/55/59c9f8b692/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 92,
+    "cache_creation_tokens": 72023,
+    "cache_read_tokens": 8414529,
+    "output_tokens": 37872,
+    "api_call_count": 46
+  },
+  "redaction": {
+    "replacements": 66,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 8,
+      "entropy": 24,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
