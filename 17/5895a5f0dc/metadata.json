@@ -1,0 +1,51 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "175895a5f0dc",
+  "strategy": "manual-commit",
+  "branch": "docs/v1.4-close",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "docs/progress.md",
+    "docs/site/reference/api-compatibility.md",
+    "docs/site/security/compliance/third-party-notices.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/17/5895a5f0dc/0/metadata.json",
+      "transcript": "/17/5895a5f0dc/0/full.jsonl",
+      "compact_transcript": "/17/5895a5f0dc/0/transcript.jsonl",
+      "content_hash": "/17/5895a5f0dc/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 6386,
+    "cache_read_tokens": 760663,
+    "output_tokens": 2333,
+    "api_call_count": 6,
+    "subagent_tokens": {
+      "input_tokens": 26,
+      "cache_creation_tokens": 94566,
+      "cache_read_tokens": 1001561,
+      "output_tokens": 6813,
+      "api_call_count": 13
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 66,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 8,
+      "entropy": 24,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
