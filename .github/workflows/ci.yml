@@ -617,8 +617,7 @@ jobs:
             fi
             # #1484: a stalled apt mirror hangs rather than exits non-zero, which the retry loop
             # below can't detect on its own.
-            cat "$list" || true
-            if timeout $([ "$attempt" = 1 ] && echo 2 || echo 300) pnpm exec playwright install-deps $BROWSERS; then ok=1; break; fi
+            if timeout 300 pnpm exec playwright install-deps $BROWSERS; then ok=1; break; fi
             # #2320: the signal stops at sudo's `sh -c`, so apt-get survives it and
             # the orphan holds the dpkg lock against every retry.
             sudo pkill -x apt-get || true
