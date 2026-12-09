@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at the maintainers, privately: use GitHub's **Report content** on the comment, issue or pull request concerned, or, for anything not attached to one, open a [private report](https://github.com/TheurgicDuke771/DataQ/security/advisories/new) with "Conduct" in its title. Conduct reports are kept private and are not published as advisories. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported privately to the maintainers, who are the community leaders responsible for enforcement, by opening a [private report](https://github.com/TheurgicDuke771/DataQ/security/advisories/new) with "Conduct" in its title. Conduct reports are never published. All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 
