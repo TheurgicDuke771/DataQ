@@ -104,7 +104,7 @@ Milestone `v1.4 Week 2 — measure & decide, docs & release`.
 | ➡️ | conda → uv evaluation written up; the decision rolls to v1.5 ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | — |
 | ➡️ | Stretch: Babelfish stand-in for the SQL Server lane ([#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312)) | — |
 | ✅ | Carried from Week 1: dompurify floor ([#2895](https://github.com/TheurgicDuke771/DataQ/issues/2895)), WebKit comparison-editor flake ([#2902](https://github.com/TheurgicDuke771/DataQ/issues/2902)), index-binding audit flake ([#2909](https://github.com/TheurgicDuke771/DataQ/issues/2909)), Free Edition UC re-verification scope ([#2936](https://github.com/TheurgicDuke771/DataQ/issues/2936)), slow apt mirror ([#2937](https://github.com/TheurgicDuke771/DataQ/issues/2937)) | [#2940](https://github.com/TheurgicDuke771/DataQ/pull/2940) · [#2943](https://github.com/TheurgicDuke771/DataQ/pull/2943) · [#2939](https://github.com/TheurgicDuke771/DataQ/pull/2939) · [#2944](https://github.com/TheurgicDuke771/DataQ/pull/2944) · [#2942](https://github.com/TheurgicDuke771/DataQ/pull/2942) |
-| ✅ | Close: `v1.4.0`, changelog, CLAUDE.md §13, this file, retro | PR_PLACEHOLDER |
+| ✅ | Close: `v1.4.0`, changelog, CLAUDE.md §13, this file, retro | [#2952](https://github.com/TheurgicDuke771/DataQ/pull/2952) |
 
 Rolled to v1.5 by name: the resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
 with all its children (an epic's children follow the epic; it holds a net-new surface and a
