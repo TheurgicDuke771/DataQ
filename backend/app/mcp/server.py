@@ -2732,8 +2732,10 @@ def create_check(
       check's history reaches back a year.** A per-period metric can get that at
       once by seeding from the table's past; a ``row_count`` or
       ``freshness_age_hours`` check cannot: it keeps a one-a-day history (the
-      median of each day's runs) only from the day ``yearly`` is switched on, so
-      its first yearly verdict is a year away. Until then the check scores as if
+      median of each day's runs) only while ``yearly`` is on, so when it is
+      first switched on its first yearly verdict is a year away (days kept from
+      an earlier spell with it on are read again at once when it is switched back
+      on). Until then the check scores as if
       the setting were off, and ``observed_value.yearly`` says ``applied:
       false`` with the ``reason`` (``no_earlier_year`` while the year
       accumulates, or ``insufficient_history`` with too few recent runs). Do
