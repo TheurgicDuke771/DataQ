@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. The GCP window and the W1–W2 research decisions are unchanged. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace, which refused to start its warehouse on 2026-12-10 (`INACTIVE`) until the owner signs in again. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 38 (2026-12-11): Week 5: 9 · v1.5: 20 · Parked (blocked on cloud infrastructure): 9. |
+| **Open issues** | 37 (2026-12-11): Week 5: 8 · v1.5: 20 · Parked (blocked on cloud infrastructure): 9. |
 
 ## Before kickoff (2026-12-10)
 
@@ -41,9 +41,9 @@ Milestone `v1.5 Week 5 — …` (due 2027-02-06), started 2026-12-10. No GCP thi
 
 | | Item | PR |
 |---|---|---|
-| 🟡 | Iceberg: a width-aware frame-bytes cap before the read ([#2949](https://github.com/TheurgicDuke771/DataQ/issues/2949)) | [#2957](https://github.com/TheurgicDuke771/DataQ/pull/2957) |
+| ✅ | Iceberg: a width-aware frame-bytes cap before the read ([#2949](https://github.com/TheurgicDuke771/DataQ/issues/2949)) | [#2957](https://github.com/TheurgicDuke771/DataQ/pull/2957) |
 | 🟡 | Iceberg: the admission estimate also samples the files the column bounds point at ([#2820](https://github.com/TheurgicDuke771/DataQ/issues/2820)) | [#2959](https://github.com/TheurgicDuke771/DataQ/pull/2959) |
-| 🟡 | Iceberg: head and random sampling through the Arrow batch reader ([#2817](https://github.com/TheurgicDuke771/DataQ/issues/2817)) | — |
+| 🟡 | Iceberg: head and random sampling through the Arrow batch reader ([#2817](https://github.com/TheurgicDuke771/DataQ/issues/2817)) | [#2963](https://github.com/TheurgicDuke771/DataQ/pull/2963) |
 | 🟡 | Several dbt connections per env, one per project ([#2860](https://github.com/TheurgicDuke771/DataQ/issues/2860)) | [#2960](https://github.com/TheurgicDuke771/DataQ/pull/2960) |
 | 🟡 | Detected seasonal periods for whole-table yearly anomaly checks ([#2490](https://github.com/TheurgicDuke771/DataQ/issues/2490)) | [#2956](https://github.com/TheurgicDuke771/DataQ/pull/2956) |
 | 🟡 | The yearly comparison explained on whole-table anomaly checks ([#2498](https://github.com/TheurgicDuke771/DataQ/issues/2498)) | [#2961](https://github.com/TheurgicDuke771/DataQ/pull/2961) |
