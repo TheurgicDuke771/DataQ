@@ -963,14 +963,20 @@ Beat triggers `dispatch_due_schedules` every 60 s; the task runs on a worker. It
 of up to 500:
 
 1. one `SELECT … ORDER BY next_run_at LIMIT 500 FOR UPDATE SKIP LOCKED`;
-2. the suites and connections for the batch in one query;
-3. every advance in one `UPDATE … FROM unnest(…)` and every queued run in one multi-row `INSERT`,
+2. one transaction-scoped advisory lock per claimed suite, taken in key order in one statement,
+   then the suites' queued or running runs in one query: a suite with a run in flight is
+   skipped (`skipped_overlap`), and so is a second schedule of a suite already fired in the
+   batch;
+3. the suites and connections for the batch in one query;
+4. every advance in one `UPDATE … FROM unnest(…)` and every queued run in one multi-row `INSERT`,
    then commit;
-4. the broker publishes, one per run, after the commit;
-5. every task id written back in one `UPDATE … FROM unnest(…)`.
+5. the broker publishes, one per run, after the commit;
+6. every task id written back in one `UPDATE … FROM unnest(…)`.
 
 The claim, advance and insert commit together, so a second dispatcher skips rows the first holds
-and each schedule fires exactly once. A batch that rolls back never reaches the broker and its
+and each schedule fires exactly once. Schedule row locks do not cover two schedules of one suite,
+so the suite lock does: a second dispatcher that claimed the suite's other schedule waits for the
+first one's commit, then sees its run and skips. A batch that rolls back never reaches the broker and its
 schedules are still due on the next tick. The next fire is the next occurrence strictly after the
 tick's `now` in the schedule's own timezone (DST-aware, no backfill), computed once per distinct
 `(cron, timezone)` pair.
@@ -984,13 +990,17 @@ tick's `now` in the schedule's own timezone (DST-aware, no backfill), computed o
 
 ### The database side
 
-The regression harness, broker publish stubbed, development machine:
+The regression harness, broker publish stubbed, development machine, each schedule on its own
+suite so every one fires:
 
 | Due schedules | Statements | Wall | Per schedule |
 |---|---|---|---|
-| 10 | 5 | 0.018 s | 1.76 ms |
-| 1,000 | 11 | 0.086 s | 0.09 ms |
-| 10,000 | 101 | 0.74 s | 0.07 ms |
+| 10 | 7 | 0.026 s | 2.62 ms |
+| 1,000 | 15 | 0.13 s | 0.13 ms |
+| 10,000 | 141 | 1.16 s | 0.12 ms |
+
+The suite lock and the in-flight lookup add two statements per batch. Before them, the same
+harness measured 5, 11 and 101 statements and 0.74 s for 10,000 schedules.
 
 With a real network round-trip in front of PostgreSQL (a `socat` relay with `tc netem` delay,
 calibrated by the median of 300 `SELECT 1`s; the compose port without it measures 0.19 ms), median

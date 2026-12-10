@@ -6,6 +6,12 @@ then publish. The claim, advance and insert commit together, so a schedule
 another dispatcher holds is skipped and a committed advance moves it out of the
 due set: exactly-once holds per batch as it did per row. Publishing only after
 the commit means a rolled-back batch never reaches the broker.
+
+A suite with a run still queued or running is not fired again (#2643): the tick is
+counted as ``skipped_overlap`` and the schedule advances. Schedules are locked per row
+but a suite can have several, so the batch also takes a transaction-scoped advisory lock
+per suite before it reads the in-flight runs; a second dispatcher waits there and then
+sees the first one's committed run.
 """
 
 from __future__ import annotations
@@ -29,6 +35,7 @@ from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Connection, Run, Schedule, Suite
 from backend.app.services import cron, notification_feed_service, run_dispatch, run_target
+from backend.app.services.run_service import NON_TERMINAL_STATUSES
 
 log = get_logger(__name__)
 
@@ -50,15 +57,29 @@ PROBE_PUBLISHES = 8
 #: contention inflates about 1.6 to 2 times (perf-baseline.md, "Concurrent publish"), so
 #: they also need the wait to be at least the CPU time.
 MIN_WAIT_S = 0.0005
+#: Advisory-lock namespace (the first key of the two-key form) for the per-suite dispatch lock.
+SUITE_DISPATCH_LOCK_NAMESPACE = 0x2643
+
+_SUITE_LOCK_SQL = text("""
+    SELECT pg_advisory_xact_lock(:namespace, ordered.key)
+    FROM (
+        SELECT DISTINCT hashtext(u.id) AS key
+        FROM unnest(CAST(:ids AS text[])) AS u(id)
+        ORDER BY key
+    ) AS ordered
+    """)
 
 _ADVANCE_SQL = text("""
     UPDATE schedules AS s
-    SET last_run_at = :now,
+    SET last_run_at = COALESCE(u.last_run_at, s.last_run_at),
         next_run_at = COALESCE(u.next_run_at, s.next_run_at),
         enabled = u.next_run_at IS NOT NULL,
         updated_at = now()
-    FROM unnest(CAST(:ids AS uuid[]), CAST(:next_run_ats AS timestamptz[]))
-         AS u(id, next_run_at)
+    FROM unnest(
+        CAST(:ids AS uuid[]),
+        CAST(:next_run_ats AS timestamptz[]),
+        CAST(:last_run_ats AS timestamptz[])
+    ) AS u(id, next_run_at, last_run_at)
     WHERE s.id = u.id
     """)
 
@@ -265,6 +286,26 @@ def _dispatch_batch(
         session.rollback()
         return {}
 
+    # Sorted keys, so two dispatchers locking overlapping suites cannot deadlock.
+    session.execute(
+        _SUITE_LOCK_SQL,
+        {
+            "namespace": SUITE_DISPATCH_LOCK_NAMESPACE,
+            "ids": sorted({str(c.suite_id) for c in claimed}),
+        },
+    )
+    in_flight: dict[uuid.UUID, uuid.UUID] = {
+        row.suite_id: row.id
+        for row in session.execute(
+            select(Run.suite_id, Run.id)
+            .where(
+                Run.suite_id.in_({c.suite_id for c in claimed}),
+                Run.status.in_(NON_TERMINAL_STATUSES),
+            )
+            .distinct(Run.suite_id)
+            .order_by(Run.suite_id, Run.created_at)
+        )
+    }
     suites = {
         row.id: row
         for row in session.execute(
@@ -274,8 +315,16 @@ def _dispatch_batch(
         )
     }
     runnable: dict[uuid.UUID, bool] = {}
-    outcomes = {"dispatched": 0, "skipped_target": 0, "dispatch_failed": 0, "disabled": 0}
+    outcomes = {
+        "dispatched": 0,
+        "skipped_target": 0,
+        "skipped_overlap": 0,
+        "dispatch_failed": 0,
+        "disabled": 0,
+    }
     next_run_ats: list[datetime | None] = []
+    # `now` for every claimed schedule but one skipped for overlap: that one did not fire.
+    last_run_ats: list[datetime | None] = []
     run_rows: list[dict[str, Any]] = []
     queued: list[_Queued] = []
 
@@ -283,6 +332,7 @@ def _dispatch_batch(
     for schedule_id, suite_id, expression, timezone in claimed:
         nxt = _next_fire(fires, expression, timezone, now)
         next_run_ats.append(nxt)
+        last_run_ats.append(now)
         if nxt is None:
             outcomes["disabled"] += 1
             disabled.setdefault(suite_id, []).append((expression, timezone))
@@ -309,7 +359,18 @@ def _dispatch_batch(
                 suite_id=str(suite_id),
             )
             continue
+        if suite_id in in_flight:
+            outcomes["skipped_overlap"] += 1
+            last_run_ats[-1] = None
+            log.info(
+                "schedule_skipped_overlap",
+                schedule_id=str(schedule_id),
+                suite_id=str(suite_id),
+                in_flight_run_id=str(in_flight[suite_id]),
+            )
+            continue
         run_id = uuid.uuid4()
+        in_flight[suite_id] = run_id
         run_rows.append(
             {
                 "id": run_id,
@@ -327,6 +388,7 @@ def _dispatch_batch(
             "now": now,
             "ids": [str(c.id) for c in claimed],
             "next_run_ats": next_run_ats,
+            "last_run_ats": last_run_ats,
         },
     )
     if run_rows:
@@ -372,13 +434,15 @@ def dispatch_due_schedules(
     """Fire every enabled schedule whose ``next_run_at`` has passed (A7), in batches.
 
     NO-BACKFILL: a fire advances ``next_run_at`` to the next occurrence strictly after
-    ``now`` in the schedule's own timezone, so a missed window fires once.
+    ``now`` in the schedule's own timezone, so a missed window fires once. NO-OVERLAP: a
+    suite with a queued or running run is skipped for this tick (``skipped_overlap``).
     """
     now = now or datetime.now(UTC)
     summary = {
         "due": 0,
         "dispatched": 0,
         "skipped_target": 0,
+        "skipped_overlap": 0,
         "dispatch_failed": 0,
         "disabled": 0,
         "residual": 0,
