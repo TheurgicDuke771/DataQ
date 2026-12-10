@@ -243,9 +243,9 @@ def _iceberg_estimate(
         return MemoryEstimate(bytes=0, basis=f"{basis_prefix}_empty")
     need = snapshot_frame_bytes(table, rows)
     frame_cap = get_settings().run_max_frame_bytes
-    if 0 < frame_cap < need and not kinds & {AGGREGATE, *monitors}:
-        # The frame cap refuses the expectations' read before it starts (#2949). Only that read
-        # is capped by width, so a suite with a monitor that may scan still reserves.
+    if 0 < frame_cap < need and "expectation" in kinds:
+        # The frame cap refuses the expectations' read before it starts (#2949). Expectations run
+        # first and their refusal fails the run, so its monitors never scan either.
         return MemoryEstimate(bytes=0, basis="iceberg_over_cap")
     return MemoryEstimate(bytes=need, basis=f"{basis_prefix}_schema_width")
 

@@ -582,7 +582,7 @@ the same quantity, a read's peak over the process baseline, so one setting serve
 probe reads the same width sample admission reads, and none at all for a table whose columns are
 all fixed-width. The row cap answers first, so a table over both reads no sample. `0` disables
 the frame cap; with both caps at `0` there is no probe. Admission reserves nothing for a suite
-the frame cap refuses, unless the suite also has a monitor that may scan.
+whose expectations the frame cap refuses: they run first, and the refusal fails the run.
 
 Only the full read is capped by width. A freshness or aggregate fallback reads one column and a
 volume fallback counts rows, so pricing them at the whole table's width would refuse scans that

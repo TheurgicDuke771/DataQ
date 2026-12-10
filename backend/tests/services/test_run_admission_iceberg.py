@@ -816,15 +816,29 @@ def test_a_table_at_the_frame_cap_is_still_reserved(
 
 
 @pytest.mark.parametrize("monitor", ["aggregate", "volume", "freshness"])
-def test_an_over_frame_cap_suite_whose_monitors_may_scan_still_reserves(
+def test_an_over_frame_cap_suite_with_monitors_reserves_nothing_either(
     catalog: Any, monkeypatch: pytest.MonkeyPatch, monitor: str
 ) -> None:
-    """Only the expectations' full-width read is refused by width; a monitor's scan still runs."""
+    """Expectations run first, and their refusal fails the run before any monitor scans
+    (`run_service` runs the phases in that order)."""
+    cat, properties = catalog
+    table = _low_cardinality(cat, "sales.labels", 50)
+    _frame_cap_just_under(table, 50, monkeypatch)
+
+    estimate = _estimate(properties, "sales.labels", kinds=("expectation", monitor))
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+
+
+def test_an_over_frame_cap_monitor_only_suite_still_reserves(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no expectation there is no full-width read to refuse; the aggregate scan runs."""
     cat, properties = catalog
     table = _low_cardinality(cat, "sales.labels", 50)
     need = _frame_cap_just_under(table, 50, monkeypatch)
 
-    estimate = _estimate(properties, "sales.labels", kinds=("expectation", monitor))
+    estimate = _estimate(properties, "sales.labels", kinds=("aggregate",))
 
     assert estimate == run_admission.MemoryEstimate(bytes=need, basis="iceberg_schema_width")
 
