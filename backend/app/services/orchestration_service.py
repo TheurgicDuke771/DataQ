@@ -71,22 +71,67 @@ _ORCH_TRIGGER_PREDICATE = text(
 _TERMINAL_PIPELINE_STATUSES = frozenset({"succeeded", "failed", "cancelled"})
 
 
+def owns_pipeline(
+    session: Session,
+    *,
+    provider_impl: OrchestrationProvider,
+    connection: Connection,
+    pipeline_or_dag_id: str,
+) -> bool:
+    """Whether a run of ``pipeline_or_dag_id`` may be attributed to ``connection``.
+
+    A provider whose connections declare their pipelines may have several connections in one
+    env; there a run counts only for the connection that lists its pipeline, so a trigger
+    binding's (provider, pipeline, env) names one connection. A connection alone in its env
+    keeps every run, listed or not.
+    """
+    key = provider_impl.pipelines_config_key
+    if key is None or pipeline_or_dag_id in ((connection.config or {}).get(key) or []):
+        return True
+    siblings = session.scalar(
+        select(func.count()).where(
+            Connection.type == connection.type,
+            Connection.env == connection.env,
+            Connection.id != connection.id,
+        )
+    )
+    return not siblings
+
+
 def _resolve_connection(
-    session: Session, *, provider_impl: OrchestrationProvider, resource_name: str
+    session: Session, *, provider_impl: OrchestrationProvider, update: RunUpdate
 ) -> Connection | None:
-    """The orchestrator connection whose resource matches the event."""
+    """The orchestrator connection whose resource matches the event and that owns its pipeline."""
     stmt = select(Connection).where(
         Connection.type == provider_impl.provider,
-        Connection.config[provider_impl.resource_config_key].astext == resource_name,
+        Connection.config[provider_impl.resource_config_key].astext == update.resource_name,
     )
-    matches = list(session.scalars(stmt))
+    candidates = list(session.scalars(stmt))
+    matches = [
+        c
+        for c in candidates
+        if owns_pipeline(
+            session,
+            provider_impl=provider_impl,
+            connection=c,
+            pipeline_or_dag_id=update.pipeline_or_dag_id,
+        )
+    ]
+    if candidates and not matches:
+        log.warning(
+            "orchestration_event_pipeline_not_listed",
+            provider=provider_impl.provider,
+            resource_name=update.resource_name,
+            pipeline=update.pipeline_or_dag_id,
+            provider_run_id=update.provider_run_id,
+        )
     if not matches:
         return None
     if len(matches) > 1:
         log.warning(
             "orchestration_resource_ambiguous",
             provider=provider_impl.provider,
-            resource_name=resource_name,
+            resource_name=update.resource_name,
             match_count=len(matches),
         )
     return matches[0]
@@ -145,9 +190,7 @@ def record_pipeline_event(
 ) -> PipelineRun | None:
     """Resolve + upsert only (the monitor primitive — no enrichment, no trigger)."""
     provider_impl = get_orchestration_provider(provider)
-    connection = _resolve_connection(
-        session, provider_impl=provider_impl, resource_name=update.resource_name
-    )
+    connection = _resolve_connection(session, provider_impl=provider_impl, update=update)
     if connection is None:
         log.info(
             "orchestration_event_unattributed",
@@ -397,9 +440,7 @@ def ingest_event(
 ) -> IngestResult:
     """Full webhook ingestion: resolve → enrich (best-effort) → upsert → trigger."""
     provider = provider_impl.provider
-    connection = _resolve_connection(
-        session, provider_impl=provider_impl, resource_name=update.resource_name
-    )
+    connection = _resolve_connection(session, provider_impl=provider_impl, update=update)
     if connection is None:
         log.info(
             "orchestration_event_unattributed",

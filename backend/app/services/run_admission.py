@@ -192,16 +192,15 @@ def _iceberg_estimate(
     manifest plan the row-cap probe uses, priced per row by Arrow type (#2146).
 
     Fixed-width columns cost nothing to price. Variable-width ones are sampled from the first
-    rows of up to three data files (#2221), because rows alone are width-blind and file bytes
+    rows of a few data files (#2221, #2820), because rows alone are width-blind and file bytes
     are blind to dictionary-encoded strings, which are small on disk and full-width in memory.
     """
     from backend.app.datasources.iceberg import (
-        ICEBERG_RUN_OVERHEAD_BYTES,
         IcebergConfig,
         iceberg_credentials,
         load_iceberg_table,
         planned_row_count,
-        snapshot_row_bytes,
+        snapshot_frame_bytes,
         summary_scan_fallback_reason,
     )
     from backend.app.datasources.monitors import (
@@ -242,10 +241,13 @@ def _iceberg_estimate(
     if rows == 0:
         # A snapshot-less table reads nothing, so it is not charged the read's overhead.
         return MemoryEstimate(bytes=0, basis=f"{basis_prefix}_empty")
-    return MemoryEstimate(
-        bytes=ICEBERG_RUN_OVERHEAD_BYTES + rows * snapshot_row_bytes(table),
-        basis=f"{basis_prefix}_schema_width",
-    )
+    need = snapshot_frame_bytes(table, rows)
+    frame_cap = get_settings().run_max_frame_bytes
+    if 0 < frame_cap < need and "expectation" in kinds:
+        # The frame cap refuses the expectations' read before it starts (#2949). Expectations run
+        # first and their refusal fails the run, so its monitors never scan either.
+        return MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+    return MemoryEstimate(bytes=need, basis=f"{basis_prefix}_schema_width")
 
 
 def _comparison_bytes(checks: list[Check]) -> int:

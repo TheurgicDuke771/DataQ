@@ -59,6 +59,8 @@ _CHECK_SHAPES: tuple[tuple[str, dict[str, Any]], ...] = (
 #: The scan caps exist to REFUSE the reads the curve measures — the point is to
 #: find the ceiling, which the guardrail would otherwise hide.
 _UNCAPPED = {"RUN_MAX_SCAN_ROWS": "0", "RUN_MAX_SCAN_ROWS_ICEBERG": "0"}
+#: Iceberg's full read is refused by width too, since the frame cap reached it.
+_ICEBERG_UNCAPPED = {**_UNCAPPED, "RUN_MAX_FRAME_BYTES": "0"}
 
 ICEBERG_CURVE_ROWS = (1_000_000, 2_000_000, 3_000_000, 4_000_000, 5_000_000)
 
@@ -526,7 +528,7 @@ def _register() -> None:
             fn=_run_iceberg_live,
             tags=("full", "warehouse"),
             skip_reason=_gate(*_ICEBERG_ENV),
-            env=dict(_UNCAPPED),
+            env=dict(_ICEBERG_UNCAPPED),
         )
     )
 
@@ -542,7 +544,7 @@ def _register() -> None:
                 fn=_bind(_run_iceberg_curve, rows),
                 tags=("full", "iceberg_curve"),
                 skip_reason=_iceberg_curve_gate(rows),
-                env=dict(_UNCAPPED),
+                env=dict(_ICEBERG_UNCAPPED),
             )
         )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -30,7 +31,7 @@ from backend.app.datasources.monitors import (
     run_monitor_specs,
     validate_monitor_config,
 )
-from backend.app.datasources.sampling import enforce_row_cap
+from backend.app.datasources.sampling import enforce_frame_cap, enforce_row_cap
 
 log = get_logger(__name__)
 
@@ -209,6 +210,10 @@ ICEBERG_ROW_CAP_REMEDY = (
     "narrow the target to a smaller table (Iceberg targets cannot be sampled), or raise "
     "RUN_MAX_SCAN_ROWS_ICEBERG deliberately"
 )
+ICEBERG_FRAME_CAP_REMEDY = (
+    "narrow the target to a smaller table (Iceberg targets cannot be sampled), or raise "
+    "RUN_MAX_FRAME_BYTES deliberately"
+)
 
 
 def scan_row_count(table: Any) -> int:
@@ -236,6 +241,10 @@ _DECIMAL_CELL_BYTES = 34
 _VARIABLE_CELL_BYTES = 8
 _VARIABLE_BYTES_FACTOR = 3.0
 _WIDTH_SAMPLE_ROWS = 1000
+#: Extra files the manifests' column bounds may add to the sample (#2820).
+_MAX_BOUND_PICKS = 3
+#: How much more compressed per value a file must be than the picks already at its bound length.
+_COMPRESSION_SKEW = 2.0
 _WIDTH_SAMPLE_BUFFER_BYTES = 1 << 20
 #: The Arrow size a variable-width cell is priced at when the sample cannot see its column:
 #: a 100-character string with its 8-byte offset, rounded up.
@@ -264,18 +273,73 @@ def _on_disk_row_bytes(task: Any) -> float:
     return int(task.file.file_size_in_bytes) / max(int(task.file.record_count), 1)
 
 
-def _sample_files(tasks: list[Any]) -> list[Any]:
+def _bound_length(task: Any, field_id: int) -> int:
+    """Bytes in the file's lower/upper bound for the column: its text length up to the
+    metrics truncation (16 by default), and 0 when the file records no bound."""
+    file = task.file
+    return max(
+        len((getattr(file, "lower_bounds", None) or {}).get(field_id) or b""),
+        len((getattr(file, "upper_bounds", None) or {}).get(field_id) or b""),
+    )
+
+
+def _on_disk_value_bytes(task: Any, field_id: int) -> float:
+    """On-disk bytes per value of the column, or infinity when the manifest omits either count."""
+    file = task.file
+    size = (getattr(file, "column_sizes", None) or {}).get(field_id)
+    count = (getattr(file, "value_counts", None) or {}).get(field_id)
+    if size is None or not count:
+        return math.inf
+    return int(size) / int(count)
+
+
+def _bound_picks(tasks: list[Any], picks: list[Any], field_ids: list[int]) -> list[Any]:
+    """Files the size- and head-based picks cannot stand for, chosen from manifest metrics (#2820).
+
+    Per variable-width column, the files with its longest bound hold its longest text as far as
+    the manifests can tell, and among them the one with the fewest on-disk bytes per value is
+    the most compressed: dictionary-encoded long text, small on disk and full width in memory.
+    That file is added unless a pick already reaches the longest bound at a comparable
+    compression. At most `_MAX_BOUND_PICKS` files, whatever the column count.
+    """
+    extra: list[Any] = []
+    for field_id in field_ids:
+        if len(extra) >= _MAX_BOUND_PICKS:
+            break
+        longest = max(_bound_length(t, field_id) for t in tasks)
+        if longest == 0:
+            continue
+        best = min(
+            (t for t in tasks if _bound_length(t, field_id) == longest),
+            key=lambda t: _on_disk_value_bytes(t, field_id),
+        )
+        covering = [p for p in picks + extra if _bound_length(p, field_id) == longest]
+        if covering and min(
+            _on_disk_value_bytes(p, field_id) for p in covering
+        ) <= _COMPRESSION_SKEW * _on_disk_value_bytes(best, field_id):
+            continue
+        extra.append(best)
+    return extra
+
+
+def _sample_files(tasks: list[Any], field_ids: list[int]) -> list[Any]:
     """The data files the width sample reads: the first planned (the head, as before #2221), the
-    largest, and the one with the most on-disk bytes per row — the file most likely to hold
-    the long text a head sample misses. At most three reads, whatever the file count.
+    largest, the one with the most on-disk bytes per row (long incompressible text), and up to
+    `_MAX_BOUND_PICKS` more that the manifests' column bounds point at (`_bound_picks`).
     """
     if not tasks:
         return []
-    picks = [
-        tasks[0],
-        max(tasks, key=lambda t: int(t.file.file_size_in_bytes)),
-        max(tasks, key=_on_disk_row_bytes),
-    ]
+    picks = list(
+        {
+            t.file.file_path: t
+            for t in (
+                tasks[0],
+                max(tasks, key=lambda t: int(t.file.file_size_in_bytes)),
+                max(tasks, key=_on_disk_row_bytes),
+            )
+        }.values()
+    )
+    picks += _bound_picks(tasks, picks, field_ids)
     return list({t.file.file_path: t for t in picks}.values())
 
 
@@ -294,7 +358,8 @@ def _sampled_cell_sizes(table: Any, variable: list[tuple[int, Any]]) -> dict[int
     """
     fallback = {field_id: float(_UNSAMPLED_CELL_ARROW_BYTES) for field_id, _ in variable}
     sizes: dict[int, float] = {}
-    for task in _sample_files(list(table.scan().plan_files())):
+    field_ids = [field_id for field_id, _ in variable]
+    for task in _sample_files(list(table.scan().plan_files()), field_ids):
         fmt = task.file.file_format
         if str(getattr(fmt, "value", fmt)).lower() != "parquet":
             file_sizes = fallback
@@ -353,10 +418,11 @@ def snapshot_row_bytes(table: Any) -> int:
     """Estimated peak worker bytes per row of a full snapshot read, priced by Arrow type.
 
     Fixed-width columns are priced from the schema alone. Variable-width ones (strings, binary,
-    nested) are priced from the Arrow size of the first rows of up to three data files, the
-    widest file's mean winning, since neither the manifests nor the Parquet footers record a
-    decoded size. A column no sampled file holds (or a file that cannot be sampled) is priced
-    at a conservative size, not as empty: the other files may hold plenty of it.
+    nested) are priced from the Arrow size of the first rows of a few data files
+    (`_sample_files`), the widest file's mean winning, since neither the manifests nor the
+    Parquet footers record a decoded size. A column no sampled file holds (or a file that
+    cannot be sampled) is priced at a conservative size, not as empty: the other files may
+    hold plenty of it.
     """
     schema = table.schema()
     total = 0
@@ -400,6 +466,38 @@ def enforce_iceberg_row_cap(table: Any, *, target: str) -> None:
         cap=cap,
         target=f"the current snapshot of table {target!r}",
         remedy=ICEBERG_ROW_CAP_REMEDY,
+    )
+
+
+def snapshot_frame_bytes(table: Any, rows: int) -> int:
+    """Estimated peak worker bytes of reading ``rows`` rows of ``table``: what admission
+    reserves and what the frame cap is checked against."""
+    return ICEBERG_RUN_OVERHEAD_BYTES + rows * snapshot_row_bytes(table)
+
+
+def enforce_iceberg_read_caps(table: Any, *, target: str) -> None:
+    """Refuse a full snapshot read over the row cap or, by width, over the frame cap (#2949).
+
+    The row cap was set from narrow tables, so a wide-text table under it can still exhaust
+    the worker; the frame cap prices the read the way admission does. Both off = no probe.
+    """
+    settings = get_settings()
+    row_cap = settings.iceberg_scan_row_cap
+    frame_cap = settings.run_max_frame_bytes
+    if row_cap <= 0 and frame_cap <= 0:
+        return
+    rows = planned_row_count(table)
+    described = f"the current snapshot of table {target!r}"
+    enforce_row_cap(rows, cap=row_cap, target=described, remedy=ICEBERG_ROW_CAP_REMEDY)
+    if frame_cap <= 0 or rows == 0:
+        return
+    enforce_frame_cap(
+        rows,
+        row_bytes=snapshot_row_bytes(table),
+        cap=frame_cap,
+        target=described,
+        overhead=ICEBERG_RUN_OVERHEAD_BYTES,
+        remedy=ICEBERG_FRAME_CAP_REMEDY,
     )
 
 
@@ -524,7 +622,7 @@ class IcebergCheckRunner:
     def _read_dataframe(self, identifier: str) -> Any:
         """Materialise the whole current snapshot as Arrow-backed pandas, over-cap refused."""
         table = self._load_table(identifier)
-        enforce_iceberg_row_cap(table, target=identifier)
+        enforce_iceberg_read_caps(table, target=identifier)
         return _to_arrow_backed_pandas(table.scan().to_arrow())
 
     def run_checks(

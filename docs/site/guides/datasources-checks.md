@@ -23,7 +23,9 @@ for every expectation type and its parameters, see the [Check types reference](.
 | [Google BigQuery](#google-bigquery) | project, optional dataset and location, bytes-billed cap | service-account key file |
 
 Orchestration providers (ADF, Airflow, dbt) are connections too, but not datasources: see
-[Orchestration](orchestration.md).
+[Orchestration](orchestration.md). An environment holds one ADF and one Airflow connection,
+and one dbt connection per dbt project
+([several dbt projects in one environment](orchestration.md#several-dbt-projects-in-one-environment)).
 
 ## Add a connection
 
@@ -625,6 +627,13 @@ files), the table's `COUNT(*)` (Unity Catalog) or the snapshot's row count from 
 to do. Defaults: 128 MiB and 1.5 million rows, and 3 million rows for Iceberg, sized for a 2 GiB
 worker. Operators change them with `RUN_MAX_SCAN_BYTES`, `RUN_MAX_SCAN_ROWS` and
 `RUN_MAX_SCAN_ROWS_ICEBERG` on the worker.
+
+Rows alone do not say how much memory a table needs: a table of long text columns can exhaust
+the worker at half the row cap. So Unity Catalog and Iceberg also estimate the frame's memory
+from the column types, sampling the text columns' widths, and refuse a frame estimated over
+1.25 GiB (`RUN_MAX_FRAME_BYTES`). The message gives the estimate, the rows, the bytes per row
+and the cap. On Iceberg this applies to the expectations' read; monitors that fall back to a
+scan read one column and keep the row cap alone.
 
 **Sampling, per suite.** Add a `sampling` block to the run target of a flat-file or Unity
 Catalog suite and checks run on a bounded sample:

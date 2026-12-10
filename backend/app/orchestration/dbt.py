@@ -77,6 +77,13 @@ class DbtConfig(BaseModel):
     # has no namespace, so DataQ normally infers it from existing assets.
     lineage_namespace: str | None = None
 
+    @field_validator("project_name")
+    @classmethod
+    def _non_blank_project(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("project_name must be a non-empty string")
+        return value
+
     @field_validator("artifacts_uri")
     @classmethod
     def _known_scheme(cls, value: str) -> str:
@@ -318,6 +325,8 @@ class DbtProvider:
     provider = "dbt"
     display_name = "dbt"
     resource_config_key = "project_name"
+    pipelines_config_key: str | None = "jobs"
+    multiple_per_env = True
     # Signed-callback (HMAC) auth scheme — ADR 0029.
     webhook_auth = WebhookAuthDescriptor(
         mode="hmac",

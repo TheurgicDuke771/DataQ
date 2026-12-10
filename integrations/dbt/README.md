@@ -13,12 +13,15 @@ tiny **post-build wrapper** you run right after `dbt build`, pointed at the run'
 
 1. **Register a dbt connection in DataQ** (Connections → dbt) with:
    - `project_name` — a logical name for this dbt project (the callback's
-     `DATAQ_DBT_PROJECT` must match it).
+     `DATAQ_DBT_PROJECT` must match it exactly). Several dbt projects can share an
+     environment, one connection each, so the name must be unique within its environment.
    - `artifacts_uri` — where the build publishes artifacts, for the poll fallback:
      `adls://<account>/<container>/<prefix>`, `s3://<bucket>/<prefix>`, or
      `file:///<path>`.
    - `jobs` — the job names this project publishes (each polled at
-     `<artifacts_uri>/<job>/latest/run_results.json`).
+     `<artifacts_uri>/<job>/latest/run_results.json`). When another dbt project shares the
+     environment, list every job this project reports: a job may be listed on one project
+     per environment, and DataQ ignores a callback for a job its project does not list.
    - for `s3://`, `region` and `access_key_id` (plus `endpoint_url` for an
      S3-compatible store such as MinIO); for `adls://`, optionally
      `auth_type: service_principal` with `tenant_id`/`client_id`, and `account_url`
