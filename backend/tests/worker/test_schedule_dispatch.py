@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import func, select
 
 from backend.app.db.models import Connection, Notification, Run, Schedule, Suite, User
@@ -241,3 +242,96 @@ def test_broker_failure_marks_run_failed(db_session: Any, monkeypatch: Any) -> N
     assert len(runs) == 1
     assert runs[0].status == "failed"
     assert runs[0].finished_at is not None
+
+
+# --- #2643: one in-flight scheduled run per suite -------------------------------------
+
+
+def _inflight(db_session: Any, suite: Suite, *, status: str, triggered_by: str) -> Run:
+    run = Run(suite_id=suite.id, status=status, triggered_by=triggered_by)
+    db_session.add(run)
+    db_session.commit()
+    return run
+
+
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_a_tick_skips_a_suite_whose_earlier_run_is_still_in_flight(
+    db_session: Any, stub_run_dispatch: list[str], status: str
+) -> None:
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    sched = _schedule(db_session, suite, next_run_at=NOW - timedelta(minutes=1))
+    earlier = _inflight(db_session, suite, status=status, triggered_by=f"schedule:{sched.id}")
+
+    summary = tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    assert summary["due"] == 1
+    assert summary["dispatched"] == 0 and summary["skipped_overlap"] == 1
+    assert [r.id for r in _runs(db_session, suite.id)] == [earlier.id]
+    assert stub_run_dispatch == []
+    db_session.refresh(sched)
+    assert sched.next_run_at > NOW  # still advanced: the tick is spent, not deferred
+    assert sched.last_run_at is None  # it did not fire
+
+
+@pytest.mark.parametrize("status", ["succeeded", "failed", "cancelled"])
+def test_a_finished_earlier_run_does_not_hold_the_next_tick(
+    db_session: Any, stub_run_dispatch: list[str], status: str
+) -> None:
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    sched = _schedule(db_session, suite, next_run_at=NOW - timedelta(minutes=1))
+    _inflight(db_session, suite, status=status, triggered_by=f"schedule:{sched.id}")
+
+    summary = tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    assert summary["dispatched"] == 1 and summary["skipped_overlap"] == 0
+    assert len(_runs(db_session, suite.id)) == 2
+
+
+@pytest.mark.parametrize("trigger", ["manual:{owner}", "adf:pipe:run-1"])
+def test_any_in_flight_run_holds_the_tick_whatever_started_it(
+    db_session: Any, stub_run_dispatch: list[str], trigger: str
+) -> None:
+    """The guard is on the suite, not the schedule: a run someone started by hand, or a
+    pipeline triggered, reads the same table the tick would."""
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    _schedule(db_session, suite, next_run_at=NOW - timedelta(minutes=1))
+    _inflight(db_session, suite, status="running", triggered_by=trigger.format(owner=uuid.uuid4()))
+
+    summary = tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    assert summary["skipped_overlap"] == 1
+    assert len(_runs(db_session, suite.id)) == 1
+
+
+def test_two_schedules_of_one_suite_due_together_fire_one_run(
+    db_session: Any, stub_run_dispatch: list[str]
+) -> None:
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    first = _schedule(db_session, suite, next_run_at=NOW - timedelta(minutes=2))
+    second = _schedule(db_session, suite, next_run_at=NOW - timedelta(minutes=1))
+
+    summary = tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    assert summary["due"] == 2
+    assert summary["dispatched"] == 1 and summary["skipped_overlap"] == 1
+    runs = _runs(db_session, suite.id)
+    assert [r.triggered_by for r in runs] == [f"schedule:{first.id}"]  # the longest overdue
+    for sched in (first, second):
+        db_session.refresh(sched)
+        assert sched.next_run_at > NOW
+    assert first.last_run_at == NOW and second.last_run_at is None
+
+
+def test_other_suites_still_fire_beside_a_held_one(
+    db_session: Any, stub_run_dispatch: list[str]
+) -> None:
+    held = _suite(db_session, target={"table": "ORDERS"})
+    free = _suite(db_session, target={"table": "ORDERS"})
+    _schedule(db_session, held, next_run_at=NOW - timedelta(minutes=1))
+    _schedule(db_session, free, next_run_at=NOW - timedelta(minutes=1))
+    _inflight(db_session, held, status="queued", triggered_by="schedule:x")
+
+    summary = tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    assert summary["dispatched"] == 1 and summary["skipped_overlap"] == 1
+    assert len(_runs(db_session, free.id)) == 1

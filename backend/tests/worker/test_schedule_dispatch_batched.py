@@ -48,13 +48,16 @@ def _schedules(
     timezone: str = "UTC",
     next_run_at: datetime = NOW - timedelta(minutes=1),
 ) -> list[Schedule]:
+    """``count`` due schedules: the first on ``suite``, each other on its own copy of it —
+    a suite with a run in flight is not fired again (#2643), so one suite would fire once."""
+    suites = [suite, *(_suite(db_session, target=suite.target) for _ in range(count - 1))]
     rows = [
         Schedule(
-            suite_id=suite.id,
+            suite_id=suites[i].id,
             cron=cron_expr,
             timezone=timezone,
             next_run_at=next_run_at - timedelta(seconds=i),
-            created_by=suite.created_by,
+            created_by=suites[i].created_by,
         )
         for i in range(count)
     ]
@@ -115,7 +118,7 @@ def test_round_trips_do_not_grow_with_the_due_set(
         db_session, lambda: schedule_dispatch.dispatch_due_schedules(db_session, now=NOW)
     )
 
-    _schedules(db_session, suite, 40, next_run_at=NOW + timedelta(minutes=30))
+    _schedules(db_session, _suite(db_session), 40, next_run_at=NOW + timedelta(minutes=30))
     later = NOW + timedelta(minutes=31)
     many = _statements(
         db_session, lambda: schedule_dispatch.dispatch_due_schedules(db_session, now=later)
@@ -140,6 +143,7 @@ def test_mixed_batch_disables_skips_and_fires(
         "due": 4,
         "dispatched": 2,
         "skipped_target": 1,
+        "skipped_overlap": 0,
         "dispatch_failed": 0,
         "disabled": 1,
         "residual": 0,

@@ -397,17 +397,28 @@ def _prepare_db(rows: int) -> Callable[[], None]:
 
 
 def _seed_schedules(session: Session, due: int) -> None:
+    """``due`` schedules, each on its own suite with no run in flight, so every one fires:
+    a suite with a queued or running run is skipped (#2643), and the seeded runs leave the
+    ``perf suite`` set in flight."""
     session.execute(text("DELETE FROM schedules"))
+    session.execute(text("DELETE FROM suites WHERE name LIKE 'perf schedule suite %'"))
     session.execute(
         text("""
-            WITH suite_ids AS (
-                SELECT array_agg(id ORDER BY name) AS ids FROM suites WHERE name LIKE 'perf suite %'
+            WITH template AS (
+                SELECT connection_id, target, created_by FROM suites
+                WHERE name LIKE 'perf suite %' ORDER BY name LIMIT 1
+            ), fresh AS (
+                INSERT INTO suites (id, name, connection_id, target, created_by)
+                SELECT gen_random_uuid(), 'perf schedule suite ' || g, t.connection_id,
+                       t.target, t.created_by
+                FROM generate_series(1, :due) g, template t
+                RETURNING id
             )
             INSERT INTO schedules (id, suite_id, cron, timezone, enabled, next_run_at,
                                    created_at, updated_at)
-            SELECT gen_random_uuid(), s.ids[1 + (g % array_length(s.ids, 1))], '*/5 * * * *',
+            SELECT gen_random_uuid(), fresh.id, '*/5 * * * *',
                    'UTC', true, now() - interval '1 minute', now(), now()
-            FROM generate_series(1, :due) g, suite_ids s
+            FROM fresh
             """),
         {"due": due},
     )
@@ -434,6 +445,7 @@ def _dispatch(due: int) -> list[Metric]:
 
     return [
         Metric("schedules_due", float(summary["due"]), "schedules", "exact"),
+        Metric("schedules_dispatched", float(summary["dispatched"]), "schedules", "exact"),
         # Each statement is a database round-trip; per-schedule statements are the #1999 ceiling.
         Metric("dispatch_statements", float(len(statements)), "queries", "strict"),
         Metric("dispatch_wall_s", elapsed, "s", "observe"),

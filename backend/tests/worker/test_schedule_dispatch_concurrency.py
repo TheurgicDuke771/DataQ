@@ -40,14 +40,16 @@ def seeded(probe_engine: Any) -> Any:
         )
         setup.add(conn)
         setup.flush()
-        suite = Suite(
-            name="s", connection_id=conn.id, created_by=owner.id, target={"table": "ORDERS"}
-        )
-        setup.add(suite)
+        # One suite per schedule: a suite with a run in flight is not fired again (#2643).
+        suites = [
+            Suite(name="s", connection_id=conn.id, created_by=owner.id, target={"table": "ORDERS"})
+            for _ in range(6)
+        ]
+        setup.add_all(suites)
         setup.flush()
         schedules = [
             Schedule(
-                suite_id=suite.id,
+                suite_id=suites[i].id,
                 cron="0 * * * *",
                 timezone="UTC",
                 next_run_at=NOW - timedelta(minutes=10 - i),
@@ -157,3 +159,101 @@ def test_a_rolled_back_batch_is_not_published_and_fires_next_tick(
     assert summary["dispatched"] == 6
     with maker() as reader:
         assert len(reader.scalars(select(Run)).all()) == 6
+
+
+@pytest.fixture
+def one_suite_two_schedules(probe_engine: Any) -> Any:
+    maker = sessionmaker(bind=probe_engine)
+    with maker() as setup:
+        owner = User(aad_object_id=uuid.uuid4().hex, email=f"u-{uuid.uuid4().hex[:6]}@x.test")
+        setup.add(owner)
+        setup.flush()
+        conn = Connection(
+            name="sf", type="snowflake", env="dev", config={"account": "a"}, created_by=owner.id
+        )
+        setup.add(conn)
+        setup.flush()
+        suite = Suite(
+            name="s", connection_id=conn.id, created_by=owner.id, target={"table": "ORDERS"}
+        )
+        setup.add(suite)
+        setup.flush()
+        setup.add_all(
+            Schedule(
+                suite_id=suite.id,
+                cron="0 * * * *",
+                timezone="UTC",
+                next_run_at=NOW - timedelta(minutes=2 - i),
+            )
+            for i in range(2)
+        )
+        setup.commit()
+        suite_id = suite.id
+    yield maker, suite_id
+    with maker() as cleanup:
+        for model in (Run, Schedule, Suite, Connection, User):
+            cleanup.execute(delete(model))
+        cleanup.commit()
+
+
+def test_two_dispatchers_never_queue_two_runs_of_one_suite(
+    one_suite_two_schedules: Any, stub_run_dispatch: list[str]
+) -> None:
+    """#2643: A claims one schedule and queues its run, uncommitted. B claims the suite's
+    other schedule meanwhile — the row locks do not overlap. B must wait for A's commit,
+    then see A's run and skip, rather than queue a second run of the same suite.
+    """
+    maker, suite_id = one_suite_two_schedules
+    a_holds_locks = threading.Event()
+    release_a = threading.Event()
+    results: dict[str, Any] = {}
+
+    def run_a() -> None:
+        session: Session = maker()
+        real_commit = session.commit
+        paused = [False]
+
+        def commit_after_b() -> None:
+            if not paused[0]:
+                paused[0] = True
+                a_holds_locks.set()
+                release_a.wait(timeout=_WAIT_S)
+            real_commit()
+
+        session.commit = commit_after_b  # type: ignore[method-assign]
+        try:
+            results["a"] = schedule_dispatch.dispatch_due_schedules(session, now=NOW, batch_size=1)
+        except Exception as exc:  # pragma: no cover - surfaced by the assertions
+            results["a_error"] = exc
+        finally:
+            session.close()
+
+    def run_b() -> None:
+        session: Session = maker()
+        try:
+            results["b"] = schedule_dispatch.dispatch_due_schedules(session, now=NOW)
+        except Exception as exc:  # pragma: no cover - surfaced by the assertions
+            results["b_error"] = exc
+        finally:
+            session.close()
+
+    thread_a = threading.Thread(target=run_a)
+    thread_b = threading.Thread(target=run_b)
+    thread_a.start()
+    try:
+        assert a_holds_locks.wait(timeout=_WAIT_S), "dispatcher A never reached its commit"
+        thread_b.start()
+        thread_b.join(timeout=1)
+        b_waited = thread_b.is_alive()
+    finally:
+        release_a.set()
+        thread_a.join(timeout=_WAIT_S)
+        if thread_b.ident is not None:
+            thread_b.join(timeout=_WAIT_S)
+
+    assert "a_error" not in results and "b_error" not in results
+    with maker() as reader:
+        runs = reader.scalars(select(Run).where(Run.suite_id == suite_id)).all()
+    assert len(runs) == 1
+    assert b_waited, "dispatcher B did not wait on A's suite lock"
+    assert results["b"]["due"] == 1 and results["b"]["skipped_overlap"] == 1

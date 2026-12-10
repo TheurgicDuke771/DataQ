@@ -837,6 +837,7 @@ def get_run(session: Session, run_id: uuid.UUID) -> Run | None:
 _TERMINAL_STATUSES = frozenset({"succeeded", "failed", "cancelled"})
 # Single-sourced complement so a new status can't escape the reaper's net (#309).
 _NON_TERMINAL_STATUSES = frozenset(RUN_STATUSES) - _TERMINAL_STATUSES
+NON_TERMINAL_STATUSES = _NON_TERMINAL_STATUSES
 
 
 def results_final(run: Run) -> bool:
