@@ -5877,6 +5877,10 @@ index on <code>row_hash</code> that every audit write would maintain.</p>
 of up to 500:</p>
 <ol>
 <li>one <code>SELECT … ORDER BY next_run_at LIMIT 500 FOR UPDATE SKIP LOCKED</code>;</li>
+<li>one transaction-scoped advisory lock per claimed suite, taken in key order in one statement,
+   then the suites' queued or running runs in one query: a suite with a run in flight is
+   skipped (<code>skipped_overlap</code>), and so is a second schedule of a suite already fired in the
+   batch;</li>
 <li>the suites and connections for the batch in one query;</li>
 <li>every advance in one <code>UPDATE … FROM unnest(…)</code> and every queued run in one multi-row <code>INSERT</code>,
    then commit;</li>
@@ -5884,7 +5888,9 @@ of up to 500:</p>
 <li>every task id written back in one <code>UPDATE … FROM unnest(…)</code>.</li>
 </ol>
 <p>The claim, advance and insert commit together, so a second dispatcher skips rows the first holds
-and each schedule fires exactly once. A batch that rolls back never reaches the broker and its
+and each schedule fires exactly once. Schedule row locks do not cover two schedules of one suite,
+so the suite lock does: a second dispatcher that claimed the suite's other schedule waits for the
+first one's commit, then sees its run and skips. A batch that rolls back never reaches the broker and its
 schedules are still due on the next tick. The next fire is the next occurrence strictly after the
 tick's <code>now</code> in the schedule's own timezone (DST-aware, no backfill), computed once per distinct
 <code>(cron, timezone)</code> pair.</p>
@@ -5897,7 +5903,8 @@ tick's <code>now</code> in the schedule's own timezone (DST-aware, no backfill),
   of Celery's publish retries.</li>
 </ul>
 <h3 id="the-database-side">The database side<a class="headerlink" href="#the-database-side" title="Permanent link">¶</a></h3>
-<p>The regression harness, broker publish stubbed, development machine:</p>
+<p>The regression harness, broker publish stubbed, development machine, each schedule on its own
+suite so every one fires:</p>
 <table>
 <thead>
 <tr>
@@ -5910,24 +5917,26 @@ tick's <code>now</code> in the schedule's own timezone (DST-aware, no backfill),
 <tbody>
 <tr>
 <td>10</td>
-<td>5</td>
-<td>0.018 s</td>
-<td>1.76 ms</td>
+<td>7</td>
+<td>0.026 s</td>
+<td>2.62 ms</td>
 </tr>
 <tr>
 <td>1,000</td>
-<td>11</td>
-<td>0.086 s</td>
-<td>0.09 ms</td>
+<td>15</td>
+<td>0.13 s</td>
+<td>0.13 ms</td>
 </tr>
 <tr>
 <td>10,000</td>
-<td>101</td>
-<td>0.74 s</td>
-<td>0.07 ms</td>
+<td>141</td>
+<td>1.16 s</td>
+<td>0.12 ms</td>
 </tr>
 </tbody>
 </table>
+<p>The suite lock and the in-flight lookup add two statements per batch. Before them, the same
+harness measured 5, 11 and 101 statements and 0.74 s for 10,000 schedules.</p>
 <p>With a real network round-trip in front of PostgreSQL (a <code>socat</code> relay with <code>tc netem</code> delay,
 calibrated by the median of 300 <code>SELECT 1</code>s; the compose port without it measures 0.19 ms), median
 of three runs:</p>

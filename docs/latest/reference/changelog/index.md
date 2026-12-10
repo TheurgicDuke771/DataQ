@@ -10,7 +10,9 @@ section below.
 
 ## Unreleased
 
-_No changes recorded since the last release._
+### Fixed
+
+- **A schedule no longer stacks runs of a suite that is still running.** When a schedule comes due while the suite has a run queued or running, the tick is skipped and logged instead of queuing another run, so a short interval on a long suite, or a worker coming back after an outage, no longer drains a backlog of near-identical runs billed against the datasource. Two schedules of one suite due together fire one run. Runs started by hand, by a pipeline or by another suite are unchanged.
 
 ## v1.4.0 — 2026-12-09
 

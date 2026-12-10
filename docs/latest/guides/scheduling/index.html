@@ -2542,6 +2542,13 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
   replayed on startup: a schedule that missed any number of occurrences fires once,
   then resumes at its next occurrence. (Missed <em>orchestration events</em> are
   different — those have gap recovery.)</li>
+<li><strong>One scheduled run of a suite at a time.</strong> If the suite still has a run queued or
+  running when a schedule comes due, from any trigger, that tick is skipped: no second run
+  is queued, the schedule moves on to its next occurrence, and the dispatcher logs
+  <code>schedule_skipped_overlap</code> with the run in flight. Two schedules of one suite due in the
+  same minute fire one run. A run you start by hand, and runs triggered by a pipeline or
+  another suite, are never held back. A run lost with the broker stays <code>queued</code>, and holds
+  the suite's schedules, until the stuck-run reaper fails it.</li>
 <li><strong>Very large due sets spill over.</strong> Schedules are fired in batches of up to 500;
   once a tick has run 45 s it claims no further batch and logs
   <code>schedules_dispatch_budget_exhausted</code> with the number of schedules still due; the

@@ -1511,6 +1511,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1570,7 +1587,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1631,7 +1648,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1681,7 +1698,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2647,6 +2664,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2706,7 +2740,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2767,7 +2801,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2817,7 +2851,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2932,7 +2966,10 @@ section below.</p>
 <!-- changelog.d:unreleased -->
 
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
-<p><em>No changes recorded since the last release.</em></p>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
+<ul>
+<li><strong>A schedule no longer stacks runs of a suite that is still running.</strong> When a schedule comes due while the suite has a run queued or running, the tick is skipped and logged instead of queuing another run, so a short interval on a long suite, or a worker coming back after an outage, no longer drains a backlog of near-identical runs billed against the datasource. Two schedules of one suite due together fire one run. Runs started by hand, by a pipeline or by another suite are unchanged.</li>
+</ul>
 <h2 id="v140-2026-12-09">v1.4.0 — 2026-12-09<a class="headerlink" href="#v140-2026-12-09" title="Permanent link">¶</a></h2>
 <p>Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
 <code>c41f7a2d9e10</code></p>
@@ -2975,7 +3012,7 @@ section below.</p>
 <li><strong>The Operate docs are reorganised into five pages.</strong> Deployment now includes the Azure, AWS and local comparison; upgrading, backup and rollback are one page; troubleshooting includes the known limitations. The old addresses redirect.</li>
 <li><strong>Refreshing automatic-coverage suggestions signs in to the datasource once.</strong> It opened a separate warehouse login for listing columns and for profiling them.</li>
 </ul>
-<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
+<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">¶</a></h3>
 <ul>
 <li>Each check result now records its runtime in <code>duration_ms</code>, which was always empty. Checks evaluated together (a suite's expectations, its freshness, volume and aggregate monitors, its DQX checks) record an even share of that step's time, so a run's results add up to its evaluation time. A skipped check, or one whose engine was unavailable, records none.</li>
 <li>A BigQuery check or monitor that the connection's <code>maximum_bytes_billed</code> refuses now records DataQ's explanation (the cap, the bytes the query needed, and that it was not run or charged) instead of the raw driver error, or a monitor's "failed to execute". A Fabric service-principal login refused during a check names the Fabric prerequisites the same way.</li>
@@ -3370,7 +3407,7 @@ section below.</p>
   "no destructive actions" notice is replaced by a card pointing each destructive action at
   where it lives.</li>
 </ul>
-<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">¶</a></h3>
+<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>A column-profile anomaly's incident card now says which column changed.</strong> The evidence card's
   <code>kind_detail</code> showed <code>mean</code> and <code>stddev</code> as null for every anomaly check on <code>column_profile</code>,
@@ -3668,7 +3705,7 @@ section below.</p>
   can now be dry-run from the editor too. See
   <a href="../../guides/datasources-checks/#snowflake-dmf-adr-0036">Datasources &amp; checks</a>.</li>
 </ul>
-<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">¶</a></h3>
+<h3 id="fixed_3">Fixed<a class="headerlink" href="#fixed_3" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>An imported suite keeps its checks in the order of the file.</strong> Checks created together (an
   import, the demo data) were listed in an arbitrary, though stable, order. Checks now carry
