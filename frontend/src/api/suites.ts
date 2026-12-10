@@ -451,10 +451,15 @@ export interface CheckResultPoint {
   seasonal?: SeasonalPoint | null;
 }
 
-/** Mirrors `SeasonalPointRead`: `mean` ± `stddev` is the band a judged period was scored against,
- *  `expected` the level × seasonal index where the yearly comparison applied. */
+/** Mirrors `SeasonalPointRead`: `mean` ± `stddev` is the band a judged period (or a whole-table
+ *  yearly run) was scored against, `expected` the level × seasonal index where the yearly
+ *  comparison applied. A per-period result sets `period_start`; a whole-table one, `day`. */
 export interface SeasonalPoint {
   period_start: string | null;
+  /** The day, in the check's time zone, a whole-table yearly run was judged on. */
+  day?: string | null;
+  /** What the run measured. */
+  value?: number | null;
   mean: number | null;
   stddev: number | null;
   yearly_applied: boolean | null;

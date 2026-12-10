@@ -438,6 +438,7 @@ def test_a_run_in_the_peak_reports_every_number_in_the_chain(
     assert yearly["expected"] == pytest.approx(yearly["level"] * yearly["index"], rel=1e-4)
     assert observed["daily"] == {
         "timezone": "UTC",
+        "day": "2025-11-20",
         "days": len(_daily_rows(date(2023, 9, 1), today)),
         "first": "2023-09-01",
     }

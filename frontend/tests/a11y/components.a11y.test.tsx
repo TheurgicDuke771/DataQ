@@ -629,4 +629,22 @@ describe('component a11y floor — v1.3 surfaces (CONTRIBUTING rule 44)', () => 
     );
     await checkA11y('component:SeasonalResultSummary', container);
   });
+
+  it('"How this run was judged" (whole-table yearly) has no new serious/critical violations', async () => {
+    const { container } = render(
+      <SeasonalResultSummary
+        observed={{
+          target_metric: 'row_count',
+          value: 2400,
+          z_score: 0.5,
+          mean: 2350,
+          stddev: 100,
+          yearly: { applied: false, reason: 'no_earlier_year' },
+          daily: { timezone: 'UTC', day: '2026-11-27', days: 12, first: '2026-11-15' },
+        }}
+      />,
+    );
+    expect(screen.getByRole('group', { name: 'How this run was judged' })).toBeInTheDocument();
+    await checkA11y('component:SeasonalResultSummary:whole-table', container);
+  });
 });

@@ -7,6 +7,7 @@ import {
   type CheckResultPoint,
   getCheckBaseline,
   listCheckHistory,
+  type SeasonalPoint,
 } from '../../src/api/suites';
 import {
   type DetectedSeasonalPeriods,
@@ -833,6 +834,187 @@ describe('CheckTrend — per-period seasonal overlays', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add to calendar' }));
     expect(await within(dialog).findByTestId('promote-refusal')).toHaveTextContent(
       'Black Friday already covers this season',
+    );
+  });
+});
+
+describe('CheckTrend — whole-table yearly runs', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 10, 27, h)).toISOString();
+  const wholeTable = {
+    ...anomalyCheck,
+    config: { target_metric: 'row_count', yearly: true, timezone: 'Europe/Berlin' },
+  };
+  const point = (run: string, h: number, seasonal: Partial<SeasonalPoint>): CheckResultPoint => ({
+    run_id: run,
+    status: 'pass',
+    metric_value: 0.3,
+    created_at: at(h),
+    seasonal: {
+      period_start: null,
+      day: '2026-11-27',
+      value: 2400,
+      mean: 2350,
+      stddev: 100,
+      yearly_applied: true,
+      yearly_reason: null,
+      expected: 2350,
+      declared_name: null,
+      banded: true,
+      verdict_changed: null,
+      ...seasonal,
+    },
+  });
+
+  function seed() {
+    mockBaseline.mockResolvedValue({
+      kind: 'anomaly',
+      captured_at: at(0),
+      baseline: {
+        version: 1,
+        target_metric: 'row_count',
+        window: 14,
+        seasonality: false,
+        observations: [0, 1, 2].map((h) => ({ ts: at(h), value: 2400 + h })),
+      },
+    });
+    mockHistory.mockResolvedValue([
+      point('r1', 1, {
+        yearly_applied: false,
+        yearly_reason: 'no_earlier_year',
+        expected: null,
+        mean: 1000,
+        stddev: 30,
+      }),
+      point('r2', 2, {}),
+    ]);
+    mockDetected.mockResolvedValue({
+      ...NO_DETECTION,
+      history: { ...NO_DETECTION.history, points: 400, first: '2025-10-01', evaluated: 380 },
+    });
+  }
+
+  it('asks a whole-table yearly check for its detected periods and the calendar', async () => {
+    seed();
+    render(<CheckTrend suiteId="s1" check={wholeTable} />);
+    await screen.findByTestId('yearly-runs-caption');
+    expect(mockDetected).toHaveBeenCalledWith('s1', 'c1');
+    expect(mockCalendar).toHaveBeenCalled();
+  });
+
+  it('explains in text that points are runs, where the expected value comes from, and why yearly did not apply', async () => {
+    seed();
+    render(<CheckTrend suiteId="s1" check={wholeTable} />);
+    const caption = await screen.findByTestId('yearly-runs-caption');
+    expect(caption).toHaveTextContent(
+      /Each point is one run \(2 shown\), scored against the check’s recent runs/,
+    );
+    expect(caption).toHaveTextContent(/Where the yearly comparison applied \(1 of 2\)/);
+    expect(caption).toHaveTextContent(
+      /divided by its own day’s index, and the dashed line is the expected value/,
+    );
+    expect(caption).toHaveTextContent(
+      /Not applied on 1, so those runs were scored against the recent runs as they stand.*no earlier year in the history \(1\)/,
+    );
+    expect(caption).toHaveTextContent(/cannot be seeded from the table/);
+    expect(caption).toHaveTextContent(
+      'The daily history holds 400 closed days from 2025-10-01, in the check’s time zone.',
+    );
+    // Reachable as plain text by a screen reader, not only drawn in the SVG.
+    expect(screen.getByText(/Where the yearly comparison applied \(1 of 2\)/)).toBeVisible();
+    // The plain band computed from raw priors is not what a yearly run was scored against.
+    expect(screen.queryByText(/learned band/)).not.toBeInTheDocument();
+  });
+
+  it('lists each run’s day, value, band and expected value in the table view', async () => {
+    seed();
+    const { setupUser } = await import('../support/user');
+    render(<CheckTrend suiteId="s1" check={wholeTable} />);
+    await screen.findByTestId('yearly-runs-caption');
+    await setupUser().click(screen.getByText('Table'));
+    // The first table is the runs; the second the stored run-by-run points.
+    const runsTable = within(screen.getAllByRole('table')[0]);
+    for (const name of ['Day', 'Value', 'Scored against (centre ± spread)', 'Expected']) {
+      expect(runsTable.getByRole('columnheader', { name })).toBeInTheDocument();
+    }
+    expect(runsTable.getByText('2350.00 ± 100.00')).toBeInTheDocument();
+    expect(runsTable.getByText('2350.00')).toBeInTheDocument();
+    expect(runsTable.getByText('not applied: no earlier year in the history')).toBeInTheDocument();
+    expect(runsTable.getAllByText('2026-11-27')).toHaveLength(2);
+  });
+
+  it('says detection reads the daily history, in days', async () => {
+    seed();
+    render(<CheckTrend suiteId="s1" check={wholeTable} />);
+    expect(await screen.findByTestId('detected-none')).toHaveTextContent(
+      'no run of days at 1.5× the level or more in 400 days of daily history',
+    );
+  });
+
+  it('says when no day of the daily history has closed yet', async () => {
+    seed();
+    mockDetected.mockResolvedValue({ ...NO_DETECTION, reason: 'no_history' });
+    render(<CheckTrend suiteId="s1" check={wholeTable} />);
+    expect(await screen.findByTestId('yearly-runs-caption')).toHaveTextContent(
+      'No day of the daily history has closed yet.',
+    );
+    expect(screen.getByTestId('detected-none')).toHaveTextContent(
+      'no day of the daily history has closed',
+    );
+  });
+
+  it('shades an attached entry by the days of the runs shown', async () => {
+    seed();
+    mockCalendar.mockResolvedValue([
+      {
+        id: 'bf',
+        name: 'Black Friday',
+        kind: 'recurring',
+        start_month: 11,
+        start_day: 26,
+        end_month: 11,
+        end_day: 30,
+        start_date: null,
+        end_date: null,
+        series: null,
+        note: null,
+        attached_checks: 1,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ]);
+    render(
+      <CheckTrend
+        suiteId="s1"
+        check={{ ...wholeTable, config: { ...wholeTable.config, seasonal_periods: ['bf'] } }}
+      />,
+    );
+    expect(await screen.findByTestId('yearly-runs-caption')).toHaveTextContent(
+      'Highlighted: the attached calendar entries (Black Friday).',
+    );
+  });
+
+  it('still explains runs scored with yearly after it was switched off, without asking for detection', async () => {
+    seed();
+    render(
+      <CheckTrend
+        suiteId="s1"
+        check={{ ...anomalyCheck, config: { target_metric: 'row_count' } }}
+      />,
+    );
+    expect(await screen.findByTestId('yearly-runs-caption')).toHaveTextContent(
+      'Yearly seasonality is off now',
+    );
+    expect(mockDetected).not.toHaveBeenCalled();
+  });
+
+  it('says nothing was scored with yearly yet rather than drawing an empty comparison', async () => {
+    seed();
+    mockHistory.mockResolvedValue([
+      { run_id: 'r1', status: 'pass', metric_value: 0.1, created_at: at(1) },
+    ]);
+    render(<CheckTrend suiteId="s1" check={wholeTable} />);
+    expect(await screen.findByTestId('yearly-runs-caption')).toHaveTextContent(
+      'No run shown was scored with the yearly comparison yet',
     );
   });
 });

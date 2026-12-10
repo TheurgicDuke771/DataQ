@@ -2741,8 +2741,9 @@ def create_check(
       whole-table metric ``yearly.basis`` is ``runs``: the run is still scored
       against its recent runs (each divided by its own day's index), and
       ``observed_value.daily`` says how many days of history stand behind the
-      index (``days``, ``first``) and the ``timezone`` they are kept in (config
-      ``timezone``, an IANA name, default UTC; only with ``yearly`` on). One
+      index (``days``, ``first``), the ``day`` this run was judged as, and the
+      ``timezone`` they are kept in (config ``timezone``, an IANA name, default
+      UTC; only with ``yearly`` on). One
       earlier year (``years: 1``) cannot tell a yearly event from a one-off,
       and ``ratios`` that disagree (two years with a peak, one without) make
       the comparison loose: say how many years stand behind it.
