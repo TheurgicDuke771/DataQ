@@ -2990,6 +2990,7 @@ section below.</p>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">¶</a></h3>
 <ul>
+<li><strong>Iceberg memory estimates see long text that hides in small files.</strong> The width sample read the first, largest and widest data files, so a column of long labels stored compactly in other files was priced from short text, and the run reserved (and the frame cap allowed) about a third of what it needed. The sample now also reads up to three files that the manifests' column bounds and per-column sizes point at, which prices that case correctly for a few milliseconds more on the measured tables. A table written without column metrics keeps the previous sample.</li>
 <li><strong>"Column distinct values contain set" no longer reads the whole column on SQL datasources.</strong> The check now asks the database only for the expected values it finds, so its cost is bounded by the size of the set, not by the column's number of distinct values. On a column with 2 million distinct values the worker's memory use fell from about 620 MiB to nothing measurable. Results are unchanged. The check is now safe on high-cardinality columns.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
