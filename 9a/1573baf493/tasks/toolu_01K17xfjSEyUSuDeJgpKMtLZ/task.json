@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01K17xfjSEyUSuDeJgpKMtLZ",
+  "agent_id": "abbad63f3024c393a",
+  "subagent_type": "general-purpose",
+  "task_description": "Cloud-access terms research",
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 88253,
+    "cache_read_tokens": 428625,
+    "output_tokens": 9258,
+    "api_call_count": 7
+  },
+  "started_at": "2026-12-10T20:05:01.401445+05:30",
+  "completed_at": "2026-12-10T20:06:46.756873+05:30"
+}

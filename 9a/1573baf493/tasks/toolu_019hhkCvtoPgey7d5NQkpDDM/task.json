@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_019hhkCvtoPgey7d5NQkpDDM",
+  "agent_id": "a27997a988c2b237b",
+  "subagent_type": "general-purpose",
+  "task_description": "Competitive calibration refresh",
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 108619,
+    "cache_read_tokens": 986523,
+    "output_tokens": 9548,
+    "api_call_count": 13
+  },
+  "started_at": "2026-12-10T20:05:01.40168+05:30",
+  "completed_at": "2026-12-10T20:06:44.740179+05:30"
+}

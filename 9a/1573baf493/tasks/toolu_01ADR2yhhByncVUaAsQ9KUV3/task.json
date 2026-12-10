@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01ADR2yhhByncVUaAsQ9KUV3",
+  "agent_id": "aa74f9b40e27e3a17",
+  "subagent_type": "general-purpose",
+  "task_description": "uv and OpenLineage decision memos",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 99240,
+    "cache_read_tokens": 541970,
+    "output_tokens": 9874,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-10T20:05:01.401698+05:30",
+  "completed_at": "2026-12-10T20:06:42.79505+05:30"
+}
