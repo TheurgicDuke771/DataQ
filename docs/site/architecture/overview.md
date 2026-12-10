@@ -612,7 +612,8 @@ erDiagram
   `suite:<suite_id>:<run_id>` when another suite triggered it (ADR 0051). Readers reconstruct
   the marker and compare, and fail closed when more than one pipeline run matches. A partial
   unique index on `runs (suite_id, triggered_by)` makes triggering idempotent per event.
-- **Uniqueness:** one orchestrator connection per `(type, env)` (datasources may repeat); one
+- **Uniqueness:** one ADF or Airflow connection per `(type, env)`, one dbt connection per
+  `(type, env, project_name)` (datasources may repeat); one
   `suite_notifications` row per suite; one share per `(suite, user)`.
 - **No secret is stored in these tables.** `*_secret_ref` columns hold SecretStore keys.
 

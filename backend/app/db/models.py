@@ -111,6 +111,13 @@ DQ_DIMENSIONS = (
 )
 PIPELINE_RUN_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
 ORCHESTRATION_PROVIDERS = ("adf", "airflow", "dbt")
+# Orchestration providers with several connections per env, by the config key that tells them
+# apart (ADR 0029). Must agree with each provider's `multiple_per_env` and `resource_config_key`;
+# every other provider keeps one connection per (type, env).
+MULTI_CONNECTION_ORCHESTRATION_KEYS = {"dbt": "project_name"}
+SINGLE_CONNECTION_ORCHESTRATION_PROVIDERS = tuple(
+    p for p in ORCHESTRATION_PROVIDERS if p not in MULTI_CONNECTION_ORCHESTRATION_KEYS
+)
 # ADR 0051: a suite's own success is a trigger source but NOT an orchestration provider — no
 # connection type, no pipeline_runs row, no poller. Only `trigger_bindings` and the run marker
 # know this value.
@@ -442,16 +449,26 @@ class Connection(TaggedMixin, Base):
         _in_check("type", CONNECTION_TYPES, "type_valid"),
         _in_check("env", ENVS, "env_valid"),
         UniqueConstraint("name", "env", name="uq_connections_name_env"),
-        # Orchestration providers are singletons per (type, env) (ADR 0004, #72); partial index —
-        # datasources may legitimately repeat per env.
+        # ADF and Airflow are singletons per (type, env) (ADR 0004); dbt repeats per env, one
+        # connection per project (ADR 0029). Datasources may repeat freely.
         Index(
-            "uq_connections_orchestrator_type_env",
+            "uq_connections_orchestrator_single_type_env",
             "type",
             "env",
             unique=True,
             postgresql_where=text(
-                "type IN (" + ", ".join(f"'{p}'" for p in ORCHESTRATION_PROVIDERS) + ")"
+                "type IN ("
+                + ", ".join(f"'{p}'" for p in SINGLE_CONNECTION_ORCHESTRATION_PROVIDERS)
+                + ")"
             ),
+        ),
+        Index(
+            "uq_connections_dbt_env_project",
+            "type",
+            "env",
+            text("(config ->> 'project_name')"),
+            unique=True,
+            postgresql_where=text("type = 'dbt'"),
         ),
         Index("ix_connections_created_by", "created_by"),
     )
