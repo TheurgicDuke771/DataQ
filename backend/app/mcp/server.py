@@ -988,8 +988,10 @@ def get_pipeline_status(
 
     Only pipelines DataQ has ingested appear here. A short or empty result can
     also mean no orchestration connection is configured for that provider and
-    environment, or that its poller is failing — check ``list_connections``
-    before reporting an all-clear.
+    environment, that its poller is failing, or — for dbt, when an environment
+    has several dbt connections — that the job is not in its project's ``jobs``,
+    so its runs are not recorded at all. Check ``list_connections`` before
+    reporting an all-clear.
 
     ``dq_run`` is ``null`` with ``dq_run_ambiguous: true`` when two pipeline runs
     share one trigger marker (a colon inside a dbt job name or run id) — the DQ
@@ -3606,6 +3608,9 @@ def create_trigger_binding(
     project), a run counts only for the connection whose ``jobs`` list it, and no
     two of them may list the same job; a ``pipeline_not_listed`` warning means no
     dbt connection in that environment lists this job, so no run will trigger it.
+    Such a run leaves no near-miss and no ``get_pipeline_status`` row (it is
+    dropped before it is recorded), so an empty ``get_near_misses`` does not clear
+    it: the fix is adding the job to the right connection's ``jobs``.
 
     **An "already exists" error does not mean the trigger works.** The uniqueness
     key is provider + pipeline + environment + suite and does **not** include
@@ -3672,7 +3677,9 @@ def update_trigger_binding(binding_id: str, enabled: bool) -> dict[str, Any]:
     Any returned ``warnings`` are advisory, not errors — read them out. They are
     recomputed on enable rather than carried over from creation, because
     re-enabling a binding is exactly when a provider/environment ambiguity
-    becomes able to lose triggers again; ``get_near_misses`` reports the
+    becomes able to lose triggers again. They include ``pipeline_not_listed`` for
+    a dbt job no dbt connection in the environment lists (no run will trigger
+    it, and that leaves no near-miss); ``get_near_misses`` reports the
     mismatches that have actually cost a trigger. Requires edit access to the
     binding's suite.
     """
