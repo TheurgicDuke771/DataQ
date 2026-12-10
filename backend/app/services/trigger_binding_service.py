@@ -147,43 +147,67 @@ class BindingResult:
 
 
 def _ambiguous_orchestration_warnings(
-    session: Session, *, provider: str, env: str
+    session: Session, *, provider: str, pipeline_or_dag_id: str, env: str
 ) -> list[TriggerBindingWarning]:
     """Advisory warnings for a binding that will fire against `(provider, env)`."""
-    connection = session.scalar(
-        select(Connection).where(Connection.type == provider, Connection.env == env)
+    connections = list(
+        session.scalars(
+            select(Connection)
+            .where(Connection.type == provider, Connection.env == env)
+            .order_by(Connection.name)
+        )
     )
-    if connection is None:
-        return []
-    resource_key = get_orchestration_provider(provider).resource_config_key
-    resource_value = connection.config.get(resource_key)
-    if not resource_value:
-        return []
-    other_envs = sorted(
-        set(
-            session.scalars(
-                select(Connection.env).where(
-                    Connection.type == provider,
-                    Connection.env != env,
-                    Connection.config[resource_key].astext == str(resource_value),
+    provider_impl = get_orchestration_provider(provider)
+    resource_key = provider_impl.resource_config_key
+    warnings: list[TriggerBindingWarning] = []
+    for connection in connections:
+        resource_value = connection.config.get(resource_key)
+        if not resource_value:
+            continue
+        other_envs = sorted(
+            set(
+                session.scalars(
+                    select(Connection.env).where(
+                        Connection.type == provider,
+                        Connection.env != env,
+                        Connection.config[resource_key].astext == str(resource_value),
+                    )
                 )
             )
         )
-    )
-    if not other_envs:
-        return []
-    return [
-        TriggerBindingWarning(
-            code="ambiguous_orchestration_url",
-            message=(
-                f"This {provider} connection's resource ({resource_key}={resource_value!r}) is "
-                f"also configured on the {', '.join(other_envs)} connection(s). A pipeline/DAG "
-                "run reported against one of those will not match this binding's env — verify "
-                "this is the env you intend, or the trigger may silently never fire."
-            ),
-            other_envs=other_envs,
+        if not other_envs:
+            continue
+        warnings.append(
+            TriggerBindingWarning(
+                code="ambiguous_orchestration_url",
+                message=(
+                    f"This {provider} connection's resource ({resource_key}={resource_value!r}) "
+                    f"is also configured on the {', '.join(other_envs)} connection(s). A "
+                    "pipeline/DAG run reported against one of those will not match this "
+                    "binding's env — verify this is the env you intend, or the trigger may "
+                    "silently never fire."
+                ),
+                other_envs=other_envs,
+            )
         )
-    ]
+    pipelines_key = provider_impl.pipelines_config_key
+    if pipelines_key is not None and len(connections) > 1:
+        listed = any(pipeline_or_dag_id in (c.config.get(pipelines_key) or []) for c in connections)
+        if not listed:
+            names = ", ".join(c.name for c in connections)
+            warnings.append(
+                TriggerBindingWarning(
+                    code="pipeline_not_listed",
+                    message=(
+                        f"Env {env!r} has several {provider} connections ({names}) and none "
+                        f"lists {pipeline_or_dag_id!r} in its {pipelines_key}. With several "
+                        f"connections in one env, a run counts only for the connection that "
+                        f"lists its pipeline, so no run will trigger this binding until one does."
+                    ),
+                    other_envs=[],
+                )
+            )
+    return warnings
 
 
 def create_binding(
@@ -243,7 +267,9 @@ def create_binding(
         suite_id=str(suite_id),
     )
     warnings = (
-        _ambiguous_orchestration_warnings(session, provider=provider, env=env)
+        _ambiguous_orchestration_warnings(
+            session, provider=provider, pipeline_or_dag_id=pipeline_or_dag_id, env=env
+        )
         if enabled and provider != SUITE_TRIGGER_PROVIDER
         else []
     )
@@ -319,7 +345,12 @@ def update_binding(
     session.refresh(binding)
     log.info("trigger_binding_updated", binding_id=str(binding.id), enabled=enabled)
     warnings = (
-        _ambiguous_orchestration_warnings(session, provider=binding.provider, env=binding.env)
+        _ambiguous_orchestration_warnings(
+            session,
+            provider=binding.provider,
+            pipeline_or_dag_id=binding.pipeline_or_dag_id,
+            env=binding.env,
+        )
         if enabled and binding.provider != SUITE_TRIGGER_PROVIDER
         else []
     )

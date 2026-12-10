@@ -4,6 +4,10 @@
 - **Date:** 2026-05-24
 - **Deciders:** @TheurgicDuke771
 
+> **Amendment (2026-12-10, ADR-0029):** one orchestration connection per `(type, env)` now holds
+> for ADF and Airflow only. dbt connections are keyed by `(type, env, project_name)`; see
+> [Single-orchestrator-per-`(provider, env)` assumption](#single-orchestrator-per-provider-env-assumption).
+
 ## Context
 
 DataQ integrates with Azure Data Factory (ADF) and Apache Airflow. The original product framing listed ADF as a "5th datasource type," which conflates orchestration with data storage:
@@ -55,6 +59,8 @@ Both `AdfProvider` and `AirflowProvider` implement this interface. Service code 
 2. `trigger_bindings` grows a `connection_id` column so a binding names a specific orchestrator instance.
 
 **v1 decision:** take option 1 — document the assumption (this section) and **enforce `(type, env)` uniqueness at the connection-CRUD layer in Week 2** for orchestrator-typed connections. The schema bump (option 2) is **deferred to v1.1** and only revisited if multi-instance-per-env becomes a real requirement. Without this guard, a future contributor adding a second same-env Airflow connection would hit a silent binding collision rather than a validation error.
+
+**Amended 2026-12-10 for dbt** ([ADR 0029, amendment](0029-dbt-orchestration-provider.md#amendment-several-dbt-connections-per-environment-2026-12-10)): ADF and Airflow keep one connection per `(type, env)`. dbt connections are keyed by `(type, env, project_name)`, and the binding key stays unambiguous without a schema bump to `trigger_bindings`: no two dbt connections in one env may list the same job, and in an env with several, a run counts only for the connection that lists its job.
 
 ### UI surface
 

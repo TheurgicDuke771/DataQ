@@ -85,6 +85,37 @@ and test later (see [A connection is tested before it is saved](datasources-chec
   cadence, so a build is still recorded even if the callback never fires. Grain is
   **job-level** (one `pipeline_run` per dbt job build).
 
+### Several dbt projects in one environment
+
+Register one dbt connection per project. An environment can hold any number of them, one per
+`project_name`; a second connection with the same `project_name` in the same environment is
+refused. (ADF and Airflow stay at one connection per environment.) The callback and the poll
+attribute each run by the project name, and all dbt connections share the one HMAC signing key.
+
+A trigger binding names a job and an environment, not a project, so job names must stay
+unique across the projects of one environment:
+
+- **A job can be listed on only one dbt connection per environment.** Saving a connection
+  whose `jobs` repeat another project's job in that environment is refused with
+  `409 connection_conflict`, naming the job and the other connection. Rename the job (its
+  `DATAQ_DBT_JOB` and its artifacts folder) in one of the projects.
+- **List every job a project reports.** While a project is the only dbt connection in its
+  environment, DataQ records any job its callback names. Once the environment has a second
+  dbt connection, a run counts only for the connection whose `jobs` list it; a callback for an
+  unlisted job is acknowledged and ignored. Binding a suite to a job that no connection in the
+  environment lists returns a `pipeline_not_listed` warning.
+- **A callback whose `project_name` matches no dbt connection is ignored.** DataQ answers
+  `200 {"status": "ignored"}`, records nothing and triggers nothing, so a typo in
+  `DATAQ_DBT_PROJECT` never fails the build; the API log names the project
+  (`orchestration_event_unattributed`).
+
+The same `project_name` may be registered in several environments (a project built for `dev`
+and for `prod`), but its callback carries no environment. A run goes to the one connection
+that can claim its job; when more than one can, DataQ picks one, logs
+`orchestration_resource_ambiguous`, and the trigger binding screen warns when you bind
+(`ambiguous_orchestration_url`). The poll has no such doubt: each connection reads its own
+artifacts.
+
 Rotate any provider's webhook secret or signing key from **Admin → Integrations**: the new
 value is shown once, and the old one keeps working for a short grace window so the provider
 side can be updated first. Store the HMAC signing key as the `dbt-webhook-secret` in DataQ's secret store; the webhook

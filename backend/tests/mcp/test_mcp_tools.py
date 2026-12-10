@@ -237,6 +237,9 @@ def test_get_pipeline_status_correlates_dq_run(db_session: Any, monkeypatch: Any
     out = server.get_pipeline_status()["pipeline_runs"]
     assert out[0]["pipeline"] == "load_orders"
     assert out[0]["dq_run"]["status"] == "succeeded"
+    # Which env and connection reported it: one env can hold several dbt projects.
+    assert out[0]["env"] == "dev"
+    assert out[0]["connection"] == db_session.get(Connection, suite.connection_id).name
 
 
 def test_get_pipeline_status_fails_closed_on_a_colliding_marker(
@@ -3982,7 +3985,7 @@ def test_update_trigger_binding_recomputes_the_ambiguous_env_warning(
     monkeypatch.setattr(
         trigger_binding_service,
         "_ambiguous_orchestration_warnings",
-        lambda session, *, provider, env: [
+        lambda session, *, provider, pipeline_or_dag_id, env: [
             SimpleNamespace(code="ambiguous_env", message="two connections", other_envs=["qa"])
         ],
     )
