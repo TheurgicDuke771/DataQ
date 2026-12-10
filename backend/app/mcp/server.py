@@ -3245,7 +3245,7 @@ def dryrun_check(
     check a monitor is to create it and run the suite.
 
     **A preview reads what a real run would read, so it inherits the target's
-    sampling.** On ADLS / S3 / GCS / Iceberg the evaluation may be over a capped
+    sampling.** On ADLS / S3 / GCS / Unity Catalog / Iceberg the evaluation may be over a capped
     sample rather than the whole dataset — so a ``pass`` describes the
     sample, and an ``expect_table_row_count_to_be_between`` preview's row
     count is the SAMPLE's count, not the file's. (This is unrelated to the

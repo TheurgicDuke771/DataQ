@@ -25,6 +25,7 @@ _SNOWFLAKE_CONFIG = {
 }
 _UC_CONFIG = {"workspace_url": "https://adb-1234.5.azuredatabricks.net", "warehouse_id": "abc123"}
 _S3_CONFIG = {"bucket": "data", "region": "eu-west-1"}
+_ICEBERG_CONFIG = {"catalog_type": "rest", "catalog_uri": "https://catalog.example.com"}
 _ICEBERG_CONFIG = {
     "catalog_type": "rest",
     "catalog_uri": "https://catalog.example.com",
@@ -121,7 +122,7 @@ def test_a_target_without_sampling_resolves_to_none() -> None:
     assert resolve_target_shape("s3", {"path": "raw/orders.csv"}).sampling is None
 
 
-@pytest.mark.parametrize("conn_type", ["snowflake", "iceberg"])
+@pytest.mark.parametrize("conn_type", ["snowflake", "postgres"])
 def test_sampling_is_REFUSED_on_a_datasource_that_cannot_honour_it(
     conn_type: str,
 ) -> None:
@@ -205,6 +206,7 @@ def test_every_sampling_capable_type_actually_threads_the_spec() -> None:
         "adls_gen2": (_S3_CONFIG, None),
         "gcs": (_S3_CONFIG, None),
         "unity_catalog": (_UC_CONFIG, "main"),
+        "iceberg": (_ICEBERG_CONFIG, None),
     }
     assert (
         set(config_by_type) == SAMPLING_CAPABLE_TYPES

@@ -633,8 +633,8 @@ from the column types, sampling the text columns' widths, and refuse a frame est
 and the cap. On Iceberg this applies to the expectations' read; monitors that fall back to a
 scan read one column and keep the row cap alone.
 
-**Sampling, per suite.** Add a `sampling` block to the run target of a flat-file or Unity
-Catalog suite and checks run on a bounded sample:
+**Sampling, per suite.** Add a `sampling` block to the run target of a flat-file, Unity
+Catalog or Iceberg suite and checks run on a bounded sample:
 
 ```json
 { "path": "landing/orders.csv",
@@ -645,6 +645,12 @@ Catalog suite and checks run on a bounded sample:
   time). Good for a smoke check, not for a uniqueness claim.
 - `random`: N rows drawn uniformly. Add `"seed": <int>` to make runs reproducible. On Unity
   Catalog a seeded sample is pushed down as `TABLESAMPLE (p PERCENT) REPEATABLE (seed)`.
+
+On Iceberg the sample is read one data file at a time, in the order the scan plans them: `head`
+stops once it has N rows, and `random` reads every file once and keeps a uniform draw. The worker
+holds the sample plus one data file, so the frame cap prices exactly that: N rows plus the
+largest file's rows, at the table's bytes per row. Monitors are never sampled; a freshness,
+volume or aggregate monitor that has to scan still reads the whole snapshot under the row cap.
 
 Sampling replaces the scan cap for that suite. Every result says whether it was sampled, per
 check, and a sample larger than the data is reported as a complete read.

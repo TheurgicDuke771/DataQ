@@ -317,8 +317,7 @@ frame). The 25-check suite has 8 checks that fail widely:
 
 Pushdown remains strictly better where it exists, so Snowflake and the engine-generic SQL
 datasources do not accept a `sampling` block at all: a sampled verdict there would be a worse
-answer for no saving. Iceberg targets cannot be sampled either; a large Iceberg table must be
-narrowed to a smaller target. Comparison sources cannot be sampled, by decision: two independent
+answer for no saving. Comparison sources cannot be sampled, by decision: two independent
 draws from two large sides share almost no keys and would report everything as a mismatch (see
 [ADR 0015's amendment](../adr/0015-two-connection-comparison-check-model.md#amendment-2026-09-16-comparison-sources-do-not-support-sampling)).
 `COMPARISON_MAX_ROWS` and a query filter on the source are the alternatives.
@@ -596,6 +595,32 @@ about 200 MiB under the rig's limit and would not fit a deployed worker that idl
 The standard shape is estimated at 586 MiB at the 3M-row cap, so for narrow tables the row cap
 still binds first.
 
+### Sampled reads
+
+A sampled Iceberg suite reads its sample one data file at a time, in plan order: `head` stops
+once it has its rows, and `random` keeps a uniform reservoir over one pass of every file. The
+table's own batch reader (`to_arrow_batch_reader()`) is not used, because it hands every file to
+pyiceberg's thread pool at once: a consumer slower than the reads holds the snapshot, and a
+`random` draw through it peaked at the full read's memory. Each file still decodes whole before
+its first batch is yielded, so the read holds the sample plus one file. The sample cap
+(`RUN_MAX_SCAN_ROWS`) bounds the sample, and the frame cap prices it as the sample's rows plus
+the largest data file's rows, at the snapshot's bytes per row. The row cap does not apply:
+sampling is what its refusal advises. Monitors are never sampled.
+
+Development machine, local `file://` warehouse, 2M rows of an integer and four 80-character
+strings; peak RSS over a baseline with Great Expectations already imported, 100k-row sample:
+
+| Data files | Full `to_arrow()` | `random` via the batch reader | `head` | `random` | Frame-cap estimate |
+|---|---|---|---|---|---|
+| 20 × 100k rows | 1,104 MiB | 1,101 MiB | 161 MiB | 235 MiB | 352 MiB |
+| 2 × 1M rows | 1,865 MiB | n/a | 884–936 MiB | 1,159–1,172 MiB | 1,308 MiB |
+
+A `random` sample over files of a million rows each costs most of a full read, since the largest
+file dominates; table maintenance that writes smaller files makes sampling cheap. An early build
+held the previous file's last batch while the next file decoded, which kept two files resident
+(1,503–1,645 MiB on the 2 × 1M table, over the estimate); the reader and the reservoir now drop
+it first.
+
 ### Admission estimate
 
 An Iceberg run reserves:
@@ -606,6 +631,11 @@ The row count comes from the same manifest plan the row cap reads. Fixed-width c
 from the schema alone: 8 B per boolean cell, 14 B per integer, float or temporal cell of 32 bits
 or fewer, 26 B at 64 bits, 34 B per decimal. Strings, binary and nested columns cost
 8 B + 3 × their mean Arrow size per cell.
+
+A sampled suite reserves the same per-row cost for the sample's rows plus the largest data
+file's rows ([sampled reads](#sampled-reads)), or the whole read when an aggregate monitor, or a monitor
+whose metadata answer needs a scan, will read the snapshot after it. A sample the sample cap or
+the frame cap refuses reserves nothing.
 
 That size has to be sampled, because no metadata records it. The manifests carry on-disk sizes and
 bounds truncated to 16 characters, and the Parquet footer's "uncompressed" size is still the

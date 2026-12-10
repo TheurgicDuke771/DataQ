@@ -278,7 +278,8 @@ def test_read_dataframe_uses_arrow_backed_dtypes(monkeypatch: pytest.MonkeyPatch
     # The materialisation must go through Arrow-backed pandas (parity with the
     # flat-file/UC paths), not the numpy-dtype shortcut.
     runner = _runner_over(pd.DataFrame({"id": [1, 2, 3]}), monkeypatch)
-    df = runner._read_dataframe("sales.orders")
+    df, sampling = runner._load_frame("sales.orders")
+    assert sampling is None
     assert isinstance(df.dtypes["id"], pd.ArrowDtype)
 
 
@@ -1093,9 +1094,8 @@ def test_an_oversized_iceberg_table_is_refused_before_the_read(
     message = str(raised.value)
     assert "3 rows, over the scan cap of 2" in message
     assert "RUN_MAX_SCAN_ROWS_ICEBERG" in message
-    # Iceberg is outside SAMPLING_CAPABLE_TYPES — advising a sample would send the
-    # reader at a spec the save-time gate refuses.
-    assert "sampling strategy" not in message
+    # An Iceberg target can be sampled, so the way out names it.
+    assert "set a sampling strategy" in message
 
 
 def test_an_under_cap_iceberg_table_runs(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1334,7 +1334,7 @@ def test_a_wide_table_under_the_row_cap_is_refused_by_width_before_the_read(
     assert f"plus ~{iceberg_mod.ICEBERG_RUN_OVERHEAD_BYTES:,} bytes for the read itself" in message
     assert f"over the frame cap of {need - 1:,}" in message
     assert "RUN_MAX_FRAME_BYTES" in message
-    assert "sampling strategy" not in message
+    assert "set a sampling strategy" in message
 
 
 def test_a_disabled_frame_cap_reads_no_width_sample(
@@ -1403,6 +1403,314 @@ def test_a_one_column_monitor_scan_is_not_refused_by_the_tables_width(
         monitors=[_aggregate("max", column="id")],
     )
     assert outcome.errored is False, outcome.error_message
+
+
+# ───────────────── sampling (#2817), over a REAL local catalog ─
+
+
+def _files_table(catalog: Any, name: str, sizes: list[int]) -> Any:
+    """One data file per entry of ``sizes``, ids running on across files."""
+    table = catalog.create_table(
+        name, schema=pa.schema([("id", pa.int64()), ("note", pa.string())])
+    )
+    start = 0
+    for size in sizes:
+        ids = list(range(start, start + size))
+        table.append(
+            pa.table(
+                {"id": pa.array(ids, pa.int64()), "note": pa.array([f"n{i}" for i in ids])},
+                schema=table.schema().as_arrow(),
+            )
+        )
+        start += size
+    return table
+
+
+def _sampled_runner(properties: dict[str, Any], **spec: Any) -> IcebergCheckRunner:
+    from backend.app.datasources.base import SampleSpec
+
+    return IcebergCheckRunner(
+        config=IcebergConfig.model_validate(properties), secret=None, sampling=SampleSpec(**spec)
+    )
+
+
+def _plan_order_ids(table: Any) -> list[int]:
+    return [int(v) for v in table.scan().to_arrow().column("id").to_pylist()]
+
+
+def test_a_head_sample_is_the_first_rows_in_plan_order_and_says_so(tmp_path: Any) -> None:
+    catalog, properties = _local_catalog(tmp_path)
+    table = _files_table(catalog, "sales.orders", [40, 30, 20])
+    runner = _sampled_runner(properties, strategy="head", rows=50)
+
+    df, record = runner._load_frame("sales.orders")
+
+    assert [int(v) for v in df["id"]] == _plan_order_ids(table)[:50]
+    assert isinstance(df.dtypes["id"], pd.ArrowDtype)
+    assert record == {
+        "strategy": "head",
+        "requested_rows": 50,
+        "rows": 50,
+        "total_rows": None,
+        "sampled": True,
+    }
+
+
+def test_a_head_sample_larger_than_the_table_is_a_complete_read(tmp_path: Any) -> None:
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [40, 30])
+    df, record = _sampled_runner(properties, strategy="head", rows=500)._load_frame("sales.orders")
+    assert len(df) == 70
+    assert record["sampled"] is False and record["total_rows"] == 70
+
+
+def test_a_head_sample_stops_reading_files_once_it_has_its_rows(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One file per `to_record_batches` call, and none past the probe row."""
+    from pyiceberg.io.pyarrow import ArrowScan
+    from pyiceberg.table import DataScan
+
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [10, 20, 30, 40])
+    calls: list[int] = []
+    real = ArrowScan.to_record_batches
+
+    def _spy(self: Any, tasks: Any) -> Any:
+        tasks = list(tasks)
+        calls.append(len(tasks))
+        return real(self, tasks)
+
+    monkeypatch.setattr(ArrowScan, "to_record_batches", _spy)
+    monkeypatch.setattr(DataScan, "to_arrow", lambda *_a, **_k: pytest.fail("no full read"))
+    monkeypatch.setattr(
+        DataScan,
+        "to_arrow_batch_reader",
+        lambda *_a, **_k: pytest.fail("the batch reader submits every file at once"),
+    )
+
+    _sampled_runner(properties, strategy="head", rows=10)._load_frame("sales.orders")
+
+    assert calls == [1]
+
+
+def test_a_random_sample_holds_one_data_file_at_a_time(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every batch of a file is released before the next file decodes (it decodes whole)."""
+    import weakref
+
+    from pyiceberg.io.pyarrow import ArrowScan
+
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [40, 30, 20])
+    held: list[Any] = []
+    live_at_next_file: list[int] = []
+    real = ArrowScan.to_record_batches
+
+    def _spy(self: Any, tasks: Any) -> Any:
+        live_at_next_file.append(sum(ref() is not None for ref in held))
+        for batch in real(self, tasks):
+            held.append(weakref.ref(batch))
+            yield batch
+
+    monkeypatch.setattr(ArrowScan, "to_record_batches", _spy)
+
+    _sampled_runner(properties, strategy="random", rows=5, seed=3)._load_frame("sales.orders")
+
+    assert live_at_next_file == [0, 0, 0]
+
+
+def test_a_seeded_random_sample_is_reproducible_and_counts_the_population(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pyiceberg.table import DataScan
+
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [400, 300, 300])
+    monkeypatch.setattr(DataScan, "to_arrow", lambda *_a, **_k: pytest.fail("no full read"))
+    runner = _sampled_runner(properties, strategy="random", rows=100, seed=7)
+
+    first, record = runner._load_frame("sales.orders")
+    again, _ = runner._load_frame("sales.orders")
+
+    assert len(first) == 100 and first["id"].is_unique
+    assert list(first["id"]) == list(again["id"])
+    other, _ = _sampled_runner(properties, strategy="random", rows=100, seed=8)._load_frame(
+        "sales.orders"
+    )
+    assert list(other["id"]) != list(first["id"])
+    assert record == {
+        "strategy": "random",
+        "requested_rows": 100,
+        "rows": 100,
+        "total_rows": 1000,
+        "sampled": True,
+        "seed": 7,
+    }
+
+
+def test_a_random_sample_counts_live_rows_after_a_delete(tmp_path: Any) -> None:
+    catalog, properties = _local_catalog(tmp_path)
+    table = _files_table(catalog, "sales.orders", [50, 50])
+    table.delete("id < 30")
+    _, record = _sampled_runner(properties, strategy="random", rows=10, seed=1)._load_frame(
+        "sales.orders"
+    )
+    assert record["total_rows"] == 70
+
+
+def test_a_random_sample_covering_the_table_is_a_complete_read(tmp_path: Any) -> None:
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [20, 15])
+    df, record = _sampled_runner(properties, strategy="random", rows=100)._load_frame(
+        "sales.orders"
+    )
+    assert sorted(int(v) for v in df["id"]) == list(range(35))
+    assert record["sampled"] is False and record["total_rows"] == 35
+
+
+def test_files_decoded_to_different_string_widths_still_sample(tmp_path: Any) -> None:
+    """A file registered with `large_string` decodes wider than pyiceberg's own `string` files;
+    the reservoir concatenates strictly, so the stream must agree on one schema."""
+    import pyarrow.parquet as pq
+
+    catalog, properties = _local_catalog(tmp_path)
+    table = _files_table(catalog, "sales.orders", [30])
+    foreign = tmp_path / "wide.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "id": pa.array(range(100, 130), pa.int64()),
+                "note": pa.array([f"w{i}" for i in range(30)], pa.large_string()),
+            }
+        ),
+        foreign,
+    )
+    table.add_files([f"file://{foreign}"])
+
+    df, record = _sampled_runner(properties, strategy="random", rows=40, seed=3)._load_frame(
+        "sales.orders"
+    )
+
+    assert len(df) == 40 and record["total_rows"] == 60
+
+
+def test_an_empty_table_samples_to_an_empty_frame(tmp_path: Any) -> None:
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.empty", [])
+    for strategy in ("head", "random"):
+        df, record = _sampled_runner(properties, strategy=strategy, rows=10)._load_frame(
+            "sales.empty"
+        )
+        assert len(df) == 0 and list(df.columns) == ["id", "note"]
+        assert record["sampled"] is False and record["total_rows"] == 0
+
+
+def test_a_sampled_suite_refuses_row_count_expectations_and_stamps_the_rest(
+    tmp_path: Any,
+) -> None:
+    from backend.app.datasources.sampling import SAMPLING_ROW_COUNT_CONFLICT
+
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [40, 30])
+    outcome = _sampled_runner(properties, strategy="head", rows=20).run_checks(
+        table="sales.orders",
+        schema=None,
+        checks=[
+            _NOT_NULL_ID,
+            CheckSpec("expect_table_row_count_to_be_between", {"min_value": 1, "max_value": 100}),
+        ],
+    )
+    kept, refused = outcome.checks
+    assert outcome.success is False
+    assert kept.success is True and kept.sampling is not None and kept.sampling["rows"] == 20
+    assert refused.errored is True and refused.error_message == SAMPLING_ROW_COUNT_CONFLICT
+    assert refused.sampling is None
+
+
+def test_a_sample_is_not_refused_by_the_row_cap(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sample is the bound; the row cap would refuse exactly the tables sampling is for."""
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS_ICEBERG", "10")
+    get_settings.cache_clear()
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [40, 30])
+    outcome = _sampled_runner(properties, strategy="random", rows=5, seed=1).run_checks(
+        table="sales.orders", schema=None, checks=[_NOT_NULL_ID]
+    )
+    assert outcome.success is True
+
+
+def test_a_sample_over_the_sample_cap_is_refused_before_the_read(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS", "10")
+    get_settings.cache_clear()
+    catalog, properties = _local_catalog(tmp_path)
+    _files_table(catalog, "sales.orders", [40])
+    monkeypatch.setattr(
+        iceberg_mod, "read_iceberg_sample", lambda *_a: pytest.fail("refused before the read")
+    )
+    with pytest.raises(ScanTooLargeError, match="sample of 11 rows is itself over the scan cap"):
+        _sampled_runner(properties, strategy="head", rows=11).run_checks(
+            table="sales.orders", schema=None, checks=[_NOT_NULL_ID]
+        )
+
+
+def test_a_sample_whose_read_exceeds_the_frame_cap_is_refused_before_the_read(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Priced as the sample plus the largest file it streams through, not the sample alone."""
+    from backend.app.datasources.base import SampleSpec
+
+    catalog, properties = _local_catalog(tmp_path)
+    table = _labels_table(catalog, "sales.labels", 200)
+    spec = SampleSpec(strategy="head", rows=10)
+    need = iceberg_mod.sampled_frame_bytes(table, spec)
+    assert need == iceberg_mod.snapshot_frame_bytes(table, 10 + 200)
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", str(need - 1))
+    get_settings.cache_clear()
+    monkeypatch.setattr(
+        iceberg_mod, "read_iceberg_sample", lambda *_a: pytest.fail("refused before the read")
+    )
+    with pytest.raises(ScanTooLargeError) as raised:
+        _sampled_runner(properties, strategy="head", rows=10).run_checks(
+            table="sales.labels", schema=None, checks=[_NOT_NULL_ID]
+        )
+    message = str(raised.value)
+    assert "a 10-row sample of table 'sales.labels'" in message
+    assert "the largest holds 200 rows" in message
+    assert f"would need about {need:,} bytes" in message
+    assert "lower the sample size" in message
+
+
+def test_a_monitor_fallback_refusal_never_advises_sampling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A monitor's scan ignores the suite's sampling, so advising it would go in a circle."""
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS_ICEBERG", "2")
+    get_settings.cache_clear()
+    fake = _FakeTable(
+        pd.DataFrame({"id": [1, 2, 3]}),
+        snapshot=_FakeSnapshot({"op": "append"}),
+        files=[_bounds_file(1, None, record_count=3)],
+    )
+    with pytest.raises(ScanTooLargeError) as raised:
+        iceberg_mod.enforce_iceberg_row_cap(fake, target="sales.orders")
+    assert "sampling strategy" not in str(raised.value)
+    assert "never sampled" in str(raised.value)
+
+
+def test_the_builder_threads_the_sample_to_the_runner() -> None:
+    from backend.app.datasources.base import SampleSpec
+
+    spec = SampleSpec(strategy="random", rows=5, seed=2)
+    runner = build_iceberg_runner(
+        config=_REST_CONFIG, secret_ref=None, secret_store=FakeSecretStore(), sampling=spec
+    )
+    assert runner._sampling == spec
 
 
 # ───────────────── aggregate monitor (#1602), over a REAL local catalog ─
