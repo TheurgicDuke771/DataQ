@@ -2339,7 +2339,9 @@ for every expectation type and its parameters, see the [Check types reference](.
 | [Google BigQuery](#google-bigquery) | project, optional dataset and location, bytes-billed cap | service-account key file |
 
 Orchestration providers (ADF, Airflow, dbt) are connections too, but not datasources: see
-[Orchestration](orchestration.md).
+[Orchestration](orchestration.md). An environment holds one ADF and one Airflow connection,
+and one dbt connection per dbt project
+([several dbt projects in one environment](orchestration.md#several-dbt-projects-in-one-environment)).
 
 ## Add a connection
 
@@ -4180,6 +4182,37 @@ and test later (see [A connection is tested before it is saved](datasources-chec
   cadence, so a build is still recorded even if the callback never fires. Grain is
   **job-level** (one `pipeline_run` per dbt job build).
 
+### Several dbt projects in one environment
+
+Register one dbt connection per project. An environment can hold any number of them, one per
+`project_name`; a second connection with the same `project_name` in the same environment is
+refused. (ADF and Airflow stay at one connection per environment.) The callback and the poll
+attribute each run by the project name, and all dbt connections share the one HMAC signing key.
+
+A trigger binding names a job and an environment, not a project, so job names must stay
+unique across the projects of one environment:
+
+- **A job can be listed on only one dbt connection per environment.** Saving a connection
+  whose `jobs` repeat another project's job in that environment is refused with
+  `409 connection_conflict`, naming the job and the other connection. Rename the job (its
+  `DATAQ_DBT_JOB` and its artifacts folder) in one of the projects.
+- **List every job a project reports.** While a project is the only dbt connection in its
+  environment, DataQ records any job its callback names. Once the environment has a second
+  dbt connection, a run counts only for the connection whose `jobs` list it; a callback for an
+  unlisted job is acknowledged and ignored. Binding a suite to a job that no connection in the
+  environment lists returns a `pipeline_not_listed` warning.
+- **A callback whose `project_name` matches no dbt connection is ignored.** DataQ answers
+  `200 {"status": "ignored"}`, records nothing and triggers nothing, so a typo in
+  `DATAQ_DBT_PROJECT` never fails the build; the API log names the project
+  (`orchestration_event_unattributed`).
+
+The same `project_name` may be registered in several environments (a project built for `dev`
+and for `prod`), but its callback carries no environment. A run goes to the one connection
+that can claim its job; when more than one can, DataQ picks one, logs
+`orchestration_resource_ambiguous`, and the trigger binding screen warns when you bind
+(`ambiguous_orchestration_url`). The poll has no such doubt: each connection reads its own
+artifacts.
+
 Rotate any provider's webhook secret or signing key from **Admin → Integrations**: the new
 value is shown once, and the old one keeps working for a short grace window so the provider
 side can be updated first. Store the HMAC signing key as the `dbt-webhook-secret` in DataQ's secret store; the webhook
@@ -4890,6 +4923,18 @@ section below.
 <!-- changelog.d:unreleased -->
 
 ## Unreleased
+
+### Added
+
+- **Several dbt projects can share an environment.** Register one dbt connection per project;
+  an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
+  Airflow stay at one per environment). A job name can be listed on only one dbt connection per
+  environment, so a trigger binding still names one project's job: a save that repeats another
+  project's job is refused with `409 connection_conflict`. With several dbt projects in one
+  environment, a run counts only for the connection that lists its job, and binding a suite to a
+  job no connection lists returns a `pipeline_not_listed` warning. `get_pipeline_status` (MCP)
+  now reports each pipeline run's environment and connection. Rollback: the migration downgrades
+  only while no environment holds more than one dbt connection.
 
 ### Changed
 
@@ -8896,7 +8941,8 @@ erDiagram
   `suite:<suite_id>:<run_id>` when another suite triggered it (ADR 0051). Readers reconstruct
   the marker and compare, and fail closed when more than one pipeline run matches. A partial
   unique index on `runs (suite_id, triggered_by)` makes triggering idempotent per event.
-- **Uniqueness:** one orchestrator connection per `(type, env)` (datasources may repeat); one
+- **Uniqueness:** one ADF or Airflow connection per `(type, env)`, one dbt connection per
+  `(type, env, project_name)` (datasources may repeat); one
   `suite_notifications` row per suite; one share per `(suite, user)`.
 - **No secret is stored in these tables.** `*_secret_ref` columns hold SecretStore keys.
 
@@ -9224,7 +9270,8 @@ predicate in the statement text, which is a constant under any driver, so these 
 | `uq_workspace_members_email_lower` | `workspace_members` | One membership per address | Constraint | None |
 | `uq_asset_column_classifications_cell` | `asset_column_classifications` | One classification per asset, column and source | Constraint | None |
 | `uq_seasonal_periods_name_lower` | `seasonal_periods` | One calendar entry per name | Constraint | None |
-| `uq_connections_orchestrator_type_env` | `connections` | One orchestrator connection per type and environment | Constraint | None |
+| `uq_connections_orchestrator_single_type_env` | `connections` | One ADF or Airflow connection per type and environment | Constraint | None |
+| `uq_connections_dbt_env_project` | `connections` | One dbt connection per environment and `project_name` | Constraint | None |
 | `uq_incidents_active_asset_check` | `incidents` | One live incident per asset and check | Constraint | None |
 | `uq_lineage_edges_up_down_source_nullconn` | `lineage_edges` | One edge per endpoints and source when the connection is null | Constraint | None |
 | `uq_notifications_user_run` | `notifications` | One notification per user and run | Constraint | None |
@@ -12694,7 +12741,7 @@ Each ADR captures a single significant architecture decision: the context, the d
 | [0001](0001-trunk-based-branching.md) | Trunk-based branching with squash-merge into `main` | Accepted |
 | [0002](0002-conventional-commits.md) | Conventional commits for PR titles and commit messages | Accepted |
 | [0003](0003-gx-only-for-v1.md) | GX-only for v1; DQX deferred to v1.1 for DLT/streaming | Accepted (amended by 0036 — suite-level `engine: gx \| dqx` toggle → check-level, connection-anchored) |
-| [0004](0004-orchestration-abstraction.md) | Unified `OrchestrationProvider` abstraction for ADF and Airflow | Accepted |
+| [0004](0004-orchestration-abstraction.md) | Unified `OrchestrationProvider` abstraction for ADF and Airflow | Accepted (amended 2026-12-10 — one connection per `(type, env)` now holds for ADF and Airflow only; dbt per 0029) |
 | [0005](0005-severity-tier-weights.md) | Severity tier weights (warn / fail / critical → health score) | Accepted (amended 2026-09-06 — the weights are a workspace setting) |
 | [0006](0006-adf-webhook-authentication.md) | ADF webhook authentication (shared secret in URL + hard-cutover rotation) | Accepted |
 | [0007](0007-airflow-callback-model.md) | Airflow callback model (HMAC-signed webhook + polling fallback) | Accepted |
@@ -12719,7 +12766,7 @@ Each ADR captures a single significant architecture decision: the context, the d
 | [0026](0026-auth-api-keys-and-principal-seam.md) | DataQ-issued API keys (PATs) as a second authenticator behind the `get_current_user` seam — REST + `/mcp` identically; phase 1 = user-scoped PATs (`dq_live_…`, sha256-at-rest, show-once, uniform 401, mandatory expiry, owner-cascade); service-account principals = phase 2 (deferred); HTTP Basic rejected | Accepted (phase 1 built 2026-07-04; amended by 0032 — email-identity slice of the phase-2 principal question) |
 | [0027](0027-suite-permission-model-workspace-admin.md) | Suite permissions — workspace-admin is implicit `admin` on every suite (governance/break-glass); drop grantable suite-admin; normal users get owner/edit/view; workspace-admin gets workspace-wide visibility (supersedes earlier, narrower workspace-admin decisions) | Accepted (amended by 0033 — admin source → stored `users.role`; Viewer share-cap) |
 | [0028](0028-cloud-neutral-image-runtime-config-generic-oidc.md) | Cloud-neutral image — one multi-arch frontend image, nothing baked; auth config injected at runtime (`window.__DATAQ_CONFIG__` via nginx envsubst) behind a generic `DATAQ_AUTH_*` contract; bypass fail-closed (explicit `DATAQ_AUTH_MODE=bypass` only); replace MSAL with a generic OIDC client validated against Azure; frontend SWA→Container App (amends 0024); AWS/GCP IaC post-v1 | Accepted (amended by 0032 — `otp` mode + cookie session credential) |
-| [0029](0029-dbt-orchestration-provider.md) | dbt as a **third** `OrchestrationProvider` (mirrors the Airflow callback model 0007) — HMAC webhook + artifacts poll of `run_results.json` (adls/s3/file); binds to dbt's universal surface (no host API); job-level grain; migration widens the connection-type/provider/dedup value-sets | Accepted |
+| [0029](0029-dbt-orchestration-provider.md) | dbt as a **third** `OrchestrationProvider` (mirrors the Airflow callback model 0007) — HMAC webhook + artifacts poll of `run_results.json` (adls/s3/file); binds to dbt's universal surface (no host API); job-level grain; migration widens the connection-type/provider/dedup value-sets | Accepted (amended 2026-12-10 — several dbt connections per env, one per `project_name`; a job is listed on one of them) |
 | [0030](0030-iceberg-native-read-path.md) | Apache Iceberg — engine-level read (Snowflake/UC iceberg tables) is free & zero-code; the only new build is a **native `pyiceberg` read** (v2 baseline, v3 deferred) behind a thin `IcebergCheckRunner` (scan → DataFrame → `gx_runner`); new **self-contained** `iceberg` connection type (Option A: own catalog + storage credential — independent lifecycle, cascade-safe), Option B two-connection ref deferred to 0015; reads Delta UniForm too; native impl deferred | Accepted (native read shipped; introspection built) |
 | [0031](0031-oss-byol-distribution-licensing.md) | Distribution licensing — **free open-source (MIT) + customer-deployed BYOL**; no entitlement/license-key (amends 0013: supersedes its §5 licensing-model line + licensed-revenue framing); marketplace listings are free offers of the OSS artifacts; THIRD-PARTY-NOTICES/SBOM in images + releases; standing no-strong-copyleft dependency guardrail (CONTRIBUTING rule 40) | Accepted (amended 2026-12-09 — SOC 2 and penetration testing deferred until a hosted offer or a buyer requires them) |
 | [0032](0032-email-otp-signin.md) | Email OTP sign-in — passwordless **third authenticator** behind `get_current_user` (`dq_sess_` cookie sessions, PAT-style sha256-at-rest); auth-mode ladder `bypass · otp · oidc`, fail-closed startup; mandatory signup allowlist (no open registration); one user row per normalized email (aad_object_id → nullable, two-step); separate `AUTH_EMAIL_*` mailer + SMTP pre-flight; hard prereq = the rate-limiting auth slice; amends 0026 (email-identity slice) + 0028 (mode enum + cookie credential) | Accepted (amended by 0033 — signup default role + widened trust statement) |
@@ -12912,6 +12959,10 @@ To enable the v1.1 swap cleanly:
 - **Date:** 2026-05-24
 - **Deciders:** @TheurgicDuke771
 
+> **Amendment (2026-12-10, ADR-0029):** one orchestration connection per `(type, env)` now holds
+> for ADF and Airflow only. dbt connections are keyed by `(type, env, project_name)`; see
+> [Single-orchestrator-per-`(provider, env)` assumption](#single-orchestrator-per-provider-env-assumption).
+
 ## Context
 
 DataQ integrates with Azure Data Factory (ADF) and Apache Airflow. The original product framing listed ADF as a "5th datasource type," which conflates orchestration with data storage:
@@ -12963,6 +13014,8 @@ Both `AdfProvider` and `AirflowProvider` implement this interface. Service code 
 2. `trigger_bindings` grows a `connection_id` column so a binding names a specific orchestrator instance.
 
 **v1 decision:** take option 1 — document the assumption (this section) and **enforce `(type, env)` uniqueness at the connection-CRUD layer in Week 2** for orchestrator-typed connections. The schema bump (option 2) is **deferred to v1.1** and only revisited if multi-instance-per-env becomes a real requirement. Without this guard, a future contributor adding a second same-env Airflow connection would hit a silent binding collision rather than a validation error.
+
+**Amended 2026-12-10 for dbt** ([ADR 0029, amendment](0029-dbt-orchestration-provider.md#amendment-several-dbt-connections-per-environment-2026-12-10)): ADF and Airflow keep one connection per `(type, env)`. dbt connections are keyed by `(type, env, project_name)`, and the binding key stays unambiguous without a schema bump to `trigger_bindings`: no two dbt connections in one env may list the same job, and in an env with several, a run counts only for the connection that lists its job.
 
 ### UI surface
 
@@ -15789,6 +15842,62 @@ Not enforced in v1, per ADR 0007 — the `(provider, invocation_id)` idempotency
 - **dbt under the Airflow provider** — rejected (user, 2026-07-04): Airflow's paths are already proven; nothing new tested. dbt deserves to exercise the seam independently.
 - **Bind to a host API** (dbt Cloud / Snowflake tasks / Databricks Jobs) — rejected: each couples observation to one vendor, violating ADR 0010/0013. The artifact contract is the only universal surface.
 - **Project-level grain** (one pipeline per project) — rejected (user): job-level matches Airflow's DAG granularity and lets one project bind multiple suites.
+
+## Amendment — several dbt connections per environment (2026-12-10)
+
+**Context.** ADR 0004 holds every orchestration provider to one connection per `(type, env)`,
+enforced by a unique index on `connections`. That suits ADF and Airflow, where a connection is
+a factory or a deployment. A dbt connection is one *project* (one `project_name`, one artifacts
+location), so a workspace with two dbt projects in production could observe only one of them.
+
+**Decision.**
+
+1. **Key dbt connections by `(type, env, project_name)`.** The single index is replaced by two
+   partial unique indexes: `(type, env)` for ADF and Airflow, and
+   `(type, env, config ->> 'project_name')` for dbt. A provider declares this through
+   `multiple_per_env`; its `resource_config_key` (`project_name`) is what tells the connections
+   apart, and the same key already attributes a run to a connection.
+2. **A job name stays unambiguous within an environment.** `trigger_bindings` keeps its
+   provider-agnostic key `(provider, pipeline_or_dag_id, env)`: for dbt, `pipeline_or_dag_id`
+   is still the bare job name, so the binding, the pipeline gate, run markers, duration
+   baselines and existing rows are unchanged. What keeps a job name pointing at one project is a
+   rule on the connections, not a wider key:
+   - No two dbt connections in one env may list the same job in `jobs`. A create or update
+     that would is refused with `409 connection_conflict` naming the job and the other
+     connection. The check runs under a transaction-scoped advisory lock per `(type, env)`, so
+     two concurrent saves cannot both pass it; the project-name half is the unique index's.
+   - When an env has more than one dbt connection, a run is attributed only to the connection
+     whose `jobs` lists its job. A connection alone in its env keeps every run, listed or not,
+     as before. The provider names this list with `pipelines_config_key`, so the rule lives in
+     the generic resolver and branches on no provider.
+3. **What a callback that matches nothing does.** A signed callback whose `project_name` matches
+   no dbt connection, or whose job no matching connection may claim, is acknowledged with
+   `200 {"status": "ignored"}`, records nothing and triggers nothing. It is logged
+   (`orchestration_event_unattributed` or `orchestration_event_pipeline_not_listed`) with the
+   project and job. It is not an error response: the callback must never fail a build, and the
+   poll, which only reads listed jobs, needs no such rule.
+4. **The binding UI says when a binding cannot fire.** Creating or enabling a dbt binding in an
+   env with several dbt connections, none of which lists the job, returns the advisory warning
+   `pipeline_not_listed`. The cross-env `ambiguous_orchestration_url` warning now checks every
+   connection in the env, not the first one found.
+
+**Alternatives considered.**
+
+- *Qualify the binding key* (`<project>/<job>` as `pipeline_or_dag_id`, or a `connection_id` /
+  resource column on `trigger_bindings`): unambiguous even when two projects share a job name,
+  but every existing dbt binding, pipeline run and run marker would need rewriting, the marker
+  format and the gate request would change, and a rolling deploy would miss triggers while old
+  and new code disagreed on the id. Revisit if teams need the same job name in two projects of
+  one env.
+- *One connection carrying several projects*: a list of project names and artifacts
+  locations on one row would need its own per-project credential and poll-health model, and
+  it would still need this rule to keep job names unambiguous.
+
+**Consequences.** Job names must be unique across the dbt projects of one environment, and a
+project sharing an env must list every job it reports. Moving from one dbt project in an env to
+two can stop attributing a callback whose job the first connection never listed, which the
+binding warning and the logs surface. The ADF and Airflow rule is unchanged. Downgrading the
+migration is refused while any env holds more than one dbt connection.
 
 ## Related
 

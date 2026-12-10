@@ -2448,6 +2448,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#amendment-several-dbt-connections-per-environment-2026-12-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment — several dbt connections per environment (2026-12-10)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2599,6 +2610,59 @@
 <li><strong>Bind to a host API</strong> (dbt Cloud / Snowflake tasks / Databricks Jobs) — rejected: each couples observation to one vendor, violating ADR 0010/0013. The artifact contract is the only universal surface.</li>
 <li><strong>Project-level grain</strong> (one pipeline per project) — rejected (user): job-level matches Airflow's DAG granularity and lets one project bind multiple suites.</li>
 </ul>
+<h2 id="amendment-several-dbt-connections-per-environment-2026-12-10">Amendment — several dbt connections per environment (2026-12-10)<a class="headerlink" href="#amendment-several-dbt-connections-per-environment-2026-12-10" title="Permanent link">¶</a></h2>
+<p><strong>Context.</strong> ADR 0004 holds every orchestration provider to one connection per <code>(type, env)</code>,
+enforced by a unique index on <code>connections</code>. That suits ADF and Airflow, where a connection is
+a factory or a deployment. A dbt connection is one <em>project</em> (one <code>project_name</code>, one artifacts
+location), so a workspace with two dbt projects in production could observe only one of them.</p>
+<p><strong>Decision.</strong></p>
+<ol>
+<li><strong>Key dbt connections by <code>(type, env, project_name)</code>.</strong> The single index is replaced by two
+   partial unique indexes: <code>(type, env)</code> for ADF and Airflow, and
+   <code>(type, env, config -&gt;&gt; 'project_name')</code> for dbt. A provider declares this through
+   <code>multiple_per_env</code>; its <code>resource_config_key</code> (<code>project_name</code>) is what tells the connections
+   apart, and the same key already attributes a run to a connection.</li>
+<li><strong>A job name stays unambiguous within an environment.</strong> <code>trigger_bindings</code> keeps its
+   provider-agnostic key <code>(provider, pipeline_or_dag_id, env)</code>: for dbt, <code>pipeline_or_dag_id</code>
+   is still the bare job name, so the binding, the pipeline gate, run markers, duration
+   baselines and existing rows are unchanged. What keeps a job name pointing at one project is a
+   rule on the connections, not a wider key:</li>
+<li>No two dbt connections in one env may list the same job in <code>jobs</code>. A create or update
+     that would is refused with <code>409 connection_conflict</code> naming the job and the other
+     connection. The check runs under a transaction-scoped advisory lock per <code>(type, env)</code>, so
+     two concurrent saves cannot both pass it; the project-name half is the unique index's.</li>
+<li>When an env has more than one dbt connection, a run is attributed only to the connection
+     whose <code>jobs</code> lists its job. A connection alone in its env keeps every run, listed or not,
+     as before. The provider names this list with <code>pipelines_config_key</code>, so the rule lives in
+     the generic resolver and branches on no provider.</li>
+<li><strong>What a callback that matches nothing does.</strong> A signed callback whose <code>project_name</code> matches
+   no dbt connection, or whose job no matching connection may claim, is acknowledged with
+   <code>200 {"status": "ignored"}</code>, records nothing and triggers nothing. It is logged
+   (<code>orchestration_event_unattributed</code> or <code>orchestration_event_pipeline_not_listed</code>) with the
+   project and job. It is not an error response: the callback must never fail a build, and the
+   poll, which only reads listed jobs, needs no such rule.</li>
+<li><strong>The binding UI says when a binding cannot fire.</strong> Creating or enabling a dbt binding in an
+   env with several dbt connections, none of which lists the job, returns the advisory warning
+   <code>pipeline_not_listed</code>. The cross-env <code>ambiguous_orchestration_url</code> warning now checks every
+   connection in the env, not the first one found.</li>
+</ol>
+<p><strong>Alternatives considered.</strong></p>
+<ul>
+<li><em>Qualify the binding key</em> (<code>&lt;project&gt;/&lt;job&gt;</code> as <code>pipeline_or_dag_id</code>, or a <code>connection_id</code> /
+  resource column on <code>trigger_bindings</code>): unambiguous even when two projects share a job name,
+  but every existing dbt binding, pipeline run and run marker would need rewriting, the marker
+  format and the gate request would change, and a rolling deploy would miss triggers while old
+  and new code disagreed on the id. Revisit if teams need the same job name in two projects of
+  one env.</li>
+<li><em>One connection carrying several projects</em>: a list of project names and artifacts
+  locations on one row would need its own per-project credential and poll-health model, and
+  it would still need this rule to keep job names unambiguous.</li>
+</ul>
+<p><strong>Consequences.</strong> Job names must be unique across the dbt projects of one environment, and a
+project sharing an env must list every job it reports. Moving from one dbt project in an env to
+two can stop attributing a callback whose job the first connection never listed, which the
+binding warning and the logs surface. The ADF and Airflow rule is unchanged. Downgrading the
+migration is refused while any env holds more than one dbt connection.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">¶</a></h2>
 <ul>
 <li>Depends on the dbt project producing runs (the harness build).</li>

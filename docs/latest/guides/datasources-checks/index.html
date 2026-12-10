@@ -3835,7 +3835,9 @@ for every expectation type and its parameters, see the <a href="../../reference/
 </tbody>
 </table>
 <p>Orchestration providers (ADF, Airflow, dbt) are connections too, but not datasources: see
-<a href="../orchestration/">Orchestration</a>.</p>
+<a href="../orchestration/">Orchestration</a>. An environment holds one ADF and one Airflow connection,
+and one dbt connection per dbt project
+(<a href="../orchestration/#several-dbt-projects-in-one-environment">several dbt projects in one environment</a>).</p>
 <h2 id="add-a-connection">Add a connection<a class="headerlink" href="#add-a-connection" title="Permanent link">¶</a></h2>
 <p>Only the <strong>Admin</strong> workspace role can add, edit, delete or re-credential a connection
 (<a href="../../adr/0033-workspace-roles-rbac/">ADR 0033</a>): connections hold credentials and every suite

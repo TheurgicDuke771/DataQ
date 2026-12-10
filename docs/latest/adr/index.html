@@ -2587,7 +2587,7 @@
 <tr>
 <td><a href="0004-orchestration-abstraction/">0004</a></td>
 <td>Unified <code>OrchestrationProvider</code> abstraction for ADF and Airflow</td>
-<td>Accepted</td>
+<td>Accepted (amended 2026-12-10 — one connection per <code>(type, env)</code> now holds for ADF and Airflow only; dbt per 0029)</td>
 </tr>
 <tr>
 <td><a href="0005-severity-tier-weights/">0005</a></td>
@@ -2712,7 +2712,7 @@
 <tr>
 <td><a href="0029-dbt-orchestration-provider/">0029</a></td>
 <td>dbt as a <strong>third</strong> <code>OrchestrationProvider</code> (mirrors the Airflow callback model 0007) — HMAC webhook + artifacts poll of <code>run_results.json</code> (adls/s3/file); binds to dbt's universal surface (no host API); job-level grain; migration widens the connection-type/provider/dedup value-sets</td>
-<td>Accepted</td>
+<td>Accepted (amended 2026-12-10 — several dbt connections per env, one per <code>project_name</code>; a job is listed on one of them)</td>
 </tr>
 <tr>
 <td><a href="0030-iceberg-native-read-path/">0030</a></td>

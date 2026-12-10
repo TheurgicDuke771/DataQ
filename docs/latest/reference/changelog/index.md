@@ -10,6 +10,18 @@ section below.
 
 ## Unreleased
 
+### Added
+
+- **Several dbt projects can share an environment.** Register one dbt connection per project;
+  an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
+  Airflow stay at one per environment). A job name can be listed on only one dbt connection per
+  environment, so a trigger binding still names one project's job: a save that repeats another
+  project's job is refused with `409 connection_conflict`. With several dbt projects in one
+  environment, a run counts only for the connection that lists its job, and binding a suite to a
+  job no connection lists returns a `pipeline_not_listed` warning. `get_pipeline_status` (MCP)
+  now reports each pipeline run's environment and connection. Rollback: the migration downgrades
+  only while no environment holds more than one dbt connection.
+
 ### Changed
 
 - **Iceberg memory estimates see long text that hides in small files.** The width sample read the first, largest and widest data files, so a column of long labels stored compactly in other files was priced from short text, and the run reserved (and the frame cap allowed) about a third of what it needed. The sample now also reads up to three files that the manifests' column bounds and per-column sizes point at, which prices that case correctly for a few milliseconds more on the measured tables. A table written without column metrics keeps the previous sample.

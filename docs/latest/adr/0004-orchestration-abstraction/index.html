@@ -2511,6 +2511,11 @@
 <li><strong>Date:</strong> 2026-05-24</li>
 <li><strong>Deciders:</strong> @TheurgicDuke771</li>
 </ul>
+<blockquote>
+<p><strong>Amendment (2026-12-10, ADR-0029):</strong> one orchestration connection per <code>(type, env)</code> now holds
+for ADF and Airflow only. dbt connections are keyed by <code>(type, env, project_name)</code>; see
+<a href="#single-orchestrator-per-provider-env-assumption">Single-orchestrator-per-<code>(provider, env)</code> assumption</a>.</p>
+</blockquote>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">¶</a></h2>
 <p>DataQ integrates with Azure Data Factory (ADF) and Apache Airflow. The original product framing listed ADF as a "5th datasource type," which conflates orchestration with data storage:</p>
 <ul>
@@ -2569,6 +2574,7 @@ class OrchestrationProvider:
 <li><code>trigger_bindings</code> grows a <code>connection_id</code> column so a binding names a specific orchestrator instance.</li>
 </ol>
 <p><strong>v1 decision:</strong> take option 1 — document the assumption (this section) and <strong>enforce <code>(type, env)</code> uniqueness at the connection-CRUD layer in Week 2</strong> for orchestrator-typed connections. The schema bump (option 2) is <strong>deferred to v1.1</strong> and only revisited if multi-instance-per-env becomes a real requirement. Without this guard, a future contributor adding a second same-env Airflow connection would hit a silent binding collision rather than a validation error.</p>
+<p><strong>Amended 2026-12-10 for dbt</strong> (<a href="../0029-dbt-orchestration-provider/#amendment-several-dbt-connections-per-environment-2026-12-10">ADR 0029, amendment</a>): ADF and Airflow keep one connection per <code>(type, env)</code>. dbt connections are keyed by <code>(type, env, project_name)</code>, and the binding key stays unambiguous without a schema bump to <code>trigger_bindings</code>: no two dbt connections in one env may list the same job, and in an env with several, a run counts only for the connection that lists its job.</p>
 <h3 id="ui-surface">UI surface<a class="headerlink" href="#ui-surface" title="Permanent link">¶</a></h3>
 <p>Orchestrators appear ONLY in:
 - The orchestration status panel on the results dashboard.

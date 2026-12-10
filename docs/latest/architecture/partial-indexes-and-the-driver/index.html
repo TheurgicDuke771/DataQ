@@ -2700,9 +2700,16 @@ predicate in the statement text, which is a constant under any driver, so these 
 <td>None</td>
 </tr>
 <tr>
-<td><code>uq_connections_orchestrator_type_env</code></td>
+<td><code>uq_connections_orchestrator_single_type_env</code></td>
 <td><code>connections</code></td>
-<td>One orchestrator connection per type and environment</td>
+<td>One ADF or Airflow connection per type and environment</td>
+<td>Constraint</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>uq_connections_dbt_env_project</code></td>
+<td><code>connections</code></td>
+<td>One dbt connection per environment and <code>project_name</code></td>
 <td>Constraint</td>
 <td>None</td>
 </tr>

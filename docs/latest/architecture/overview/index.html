@@ -3352,7 +3352,8 @@ Every table appears below; columns are the ones that explain the design, not the
   <code>suite:&lt;suite_id&gt;:&lt;run_id&gt;</code> when another suite triggered it (ADR 0051). Readers reconstruct
   the marker and compare, and fail closed when more than one pipeline run matches. A partial
   unique index on <code>runs (suite_id, triggered_by)</code> makes triggering idempotent per event.</li>
-<li><strong>Uniqueness:</strong> one orchestrator connection per <code>(type, env)</code> (datasources may repeat); one
+<li><strong>Uniqueness:</strong> one ADF or Airflow connection per <code>(type, env)</code>, one dbt connection per
+  <code>(type, env, project_name)</code> (datasources may repeat); one
   <code>suite_notifications</code> row per suite; one share per <code>(suite, user)</code>.</li>
 <li><strong>No secret is stored in these tables.</strong> <code>*_secret_ref</code> columns hold SecretStore keys.</li>
 </ul>
