@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01EB211dLSPgBT1uQuzancgA",
+  "agent_id": "aa2c0f05ae487f8d9",
+  "subagent_type": "general-purpose",
+  "task_description": "Several dbt connections per env #2860",
+  "token_usage": {
+    "input_tokens": 402,
+    "cache_creation_tokens": 318473,
+    "cache_read_tokens": 42313455,
+    "output_tokens": 112448,
+    "api_call_count": 199
+  },
+  "started_at": "2026-12-10T20:38:46.428356+05:30",
+  "completed_at": "2026-12-10T21:11:26.39112+05:30"
+}

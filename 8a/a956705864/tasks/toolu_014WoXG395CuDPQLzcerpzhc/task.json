@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_014WoXG395CuDPQLzcerpzhc",
+  "agent_id": "a4091077cec15254b",
+  "subagent_type": "general-purpose",
+  "task_description": "Iceberg frame lane #2949 #2820 #2817",
+  "token_usage": {
+    "input_tokens": 350,
+    "cache_creation_tokens": 358817,
+    "cache_read_tokens": 41882091,
+    "output_tokens": 128052,
+    "api_call_count": 175
+  },
+  "started_at": "2026-12-10T20:38:46.417588+05:30",
+  "completed_at": "2026-12-10T21:11:26.111439+05:30"
+}
