@@ -16,6 +16,7 @@ section below.
 
 ### Fixed
 
+- **A wide Iceberg table is refused before the read instead of exhausting the worker.** The row cap was set from narrow tables, so a table of long text columns could run a worker out of memory at half of it. An Iceberg read is now also priced from its column types, with text widths sampled from the data files, and refused before the read when the estimate exceeds `RUN_MAX_FRAME_BYTES` (1.25 GiB by default), the cap Unity Catalog's frame lane already uses. The message gives the estimate, the rows, the bytes per row and the cap, and admission reserves nothing for a suite it refuses. Monitors that fall back to scanning one column keep the row cap alone. Some low-cardinality wide-text tables that ran before are now refused; raise `RUN_MAX_FRAME_BYTES` deliberately if your workers have the room.
 - **A schedule no longer stacks runs of a suite that is still running.** When a schedule comes due while the suite has a run queued or running, the tick is skipped and logged instead of queuing another run, so a short interval on a long suite, or a worker coming back after an outage, no longer drains a backlog of near-identical runs billed against the datasource. Two schedules of one suite due together fire one run. Runs started by hand, by a pipeline or by another suite are unchanged.
 
 ## v1.4.0 — 2026-12-09

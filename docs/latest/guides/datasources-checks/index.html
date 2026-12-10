@@ -4500,6 +4500,12 @@ files), the table's <code>COUNT(*)</code> (Unity Catalog) or the snapshot's row 
 to do. Defaults: 128 MiB and 1.5 million rows, and 3 million rows for Iceberg, sized for a 2 GiB
 worker. Operators change them with <code>RUN_MAX_SCAN_BYTES</code>, <code>RUN_MAX_SCAN_ROWS</code> and
 <code>RUN_MAX_SCAN_ROWS_ICEBERG</code> on the worker.</p>
+<p>Rows alone do not say how much memory a table needs: a table of long text columns can exhaust
+the worker at half the row cap. So Unity Catalog and Iceberg also estimate the frame's memory
+from the column types, sampling the text columns' widths, and refuse a frame estimated over
+1.25 GiB (<code>RUN_MAX_FRAME_BYTES</code>). The message gives the estimate, the rows, the bytes per row
+and the cap. On Iceberg this applies to the expectations' read; monitors that fall back to a
+scan read one column and keep the row cap alone.</p>
 <p><strong>Sampling, per suite.</strong> Add a <code>sampling</code> block to the run target of a flat-file or Unity
 Catalog suite and checks run on a bounded sample:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"landing/orders.csv"</span><span class="p">,</span>
