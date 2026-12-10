@@ -38,7 +38,7 @@ def _patch_store(
         return content
 
     monkeypatch.setattr(flatfile, "download_bytes", _download)
-    monkeypatch.setattr(flatfile, "object_size", lambda **k: len(content))
+    monkeypatch.setattr(flatfile, "object_pin", lambda **k: flatfile.ObjectPin(len(content)))
     monkeypatch.setattr(
         flatfile, "read_range", lambda *, start, length, **_k: content[start : start + length]
     )

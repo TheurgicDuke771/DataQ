@@ -275,7 +275,7 @@ def _patch_object(monkeypatch: pytest.MonkeyPatch, content: bytes) -> list[tuple
         ranges.append((start, length))
         return content[start : start + length]
 
-    monkeypatch.setattr(flatfile, "object_size", lambda **k: len(content))
+    monkeypatch.setattr(flatfile, "object_pin", lambda **k: flatfile.ObjectPin(len(content)))
     monkeypatch.setattr(flatfile, "read_range", _read_range)
     return ranges
 
@@ -434,12 +434,12 @@ def test_unsupported_connection_type_is_classified_error() -> None:
 def test_introspection_failure_message_is_classified(monkeypatch: pytest.MonkeyPatch) -> None:
     # A raw adapter exception (which can carry DSN/credential fragments) must
     # never surface — the classified reason does.
-    def boom(**kw: Any) -> int:
+    def boom(**kw: Any) -> Any:
         raise RuntimeError("https://user:SECRET@host/path blew up")
 
     from backend.app.datasources import flatfile
 
-    monkeypatch.setattr(flatfile, "object_size", boom)
+    monkeypatch.setattr(flatfile, "object_pin", boom)
     with pytest.raises(SchemaIntrospectionError) as excinfo:
         introspect_columns(
             _file_connection(),

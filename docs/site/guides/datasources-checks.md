@@ -612,6 +612,22 @@ Sampling, column listing, the profiler and schema drift type a JSON file from it
 appears later, a column that is null early); turn sampling off or make the first rows
 representative.
 
+### Flat files: a file overwritten while it is read
+
+Many flat-file reads fetch the object in several byte-range requests: a Parquet read takes the
+footer, then the column chunks it needs; row counts, sampling, column listing and the profiler
+walk a CSV or JSON file in windows. Each of those requests is conditional on the version the
+read started on, the ETag on S3 and ADLS and the generation on Google Cloud Storage. If a
+pipeline overwrites the file part-way through, the store refuses the next request and the run
+or monitor fails with *"… changed while it was being read … re-run once the file has settled"*,
+rather than reporting a result computed from two versions of the file. A read that downloads the
+whole file does so in one request and is not affected.
+
+A store that reports no ETag or generation cannot be pinned, and only the length is left to
+check: most reads fail the same way when a range comes back shorter than the size the read
+started with, and an overwrite that keeps the size goes unnoticed. MinIO and Azurite report ETags
+and honour the condition.
+
 ### Very large targets: sampling and the scan cap
 
 Snowflake and the generic SQL engines never load rows into the worker. Unity Catalog pushes the
