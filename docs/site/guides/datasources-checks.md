@@ -23,7 +23,9 @@ for every expectation type and its parameters, see the [Check types reference](.
 | [Google BigQuery](#google-bigquery) | project, optional dataset and location, bytes-billed cap | service-account key file |
 
 Orchestration providers (ADF, Airflow, dbt) are connections too, but not datasources: see
-[Orchestration](orchestration.md).
+[Orchestration](orchestration.md). An environment holds one ADF and one Airflow connection,
+and one dbt connection per dbt project
+([several dbt projects in one environment](orchestration.md#several-dbt-projects-in-one-environment)).
 
 ## Add a connection
 

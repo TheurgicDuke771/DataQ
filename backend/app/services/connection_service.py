@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import func, select, true
+from sqlalchemy import func, select, text, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -29,12 +29,14 @@ from backend.app.datasources.registry import (
 from backend.app.db.models import (
     CHECK_ORDER,
     ENVS,
+    ORCHESTRATION_PROVIDERS,
     Check,
     Connection,
     ConnectionVersion,
     Run,
     Suite,
 )
+from backend.app.orchestration.registry import get_orchestration_provider
 from backend.app.services import audit_service, credential_health, tag_service, version_redaction
 from backend.app.services.asset_service import resolve_and_upsert_asset
 from backend.app.services.suite_service import accessible_suite_ids
@@ -313,26 +315,89 @@ def _validate_env(env: str) -> None:
         raise ConnectionConfigInvalidError(f"invalid env {env!r}", detail={"allowed": list(ENVS)})
 
 
-# DB index that enforces one orchestration-provider connection per (type, env) — see the connections
-# migration (#72 / ADR 0004).
-_ORCHESTRATOR_UNIQUE_INDEX = "uq_connections_orchestrator_type_env"
+# DB indexes that hold ADF and Airflow to one connection per (type, env) (ADR 0004). The first name
+# is the index the schema had before dbt could repeat per env; it is matched while a deploy runs
+# this code ahead of the migration that drops it.
+_ORCHESTRATOR_SINGLE_INDEXES = frozenset(
+    {"uq_connections_orchestrator_type_env", "uq_connections_orchestrator_single_type_env"}
+)
+# One dbt connection per (type, env, project_name) (ADR 0029).
+_ORCHESTRATOR_PER_RESOURCE_INDEX = "uq_connections_dbt_env_project"
+
+# Serialises the pipeline-overlap check with the save it guards, per (type, env).
+_PIPELINE_OWNERSHIP_LOCK_KEY = 0x2860_D0B7
 
 
 def _conflict_from_integrity_error(
-    exc: IntegrityError, *, conn_type: str, env: str
+    exc: IntegrityError, *, conn_type: str, env: str, config: Mapping[str, Any] | None = None
 ) -> ConnectionConflictError:
     """Map a unique-violation to the right 409, by which constraint fired."""
     diag = getattr(getattr(exc, "orig", None), "diag", None)
     constraint_name = getattr(diag, "constraint_name", None)
-    if constraint_name == _ORCHESTRATOR_UNIQUE_INDEX:
+    if constraint_name in _ORCHESTRATOR_SINGLE_INDEXES:
         return ConnectionConflictError(
             f"an orchestration connection of type {conn_type!r} already exists in env {env!r}",
             detail={"type": conn_type, "env": env},
+        )
+    if constraint_name == _ORCHESTRATOR_PER_RESOURCE_INDEX:
+        key = get_orchestration_provider(conn_type).resource_config_key
+        value = (config or {}).get(key)
+        return ConnectionConflictError(
+            f"a {conn_type} connection with {key} {value!r} already exists in env {env!r}",
+            detail={"type": conn_type, "env": env, "field": key, "value": value},
         )
     return ConnectionConflictError(
         "a connection with this name already exists in this env",
         detail={"type": conn_type, "env": env},
     )
+
+
+def _reject_pipeline_overlap(
+    session: Session,
+    *,
+    conn_type: str,
+    env: str,
+    config: Mapping[str, Any],
+    connection_id: uuid.UUID | None,
+) -> None:
+    """409 when a provider with several connections per env would list a pipeline another of
+    them already lists: a trigger binding names a pipeline and an env, never a connection.
+
+    Takes a transaction-scoped advisory lock first, so two concurrent saves in one env cannot
+    both pass; the caller's commit or rollback releases it.
+    """
+    if conn_type not in ORCHESTRATION_PROVIDERS:
+        return
+    provider = get_orchestration_provider(conn_type)
+    key = provider.pipelines_config_key
+    if not provider.multiple_per_env or key is None:
+        return
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:key, hashtext(:scope))"),
+        {"key": _PIPELINE_OWNERSHIP_LOCK_KEY, "scope": f"{conn_type}:{env}"},
+    )
+    wanted = {str(p) for p in config.get(key) or []}
+    stmt = select(Connection.name, Connection.config).where(
+        Connection.type == conn_type, Connection.env == env
+    )
+    if connection_id is not None:
+        stmt = stmt.where(Connection.id != connection_id)
+    for name, other in session.execute(stmt).all():
+        shared = sorted(wanted & {str(p) for p in (other or {}).get(key) or []})
+        if shared:
+            session.rollback()
+            raise ConnectionConflictError(
+                f"{key} {', '.join(repr(p) for p in shared)} already listed on the {conn_type} "
+                f"connection {name!r} in env {env!r}; each can be listed on one {conn_type} "
+                "connection per env",
+                detail={
+                    "type": conn_type,
+                    "env": env,
+                    "field": key,
+                    "values": shared,
+                    "connection": name,
+                },
+            )
 
 
 def record_connection_version(
@@ -456,6 +521,9 @@ def create_connection(
             capabilities=capabilities,
         )
 
+    _reject_pipeline_overlap(
+        session, conn_type=conn_type, env=env, config=config, connection_id=None
+    )
     conn = Connection(
         name=name,
         type=conn_type,
@@ -493,7 +561,9 @@ def create_connection(
         session.commit()
     except IntegrityError as exc:
         session.rollback()
-        raise _conflict_from_integrity_error(exc, conn_type=conn_type, env=env) from exc
+        raise _conflict_from_integrity_error(
+            exc, conn_type=conn_type, env=env, config=config
+        ) from exc
     except SecretWriteError as exc:
         # Credential store (e.g. Key Vault) unreachable — an upstream-dependency failure, not a
         # client error. Roll the half-inserted row back and map to 502 (like
@@ -699,6 +769,13 @@ def update_connection(
         )
 
     if config is not None:
+        _reject_pipeline_overlap(
+            session,
+            conn_type=conn_type,
+            env=conn_env,
+            config=effective_config,
+            connection_id=conn.id,
+        )
         # Asset-first default (2026-09): a connection syncs unless `inventory_sync` is
         # explicitly `false` — an absent key is opted IN, not opted out.
         was_syncing = stored_config.get("inventory_sync") is not False
@@ -776,7 +853,9 @@ def update_connection(
         session.commit()
     except IntegrityError as exc:
         session.rollback()
-        raise _conflict_from_integrity_error(exc, conn_type=conn_type, env=conn_env) from exc
+        raise _conflict_from_integrity_error(
+            exc, conn_type=conn_type, env=conn_env, config=effective_config
+        ) from exc
     session.refresh(conn)
     if config is not None:
         _reresolve_suite_assets(session, conn)

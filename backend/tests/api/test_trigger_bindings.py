@@ -169,6 +169,77 @@ def test_reenabling_a_binding_recomputes_the_warning(client: TestClient, db_sess
     assert warnings[0]["other_envs"] == ["qa"]
 
 
+def _dbt_connection(
+    db_session: Any, *, name: str, project: str, jobs: list[str], env: str = "dev"
+) -> Connection:
+    owner = User(aad_object_id=uuid.uuid4().hex, email=f"dbt-{uuid.uuid4().hex[:8]}@example.com")
+    db_session.add(owner)
+    db_session.flush()
+    conn = Connection(
+        name=name,
+        type="dbt",
+        env=env,
+        config={"project_name": project, "artifacts_uri": "file:///dbt", "jobs": jobs},
+        created_by=owner.id,
+    )
+    db_session.add(conn)
+    db_session.commit()
+    return conn
+
+
+def _dbt_binding(client: TestClient, db_session: Any, job: str) -> list[dict[str, Any]]:
+    suite_id = _owned_suite(client, _connection(db_session).id)
+    resp = client.post(
+        "/api/v1/trigger-bindings",
+        json=_payload(suite_id, provider="dbt", pipeline_or_dag_id=job, env="dev"),
+    )
+    assert resp.status_code == 201, resp.text
+    return list(resp.json()["warnings"])
+
+
+def test_dbt_binding_on_a_job_no_project_lists_warns_in_a_shared_env(
+    client: TestClient, db_session: Any
+) -> None:
+    _dbt_connection(db_session, name="dbt-shop", project="shop", jobs=["shop_daily"])
+    _dbt_connection(db_session, name="dbt-fin", project="fin", jobs=["fin_daily"])
+
+    warnings = _dbt_binding(client, db_session, "adhoc")
+
+    assert [w["code"] for w in warnings] == ["pipeline_not_listed"]
+    assert "dbt-fin, dbt-shop" in warnings[0]["message"]
+
+
+def test_dbt_binding_on_a_listed_job_does_not_warn(client: TestClient, db_session: Any) -> None:
+    _dbt_connection(db_session, name="dbt-shop", project="shop", jobs=["shop_daily"])
+    _dbt_connection(db_session, name="dbt-fin", project="fin", jobs=["fin_daily"])
+
+    assert _dbt_binding(client, db_session, "fin_daily") == []
+
+
+def test_dbt_binding_with_one_project_in_the_env_does_not_warn_on_an_unlisted_job(
+    client: TestClient, db_session: Any
+) -> None:
+    _dbt_connection(db_session, name="dbt-shop", project="shop", jobs=["shop_daily"])
+
+    assert _dbt_binding(client, db_session, "adhoc") == []
+
+
+def test_cross_env_warning_checks_every_connection_in_the_env(
+    client: TestClient, db_session: Any
+) -> None:
+    # Only the second dbt connection (by name) shares its project with another env; the check
+    # used to read just the first connection it found in the env.
+    _dbt_connection(db_session, name="dbt-a-shop", project="shop", jobs=["shop_daily"])
+    _dbt_connection(db_session, name="dbt-b-fin", project="fin", jobs=["fin_daily"])
+    _dbt_connection(db_session, name="dbt-fin-qa", project="fin", jobs=["fin_daily"], env="qa")
+
+    warnings = _dbt_binding(client, db_session, "fin_daily")
+
+    assert [(w["code"], w["other_envs"]) for w in warnings] == [
+        ("ambiguous_orchestration_url", ["qa"])
+    ]
+
+
 def test_create_rejects_unknown_provider(client: TestClient, db_session: Any) -> None:
     suite_id = _owned_suite(client, _connection(db_session).id)
     resp = client.post("/api/v1/trigger-bindings", json=_payload(suite_id, provider="prefect"))
