@@ -99,6 +99,17 @@ class TestCurveRegistration:
             assert case.env["RUN_MAX_SCAN_ROWS"] == "0"
             assert case.env["RUN_MAX_SCAN_ROWS_ICEBERG"] == "0"
 
+    def test_every_iceberg_tier_lifts_the_frame_cap_too(self) -> None:
+        cases = [
+            c
+            for c in catalog.select(tags=["iceberg_curve"])
+            + catalog.select(families=["warehouse_run"])
+            if c.datasource.startswith("iceberg")
+        ]
+        assert len(cases) == 6
+        for case in cases:
+            assert case.env["RUN_MAX_FRAME_BYTES"] == "0"
+
     def test_the_uc_pair_differs_only_in_the_pushdown_flag(self) -> None:
         by_id = {c.id: c for c in catalog.select(families=["warehouse_run"])}
         pushdown = by_id["warehouse.unity_catalog.1m.5checks"]
