@@ -192,7 +192,7 @@ def _iceberg_estimate(
     manifest plan the row-cap probe uses, priced per row by Arrow type (#2146).
 
     Fixed-width columns cost nothing to price. Variable-width ones are sampled from the first
-    rows of up to three data files (#2221), because rows alone are width-blind and file bytes
+    rows of a few data files (#2221, #2820), because rows alone are width-blind and file bytes
     are blind to dictionary-encoded strings, which are small on disk and full-width in memory.
     """
     from backend.app.datasources.iceberg import (
