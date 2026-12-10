@@ -312,8 +312,9 @@ class Settings(BaseSettings):
     # Iceberg's own row cap (#1328). Unset = `run_max_scan_rows` x the measured ratio below, so an
     # operator who lowers or disables the shared cap moves Iceberg with it.
     run_max_scan_rows_iceberg: int | None = Field(default=None, ge=0)
-    # The UC frame lane's width-aware bound (#2087): estimated resident bytes of the frame,
-    # rows x per-column cost. 1.25 GiB leaves a 2 GiB worker ~400 MiB over its ~360 MiB baseline.
+    # The width-aware bound on the UC frame lane (#2087) and the Iceberg snapshot read (#2949):
+    # estimated resident bytes of the frame, rows x per-column cost. 1.25 GiB leaves a 2 GiB
+    # worker ~400 MiB over its ~360 MiB baseline.
     run_max_frame_bytes: int = Field(default=1_342_177_280, ge=0)
     # GX validations in one process run one at a time (#2204); a dry-run waits this long for
     # the one in flight before answering 503.

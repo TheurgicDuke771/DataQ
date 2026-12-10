@@ -1278,6 +1278,133 @@ def test_the_comparison_dataset_reader_is_unaffected_by_the_run_cap(
     assert len(frame) == 3
 
 
+# ───────────────── width-aware frame cap (#2949), over a REAL local catalog ─
+
+
+def _labels_table(catalog: Any, name: str, rows: int) -> Any:
+    """Eight dictionary-encoded 100-character label columns: tiny on disk, wide once read."""
+    labels = [f"{k:03d}" + "x" * 97 for k in range(20)]
+    data = pa.table(
+        {
+            "id": pa.array(range(rows), pa.int64()),
+            **{
+                f"label_{i}": pa.array([labels[(r + i) % 20] for r in range(rows)])
+                for i in range(8)
+            },
+        }
+    )
+    table = catalog.create_table(name, schema=data.schema)
+    table.append(data)
+    return table
+
+
+def _frame_cap_between(narrow: Any, wide: Any, rows: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A frame cap the narrow table's estimate fits under and the wide one's does not."""
+    narrow_need = iceberg_mod.snapshot_frame_bytes(narrow, rows)
+    wide_need = iceberg_mod.snapshot_frame_bytes(wide, rows)
+    assert narrow_need < wide_need
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS_ICEBERG", str(rows * 10))
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", str(wide_need - 1))
+    get_settings.cache_clear()
+
+
+def test_a_wide_table_under_the_row_cap_is_refused_by_width_before_the_read(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The row cap admits both tables; only the width tells them apart (#2949)."""
+    catalog, properties = _local_catalog(tmp_path)
+    rows = 2000
+    narrow = _order_table(catalog, "sales.orders", rows)
+    wide = _labels_table(catalog, "sales.labels", rows)
+    _frame_cap_between(narrow, wide, rows, monkeypatch)
+    runner = _local_runner(properties)
+    assert runner.run_checks(table="sales.orders", schema=None, checks=[_NOT_NULL_ID]).success
+
+    monkeypatch.setattr(
+        iceberg_mod,
+        "_to_arrow_backed_pandas",
+        lambda _arrow: pytest.fail("the snapshot must not be materialised"),
+    )
+    with pytest.raises(ScanTooLargeError) as raised:
+        runner.run_checks(table="sales.labels", schema=None, checks=[_NOT_NULL_ID])
+    message = str(raised.value)
+    need = iceberg_mod.snapshot_frame_bytes(wide, rows)
+    assert f"would need about {need:,} bytes" in message
+    assert f"{rows:,} rows x ~{iceberg_mod.snapshot_row_bytes(wide):,} bytes/row" in message
+    assert f"plus ~{iceberg_mod.ICEBERG_RUN_OVERHEAD_BYTES:,} bytes for the read itself" in message
+    assert f"over the frame cap of {need - 1:,}" in message
+    assert "RUN_MAX_FRAME_BYTES" in message
+    assert "sampling strategy" not in message
+
+
+def test_a_disabled_frame_cap_reads_no_width_sample(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", "0")
+    get_settings.cache_clear()
+    catalog, properties = _local_catalog(tmp_path)
+    _labels_table(catalog, "sales.labels", 50)
+    monkeypatch.setattr(
+        iceberg_mod, "snapshot_row_bytes", lambda _t: pytest.fail("no width probe when off")
+    )
+    outcome = _local_runner(properties).run_checks(
+        table="sales.labels", schema=None, checks=[_NOT_NULL_ID]
+    )
+    assert outcome.success is True
+
+
+def test_with_both_caps_off_the_read_plans_no_probe(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", "0")
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS_ICEBERG", "0")
+    get_settings.cache_clear()
+    catalog, properties = _local_catalog(tmp_path)
+    _labels_table(catalog, "sales.labels", 50)
+    monkeypatch.setattr(
+        iceberg_mod, "planned_row_count", lambda _t: pytest.fail("no probe when both are off")
+    )
+    outcome = _local_runner(properties).run_checks(
+        table="sales.labels", schema=None, checks=[_NOT_NULL_ID]
+    )
+    assert outcome.success is True
+
+
+def test_the_row_cap_answers_first_on_a_table_over_both(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Over both caps, the cheaper verdict wins: no width sample is read."""
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS_ICEBERG", "2")
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", "1")
+    get_settings.cache_clear()
+    catalog, properties = _local_catalog(tmp_path)
+    _labels_table(catalog, "sales.labels", 3)
+    monkeypatch.setattr(
+        iceberg_mod, "snapshot_row_bytes", lambda _t: pytest.fail("the row cap already refused")
+    )
+    with pytest.raises(ScanTooLargeError, match="over the scan cap of 2"):
+        _local_runner(properties).run_checks(
+            table="sales.labels", schema=None, checks=[_NOT_NULL_ID]
+        )
+
+
+def test_a_one_column_monitor_scan_is_not_refused_by_the_tables_width(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The frame cap prices a full-width read; an aggregate reads one column, so pricing it at
+    the table's width would refuse a scan that fits (the row cap still guards it)."""
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", "1")
+    get_settings.cache_clear()
+    catalog, properties = _local_catalog(tmp_path)
+    _labels_table(catalog, "sales.labels", 30)
+    [outcome] = _local_runner(properties).run_monitors(
+        table="sales.labels",
+        schema=None,
+        monitors=[_aggregate("max", column="id")],
+    )
+    assert outcome.errored is False, outcome.error_message
+
+
 # ───────────────── aggregate monitor (#1602), over a REAL local catalog ─
 
 
