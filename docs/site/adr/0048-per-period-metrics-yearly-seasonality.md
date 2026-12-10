@@ -154,9 +154,12 @@ this time of year usually looks like.
    > as the index reads them: the day in progress, in the check's zone, is not history yet.
    > `backfilled` is always 0 there, since nothing can be seeded. Promoting names the period by
    > the first day of its most recent occurrence, a day in the check's zone, the same days the
-   > calendar is matched on when the check scores. A whole-table check with `yearly` off keeps
-   > no daily series and reports `yearly_off`; `not_a_per_period_metric` stays for every other
-   > check and for the column profile.
+   > calendar is matched on when the check scores. A whole-table check with `yearly` off
+   > reports `yearly_off`: its daily series is neither read nor added to while the setting is
+   > off, though days kept from an earlier spell with it on stay stored and are read again as
+   > soon as it is switched back on. `not_a_per_period_metric` stays for every other check and
+   > for the column profile. Attaching a promoted entry to an automatic baseline that inherits
+   > `yearly` from the coverage settings keeps it inheriting.
 
    Automatic coverage (ADR 0047) gets it through the setting it already has: the baseline
    shape gains a `yearly` switch, default off, which applies to the automatic row-count and

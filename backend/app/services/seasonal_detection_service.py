@@ -149,7 +149,12 @@ def promote(
             commit=False,
         )
         if attach:
+            # The config the check runs on, as the editor sends it back: an inheriting check
+            # keeps inheriting, with the yearly its settings give it.
             config = dict(check.config or {})
+            inherited = coverage_settings_service.inherited_settings(session, [check]).get(check.id)
+            if inherited is not None:
+                config = inherited.shown(config)
             named = config.get(seasonal_period_service.CONFIG_KEY)
             config[seasonal_period_service.CONFIG_KEY] = [
                 *(named if isinstance(named, list) else []),
