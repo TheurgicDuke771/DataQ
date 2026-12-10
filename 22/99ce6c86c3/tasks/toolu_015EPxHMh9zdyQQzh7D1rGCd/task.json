@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_015EPxHMh9zdyQQzh7D1rGCd",
+  "agent_id": "af8697d95535783ae",
+  "subagent_type": "driver-boundary-guard",
+  "task_description": "Driver-boundary review of PR #2966",
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 50807,
+    "cache_read_tokens": 262906,
+    "output_tokens": 4040,
+    "api_call_count": 7
+  },
+  "started_at": "2026-12-11T03:33:14.079637+05:30",
+  "completed_at": "2026-12-11T03:33:55.482466+05:30"
+}

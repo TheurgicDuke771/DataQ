@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01MG9rpfX8VEwM7mE1HGRAnF",
+  "agent_id": "a3ae9d7289818df75",
+  "subagent_type": "mcp-honesty-reviewer",
+  "task_description": "Re-review #2956 MCP fixups",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 44479,
+    "cache_read_tokens": 329357,
+    "output_tokens": 3257,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-11T03:11:10.639705+05:30",
+  "completed_at": "2026-12-11T03:11:43.756594+05:30"
+}
