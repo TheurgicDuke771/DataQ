@@ -1,0 +1,7 @@
+{
+  "tool_use_id": "toolu_01EB211dLSPgBT1uQuzancgA",
+  "agent_id": "aa2c0f05ae487f8d9",
+  "subagent_type": "general-purpose",
+  "task_description": "Several dbt connections per env #2860",
+  "started_at": "2026-12-10T20:38:46.428356+05:30"
+}
