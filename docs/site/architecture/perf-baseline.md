@@ -171,13 +171,13 @@ Snowflake, with the failing-row count unchanged. SQL Server keeps GX's client-si
 because T-SQL rejects an `ORDER BY` inside a derived table. A custom-SQL check's `COUNT` is the
 user's own statement, so its warehouse cost is theirs.
 
-One expectation is not pushed down this way. `expect_column_distinct_values_to_contain_set`
-fetches the column's whole distinct set into the worker and finds the missing values there, on
-every lane, so its cost grows with the column's cardinality. On PostgreSQL, a column of 2M
-distinct 32-character values added 608 MiB to the worker, on a lane that run admission prices at
-nothing. `expect_column_distinct_values_to_be_in_set` pushes its `NOT IN` down and added nothing
-measurable. Use `contain_set` on low-cardinality columns (codes, statuses); on a column with
-millions of distinct values, check membership with custom SQL instead.
+`expect_column_distinct_values_to_contain_set` asks only for the distinct values that are in the
+expected set (`SELECT DISTINCT col … WHERE col IN (:set)`), so its fetch is bounded by the set, not
+the column's cardinality. GX's own SQL provider fetched the column's whole distinct set and found
+the missing values in the worker: on PostgreSQL, a column of 2M distinct 32-character values added
+608 MiB to the worker, on a lane that run admission prices at nothing. DataQ overrides it on every
+SQL lane, the Snowflake and Unity Catalog pushdown lanes included.
+`expect_column_distinct_values_to_be_in_set` already pushed its `NOT IN` down.
 
 ### Column listing and profiling share one login
 
