@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -13,7 +13,13 @@ from sqlalchemy import select
 from backend.app.datasources.base import CheckOutcome
 from backend.app.datasources.monitors import anomaly_params
 from backend.app.db.models import Asset, Check, Connection, Suite, User
-from backend.app.services import anomaly, check_service, run_service, suggestion_service
+from backend.app.services import (
+    anomaly,
+    check_service,
+    run_service,
+    seasonal_detection_service,
+    suggestion_service,
+)
 from backend.app.services import coverage_service as cov
 from backend.app.services import coverage_settings_service as svc
 from backend.app.services.asset_identity import resolve_asset_identity
@@ -799,3 +805,25 @@ def test_an_untouched_edit_adds_no_yearly_key_while_it_is_off() -> None:
 
 
 _YEARLY_LEGACY = {"window": 8, "min_points": 4, "seasonality": True, "yearly": True}
+
+
+def test_detection_reads_an_inheriting_check_with_the_yearly_the_setting_gives_it(
+    db_session: Any, conn: Connection, admin: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its stored config says nothing of yearly; the run, and so detection, use the setting."""
+    asset, suite = _covered(db_session, conn)
+    volume = _named(db_session, suite, cov.VOLUME_CHECK)
+    svc.set_workspace(db_session, {"baseline": _YEARLY_SHAPE}, actor=admin)
+    db_session.commit()
+    _executor(db_session, conn, suite, 100, monkeypatch)(volume)
+    db_session.commit()
+    tomorrow = datetime.now(UTC) + timedelta(days=1)
+
+    on = seasonal_detection_service.detected_periods(db_session, volume, now=tomorrow)
+    asset.auto_coverage_config = {"baseline": _NOT_YEARLY}
+    db_session.commit()
+    off = seasonal_detection_service.detected_periods(db_session, volume, now=tomorrow)
+
+    assert volume.config.get("yearly") is not True
+    assert (on.reason, on.unit, on.points) == ("insufficient_history", "day", 1)
+    assert off.reason == "yearly_off"

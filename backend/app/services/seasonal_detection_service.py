@@ -4,16 +4,27 @@ request, stored nowhere, and promoted to the declared calendar only by an admin.
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
-from backend.app.datasources.monitors import ANOMALY, MonitorConfigError, anomaly_params
+from backend.app.datasources.monitors import (
+    ANOMALY,
+    WHOLE_TABLE_YEARLY_METRICS,
+    MonitorConfigError,
+    anomaly_params,
+)
 from backend.app.db.models import Check, SeasonalPeriod
-from backend.app.services import anomaly, check_service, seasonal, seasonal_period_service
+from backend.app.services import (
+    anomaly,
+    check_service,
+    coverage_settings_service,
+    seasonal,
+    seasonal_period_service,
+)
 from backend.app.services.monitor_baseline import get_baseline
 
 log = get_logger(__name__)
@@ -29,22 +40,39 @@ class DetectedPeriodDeclaredError(DataQError):
     code = "detected_period_already_declared"
 
 
-def detected_periods(session: Session, check: Check) -> seasonal.Detection:
-    """What the check's per-period history shows now, with the level its scoring uses."""
+def detected_periods(
+    session: Session, check: Check, *, now: datetime | None = None
+) -> seasonal.Detection:
+    """What the check's history shows now, with the level its scoring uses: a per-period
+    check's stored periods, or a whole-table check's one-a-day series (``yearly`` on), whose
+    closed days are read as the index reads them (the day in progress, in the check's zone,
+    is not history yet). A day is only ever observed there, so nothing is backfilled. An
+    inheriting automatic baseline is read with the shape it runs on, ``yearly`` included."""
     if check.kind != ANOMALY:
         return seasonal.Detection(reason=seasonal.NOT_PER_PERIOD)
+    config = dict(check.config or {})
+    inherited = coverage_settings_service.inherited_settings(session, [check]).get(check.id)
+    if inherited is not None:
+        config = inherited.config(config)
     try:
-        params = anomaly_params(dict(check.config or {}))
+        params = anomaly_params(config)
     except MonitorConfigError:
         return seasonal.Detection(reason=seasonal.INVALID_CONFIG)
-    if params.period is None:
+    if params.period is None and params.target_metric not in WHOLE_TABLE_YEARLY_METRICS:
         return seasonal.Detection(reason=seasonal.NOT_PER_PERIOD)
-    observations = anomaly.load_observations(get_baseline(session, check.id), params)
+    if params.period is None and not params.yearly:
+        return seasonal.Detection(reason=seasonal.YEARLY_OFF)
     calendar = (
         seasonal_period_service.calendar_for(session, params.seasonal_periods)
         if params.seasonal_periods
         else None
     )
+    row = get_baseline(session, check.id)
+    if params.period is None:
+        daily = anomaly.load_daily(row, params)
+        today = anomaly.local_day(now or datetime.now(UTC), params.timezone)
+        return seasonal.detect(daily.before(today) if daily else {}, params, calendar)
+    observations = anomaly.load_observations(row, params)
     return seasonal.detect(
         {o.ts.date(): o.value for o in observations},
         params,
