@@ -258,7 +258,8 @@ def test_second_dbt_connection_for_one_project_in_an_env_returns_409(
     client: tuple[TestClient, FakeSecretStore],
 ) -> None:
     api, _ = client
-    assert api.post("/api/v1/connections", json=_dbt_payload("dbt-a", "shop", ["a"])).is_success
+    first = api.post("/api/v1/connections", json=_dbt_payload("dbt-a", "shop", ["a"]))
+    assert first.status_code == 201
     resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-b", "shop", ["b"]))
     assert resp.status_code == 409
     error = resp.json()["error"]
@@ -275,7 +276,8 @@ def test_one_dbt_project_in_two_envs_is_allowed(
     client: tuple[TestClient, FakeSecretStore],
 ) -> None:
     api, _ = client
-    assert api.post("/api/v1/connections", json=_dbt_payload("dbt-dev", "shop", ["d"])).is_success
+    first = api.post("/api/v1/connections", json=_dbt_payload("dbt-dev", "shop", ["d"]))
+    assert first.status_code == 201
     resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-qa", "shop", ["d"], env="qa"))
     assert resp.status_code == 201
 
