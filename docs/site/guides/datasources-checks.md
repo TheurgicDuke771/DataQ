@@ -1031,16 +1031,20 @@ sale period can be found this way once the daily history holds it.
 
 Detection changes no verdict. An empty list with a `reason` means nothing could be examined:
 `not_a_per_period_metric` (any other check, or the column profile), `yearly_off` (a whole-table
-check without yearly seasonality, which keeps no daily history), `no_history`,
-`insufficient_history` or `invalid_config`. With no reason, nothing reached 1.5 times for long
+check without yearly seasonality: its daily history is neither read nor added to while the
+setting is off, though days from an earlier spell with it on are kept and read again as soon as it
+is switched back on), `no_history` (no stored point could be read, for example because the check
+has not run, its baseline was dropped, or no day has closed yet), `insufficient_history` or
+`invalid_config`. With no reason, nothing reached 1.5 times for long
 enough. A peak longer than about half the window lifts the level with it and is reported shorter
 than it ran; attaching an entry over it fixes that.
 
-A workspace admin turns a detected period into an entry with **Promote to calendar** under the
-trend, or `POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a
-`name`. The history is read again, so a period it no longer shows is refused, as is one an
-existing entry already covers. With `attach: true` the check names the new entry in the same
-change. The period is named by the first day of its most recent occurrence (on a whole-table
+A workspace admin turns a detected period into an entry with
+`POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a `name`,
+or with **Promote to calendar** under a per-period check's trend. The history is read again, so a
+period it no longer shows is refused, as is one an existing entry already covers. With
+`attach: true` the check names the new entry in the same change; an automatic baseline that
+takes yearly seasonality from the coverage settings keeps inheriting them. The period is named by the first day of its most recent occurrence (on a whole-table
 check, a day in its `timezone`).
 
 **On the trend**, a per-period check's baseline chart shows every stored period (filled points

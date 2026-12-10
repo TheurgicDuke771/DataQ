@@ -1554,20 +1554,24 @@ def get_detected_seasonal_periods(suite_id: str, check_id: str) -> dict[str, Any
     yearly comparison and the calendar entries attached to the check, never this
     list. To make one count, a workspace admin promotes it to the calendar
     (``POST /api/v1/admin/seasonal-periods/promote``, not available over MCP) and
-    the check attaches it. ``seen_once`` cannot tell a yearly event from a one-off,
-    and a ``recurring`` period with ``years_seen: 2`` rests on two occurrences only,
-    which can be as little as a year apart near the year end. Say how many years
-    stand behind a period.
+    the check attaches it (``attach: true`` does both; on an automatic baseline that
+    inherits ``yearly`` from the coverage settings, the check keeps inheriting).
+    ``seen_once`` cannot tell a yearly event from a one-off, and a ``recurring``
+    period with ``years_seen: 2`` rests on two occurrences only, which can be as
+    little as a year apart near the year end. Say how many years stand behind a
+    period.
 
     An empty ``periods`` does **not** prove the table has no seasons. A non-null
     ``reason`` means nothing was examined: ``not_a_per_period_metric`` (any other
     kind, or ``column_profile``), ``yearly_off`` (a ``row_count`` or
-    ``freshness_age_hours`` check without ``yearly``: it keeps no one-a-day
-    history to read, and switching ``yearly`` on starts one, a year before any
-    period can recur), ``invalid_config``, ``no_history`` (the check has not run,
-    its baseline was dropped, or its history was stored under a different metric,
-    date column or day/week setting, which an edit to the check discards; on a
-    whole-table check, no day has closed since ``yearly`` was switched on) or
+    ``freshness_age_hours`` check without ``yearly``: its one-a-day history is not
+    read and not added to while ``yearly`` is off; days kept from an earlier spell
+    with ``yearly`` on may still be stored, and switching ``yearly`` back on reads
+    them at once), ``invalid_config``, ``no_history`` (no stored point could be
+    read: for example the check has not run, its baseline was dropped, or its
+    history was stored under a different metric, date column or day/week setting,
+    which an edit to the check discards; on a whole-table check, for example, no
+    day has closed since ``yearly`` was first switched on) or
     ``insufficient_history`` (no period had ``min_points`` periods before it).
     With ``reason`` null the history was read and nothing qualified; a rise under
     ``thresholds.ratio``, a single-day spike (days need

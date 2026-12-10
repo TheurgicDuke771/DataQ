@@ -874,7 +874,9 @@ class DetectedSeasonalPeriodsRead(ApiModel):
     each day the median of its runs, dated in the check's `timezone`; the day in progress is
     not read, and `backfilled` is always 0 because those days cannot be seeded).
     `reason` is set when there was nothing to look at (`not_a_per_period_metric`,
-    `yearly_off` for a whole-table check without `yearly`, `invalid_config`, `no_history`,
+    `yearly_off` for a whole-table check without `yearly` (its daily series is not read while
+    `yearly` is off, though days from an earlier spell may be stored), `invalid_config`,
+    `no_history` (no stored point could be read),
     `insufficient_history`); an empty `periods` with no reason means the history was read and
     nothing qualified."""
 

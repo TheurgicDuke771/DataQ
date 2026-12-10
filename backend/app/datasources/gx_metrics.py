@@ -6,6 +6,12 @@ warehouse materialises every failing row first (#2082). The override bounds the 
 the same cap, so every result format sees the same number of rows as before. A statement that
 orders its rows is left unbounded: an ORDER BY inside a derived table is not guaranteed to
 survive the outer LIMIT, so wrapping it could return an arbitrary 200 rather than the first.
+
+GX's `column.distinct_values.missing_from_column` (`expect_column_distinct_values_to_contain_set`)
+fetches the column's whole distinct set to find which expected values are absent, so a
+high-cardinality column materialises in the worker. The override asks only for the distinct
+values that are in the expected set — the same `IN` the metric's count sibling already sends —
+so the fetch is bounded by the set, not the column.
 """
 
 from __future__ import annotations
@@ -14,9 +20,15 @@ import re
 from typing import Any
 
 import sqlalchemy as sa
-from great_expectations.constants import MAX_RESULT_RECORDS
+from great_expectations.constants import MAX_DISTINCT_VALUES, MAX_RESULT_RECORDS
 from great_expectations.core.metric_domain_types import MetricDomainTypes
 from great_expectations.execution_engine import SqlAlchemyExecutionEngine, pandas_execution_engine
+from great_expectations.expectations.metrics.column_aggregate_metrics.column_distinct_values import (  # noqa: E501
+    _coerce_value_set_for_sql,
+)
+from great_expectations.expectations.metrics.column_aggregate_metrics.column_distinct_values_missing_from_column import (  # noqa: E501
+    ColumnDistinctValuesMissingFromColumn,
+)
 from great_expectations.expectations.metrics.metric_provider import metric_value
 from great_expectations.expectations.metrics.query_metrics.query_table.unexpected_rows_query_table import (  # noqa: E501
     UnexpectedRowsQueryTable,
@@ -80,6 +92,36 @@ class BoundedUnexpectedRowsQueryTable(UnexpectedRowsQueryTable):  # type: ignore
         )
         rows = execution_engine.execute_query(statement).fetchmany(MAX_RESULT_RECORDS)
         return [row._asdict() for row in rows]
+
+
+class BoundedDistinctValuesMissingFromColumn(ColumnDistinctValuesMissingFromColumn):  # type: ignore[misc]
+    """`column.distinct_values.missing_from_column` with the expected set pushed into the query."""
+
+    @staticmethod
+    @metric_value(engine=SqlAlchemyExecutionEngine)  # type: ignore[untyped-decorator]
+    def _sqlalchemy(
+        cls: Any,
+        execution_engine: SqlAlchemyExecutionEngine,
+        metric_domain_kwargs: dict[str, Any],
+        metric_value_kwargs: dict[str, Any],
+        **kwargs: Any,
+    ) -> list[Any]:
+        value_set = _coerce_value_set_for_sql(metric_value_kwargs.get("value_set", []))
+        if not value_set:
+            return []
+        limit = metric_value_kwargs.get("limit") or MAX_DISTINCT_VALUES
+        selectable, _, accessor = execution_engine.get_compute_domain(
+            metric_domain_kwargs, MetricDomainTypes.COLUMN
+        )
+        column: sa.ColumnClause[Any] = sa.column(accessor["column"])
+        query = (
+            sa.select(column)
+            .where(column.is_not(None), column.in_(value_set))
+            .distinct()
+            .select_from(selectable)
+        )
+        present = {row[0] for row in execution_engine.execute_query(query).fetchall()}
+        return [value for value in value_set if value not in present][:limit]
 
 
 # GX fingerprints every pandas batch under this size by hashing the WHOLE frame — every column,
