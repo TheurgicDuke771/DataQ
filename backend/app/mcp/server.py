@@ -990,8 +990,13 @@ def get_pipeline_status(
     also mean no orchestration connection is configured for that provider and
     environment, that its poller is failing, or — for dbt, when an environment
     has several dbt connections — that the job is not in its project's ``jobs``,
-    so its runs are not recorded at all. Check ``list_connections`` before
-    reporting an all-clear.
+    so its runs are not recorded at all (with a single dbt connection in the
+    environment, every job is recorded). Check ``list_connections`` before
+    reporting an all-clear; it shows connection state, not a connection's
+    ``jobs``.
+
+    ``connection`` names the connection that recorded the run, as
+    ``list_connections`` names it.
 
     ``dq_run`` is ``null`` with ``dq_run_ambiguous: true`` when two pipeline runs
     share one trigger marker (a colon inside a dbt job name or run id) — the DQ
@@ -3606,11 +3611,14 @@ def create_trigger_binding(
     For ``dbt``, ``pipeline_or_dag_id`` is the **job name**, and the binding does
     not name a project. When one environment has several dbt connections (one per
     project), a run counts only for the connection whose ``jobs`` list it, and no
-    two of them may list the same job; a ``pipeline_not_listed`` warning means no
-    dbt connection in that environment lists this job, so no run will trigger it.
-    Such a run leaves no near-miss and no ``get_pipeline_status`` row (it is
-    dropped before it is recorded), so an empty ``get_near_misses`` does not clear
-    it: the fix is adding the job to the right connection's ``jobs``.
+    two of them may list the same job. A ``pipeline_not_listed`` warning is raised
+    only when the environment has several dbt connections and none lists this
+    job, so no run will trigger it; with exactly one dbt connection every job is
+    recorded and no warning is raised. Such a run leaves no near-miss and no
+    ``get_pipeline_status`` row (it is dropped before it is recorded), so an empty
+    ``get_near_misses`` does not clear it. The fix is for an admin to add the job
+    to the right dbt connection's ``jobs`` in the app: no MCP tool edits a
+    connection, and ``list_connections`` does not show ``jobs``.
 
     **An "already exists" error does not mean the trigger works.** The uniqueness
     key is provider + pipeline + environment + suite and does **not** include
@@ -3677,9 +3685,10 @@ def update_trigger_binding(binding_id: str, enabled: bool) -> dict[str, Any]:
     Any returned ``warnings`` are advisory, not errors — read them out. They are
     recomputed on enable rather than carried over from creation, because
     re-enabling a binding is exactly when a provider/environment ambiguity
-    becomes able to lose triggers again. They include ``pipeline_not_listed`` for
-    a dbt job no dbt connection in the environment lists (no run will trigger
-    it, and that leaves no near-miss); ``get_near_misses`` reports the
+    becomes able to lose triggers again. They include ``pipeline_not_listed``
+    when the environment has several dbt connections and none lists this dbt
+    job (no run will trigger it, and that leaves no near-miss; an admin adds the
+    job to a connection's ``jobs`` in the app); ``get_near_misses`` reports the
     mismatches that have actually cost a trigger. Requires edit access to the
     binding's suite.
     """
