@@ -42,7 +42,7 @@ force today.
 | **Flat file, Parquet** | full read into pandas | on the 2 GiB rig, 5M rows (131 MB) passed and 10M rows (263 MB) killed the container | `RUN_MAX_SCAN_BYTES` (about 5–6M rows of the standard shape) | refused before the download |
 | **Flat file, JSON** (JSON Lines, top-level arrays) | full read into pandas | no ramp; the memory expansion is measured | `RUN_MAX_SCAN_BYTES` | refused before the download |
 | **Flat file, sampled** (any format) | the sample only | 5M-row objects at 405–611 MiB | the sample size, which must be under `RUN_MAX_SCAN_ROWS` | refused before the read |
-| **Apache Iceberg** (native) | whole current snapshot via `pyiceberg`, then Arrow | 5M rows survived the 2 GiB rig at 1,065 MiB; on the deployed worker a wider table passed 2M and was killed at 5M | `RUN_MAX_SCAN_ROWS_ICEBERG` (3M rows, from manifest counts) | refused before the read |
+| **Apache Iceberg** (native) | whole current snapshot via `pyiceberg`, then Arrow | 5M rows survived the 2 GiB rig at 1,065 MiB; on the deployed worker a wider table passed 2M and was killed at 5M | `RUN_MAX_SCAN_ROWS_ICEBERG` (3M rows, from manifest counts) and `RUN_MAX_FRAME_BYTES` (1.25 GiB, the admission estimate) | refused before the read |
 
 Notes:
 
@@ -51,8 +51,8 @@ Notes:
   rows into the worker has a ceiling between 1M and 10M rows, depending on format and width.
 - **A cap counts what it can count cheaply.** The flat-file cap is on object bytes and the
   Unity Catalog row cap is on rows, so a wide table reaches memory limits sooner than the cap
-  suggests. The Unity Catalog frame cap and the Iceberg admission estimate price width by
-  column type for that reason.
+  suggests. The Unity Catalog and Iceberg frame caps, and both lanes' admission estimates, price
+  width by column type for that reason.
 - **If a run still runs out of memory**, the worker loss marks the run `failed` at once, with a
   reason that says the dataset probably did not fit in worker memory. It does not wait for the
   stuck-run reaper.
@@ -71,7 +71,7 @@ worker's memory limit in hand.
 | `RUN_MAX_SCAN_BYTES` | 128 MiB | one flat file's object size for a full read; also the CSV head-read window | 128 MiB admits every rung measured to pass and refuses every rung measured to die; a 256 MiB first draft admitted a 249 MB CSV that peaks at 2.2 GiB ([caps](#the-caps-and-why-they-are-where-they-are)) |
 | `RUN_MAX_SCAN_ROWS` | 1,500,000 | rows of a Unity Catalog frame read, and the size of any sample | on the original Unity Catalog read, 1M rows passed at 1,681 MiB and 2M was killed ([caps](#the-caps-and-why-they-are-where-they-are)) |
 | `RUN_MAX_SCAN_ROWS_ICEBERG` | unset: 2 × `RUN_MAX_SCAN_ROWS` = 3,000,000 | rows of an Iceberg snapshot read | the Iceberg memory curve; 3M projects to ~1,600 MiB on a deployed worker ([Iceberg](#the-row-cap)) |
-| `RUN_MAX_FRAME_BYTES` | 1.25 GiB | estimated resident bytes of a Unity Catalog frame | per-type costs on the 2 GiB rig; leaves ~400 MiB over the ~360 MiB process baseline ([Unity Catalog](#width-and-the-frame-cap)) |
+| `RUN_MAX_FRAME_BYTES` | 1.25 GiB | estimated resident bytes of a Unity Catalog frame, and of an Iceberg snapshot read | per-type costs on the 2 GiB rig; leaves ~400 MiB over the ~360 MiB process baseline ([Unity Catalog](#width-and-the-frame-cap), [Iceberg](#the-frame-cap)) |
 | `RUN_ADMISSION_BUDGET_BYTES` | 1 GiB | the sum of estimates across one container's children | `RUN_MAX_SCAN_BYTES` × the CSV expansion: one at-the-cap CSV read at a time ([admission](#run-admission)) |
 | `RUN_ADMISSION_EXPANSION_CSV` | 8.0 | object bytes → worker bytes, CSV | 5M-row CSV: +1,881 MiB over the floor for a 249 MB object ([expansion](#store-bytes-to-worker-memory)) |
 | `RUN_ADMISSION_EXPANSION_PARQUET` | 9.0 | the same, Parquet | 5M-row Parquet: +961 MiB over the floor for a 114 MB object |
@@ -569,6 +569,33 @@ connection), a 1M-row table of the standard shape, development machine, medians 
 Memory matches the local curve (541 MiB at 1M): reading the data files from ADLS adds wall clock,
 not memory. The three statements are the catalog's metadata lookups.
 
+### The frame cap
+
+The row cap was set from the narrow curve and does not weigh width. A table of 2 `int64` keys and
+8 × 100-character labels peaks at 862 MiB over the process baseline at 500k rows and 1,428 MiB at
+1M, about 1.1 KB a row, so it outgrows a 2 GiB worker near 1.5M rows, half the row cap.
+
+So before the read, the runner also prices the snapshot with the
+[admission estimate](#admission-estimate) and refuses it when the estimate exceeds
+`RUN_MAX_FRAME_BYTES` (1.25 GiB), the cap the Unity Catalog frame lane uses. Both lanes bound
+the same quantity, a read's peak over the process baseline, so one setting serves both. The
+probe reads the same width sample admission reads, and none at all for a table whose columns are
+all fixed-width. The row cap answers first, so a table over both reads no sample. `0` disables
+the frame cap; with both caps at `0` there is no probe. Admission reserves nothing for a suite
+the frame cap refuses, unless the suite also has a monitor that may scan.
+
+Only the full read is capped by width. A freshness or aggregate fallback reads one column and a
+volume fallback counts rows, so pricing them at the whole table's width would refuse scans that
+fit; the row cap still guards them.
+
+The estimate reads 1.07–2.14× the measured peak, highest on dictionary-encoded text, so the cap
+refuses some tables measured to pass on the rig. Of the measured tables below, it refuses the
+8 × 100-character labels at 500k rows (estimated 1,431 MiB, measured 862) and at 1M (2,723 and
+1,428), and the 20 × 10-character labels at 1M (1,372 and 733). The 1M-row label table peaked
+about 200 MiB under the rig's limit and would not fit a deployed worker that idles near 1 GiB.
+The standard shape is estimated at 586 MiB at the 3M-row cap, so for narrow tables the row cap
+still binds first.
+
 ### Admission estimate
 
 An Iceberg run reserves:
@@ -596,7 +623,7 @@ file's mean. Columns match by field id, or by name in a file written without ids
   per cell (a 100-character string). A failed read logs `iceberg_width_sample_failed` and still
   reserves. A table whose columns are all fixed-width reads no data.
 - A table over the row cap reserves nothing, because the cap refuses it before any read; so does a
-  table with no snapshot.
+  table with no snapshot, and an expectation suite over the [frame cap](#the-frame-cap).
 - A suite of freshness and volume monitors reserves nothing (`run_admission_iceberg_metadata_only`),
   unless the snapshot cannot prove there are no row-level deletes. Then the volume monitor falls
   back to a materialising count, which is reserved like a full read and logged as
@@ -613,8 +640,7 @@ text in a column that every other file fills with long labels. For 8 such column
 characters in the sampled files, 100-character labels from 20 values elsewhere) and 2 integer
 keys, a 1M-row table would be estimated at 525 MiB, against the 1,428 MiB measured for the same
 table with long labels in every file (0.37×). That needs text columns that change shape from file
-to file. Such a table also outgrows a 2 GiB worker near 1.5M rows, well under the 3M-row cap,
-because the row cap was set from narrow tables and does not weigh width.
+to file. The [frame cap](#the-frame-cap) reads the same sample, so it inherits this blind spot.
 
 **How the per-cell costs were measured.** On the 2 GiB rig, against a local SQLite catalog over a
 `file://` warehouse, the real runner with five expectations (unique on one `int64` key, not-null

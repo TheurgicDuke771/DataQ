@@ -30,7 +30,7 @@ from backend.app.datasources.monitors import (
     run_monitor_specs,
     validate_monitor_config,
 )
-from backend.app.datasources.sampling import enforce_row_cap
+from backend.app.datasources.sampling import enforce_frame_cap, enforce_row_cap
 
 log = get_logger(__name__)
 
@@ -208,6 +208,10 @@ def load_iceberg_table(
 ICEBERG_ROW_CAP_REMEDY = (
     "narrow the target to a smaller table (Iceberg targets cannot be sampled), or raise "
     "RUN_MAX_SCAN_ROWS_ICEBERG deliberately"
+)
+ICEBERG_FRAME_CAP_REMEDY = (
+    "narrow the target to a smaller table (Iceberg targets cannot be sampled), or raise "
+    "RUN_MAX_FRAME_BYTES deliberately"
 )
 
 
@@ -403,6 +407,38 @@ def enforce_iceberg_row_cap(table: Any, *, target: str) -> None:
     )
 
 
+def snapshot_frame_bytes(table: Any, rows: int) -> int:
+    """Estimated peak worker bytes of reading ``rows`` rows of ``table``: what admission
+    reserves and what the frame cap is checked against."""
+    return ICEBERG_RUN_OVERHEAD_BYTES + rows * snapshot_row_bytes(table)
+
+
+def enforce_iceberg_read_caps(table: Any, *, target: str) -> None:
+    """Refuse a full snapshot read over the row cap or, by width, over the frame cap (#2949).
+
+    The row cap was set from narrow tables, so a wide-text table under it can still exhaust
+    the worker; the frame cap prices the read the way admission does. Both off = no probe.
+    """
+    settings = get_settings()
+    row_cap = settings.iceberg_scan_row_cap
+    frame_cap = settings.run_max_frame_bytes
+    if row_cap <= 0 and frame_cap <= 0:
+        return
+    rows = planned_row_count(table)
+    described = f"the current snapshot of table {target!r}"
+    enforce_row_cap(rows, cap=row_cap, target=described, remedy=ICEBERG_ROW_CAP_REMEDY)
+    if frame_cap <= 0 or rows == 0:
+        return
+    enforce_frame_cap(
+        rows,
+        row_bytes=snapshot_row_bytes(table),
+        cap=frame_cap,
+        target=described,
+        overhead=ICEBERG_RUN_OVERHEAD_BYTES,
+        remedy=ICEBERG_FRAME_CAP_REMEDY,
+    )
+
+
 def _to_arrow_backed_pandas(arrow: Any) -> Any:
     """Materialise an Arrow table as Arrow-backed pandas (``pd.ArrowDtype``)."""
     import pandas as pd
@@ -524,7 +560,7 @@ class IcebergCheckRunner:
     def _read_dataframe(self, identifier: str) -> Any:
         """Materialise the whole current snapshot as Arrow-backed pandas, over-cap refused."""
         table = self._load_table(identifier)
-        enforce_iceberg_row_cap(table, target=identifier)
+        enforce_iceberg_read_caps(table, target=identifier)
         return _to_arrow_backed_pandas(table.scan().to_arrow())
 
     def run_checks(

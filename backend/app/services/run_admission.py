@@ -196,12 +196,11 @@ def _iceberg_estimate(
     are blind to dictionary-encoded strings, which are small on disk and full-width in memory.
     """
     from backend.app.datasources.iceberg import (
-        ICEBERG_RUN_OVERHEAD_BYTES,
         IcebergConfig,
         iceberg_credentials,
         load_iceberg_table,
         planned_row_count,
-        snapshot_row_bytes,
+        snapshot_frame_bytes,
         summary_scan_fallback_reason,
     )
     from backend.app.datasources.monitors import (
@@ -242,10 +241,13 @@ def _iceberg_estimate(
     if rows == 0:
         # A snapshot-less table reads nothing, so it is not charged the read's overhead.
         return MemoryEstimate(bytes=0, basis=f"{basis_prefix}_empty")
-    return MemoryEstimate(
-        bytes=ICEBERG_RUN_OVERHEAD_BYTES + rows * snapshot_row_bytes(table),
-        basis=f"{basis_prefix}_schema_width",
-    )
+    need = snapshot_frame_bytes(table, rows)
+    frame_cap = get_settings().run_max_frame_bytes
+    if 0 < frame_cap < need and not kinds & {AGGREGATE, *monitors}:
+        # The frame cap refuses the expectations' read before it starts (#2949). Only that read
+        # is capped by width, so a suite with a monitor that may scan still reserves.
+        return MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+    return MemoryEstimate(bytes=need, basis=f"{basis_prefix}_schema_width")
 
 
 def _comparison_bytes(checks: list[Check]) -> int:

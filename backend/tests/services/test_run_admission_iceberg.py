@@ -650,6 +650,70 @@ def test_a_disabled_cap_reserves_the_whole_table(
     assert estimate.bytes == ICEBERG_RUN_OVERHEAD_BYTES + 50 * snapshot_row_bytes(table)
 
 
+def _frame_cap_just_under(table: Any, rows: int, monkeypatch: pytest.MonkeyPatch) -> int:
+    need = ICEBERG_RUN_OVERHEAD_BYTES + rows * snapshot_row_bytes(table)
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", str(need - 1))
+    get_settings.cache_clear()
+    return need
+
+
+def test_a_table_over_the_frame_cap_reserves_nothing(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The runner refuses it by width before the read (#2949), so the run holds nothing."""
+    cat, properties = catalog
+    table = _low_cardinality(cat, "sales.labels", 50)
+    _frame_cap_just_under(table, 50, monkeypatch)
+
+    estimate = _estimate(properties, "sales.labels")
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+
+
+def test_a_table_at_the_frame_cap_is_still_reserved(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cat, properties = catalog
+    table = _low_cardinality(cat, "sales.labels", 50)
+    need = _frame_cap_just_under(table, 50, monkeypatch)
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", str(need))
+    get_settings.cache_clear()
+
+    estimate = _estimate(properties, "sales.labels")
+
+    assert estimate == run_admission.MemoryEstimate(bytes=need, basis="iceberg_schema_width")
+
+
+@pytest.mark.parametrize("monitor", ["aggregate", "volume", "freshness"])
+def test_an_over_frame_cap_suite_whose_monitors_may_scan_still_reserves(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch, monitor: str
+) -> None:
+    """Only the expectations' full-width read is refused by width; a monitor's scan still runs."""
+    cat, properties = catalog
+    table = _low_cardinality(cat, "sales.labels", 50)
+    need = _frame_cap_just_under(table, 50, monkeypatch)
+
+    estimate = _estimate(properties, "sales.labels", kinds=("expectation", monitor))
+
+    assert estimate == run_admission.MemoryEstimate(bytes=need, basis="iceberg_schema_width")
+
+
+def test_a_disabled_frame_cap_reserves_the_whole_table(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", "0")
+    get_settings.cache_clear()
+    cat, properties = catalog
+    table = _low_cardinality(cat, "sales.labels", 50)
+
+    estimate = _estimate(properties, "sales.labels")
+
+    assert estimate == run_admission.MemoryEstimate(
+        bytes=ICEBERG_RUN_OVERHEAD_BYTES + 50 * snapshot_row_bytes(table),
+        basis="iceberg_schema_width",
+    )
+
+
 def test_an_empty_table_reserves_nothing_rather_than_reading_as_unmetered(catalog: Any) -> None:
     """A snapshot-less table reads nothing, so it is not charged the read's overhead either."""
     cat, properties = catalog
