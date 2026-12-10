@@ -4025,13 +4025,13 @@ check: 400,000 failing rows produced → 200 returned on Unity Catalog, and 34,6
 Snowflake, with the failing-row count unchanged. SQL Server keeps GX's client-side bound only,
 because T-SQL rejects an <code>ORDER BY</code> inside a derived table. A custom-SQL check's <code>COUNT</code> is the
 user's own statement, so its warehouse cost is theirs.</p>
-<p>One expectation is not pushed down this way. <code>expect_column_distinct_values_to_contain_set</code>
-fetches the column's whole distinct set into the worker and finds the missing values there, on
-every lane, so its cost grows with the column's cardinality. On PostgreSQL, a column of 2M
-distinct 32-character values added 608 MiB to the worker, on a lane that run admission prices at
-nothing. <code>expect_column_distinct_values_to_be_in_set</code> pushes its <code>NOT IN</code> down and added nothing
-measurable. Use <code>contain_set</code> on low-cardinality columns (codes, statuses); on a column with
-millions of distinct values, check membership with custom SQL instead.</p>
+<p><code>expect_column_distinct_values_to_contain_set</code> asks only for the distinct values that are in the
+expected set (<code>SELECT DISTINCT col … WHERE col IN (:set)</code>), so its fetch is bounded by the set, not
+the column's cardinality. GX's own SQL provider fetched the column's whole distinct set and found
+the missing values in the worker: on PostgreSQL, a column of 2M distinct 32-character values added
+608 MiB to the worker, on a lane that run admission prices at nothing. DataQ overrides it on every
+SQL lane, the Snowflake and Unity Catalog pushdown lanes included.
+<code>expect_column_distinct_values_to_be_in_set</code> already pushed its <code>NOT IN</code> down.</p>
 <h3 id="column-listing-and-profiling-share-one-login">Column listing and profiling share one login<a class="headerlink" href="#column-listing-and-profiling-share-one-login" title="Permanent link">¶</a></h3>
 <p>Redaction-policy suggestion (the REST route, the MCP tool and the worker's auto-classify) and the
 LLM prompt builders list a table's columns and then profile them. Both run inside one shared

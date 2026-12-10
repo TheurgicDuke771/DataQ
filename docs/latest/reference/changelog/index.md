@@ -10,6 +10,10 @@ section below.
 
 ## Unreleased
 
+### Changed
+
+- **"Column distinct values contain set" no longer reads the whole column on SQL datasources.** The check now asks the database only for the expected values it finds, so its cost is bounded by the size of the set, not by the column's number of distinct values. On a column with 2 million distinct values the worker's memory use fell from about 620 MiB to nothing measurable. Results are unchanged. The check is now safe on high-cardinality columns.
+
 ### Fixed
 
 - **A schedule no longer stacks runs of a suite that is still running.** When a schedule comes due while the suite has a run queued or running, the tick is skipped and logged instead of queuing another run, so a short interval on a long suite, or a worker coming back after an outage, no longer drains a backlog of near-identical runs billed against the datasource. Two schedules of one suite due together fire one run. Runs started by hand, by a pipeline or by another suite are unchanged.

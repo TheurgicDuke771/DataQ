@@ -4884,6 +4884,10 @@ section below.
 
 ## Unreleased
 
+### Changed
+
+- **"Column distinct values contain set" no longer reads the whole column on SQL datasources.** The check now asks the database only for the expected values it finds, so its cost is bounded by the size of the set, not by the column's number of distinct values. On a column with 2 million distinct values the worker's memory use fell from about 620 MiB to nothing measurable. Results are unchanged. The check is now safe on high-cardinality columns.
+
 ### Fixed
 
 - **A schedule no longer stacks runs of a suite that is still running.** When a schedule comes due while the suite has a run queued or running, the tick is skipped and logged instead of queuing another run, so a short interval on a long suite, or a worker coming back after an outage, no longer drains a backlog of near-identical runs billed against the datasource. Two schedules of one suite due together fire one run. Runs started by hand, by a pipeline or by another suite are unchanged.
@@ -5938,7 +5942,7 @@ Great Expectations built-ins that look at the values in one or more columns. Eac
 | **Values unique within each row** | `expect_select_column_values_to_be_unique_within_record` | Within a single row, the listed columns all hold different values — e.g. a transfer whose source and destination account must not be the same. This is per-row; use “Compound columns unique” for uniqueness ACROSS rows. | Uniqueness | `column_list`, `mostly` *(optional)* | warn / fail / critical | All datasources · SQL pushdown on Unity Catalog |
 | **Columns sum to a total** | `expect_multicolumn_sum_to_equal` | Row by row, the listed columns add up to the given total — e.g. subtotal + tax + shipping = total. | Validity | `column_list`, `sum_total`, `mostly` *(optional)* | warn / fail / critical | All datasources · SQL pushdown on Unity Catalog |
 | **Column distinct values in set** | `expect_column_distinct_values_to_be_in_set` | Every DISTINCT value present in the column is one of an allowed set — reports WHICH unexpected values exist rather than how many rows carry them. Use “Column values in set” when you care about the row count. | Validity | `column`, `value_set` | None — pass/fail only | All datasources · SQL pushdown on Unity Catalog |
-| **Column distinct values contain set** | `expect_column_distinct_values_to_contain_set` | Every value in the given set appears at least once in the column — catches a category that stopped arriving. The column may also contain other values. Reads every distinct value of the column into the worker, so use it on low-cardinality columns. | Completeness | `column`, `value_set` | None — pass/fail only | All datasources · SQL pushdown on Unity Catalog |
+| **Column distinct values contain set** | `expect_column_distinct_values_to_contain_set` | Every value in the given set appears at least once in the column — catches a category that stopped arriving. The column may also contain other values. | Completeness | `column`, `value_set` | None — pass/fail only | All datasources · SQL pushdown on Unity Catalog |
 | **Column values match a date format** | `expect_column_values_to_match_strftime_format` | Every value parses under the given strftime format — for a date or timestamp stored as text. Not offered on Snowflake, PostgreSQL, MySQL, Trino, SQL Server, Athena, Redshift or BigQuery: Great Expectations implements this one only for dataframe batches, so a SQL batch would error on every run. Use a custom-SQL check there. | Validity | `column`, `strftime_format`, `mostly` *(optional)* | warn / fail / critical | ADLS Gen2, AWS S3, Google Cloud Storage, Unity Catalog, Apache Iceberg — not Snowflake, PostgreSQL, MySQL / MariaDB, Trino, SQL Server, Amazon Athena, Amazon Redshift, Google BigQuery (no SQL implementation; refused at author time) |
 
 ### Examples
@@ -9415,13 +9419,13 @@ Snowflake, with the failing-row count unchanged. SQL Server keeps GX's client-si
 because T-SQL rejects an `ORDER BY` inside a derived table. A custom-SQL check's `COUNT` is the
 user's own statement, so its warehouse cost is theirs.
 
-One expectation is not pushed down this way. `expect_column_distinct_values_to_contain_set`
-fetches the column's whole distinct set into the worker and finds the missing values there, on
-every lane, so its cost grows with the column's cardinality. On PostgreSQL, a column of 2M
-distinct 32-character values added 608 MiB to the worker, on a lane that run admission prices at
-nothing. `expect_column_distinct_values_to_be_in_set` pushes its `NOT IN` down and added nothing
-measurable. Use `contain_set` on low-cardinality columns (codes, statuses); on a column with
-millions of distinct values, check membership with custom SQL instead.
+`expect_column_distinct_values_to_contain_set` asks only for the distinct values that are in the
+expected set (`SELECT DISTINCT col … WHERE col IN (:set)`), so its fetch is bounded by the set, not
+the column's cardinality. GX's own SQL provider fetched the column's whole distinct set and found
+the missing values in the worker: on PostgreSQL, a column of 2M distinct 32-character values added
+608 MiB to the worker, on a lane that run admission prices at nothing. DataQ overrides it on every
+SQL lane, the Snowflake and Unity Catalog pushdown lanes included.
+`expect_column_distinct_values_to_be_in_set` already pushed its `NOT IN` down.
 
 ### Column listing and profiling share one login
 
