@@ -1461,6 +1461,7 @@ def test_a_head_sample_larger_than_the_table_is_a_complete_read(tmp_path: Any) -
     _files_table(catalog, "sales.orders", [40, 30])
     df, record = _sampled_runner(properties, strategy="head", rows=500)._load_frame("sales.orders")
     assert len(df) == 70
+    assert record is not None
     assert record["sampled"] is False and record["total_rows"] == 70
 
 
@@ -1557,6 +1558,7 @@ def test_a_random_sample_counts_live_rows_after_a_delete(tmp_path: Any) -> None:
     _, record = _sampled_runner(properties, strategy="random", rows=10, seed=1)._load_frame(
         "sales.orders"
     )
+    assert record is not None
     assert record["total_rows"] == 70
 
 
@@ -1567,6 +1569,7 @@ def test_a_random_sample_covering_the_table_is_a_complete_read(tmp_path: Any) ->
         "sales.orders"
     )
     assert sorted(int(v) for v in df["id"]) == list(range(35))
+    assert record is not None
     assert record["sampled"] is False and record["total_rows"] == 35
 
 
@@ -1593,6 +1596,7 @@ def test_files_decoded_to_different_string_widths_still_sample(tmp_path: Any) ->
         "sales.orders"
     )
 
+    assert record is not None
     assert len(df) == 40 and record["total_rows"] == 60
 
 
@@ -1604,6 +1608,7 @@ def test_an_empty_table_samples_to_an_empty_frame(tmp_path: Any) -> None:
             "sales.empty"
         )
         assert len(df) == 0 and list(df.columns) == ["id", "note"]
+        assert record is not None
         assert record["sampled"] is False and record["total_rows"] == 0
 
 
