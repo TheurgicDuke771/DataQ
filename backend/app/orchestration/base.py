@@ -76,14 +76,20 @@ class OrchestrationProvider(Protocol):
     # to attribute a run to an orchestrator connection (`factory_name` for ADF, `base_url` for
     # Airflow).
     resource_config_key: str
+
     # The `connections.config` key listing the pipelines a connection owns (`jobs` for dbt), or
-    # None when the provider's runs are not declared up front.
-    pipelines_config_key: str | None
+    # None when the provider's runs are not declared up front. Read-only, so an implementation
+    # may narrow it (a class attribute `None` or `"jobs"`).
+    @property
+    def pipelines_config_key(self) -> str | None: ...
+
     # True when one env may hold several connections of this provider, told apart by
     # `resource_config_key` (dbt projects). The schema's unique indexes on `connections` must
     # agree, and such a provider must set `pipelines_config_key`: a binding names a pipeline,
     # not a connection, so the pipelines of one env's connections may not overlap.
-    multiple_per_env: bool
+    @property
+    def multiple_per_env(self) -> bool: ...
+
     webhook_auth: WebhookAuthDescriptor
 
     def parse_event(self, payload: bytes, headers: Mapping[str, str]) -> RunUpdate | AlertPing:

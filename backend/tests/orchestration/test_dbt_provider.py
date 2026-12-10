@@ -2,9 +2,10 @@
 
 import json
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import pytest
+import sqlalchemy as sa
 from pydantic import ValidationError
 
 from backend.app.db.models import (
@@ -82,8 +83,8 @@ def test_several_connections_per_env_agree_with_the_schema() -> None:
     for name in multi:
         assert get_orchestration_provider(name).pipelines_config_key is not None
     indexed = {
-        idx.name: str(idx.dialect_options["postgresql"]["where"])
-        for idx in Connection.__table__.indexes
+        str(idx.name): str(idx.dialect_options["postgresql"]["where"])
+        for idx in cast(sa.Table, Connection.__table__).indexes
         if idx.unique
     }
     assert indexed["uq_connections_dbt_env_project"] == "type = 'dbt'"
