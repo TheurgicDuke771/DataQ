@@ -788,7 +788,9 @@ function YearlyRunsCaption({ k, overlay }: { k: number; overlay: YearlyRunsOverl
       `The daily history holds ${history.points} closed day${history.points === 1 ? '' : 's'} from ${history.first}, in the check’s time zone.`,
     );
   } else if (overlay.detected?.reason === 'no_history') {
-    lines.push('No day of the daily history has closed yet.');
+    lines.push(
+      'No closed day of the daily history could be read yet: for example, none has closed since yearly seasonality was switched on.',
+    );
   }
   if (!overlay.yearlyOn && judged.length > 0) {
     lines.push(

@@ -44,17 +44,19 @@ const DECLARED_FILL = SEVERITY_SCALE.warning;
 
 /** What a detection that looked at nothing says instead of "none found". */
 const DETECTION_REASON: Record<string, string> = {
-  no_history: 'Detected periods: not looked for yet — the check has no stored periods.',
+  no_history:
+    'Detected periods: not looked for yet — no stored period could be read (for example, the check has not run yet).',
   insufficient_history: 'Detected periods: not enough history yet to look for recurring peaks.',
   invalid_config: 'Detected periods: not looked for — the check’s settings could not be read.',
   not_a_per_period_metric: 'Detected periods: only a per-period metric is looked at.',
   yearly_off:
-    'Detected periods: not looked for — yearly seasonality is off, so the check keeps no daily history.',
+    'Detected periods: not looked for — yearly seasonality is off, so the daily history is not read. Days kept from an earlier spell with it on are read again as soon as it is switched back on.',
 };
 /** The same, for a whole-table check, whose history is one value a day. */
 const DAILY_DETECTION_REASON: Record<string, string> = {
   ...DETECTION_REASON,
-  no_history: 'Detected periods: not looked for yet — no day of the daily history has closed.',
+  no_history:
+    'Detected periods: not looked for yet — no closed day of the daily history could be read (for example, none has closed since yearly seasonality was switched on).',
   insufficient_history:
     'Detected periods: not enough days in the daily history yet to look for recurring peaks.',
 };

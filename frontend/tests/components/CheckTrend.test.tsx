@@ -950,16 +950,27 @@ describe('CheckTrend — whole-table yearly runs', () => {
     );
   });
 
-  it('says when no day of the daily history has closed yet', async () => {
+  it('says when no closed day of the daily history could be read yet', async () => {
     seed();
     mockDetected.mockResolvedValue({ ...NO_DETECTION, reason: 'no_history' });
     render(<CheckTrend suiteId="s1" check={wholeTable} />);
     expect(await screen.findByTestId('yearly-runs-caption')).toHaveTextContent(
-      'No day of the daily history has closed yet.',
+      'No closed day of the daily history could be read yet: for example, none has closed since yearly seasonality was switched on.',
     );
     expect(screen.getByTestId('detected-none')).toHaveTextContent(
-      'no day of the daily history has closed',
+      'no closed day of the daily history could be read (for example, none has closed since yearly seasonality was switched on)',
     );
+  });
+
+  it('says the daily history is not read while yearly is off, not that none exists', async () => {
+    seed();
+    mockDetected.mockResolvedValue({ ...NO_DETECTION, reason: 'yearly_off' });
+    render(<CheckTrend suiteId="s1" check={wholeTable} />);
+    const none = await screen.findByTestId('detected-none');
+    expect(none).toHaveTextContent(
+      'not looked for — yearly seasonality is off, so the daily history is not read. Days kept from an earlier spell with it on are read again as soon as it is switched back on.',
+    );
+    expect(none).not.toHaveTextContent('keeps no daily history');
   });
 
   it('shades an attached entry by the days of the runs shown', async () => {

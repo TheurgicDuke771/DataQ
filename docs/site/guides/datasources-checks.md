@@ -1041,11 +1041,12 @@ than it ran; attaching an entry over it fixes that.
 
 A workspace admin turns a detected period into an entry with
 `POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a `name`,
-or with **Promote to calendar** under a per-period check's trend. The history is read again, so a
-period it no longer shows is refused, as is one an existing entry already covers. With
-`attach: true` the check names the new entry in the same change; an automatic baseline that
-takes yearly seasonality from the coverage settings keeps inheriting them. The period is named by the first day of its most recent occurrence (on a whole-table
-check, a day in its `timezone`).
+or with **Promote to calendar** under the trend of a per-period check or a whole-table check with
+yearly seasonality on. The history is read again, so a period it no longer shows is refused, as
+is one an existing entry already covers. With `attach: true` the check names the new entry in the
+same change; an automatic baseline that takes yearly seasonality from the coverage settings keeps
+inheriting them. The period is named by the first day of its most recent occurrence (on a
+whole-table check, a day in its `timezone`).
 
 **On the trend**, a per-period check's baseline chart shows every stored period (filled points
 measured by a run, hollow ones seeded), the band each judged period was scored against, the
