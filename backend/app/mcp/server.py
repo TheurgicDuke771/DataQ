@@ -5688,8 +5688,9 @@ def profile_column(
     given, so it only needs passing alongside your own ``table``. **Snowflake, Unity
     Catalog, PostgreSQL, MySQL, Trino, SQL Server, Athena, Redshift and BigQuery are
     profiled in full; ADLS, S3, GCS and Iceberg targets are profiled over a sample of at
-    most 100,000 rows** (for an ADLS, S3 or GCS file, its first 100,000 rows — not a
-    random draw). On Athena and BigQuery every statistic is a billed query (on BigQuery,
+    most 100,000 rows** (for an ADLS, S3 or GCS file, its first 100,000 rows; for an
+    Iceberg table, its first 100,000 rows in scan order — neither is a random draw). On
+    Athena and BigQuery every statistic is a billed query (on BigQuery,
     refused uncharged when it would bill more than the connection's
     ``maximum_bytes_billed``). When ``sampled`` is true, ``row_count`` is the number of
     rows **sampled** — not the size of the file or table — and every statistic describes
