@@ -128,6 +128,8 @@ class AdfProvider:
     provider = "adf"
     display_name = "Azure Data Factory"
     resource_config_key = "factory_name"
+    pipelines_config_key: str | None = None
+    multiple_per_env = False
     # Shared-secret-in-URL auth scheme — ADR 0006.
     webhook_auth = WebhookAuthDescriptor(
         mode="url_token",

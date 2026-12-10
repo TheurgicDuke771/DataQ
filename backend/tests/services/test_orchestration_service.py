@@ -132,6 +132,8 @@ class _FakeProvider:
     provider = "adf"
     display_name = "Fake ADF"
     resource_config_key = "factory_name"
+    pipelines_config_key = None
+    multiple_per_env = False
     webhook_auth = AdfProvider.webhook_auth
 
     def __init__(
@@ -807,6 +809,8 @@ class _FakeDbtProvider:
     provider = "dbt"
     display_name = "Fake dbt"
     resource_config_key = "project_name"
+    pipelines_config_key = "jobs"
+    multiple_per_env = True
     webhook_auth = DbtProvider.webhook_auth
 
     def __init__(self, manifest: bytes | None = b"{}") -> None:

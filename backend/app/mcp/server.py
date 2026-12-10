@@ -971,10 +971,13 @@ def get_pipeline_status(
 
     Use this for 'why did the customer pipeline fail?'. Returns the most recent
     ADF / Airflow / dbt pipeline runs —
-    provider, pipeline/DAG id, run status, start/end times — and, when a DQ suite
+    provider, pipeline/DAG id, environment, the orchestration ``connection`` it
+    was reported through, run status, start/end times — and, when a DQ suite
     was triggered by that pipeline run (and is visible to the user), the triggered
     run's id and status. Optionally filter by ``provider`` ('adf', 'airflow' or
-    'dbt') and/or ``status``.
+    'dbt') and/or ``status``. One environment can hold several dbt projects, each
+    its own connection, so name the ``connection`` (with ``env``) when you report
+    a dbt run; a dbt ``pipeline`` is the job name.
 
     **There is no time filter**, so "did anything fail overnight?" cannot be
     asked directly: this returns the ``limit`` most recent runs, and
@@ -1015,6 +1018,15 @@ def get_pipeline_status(
         # Shared reconstruct-and-compare correlation (#1728): a colliding marker
         # yields NO run rather than another row's run.
         triggered = markers.triggered_runs(session, runs)
+        connection_names = dict(
+            session.execute(
+                select(Connection.id, Connection.name).where(
+                    Connection.id.in_({pr.connection_id for pr in runs})
+                )
+            )
+            .tuples()
+            .all()
+        )
         out: list[dict[str, Any]] = []
         for pr in runs:
             dq_runs = [session.get(Run, rid) for rid in triggered.by_pipeline_run.get(pr.id, [])]
@@ -1026,6 +1038,9 @@ def get_pipeline_status(
                 {
                     "provider": pr.provider,
                     "pipeline": pr.pipeline_or_dag_id,
+                    "env": pr.env,
+                    # Several dbt projects can share an env; this names the one that ran.
+                    "connection": connection_names.get(pr.connection_id),
                     "status": pr.status,
                     "started_at": pr.started_at.isoformat() if pr.started_at else None,
                     "finished_at": pr.finished_at.isoformat() if pr.finished_at else None,
@@ -3585,6 +3600,12 @@ def create_trigger_binding(
     binding can never fire. Check ``list_connections(type=provider, env=env)``
     before telling the user it is wired. When they later report the suite did not
     run, ``get_near_misses`` shows the mismatches actually observed.
+
+    For ``dbt``, ``pipeline_or_dag_id`` is the **job name**, and the binding does
+    not name a project. When one environment has several dbt connections (one per
+    project), a run counts only for the connection whose ``jobs`` list it, and no
+    two of them may list the same job; a ``pipeline_not_listed`` warning means no
+    dbt connection in that environment lists this job, so no run will trigger it.
 
     **An "already exists" error does not mean the trigger works.** The uniqueness
     key is provider + pipeline + environment + suite and does **not** include

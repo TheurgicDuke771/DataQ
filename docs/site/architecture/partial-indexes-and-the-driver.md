@@ -59,7 +59,8 @@ predicate in the statement text, which is a constant under any driver, so these 
 | `uq_workspace_members_email_lower` | `workspace_members` | One membership per address | Constraint | None |
 | `uq_asset_column_classifications_cell` | `asset_column_classifications` | One classification per asset, column and source | Constraint | None |
 | `uq_seasonal_periods_name_lower` | `seasonal_periods` | One calendar entry per name | Constraint | None |
-| `uq_connections_orchestrator_type_env` | `connections` | One orchestrator connection per type and environment | Constraint | None |
+| `uq_connections_orchestrator_single_type_env` | `connections` | One ADF or Airflow connection per type and environment | Constraint | None |
+| `uq_connections_dbt_env_project` | `connections` | One dbt connection per environment and `project_name` | Constraint | None |
 | `uq_incidents_active_asset_check` | `incidents` | One live incident per asset and check | Constraint | None |
 | `uq_lineage_edges_up_down_source_nullconn` | `lineage_edges` | One edge per endpoints and source when the connection is null | Constraint | None |
 | `uq_notifications_user_run` | `notifications` | One notification per user and run | Constraint | None |
