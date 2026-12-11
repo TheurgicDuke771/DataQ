@@ -1,10 +1,19 @@
 # DataQ v1.5 — Weeks 1–2 research memos (2026-12-10)
 
 > Internal planning input (in `context/`, never published). Written for the W1–W2 decisions in
-> [roadmap-v1.5.md](roadmap-v1.5.md), which the owner pulled forward on 2026-12-11. These are
-> recommendations, not decisions: each decision lands on its issue or as an ADR. Market claims come
+> [roadmap-v1.5.md](roadmap-v1.5.md), which the owner pulled forward on 2026-12-11. These were
+> recommendations; the owner's decisions are in the next section and on their issues. Market claims come
 > from search results and third-party roundups; verify one before quoting it. The cloud-access
 > section is **parked by the owner (2026-12-11)**: kept for when a cloud window is reopened.
+
+## Decisions (owner, 2026-12-11)
+
+| Question | Decision | Where it is tracked |
+|---|---|---|
+| Features for v1.5 (at most three) | **Incident ownership** and **dbt test results import**, each with an ADR first; no OpenLineage receiver | [#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978), [#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979) (milestone "v1.5 Weeks 5–7 — chosen features") |
+| #2523 conda → uv | **Full uv move** (option 3), with an ADR, overriding the memo's stepping-stone recommendation | [#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523) |
+| OpenLineage receiver | **No receiver**: emit only, and enrich the emitted facets | [#2980](https://github.com/TheurgicDuke771/DataQ/issues/2980) |
+| Cloud access | **Parked** by the owner | — |
 
 ## v1.5 W1-W2 feature research (2026-12-10)
 
