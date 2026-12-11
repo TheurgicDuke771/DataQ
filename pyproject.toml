@@ -97,7 +97,7 @@ typecheck = [
     "types-PyYAML==6.0.12.20261122",
 ]
 tooling = [
-    "black==26.10.1",
+    "black==26.12.0",
     "ruff==0.17.4",
     "mypy==2.4.1",
     "bandit[toml]==1.9.4",
