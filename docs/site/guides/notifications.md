@@ -146,6 +146,15 @@ until one delivery gets through. A failed destination the suite no longer has (i
 and the workspace default removed, or the channel unlinked) is closed as `skipped` instead of
 retried. The in-app feed is written once per alert and is not retried.
 
+**A brief outage is retried at once.** When a Teams, Slack, webhook or email delivery fails
+because the receiver answered 5xx, timed out or could not be reached, DataQ waits two seconds
+and tries that destination once more, within the same run. The recorded outcome is the
+second attempt's. A refusal (4xx, a rejected SMTP login or message), a blocked host or a
+missing secret is not retried: trying again would get the same answer. Every first attempt
+goes out before any retry, so a failing destination never delays the others, and no retry
+starts once 20 seconds have passed since the retries began, so receivers that hang cannot hold
+a worker for long. Connection-health and workspace alerts are sent once.
+
 A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
 reached, the SMTP server refuses the login or the message, or DataQ cannot use the
 destination at all: its secret is missing from the secret store, the secret store is down,

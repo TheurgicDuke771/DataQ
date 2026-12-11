@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import smtplib
 import ssl
+import time
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -18,7 +19,13 @@ from typing import Final, Literal
 
 import httpx
 
+from backend.app.core.logging import get_logger
 from backend.app.core.secrets import SecretNotFoundError, SecretStoreUnavailableError
+
+log = get_logger(__name__)
+
+#: The wait between a transient failure and its retry; tests replace it.
+_sleep: Callable[[float], None] = time.sleep
 
 DeliveryStatus = Literal["delivered", "failed", "skipped"]
 DELIVERED: Final[DeliveryStatus] = "delivered"
@@ -159,6 +166,38 @@ def classify_delivery_error(exc: BaseException) -> tuple[DeliveryReason, int | N
     return DeliveryReason.UNKNOWN, None
 
 
+#: The failures worth one more attempt within the same publish: the receiver or the network
+#: may answer a moment later. A refusal, a blocked host or a missing secret will not.
+TRANSIENT_REASONS: Final = frozenset(
+    {DeliveryReason.RECEIVER_ERROR, DeliveryReason.TIMEOUT, DeliveryReason.UNREACHABLE}
+)
+#: The wait before the retry, once per publish.
+RETRY_BACKOFF_S: Final = 2.0
+#: No retry starts once this long has passed since the retries began: with each send's own
+#: timeout, a publish's retries add at most this plus one timeout, however many receivers hang.
+RETRY_BUDGET_S: Final = 20.0
+
+
+def is_transient(exc: BaseException) -> bool:
+    return classify_delivery_error(exc)[0] in TRANSIENT_REASONS
+
+
+def send_with_retry(
+    send: Callable[[], None], *, sleep: Callable[[float], None] | None = None
+) -> None:
+    """Send; after a transient failure wait `RETRY_BACKOFF_S` and send once more. The
+    second failure, or a first one that is not transient, raises."""
+    try:
+        send()
+        return
+    except Exception as exc:
+        if not is_transient(exc):
+            raise
+        log.info("alert_delivery_retrying", destinations=1, reason=classify_delivery_error(exc)[0])
+    (sleep or _sleep)(RETRY_BACKOFF_S)
+    send()
+
+
 def wanted(redeliver_only: frozenset[Destination] | None, destination: Destination) -> bool:
     """Whether this run's alert goes to ``destination``: every destination for a new alert,
     only the listed ones for a repeat (see ``dispatch.publish_run_outcome``).
@@ -210,15 +249,26 @@ def send_to_each[T](
     url_of: Callable[[T], str],
     allowed: Callable[[T], bool],
     on_error: Callable[[BaseException], None],
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> list[DeliveryOutcome]:
     """Send once per distinct URL (to the first target with it) and give every destination
     behind that URL the outcome: two destinations that resolve to the same URL receive one
     message, and both record it. One failing URL never stops the others.
+
+    A URL that failed transiently is sent once more after every first attempt, behind one
+    shared `RETRY_BACKOFF_S` wait and within `RETRY_BUDGET_S`; its outcome is the retry's.
     """
     by_url: dict[str, tuple[T, list[Destination]]] = {}
     for destination, target in targets:
         by_url.setdefault(url_of(target), (target, []))[1].append(destination)
     outcomes: list[DeliveryOutcome] = []
+    retries: list[tuple[T, list[Destination], BaseException]] = []
+
+    def fail(destinations: list[Destination], exc: BaseException) -> None:
+        on_error(exc)
+        outcomes.extend(failed_from(d, exc) for d in destinations)
+
     for target, destinations in by_url.values():
         if not allowed(target):
             outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
@@ -226,8 +276,26 @@ def send_to_each[T](
         try:
             send(target)
         except Exception as exc:
-            on_error(exc)
-            outcomes += [failed_from(d, exc) for d in destinations]
+            if is_transient(exc):
+                retries.append((target, destinations, exc))
+            else:
+                fail(destinations, exc)
+            continue
+        outcomes += [delivered(d) for d in destinations]
+    if not retries:
+        return outcomes
+
+    log.info("alert_delivery_retrying", destinations=len(retries))
+    (sleep or _sleep)(RETRY_BACKOFF_S)
+    deadline = clock() + RETRY_BUDGET_S
+    for target, destinations, first in retries:
+        if clock() >= deadline:
+            fail(destinations, first)
+            continue
+        try:
+            send(target)
+        except Exception as exc:
+            fail(destinations, exc)
             continue
         outcomes += [delivered(d) for d in destinations]
     return outcomes

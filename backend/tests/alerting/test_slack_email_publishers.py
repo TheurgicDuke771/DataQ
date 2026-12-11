@@ -544,7 +544,7 @@ def test_slack_publish_isolates_a_webhook_http_error(
     monkeypatch.setattr("backend.app.alerting.slack.httpx.post", post)
     store = FakeSecretStore({"wh": "https://hooks.slack.com/services/T00/B00/xyz"})
     _slack_publisher(store).publish(db_session, _report(worst="fail"))
-    assert len(post.calls) == 1
+    assert len(post.calls) == 2, "a 5xx is retried once"
 
 
 def test_slack_every_destination_failing_still_logs_the_aggregate_event(

@@ -414,7 +414,7 @@ class EmailPublisher:
             html=render_html_body(report),
         )
         try:
-            self._send(message, password=password)
+            delivery.send_with_retry(lambda: self._send(message, password=password))
         except Exception as exc:
             log.exception("email_send_failed", run_id=str(report.run_id))
             log.warning(
