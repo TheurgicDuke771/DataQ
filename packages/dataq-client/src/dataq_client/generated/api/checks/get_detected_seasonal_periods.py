@@ -89,7 +89,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 ) -> Response[DetectedSeasonalPeriodsRead | ErrorResponse]:
-    """Seasonal periods detected in an anomaly check's per-period history
+    """Seasonal periods detected in an anomaly check's per-period or daily history
 
     Args:
         suite_id (UUID):
@@ -121,7 +121,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 ) -> DetectedSeasonalPeriodsRead | ErrorResponse | None:
-    """Seasonal periods detected in an anomaly check's per-period history
+    """Seasonal periods detected in an anomaly check's per-period or daily history
 
     Args:
         suite_id (UUID):
@@ -148,7 +148,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 ) -> Response[DetectedSeasonalPeriodsRead | ErrorResponse]:
-    """Seasonal periods detected in an anomaly check's per-period history
+    """Seasonal periods detected in an anomaly check's per-period or daily history
 
     Args:
         suite_id (UUID):
@@ -178,7 +178,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 ) -> DetectedSeasonalPeriodsRead | ErrorResponse | None:
-    """Seasonal periods detected in an anomaly check's per-period history
+    """Seasonal periods detected in an anomaly check's per-period or daily history
 
     Args:
         suite_id (UUID):

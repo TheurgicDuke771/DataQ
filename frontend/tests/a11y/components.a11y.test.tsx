@@ -48,6 +48,7 @@ import { CheckNew } from '../../src/pages/CheckNew';
 import { Results } from '../../src/pages/Results';
 import { listRuns, listPipelineRuns } from '../../src/api/runs';
 import { search } from '../../src/api/search';
+import { CompareRunPicker } from '../../src/components/runs/CompareRunPicker';
 import { CommandPalette } from '../../src/components/shared/CommandPalette';
 import { listSuites } from '../../src/api/suites';
 import { listSeasonalPeriods, type SeasonalPeriod } from '../../src/api/seasonalPeriods';
@@ -628,5 +629,58 @@ describe('component a11y floor — v1.3 surfaces (CONTRIBUTING rule 44)', () => 
       />,
     );
     await checkA11y('component:SeasonalResultSummary', container);
+  });
+
+  it('"How this run was judged" (whole-table yearly) has no new serious/critical violations', async () => {
+    const { container } = render(
+      <SeasonalResultSummary
+        observed={{
+          target_metric: 'row_count',
+          value: 2400,
+          z_score: 0.5,
+          mean: 2350,
+          stddev: 100,
+          yearly: { applied: false, reason: 'no_earlier_year' },
+          daily: { timezone: 'UTC', day: '2026-11-27', days: 12, first: '2026-11-15' },
+        }}
+      />,
+    );
+    expect(screen.getByRole('group', { name: 'How this run was judged' })).toBeInTheDocument();
+    await checkA11y('component:SeasonalResultSummary:whole-table', container);
+  });
+
+  it('the compare-run picker drawer names its filters and each row action', async () => {
+    vi.mocked(listRuns).mockResolvedValue({
+      items: [
+        {
+          id: 'r2',
+          suite_id: 's1',
+          status: 'failed',
+          triggered_by: 'manual:u1',
+          triggered_by_label: 'Manual · Ada',
+          started_at: '2026-06-11T00:00:00Z',
+          finished_at: '2026-06-11T00:00:30Z',
+          created_at: '2026-06-11T00:00:00Z',
+          checks_total: 3,
+          checks_passed: 2,
+          worst_severity: 'fail',
+          failure_reason: null,
+        },
+      ],
+      total: 1,
+    });
+    render(
+      <CompareRunPicker open suiteId="s1" currentRunId="r1" onPick={vi.fn()} onClose={vi.fn()} />,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Compare with another run' });
+    await within(dialog).findByRole('button', { name: /^Compare with the run started/ });
+    for (const name of ['Filter by status', 'Filter by trigger']) {
+      expect(within(dialog).getByRole('combobox', { name })).toBeInTheDocument();
+    }
+    for (const name of ['Created on or after', 'Created on or before']) {
+      expect(within(dialog).getByLabelText(name)).toBeInTheDocument();
+    }
+    expectNamedControls(dialog);
+    await checkA11y('component:CompareRunPicker', document.body);
   });
 });

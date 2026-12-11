@@ -6484,7 +6484,7 @@
         "type": "object"
       },
       "DetectedSeasonalPeriodsRead": {
-        "description": "Periods the check's own history shows running at or above `thresholds.ratio` times\nthe level of the periods its scoring uses (`thresholds.level`). Computed on request and\nstored nowhere: a detected period changes no verdict until an admin promotes it to the\ncalendar and it is attached.\n`reason` is set when there was nothing to look at (`not_a_per_period_metric`,\n`invalid_config`, `no_history`, `insufficient_history`); an empty `periods` with no\nreason means the history was read and nothing qualified.",
+        "description": "Periods the check's own history shows running at or above `thresholds.ratio` times\nthe level of the periods its scoring uses (`thresholds.level`). Computed on request and\nstored nowhere: a detected period changes no verdict until an admin promotes it to the\ncalendar and it is attached.\nThe history is a per-period check's stored periods or, for a `row_count` /\n`freshness_age_hours` check with `yearly` on, its one-a-day series (`history.unit` `day`,\neach day the median of its runs, dated in the check's `timezone`; the day in progress is\nnot read, and `backfilled` is always 0 because those days cannot be seeded).\n`reason` is set when there was nothing to look at (`not_a_per_period_metric`,\n`yearly_off` for a whole-table check without `yearly` (its daily series is not read while\n`yearly` is off, though days from an earlier spell may be stored), `invalid_config`,\n`no_history` (no stored point could be read),\n`insufficient_history`); an empty `periods` with no reason means the history was read and\nnothing qualified.",
         "properties": {
           "history": {
             "$ref": "#/components/schemas/DetectionHistoryRead"
@@ -11140,7 +11140,7 @@
       },
       "SeasonalPeriodPromote": {
         "additionalProperties": false,
-        "description": "Promote a period detected in a check's history\n(`GET /suites/{suite_id}/checks/{check_id}/seasonal-periods/detected`) to the calendar.\n`start` is the detected period's `start` (its most recent season); the server reads the\nhistory again and refuses a start it no longer shows (404), or a season an entry on the\ncalendar already covers (409, naming the entry to attach instead). A recurring period becomes a\nmonth/day range, a period seen once a dated entry (`series` applies only to that).\n`attach` also attaches the new entry to the check, which needs `yearly` on it.",
+        "description": "Promote a period detected in a check's history\n(`GET /suites/{suite_id}/checks/{check_id}/seasonal-periods/detected`) to the calendar.\n`start` is the detected period's `start` (its most recent season); the server reads the\nhistory again and refuses a start it no longer shows (404), or a season an entry on the\ncalendar already covers (409, naming the entry to attach instead). A recurring period becomes a\nmonth/day range, a period seen once a dated entry (`series` applies only to that).\n`attach` also attaches the new entry to the check, which needs `yearly` on it; an\nautomatic baseline that takes `yearly` from the coverage settings keeps inheriting them. On a\nwhole-table check (`row_count` / `freshness_age_hours`) the dates are days in the check's\n`timezone`, as its daily history and the calendar match are.",
         "properties": {
           "attach": {
             "default": false,
@@ -11462,11 +11462,23 @@
         "type": "object"
       },
       "SeasonalPointRead": {
-        "description": "A per-period anomaly result's period and what it was scored against (ADR 0048):\n`mean` and `stddev` are the centre and spread the run was scored against; `expected` is\nthe level times the seasonal index where the yearly comparison applied (otherwise\n`yearly_reason` says why not). With yearly the centre is the expected value shifted by how\nfar earlier periods ran from what was expected of them, so the two can differ.",
+        "description": "An anomaly result scored with a seasonal comparison (ADR 0048): a per-period result\n(`period_start` set) or a whole-table `row_count` / `freshness_age_hours` result with\n`yearly` on (`day` set). `mean` and `stddev` are the centre and spread the run was scored\nagainst; `expected` is the level times the seasonal index where the yearly comparison\napplied (otherwise `yearly_reason` says why not). With yearly the centre is the expected\nvalue shifted by how far earlier periods ran from what was expected of them, so the two\ncan differ; on a whole-table result the level is the mean of its recent runs, each\ndivided by its own day's index, so `mean` is `expected`.",
         "properties": {
           "banded": {
             "title": "Banded",
             "type": "boolean"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
           },
           "declared_name": {
             "anyOf": [
@@ -11523,6 +11535,17 @@
               }
             ],
             "title": "Stddev"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           },
           "verdict_changed": {
             "anyOf": [
@@ -24825,6 +24848,82 @@
             }
           },
           {
+            "description": "Filter by what started the run: the kind prefix of `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`).",
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by what started the run: the kind prefix of `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`).",
+              "title": "Trigger"
+            }
+          },
+          {
+            "description": "Runs created at or after this instant (inclusive).",
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after this instant (inclusive).",
+              "title": "Created From"
+            }
+          },
+          {
+            "description": "Runs created before this instant (exclusive).",
+            "in": "query",
+            "name": "created_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before this instant (exclusive).",
+              "title": "Created Until"
+            }
+          },
+          {
+            "description": "Leave this run out of the page and of the total.",
+            "in": "query",
+            "name": "exclude_run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave this run out of the page and of the total.",
+              "title": "Exclude Run Id"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -28823,7 +28922,7 @@
             "description": "Too many requests: retry after the `Retry-After` header (`rate_limited`)."
           }
         },
-        "summary": "Seasonal periods detected in an anomaly check's per-period history",
+        "summary": "Seasonal periods detected in an anomaly check's per-period or daily history",
         "tags": [
           "checks"
         ]

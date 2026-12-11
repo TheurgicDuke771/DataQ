@@ -15,37 +15,52 @@ function fmt(v: number | null): string {
 }
 
 /**
- * What a per-period anomaly result was judged on: the period, the yearly comparison (or why it did
- * not apply), the declared calendar entry the period fell inside, and whether the calendar changed
- * the verdict. Renders nothing for any other result.
+ * What a seasonal anomaly result was judged on: a per-period result's period, or a whole-table
+ * yearly result's day and daily history; the yearly comparison (or why it did not apply), the
+ * declared calendar entry it fell inside, and whether the calendar changed the verdict. Renders
+ * nothing for any other result.
  */
 export function SeasonalResultSummary({ observed }: { observed: unknown }) {
   const titleId = useId();
   const v = obj(observed);
   const period = obj(v?.period);
-  if (!v || !period) return null;
-  const yearly = obj(v.yearly);
+  const yearly = obj(v?.yearly);
+  // A whole-table metric has no period: its yearly comparison is what there is to explain.
+  if (!v || (!period && !yearly)) return null;
+  const daily = period ? null : obj(v.daily);
   const declared = obj(v.declared);
   const inside = obj(declared?.inside);
   const history = obj(v.history);
-  const start = str(period.start);
-  const end = str(period.end);
+  const runs = !period;
 
-  const items = [
-    {
+  const items: { key: string; label: string; children: string }[] = [];
+  if (period) {
+    const start = str(period.start);
+    const end = str(period.end);
+    items.push({
       key: 'period',
       label: 'Period judged',
       children: start && end && start !== end ? `${start} – ${end}` : (start ?? '—'),
-    },
-  ];
+    });
+  } else if (daily) {
+    const zone = str(daily.timezone);
+    items.push({
+      key: 'day',
+      label: 'Day judged',
+      children: `${str(daily.day) ?? 'not recorded'}${zone ? ` (${zone})` : ''}`,
+    });
+  }
   if (yearly) {
     const applied = yearly.applied === true;
+    const expected = `expected ${fmt(num(yearly.expected))} (level ${fmt(num(yearly.level))} × index ${fmt(num(yearly.index))}, from ${fmt(num(yearly.years))} earlier year${num(yearly.years) === 1 ? '' : 's'})`;
     items.push({
       key: 'yearly',
       label: 'Yearly comparison',
       children: applied
-        ? `expected ${fmt(num(yearly.expected))} (level ${fmt(num(yearly.level))} × index ${fmt(num(yearly.index))}, from ${fmt(num(yearly.years))} earlier year${num(yearly.years) === 1 ? '' : 's'})`
-        : `not applied: ${yearlyReasonLabel(str(yearly.reason))}; scored against the recent window`,
+        ? runs
+          ? `${expected}; the level is the mean of the recent runs, each divided by its own day’s index`
+          : expected
+        : `not applied: ${yearlyReasonLabel(str(yearly.reason))}; scored against the recent ${runs ? 'runs as they stand' : 'window'}`,
     });
   }
   if (num(v.mean) !== null && num(v.stddev) !== null) {
@@ -89,6 +104,18 @@ export function SeasonalResultSummary({ observed }: { observed: unknown }) {
       children: `${fmt(num(history.observed))} measured by runs, ${fmt(num(history.backfilled))} seeded from the table`,
     });
   }
+  if (daily) {
+    const days = num(daily.days);
+    const first = str(daily.first);
+    items.push({
+      key: 'daily',
+      label: 'Daily history',
+      children:
+        days !== null && days > 0
+          ? `${fmt(days)} closed day${days === 1 ? '' : 's'} from ${first ?? '—'}, one value a day (the median of its runs), used only for the yearly index`
+          : 'no closed day yet; it cannot be seeded from the table, so a yearly comparison comes a year after yearly seasonality was switched on',
+    });
+  }
 
   return (
     <div role="group" aria-labelledby={titleId}>
@@ -96,7 +123,11 @@ export function SeasonalResultSummary({ observed }: { observed: unknown }) {
         size="small"
         column={1}
         bordered
-        title={<span id={titleId}>How this period was judged</span>}
+        title={
+          <span id={titleId}>
+            {period ? 'How this period was judged' : 'How this run was judged'}
+          </span>
+        }
         items={items}
         data-testid="seasonal-result-summary"
       />

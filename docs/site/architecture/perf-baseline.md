@@ -1022,18 +1022,34 @@ run.
 
 ### Verifying the audit chain
 
-`GET /admin/audit-events/verify` and the daily `verify_audit_chain` task walk the hash chain back
-from its head. The walk keeps only each row's hash, id and previous hash, and loads full rows 500
-at a time in walk order. A real chain of 100,000 rows with ~1 KB payloads:
+`GET /admin/audit-events/verify`, the daily `verify_audit_chain` and `anchor_audit_chain_head`
+tasks and an audit-event scrub all walk the hash chain back from its head. The walk reads rows
+newest first, 500 at a time for each action class, by keyset on the existing
+`(action_class, occurred_at)` index, and merges the two streams. It hashes each row as it reads
+it and keeps only the row's id, hashes and any scrub claim.
 
-| 100,000 rows | Loading every row first | Batched walk |
-|---|---|---|
-| Peak Python memory | 460 MiB | 61 MiB |
-| Wall time | 32 s | 37 s |
+Chain order is `occurred_at` order except where transactions overlapped: `occurred_at` is when a
+transaction began, and the chain is in commit order. A row read before the walk wants it is held
+until the walk reaches it, up to 5,000 rows. Past that, the walk looks the row it wants up by
+hash, which is a full scan, since there is no index on `row_hash`. That costs time, never
+memory. It happens only when one transaction writes more than 5,000 events, or when a
+transaction stays open while more than 5,000 events commit around it. The anchor check reads
+the published heads before the walk, so the walk records chain positions for those heads only.
 
-The wall time is the hashing; the extra 5 s is the 200 batched reads. Memory is still linear in
-the number of rows, at about 0.6 KB per row. A recursive walk was not used because it would need an
-index on `row_hash` that every audit write would maintain.
+The `audit_verify` cases seed a real chain with ~1 KB payloads, one config event in five, and
+measure the walk. Peak Python memory (`tracemalloc`) and peak RSS of the verifying process:
+
+| Rows | Python, a map of every link | Python, paged walk | RSS, map | RSS, paged walk | Wall time, paged walk |
+|---|---|---|---|---|---|
+| 10,000 | 10.5 MiB | 8.2 MiB | 202 MiB | 196 MiB | 1.5 s |
+| 100,000 | 63 MiB | 8.3 MiB | 323 MiB | 206 MiB | 15 s |
+| 1,000,000 | 571 MiB | 8.5 MiB | 1,371 MiB | 208 MiB | 153 s |
+
+Memory no longer grows with the history; the ~196 MiB RSS floor is the interpreter and its
+imports. The wall time is the hashing, about 6,500 rows a second, and is about 10% below the map's.
+Statements grow with the rows, one page read per 500 (2,005 at a million), each an index range
+scan of about 140 buffers. `audit_verify.10k` is in the CI budget (rows verified and
+statements); the larger tiers run with `--tag full`.
 
 ## Scheduler dispatch and concurrent publish
 

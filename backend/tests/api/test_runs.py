@@ -393,6 +393,77 @@ def test_list_runs_pages_with_offset_no_duplicates(client: TestClient, db_sessio
     assert len(set(ids)) == 5, "paging returned a duplicate row"
 
 
+def test_list_runs_filters_by_trigger_kind(client: TestClient, db_session: Any) -> None:
+    dev = _user(db_session, "dev@ex")
+    s = _suite(db_session, dev, target={"table": "T"})
+    manual = _run(db_session, s, triggered_by=f"manual:{dev.id}")
+    _run(db_session, s, triggered_by=f"schedule:{uuid.uuid4()}")
+    # A kind that merely starts with the filter value is a different kind.
+    _run(db_session, s, triggered_by="manualish:x")
+    _as(dev)
+
+    resp = client.get(f"/api/v1/runs?suite_id={s.id}&trigger=manual")
+    assert [r["id"] for r in resp.json()] == [str(manual.id)]
+    assert resp.headers["x-total-count"] == "1"
+    none = client.get(f"/api/v1/runs?suite_id={s.id}&trigger=nope")
+    assert none.json() == []
+
+
+def test_list_runs_excludes_one_run_from_page_and_total(
+    client: TestClient, db_session: Any
+) -> None:
+    dev = _user(db_session, "dev@ex")
+    s = _suite(db_session, dev, target={"table": "T"})
+    runs = [_run(db_session, s) for _ in range(3)]
+    _as(dev)
+
+    resp = client.get(f"/api/v1/runs?suite_id={s.id}&exclude_run_id={runs[1].id}")
+    assert {r["id"] for r in resp.json()} == {str(runs[0].id), str(runs[2].id)}
+    assert resp.headers["x-total-count"] == "2"
+    bad = client.get("/api/v1/runs?exclude_run_id=nope")
+    assert bad.status_code == 422
+
+
+@pytest.mark.parametrize("bad", ["Manual", "a:b", "x%", "1x", "a b"])
+def test_list_runs_rejects_a_malformed_trigger(
+    client: TestClient, db_session: Any, bad: str
+) -> None:
+    dev = _user(db_session, "dev@ex")
+    _as(dev)
+    resp = client.get("/api/v1/runs", params={"trigger": bad})
+    assert resp.status_code == 422
+
+
+def test_list_runs_filters_by_created_window(client: TestClient, db_session: Any) -> None:
+    dev = _user(db_session, "dev@ex")
+    s = _suite(db_session, dev, target={"table": "T"})
+    base = datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
+    runs = [_run(db_session, s) for _ in range(3)]
+    for run, offset in zip(runs, (0, 1, 2), strict=True):
+        run.created_at = base + timedelta(days=offset)
+    db_session.commit()
+    _as(dev)
+
+    def ids(**params: str) -> set[str]:
+        resp = client.get("/api/v1/runs", params={"suite_id": str(s.id), **params})
+        assert resp.status_code == 200
+        assert resp.headers["x-total-count"] == str(len(resp.json()))
+        return {r["id"] for r in resp.json()}
+
+    # `created_from` is inclusive, `created_until` exclusive.
+    assert ids(created_from=base.isoformat()) == {str(r.id) for r in runs}
+    assert ids(created_from=(base + timedelta(days=1)).isoformat()) == {
+        str(runs[1].id),
+        str(runs[2].id),
+    }
+    assert ids(created_until=(base + timedelta(days=1)).isoformat()) == {str(runs[0].id)}
+    assert ids(
+        created_from=base.isoformat(), created_until=(base + timedelta(days=2)).isoformat()
+    ) == {str(runs[0].id), str(runs[1].id)}
+    resp = client.get("/api/v1/runs", params={"created_from": "not-a-date"})
+    assert resp.status_code == 422
+
+
 def test_list_runs_rejects_an_unknown_status(client: TestClient, db_session: Any) -> None:
     """A typo'd/wrong-case `status` must 422, not answer a confident empty page."""
     dev = _user(db_session, "dev@ex")

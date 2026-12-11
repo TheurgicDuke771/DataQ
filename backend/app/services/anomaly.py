@@ -948,6 +948,7 @@ def build_anomaly_executor(
                 )
                 payload["daily"] = {
                     "timezone": params.timezone,
+                    "day": today.isoformat(),
                     "days": len(by_day),
                     "first": min(by_day).isoformat() if by_day else None,
                 }

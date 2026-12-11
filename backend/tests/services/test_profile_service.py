@@ -711,7 +711,7 @@ def _patch_object(monkeypatch: pytest.MonkeyPatch, content: bytes) -> _ObjectSea
         seam.download_calls.append(1)
         return content
 
-    monkeypatch.setattr(flatfile, "object_size", lambda **k: len(content))
+    monkeypatch.setattr(flatfile, "object_pin", lambda **k: flatfile.ObjectPin(len(content)))
     monkeypatch.setattr(flatfile, "read_range", _read_range)
     # Only reached by an unbounded (whole-object) read — present on both bindings so a
     # regression back to it produces a clean, seam-visible failure (however it's imported)
@@ -1073,6 +1073,27 @@ def test_list_file_columns_parquet_reads_schema_names(monkeypatch: pytest.Monkey
     # #882: listing columns must not pay for the whole object. The names were
     # always right — reading only the footer is the property under test.
     assert seam.ranges and seam.bytes_read < len(buf.getvalue())
+
+
+def test_list_file_columns_says_the_file_changed_mid_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reader's own refusal reaches the author: "re-run once it settles" is actionable,
+    "could not read the file" is not."""
+    from backend.app.datasources import flatfile
+    from backend.app.services.profile_service import ProfileFailedError
+
+    def _changed(**_k: object) -> bytes:
+        raise flatfile.ObjectChangedError("x.parquet")
+
+    monkeypatch.setattr(flatfile, "object_pin", lambda **k: flatfile.ObjectPin(1 << 20, '"e1"'))
+    monkeypatch.setattr(flatfile, "read_range", _changed)
+    with pytest.raises(ProfileFailedError) as info:
+        list_file_columns(
+            _flatfile_conn(),
+            path="x.parquet",
+            file_format="parquet",
+            secret_store=FakeSecretStore(default="secret", raise_on_write=True),
+        )
+    assert "changed while it was being read" in str(info.value)
 
 
 # ── list_columns dispatch (target/type validation, no I/O) ──

@@ -194,6 +194,24 @@ def test_too_little_history_is_empty_with_a_reason() -> None:
     assert seasonal.detect(few, whole_table).reason == seasonal.NOT_PER_PERIOD
 
 
+def test_a_whole_table_daily_series_is_read_by_day_with_the_same_rules() -> None:
+    """A ``row_count`` check with ``yearly`` keeps one value a day; detection reads it as a
+    daily per-period history: same thresholds, the median level, unit ``day``."""
+    points = _noisy(date(2023, 1, 2), date(2026, 1, 15), peaks=_SALES)
+    whole_table = monitors.anomaly_params(
+        {"target_metric": "row_count", "window": 14, "min_points": 7, "yearly": True}
+    )
+
+    found = seasonal.detect(points, whole_table)
+    per_period = seasonal.detect(points, _params())
+
+    assert found.reason is None
+    assert (found.unit, found.level, found.backfilled) == ("day", "median", 0)
+    assert found.as_dict()["thresholds"]["min_consecutive"] == seasonal.DETECT_MIN_DAYS
+    assert [(o.start, o.end) for o in found.periods[0].occurrences] == list(_SALES)
+    assert found.periods == per_period.periods
+
+
 def test_the_level_is_the_scoring_level_so_an_attached_period_is_detected_whole() -> None:
     """A sale longer than half the window lifts the median it is compared with, so its tail
     is not seen; an attached declared period is left out of the level, as in scoring."""

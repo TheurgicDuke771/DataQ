@@ -222,7 +222,7 @@ def _patch_store(
         return content[start : start + length]
 
     monkeypatch.setattr(flatfile, "download_bytes", _download)
-    monkeypatch.setattr(flatfile, "object_size", lambda **k: len(content))
+    monkeypatch.setattr(flatfile, "object_pin", lambda **k: flatfile.ObjectPin(len(content)))
     monkeypatch.setattr(flatfile, "read_range", _read_range)
 
 
@@ -990,7 +990,9 @@ class _HeadBlobStub:
                     from azure.core.exceptions import ResourceNotFoundError
 
                     raise ResourceNotFoundError("nope")
-                return SimpleNamespace(last_modified=outer._modified, size=outer._size)
+                return SimpleNamespace(
+                    last_modified=outer._modified, size=outer._size, etag='"0x8DD1"'
+                )
 
         return _Blob()
 
@@ -1380,7 +1382,7 @@ class _RangeBlobStub:
         return SimpleNamespace(
             download_blob=_download,
             get_blob_properties=lambda: SimpleNamespace(
-                size=len(outer.content), last_modified=_LANDED
+                size=len(outer.content), last_modified=_LANDED, etag='"0x8DD1"'
             ),
         )
 
@@ -3073,7 +3075,9 @@ def test_a_file_that_shrank_between_the_count_and_the_take_is_refused(
 
     monkeypatch.setattr(flatfile, "file_stat", lambda **k: flatfile.FileStat(_LANDED, len(big)))
     monkeypatch.setattr(flatfile, "read_range", _read_range)
-    monkeypatch.setattr(flatfile, "object_size", lambda **k: len(live["content"]))
+    monkeypatch.setattr(
+        flatfile, "object_pin", lambda **k: flatfile.ObjectPin(len(live["content"]))
+    )
     monkeypatch.setattr(flatfile, "row_count", _shrink_after_the_count)
 
     with pytest.raises(SamplingDrawError, match="changed while it was being sampled"):
@@ -3375,15 +3379,16 @@ def test_a_stale_oversized_stat_ends_the_head_window_at_the_real_eof(
     """
     content = _csv_bytes(30)
     log = _fake_s3(monkeypatch, content)
-    real_object_size = flatfile.object_size
+    real_object_pin = flatfile.object_pin
 
-    def _stat_then_shrink(**kwargs: Any) -> int:
-        size = real_object_size(**kwargs)
+    def _stat_then_shrink(**kwargs: Any) -> flatfile.ObjectPin:
+        pin = real_object_pin(**kwargs)
         for client in log["clients"]:
             client.replace(content)  # already shrunk to `content`'s real length
-        return size + 5_000_000  # report the pre-shrink (oversized) length
+        # The pre-shrink (oversized) length, from a store that reports no version to pin.
+        return flatfile.ObjectPin(pin.size + 5_000_000)
 
-    monkeypatch.setattr(flatfile, "object_size", _stat_then_shrink)
+    monkeypatch.setattr(flatfile, "object_pin", _stat_then_shrink)
 
     frame, record = flatfile.read_sampled_dataframe(
         conn_type="s3",
@@ -4187,6 +4192,7 @@ class _GcsBlobStub:
         # The real client always reports both; a stub that sets only `updated` stands for an
         # object never edited since upload, whose two times are the same instant.
         self.time_created = time_created if time_created is not None else updated
+        self.generation = 1733900000000001
         self._missing = missing
         self.calls: list[Any] = []
 
@@ -4298,7 +4304,7 @@ def test_file_stat_gcs_reloads_the_exact_blob(monkeypatch: pytest.MonkeyPatch) -
     blob = _GcsBlobStub("orders/a.csv", size=128)
     _gcs(monkeypatch, _GcsClientStub([blob]))
     stat = flatfile.file_stat(conn_type="gcs", config=_GCS_CONFIG, path="orders/a.csv", secret="k")
-    assert stat == flatfile.FileStat(last_modified=_LANDED, size=128)
+    assert stat == flatfile.FileStat(last_modified=_LANDED, size=128, version=blob.generation)
     assert blob.calls == [("reload", {"timeout": flatfile._GCS_TIMEOUT})]
 
 

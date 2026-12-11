@@ -199,6 +199,13 @@ export async function listRuns(params?: {
   /** Closed vocabulary — the backend 422s anything outside `RUN_STATUSES`
    *  rather than answering a confidently-empty page (#828). */
   status?: RunStatus;
+  /** What started the run — the kind prefix of `triggered_by` (`manual`, `schedule`, `adf` …). */
+  trigger?: string;
+  /** ISO instants: `created_from` inclusive, `created_until` exclusive. */
+  created_from?: string;
+  created_until?: string;
+  /** Leave this run out of the page and of the total. */
+  exclude_run_id?: string;
   limit?: number;
   offset?: number;
 }): Promise<RunListPage> {

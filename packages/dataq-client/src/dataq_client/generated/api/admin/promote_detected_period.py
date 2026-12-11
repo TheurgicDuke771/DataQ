@@ -100,7 +100,11 @@ def sync_detailed(
             calendar already covers (409, naming the entry to attach instead). A recurring period
             becomes a
             month/day range, a period seen once a dated entry (`series` applies only to that).
-            `attach` also attaches the new entry to the check, which needs `yearly` on it.
+            `attach` also attaches the new entry to the check, which needs `yearly` on it; an
+            automatic baseline that takes `yearly` from the coverage settings keeps inheriting them.
+            On a
+            whole-table check (`row_count` / `freshness_age_hours`) the dates are days in the check's
+            `timezone`, as its daily history and the calendar match are.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -136,7 +140,11 @@ def sync(
             calendar already covers (409, naming the entry to attach instead). A recurring period
             becomes a
             month/day range, a period seen once a dated entry (`series` applies only to that).
-            `attach` also attaches the new entry to the check, which needs `yearly` on it.
+            `attach` also attaches the new entry to the check, which needs `yearly` on it; an
+            automatic baseline that takes `yearly` from the coverage settings keeps inheriting them.
+            On a
+            whole-table check (`row_count` / `freshness_age_hours`) the dates are days in the check's
+            `timezone`, as its daily history and the calendar match are.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -167,7 +175,11 @@ async def asyncio_detailed(
             calendar already covers (409, naming the entry to attach instead). A recurring period
             becomes a
             month/day range, a period seen once a dated entry (`series` applies only to that).
-            `attach` also attaches the new entry to the check, which needs `yearly` on it.
+            `attach` also attaches the new entry to the check, which needs `yearly` on it; an
+            automatic baseline that takes `yearly` from the coverage settings keeps inheriting them.
+            On a
+            whole-table check (`row_count` / `freshness_age_hours`) the dates are days in the check's
+            `timezone`, as its daily history and the calendar match are.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -201,7 +213,11 @@ async def asyncio(
             calendar already covers (409, naming the entry to attach instead). A recurring period
             becomes a
             month/day range, a period seen once a dated entry (`series` applies only to that).
-            `attach` also attaches the new entry to the check, which needs `yearly` on it.
+            `attach` also attaches the new entry to the check, which needs `yearly` on it; an
+            automatic baseline that takes `yearly` from the coverage settings keeps inheriting them.
+            On a
+            whole-table check (`row_count` / `freshness_age_hours`) the dates are days in the check's
+            `timezone`, as its daily history and the calendar match are.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

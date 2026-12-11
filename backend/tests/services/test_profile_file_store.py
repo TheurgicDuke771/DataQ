@@ -81,9 +81,9 @@ class _Store:
     def get_blob_client(self, *, container: str, blob: str) -> Any:
         return SimpleNamespace(
             get_blob_properties=lambda: SimpleNamespace(
-                size=len(self.content), last_modified=_LANDED
+                size=len(self.content), last_modified=_LANDED, etag='"0x8DD1"'
             ),
-            download_blob=lambda offset=0, length=None: SimpleNamespace(
+            download_blob=lambda offset=0, length=None, **_kw: SimpleNamespace(
                 readall=lambda: self._slice(offset or 0, length)
             ),
         )
@@ -95,6 +95,7 @@ class _Store:
 
         blob = SimpleNamespace(
             size=len(self.content),
+            generation=1733900000000001,
             time_created=_LANDED,
             updated=_LANDED,
             reload=lambda **_kw: None,

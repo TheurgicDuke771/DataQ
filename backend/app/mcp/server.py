@@ -1538,12 +1538,18 @@ def get_detected_seasonal_periods(suite_id: str, check_id: str) -> dict[str, Any
     history (read-only; changes no verdict): runs of days or weeks at or above
     ``thresholds.ratio`` (1.5) times the level of the periods the check is scored
     against (their median with ``yearly`` on, their mean without:
-    ``thresholds.level``).
+    ``thresholds.level``; on a whole-table check, the median of the days its yearly
+    index takes its level from).
 
     Use this for 'does the orders table have a sale season?', 'why was the November
     spike not flagged?', or before suggesting a calendar entry to an admin. It works
     on an anomaly check with a per-period metric (``period_row_count`` /
-    ``period_sum``) and is computed now from the stored history; nothing is saved.
+    ``period_sum``), reading its stored periods, and on a ``row_count`` or
+    ``freshness_age_hours`` check with ``yearly`` on (an automatic baseline counts
+    the ``yearly`` it inherits), reading its one-a-day history
+    (each day the median of that day's runs, dated in the check's ``timezone``; the
+    day in progress is not read). It is computed now from the stored history;
+    nothing is saved.
 
     Returns ``periods``, oldest first. Each has ``kind`` (``recurring``: seen at the
     same time of year, within ``thresholds.same_time_days``, in two or more years;
@@ -1555,10 +1561,12 @@ def get_detected_seasonal_periods(suite_id: str, check_id: str) -> dict[str, Any
     oldest first, with its ``year``: a season split by an ordinary day has two runs
     in one year, and ``start`` / ``end`` span both; each with
     ``backfilled_periods``: points seeded from the table's own past rather than
-    seen by a run, which a later restatement of the table may have changed), and
+    seen by a run, which a later restatement of the table may have changed; always
+    0 on a whole-table check, whose days cannot be seeded), and
     ``declared`` (calendar entries attached to this check that overlap it).
     ``history`` says what stood behind the answer: ``unit`` (``day`` or
-    ``week``: what one period is), ``points``, ``backfilled``, ``first`` / ``last``
+    ``week``: what one period is; always ``day`` on a whole-table check),
+    ``points``, ``backfilled``, ``first`` / ``last``
     (``last`` is how current the answer is: the history grows only when the check
     runs), ``years`` (the span from first to last, not a count of years with a
     peak) and ``evaluated`` (periods with enough history before them to have a
@@ -1568,18 +1576,24 @@ def get_detected_seasonal_periods(suite_id: str, check_id: str) -> dict[str, Any
     yearly comparison and the calendar entries attached to the check, never this
     list. To make one count, a workspace admin promotes it to the calendar
     (``POST /api/v1/admin/seasonal-periods/promote``, not available over MCP) and
-    the check attaches it. ``seen_once`` cannot tell a yearly event from a one-off,
-    and a ``recurring`` period with ``years_seen: 2`` rests on two occurrences only,
-    which can be as little as a year apart near the year end. Say how many years
-    stand behind a period.
+    the check attaches it (``attach: true`` does both; on an automatic baseline that
+    inherits ``yearly`` from the coverage settings, the check keeps inheriting).
+    ``seen_once`` cannot tell a yearly event from a one-off, and a ``recurring``
+    period with ``years_seen: 2`` rests on two occurrences only, which can be as
+    little as a year apart near the year end. Say how many years stand behind a
+    period.
 
     An empty ``periods`` does **not** prove the table has no seasons. A non-null
     ``reason`` means nothing was examined: ``not_a_per_period_metric`` (any other
-    kind or metric, including a ``row_count`` or ``freshness_age_hours`` check with
-    ``yearly`` on: its one-a-day history is not searched for periods),
-    ``invalid_config``, ``no_history`` (the check has not run, its
-    baseline was dropped, or its history was stored under a different metric, date
-    column or day/week setting, which an edit to the check discards) or
+    kind, or ``column_profile``), ``yearly_off`` (a ``row_count`` or
+    ``freshness_age_hours`` check without ``yearly``: its one-a-day history is not
+    read and not added to while ``yearly`` is off; days kept from an earlier spell
+    with ``yearly`` on may still be stored, and switching ``yearly`` back on reads
+    them at once), ``invalid_config``, ``no_history`` (no stored point could be
+    read: for example the check has not run, its baseline was dropped, or its
+    history was stored under a different metric, date column or day/week setting,
+    which an edit to the check discards; on a whole-table check, for example, no
+    day has closed since ``yearly`` was first switched on) or
     ``insufficient_history`` (no period had ``min_points`` periods before it).
     With ``reason`` null the history was read and nothing qualified; a rise under
     ``thresholds.ratio``, a single-day spike (days need
@@ -2740,8 +2754,10 @@ def create_check(
       check's history reaches back a year.** A per-period metric can get that at
       once by seeding from the table's past; a ``row_count`` or
       ``freshness_age_hours`` check cannot: it keeps a one-a-day history (the
-      median of each day's runs) only from the day ``yearly`` is switched on, so
-      its first yearly verdict is a year away. Until then the check scores as if
+      median of each day's runs) only while ``yearly`` is on, so when it is
+      first switched on its first yearly verdict is a year away (days kept from
+      an earlier spell with it on are read again at once when it is switched back
+      on). Until then the check scores as if
       the setting were off, and ``observed_value.yearly`` says ``applied:
       false`` with the ``reason`` (``no_earlier_year`` while the year
       accumulates, or ``insufficient_history`` with too few recent runs). Do
@@ -2753,8 +2769,9 @@ def create_check(
       whole-table metric ``yearly.basis`` is ``runs``: the run is still scored
       against its recent runs (each divided by its own day's index), and
       ``observed_value.daily`` says how many days of history stand behind the
-      index (``days``, ``first``) and the ``timezone`` they are kept in (config
-      ``timezone``, an IANA name, default UTC; only with ``yearly`` on). One
+      index (``days``, ``first``), the ``day`` this run was judged as, and the
+      ``timezone`` they are kept in (config ``timezone``, an IANA name, default
+      UTC; only with ``yearly`` on). One
       earlier year (``years: 1``) cannot tell a yearly event from a one-off,
       and ``ratios`` that disagree (two years with a peak, one without) make
       the comparison loose: say how many years stand behind it.

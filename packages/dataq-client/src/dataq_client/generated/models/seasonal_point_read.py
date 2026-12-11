@@ -8,16 +8,21 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 from typing_extensions import Self
 
+from ..types import UNSET, Unset
+
 T = TypeVar("T", bound="SeasonalPointRead")
 
 
 @_attrs_define
 class SeasonalPointRead:
-    """A per-period anomaly result's period and what it was scored against (ADR 0048):
-    `mean` and `stddev` are the centre and spread the run was scored against; `expected` is
-    the level times the seasonal index where the yearly comparison applied (otherwise
-    `yearly_reason` says why not). With yearly the centre is the expected value shifted by how
-    far earlier periods ran from what was expected of them, so the two can differ.
+    """An anomaly result scored with a seasonal comparison (ADR 0048): a per-period result
+    (`period_start` set) or a whole-table `row_count` / `freshness_age_hours` result with
+    `yearly` on (`day` set). `mean` and `stddev` are the centre and spread the run was scored
+    against; `expected` is the level times the seasonal index where the yearly comparison
+    applied (otherwise `yearly_reason` says why not). With yearly the centre is the expected
+    value shifted by how far earlier periods ran from what was expected of them, so the two
+    can differ; on a whole-table result the level is the mean of its recent runs, each
+    divided by its own day's index, so `mean` is `expected`.
 
         Attributes:
             banded (bool):
@@ -29,6 +34,8 @@ class SeasonalPointRead:
             verdict_changed (bool | None):
             yearly_applied (bool | None):
             yearly_reason (None | str):
+            day (datetime.date | None | Unset):
+            value (float | None | Unset):
     """
 
     banded: bool
@@ -40,6 +47,8 @@ class SeasonalPointRead:
     verdict_changed: bool | None
     yearly_applied: bool | None
     yearly_reason: None | str
+    day: datetime.date | None | Unset = UNSET
+    value: float | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -72,6 +81,20 @@ class SeasonalPointRead:
         yearly_reason: None | str
         yearly_reason = self.yearly_reason
 
+        day: None | str | Unset
+        if isinstance(self.day, Unset):
+            day = UNSET
+        elif isinstance(self.day, datetime.date):
+            day = self.day.isoformat()
+        else:
+            day = self.day
+
+        value: float | None | Unset
+        if isinstance(self.value, Unset):
+            value = UNSET
+        else:
+            value = self.value
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -87,6 +110,10 @@ class SeasonalPointRead:
                 "yearly_reason": yearly_reason,
             }
         )
+        if day is not UNSET:
+            field_dict["day"] = day
+        if value is not UNSET:
+            field_dict["value"] = value
 
         return field_dict
 
@@ -159,6 +186,32 @@ class SeasonalPointRead:
 
         yearly_reason = _parse_yearly_reason(d.pop("yearly_reason"))
 
+        def _parse_day(data: object) -> datetime.date | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                day_type_0 = datetime.date.fromisoformat(data)
+
+                return day_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.date | None | Unset, data)
+
+        day = _parse_day(d.pop("day", UNSET))
+
+        def _parse_value(data: object) -> float | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(float | None | Unset, data)
+
+        value = _parse_value(d.pop("value", UNSET))
+
         seasonal_point_read = cls(
             banded=banded,
             declared_name=declared_name,
@@ -169,6 +222,8 @@ class SeasonalPointRead:
             verdict_changed=verdict_changed,
             yearly_applied=yearly_applied,
             yearly_reason=yearly_reason,
+            day=day,
+            value=value,
         )
 
         seasonal_point_read.additional_properties = d

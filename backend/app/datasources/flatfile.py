@@ -240,10 +240,10 @@ class StoreSession:
         self._gcs_config: GcsConfig | None = None
         #: Clients constructed by this session — asserted by the seam tests.
         self.clients_created = 0
-        #: Byte sizes already known per path, for THIS session's lifetime only —
+        #: Size and version already known per path, for THIS session's lifetime only —
         #: it dedups the count→take pair of one sampled read (#1329), never
         #: seeded from a caller's own, possibly stale, stat (#2004).
-        self.sizes: dict[str, int] = {}
+        self.pins: dict[str, ObjectPin] = {}
 
     @property
     def s3_config(self) -> S3Config:
@@ -339,6 +339,39 @@ def download_bytes(
         return downloaded
 
 
+@dataclass(frozen=True)
+class ObjectPin:
+    """One version of an object: its length and the ETag (S3, ADLS) or generation (GCS) the
+    store reported with it. ``version`` is ``None`` when the store reports neither."""
+
+    size: int
+    version: str | int | None = None
+
+
+def object_pin(
+    *,
+    conn_type: str,
+    config: dict[str, Any],
+    path: str,
+    secret: str | None,
+    session: StoreSession | None = None,
+) -> ObjectPin:
+    """Length and version of exactly ``path`` — one metadata call (live seam, #882).
+
+    Answered from the session's memo when it already holds ``path``.
+    """
+    with _session(session, conn_type=conn_type, config=config, secret=secret) as ses:
+        known = ses.pins.get(path)
+        if known is not None:
+            return known
+        stat = _head_stat(ses, path)
+        if stat.size is None:
+            raise FlatFileReadError(f"the store reported no byte length for {path!r}")
+        pin = ObjectPin(size=stat.size, version=stat.version)
+        ses.pins[path] = pin
+        return pin
+
+
 def object_size(
     *,
     conn_type: str,
@@ -347,19 +380,22 @@ def object_size(
     secret: str | None,
     session: StoreSession | None = None,
 ) -> int:
-    """Byte length of exactly ``path`` — one metadata call (live seam, #882).
+    """Byte length of exactly ``path`` (see `object_pin`)."""
+    return object_pin(
+        conn_type=conn_type, config=config, path=path, secret=secret, session=session
+    ).size
 
-    Answered from the session's size memo when it already holds ``path``.
-    """
-    with _session(session, conn_type=conn_type, config=config, secret=secret) as ses:
-        known = ses.sizes.get(path)
-        if known is not None:
-            return known
-        size = _head_stat(ses, path).size
-        if size is None:
-            raise FlatFileReadError(f"the store reported no byte length for {path!r}")
-        ses.sizes[path] = size
-        return size
+
+def _is_precondition_failure(exc: Exception) -> bool:
+    """A 412 from any of the three SDKs: botocore's ``ClientError`` (``response``),
+    google-api-core's ``PreconditionFailed`` (``code``) and azure-core's
+    ``ResourceModifiedError`` (``status_code``)."""
+    response = getattr(exc, "response", None)
+    if isinstance(response, dict):
+        error = response.get("Error", {})
+        status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+        return bool(error.get("Code") in {"PreconditionFailed", "412"} or status == 412)
+    return 412 in (getattr(exc, "code", None), getattr(exc, "status_code", None))
 
 
 def read_range(
@@ -371,33 +407,60 @@ def read_range(
     start: int,
     length: int,
     session: StoreSession | None = None,
+    pin: ObjectPin | None = None,
 ) -> bytes:
-    """``length`` bytes of ``path`` from offset ``start`` (live seam, #882)."""
+    """``length`` bytes of ``path`` from offset ``start`` (live seam, #882).
+
+    With a ``pin`` that carries a version the GET is conditional on that version, and a
+    store answering 412 raises `ObjectChangedError`.
+    """
     if length <= 0:
         return b""
+    version = pin.version if pin is not None else None
     with _session(session, conn_type=conn_type, config=config, secret=secret) as ses:
-        if conn_type == "s3":
-            # Inclusive end, per RFC 7233 — `bytes=0-1023` is the first 1024 bytes.
-            body: bytes = ses.s3.get_object(
-                Bucket=ses.s3_config.bucket,
-                Key=path,
-                Range=f"bytes={start}-{start + length - 1}",
-            )["Body"].read()
-            return body
-        if conn_type == "gcs":
-            from google.api_core.exceptions import RequestRangeNotSatisfiable
+        try:
+            return _get_range(ses, path, start=start, length=length, version=version)
+        except Exception as exc:
+            if version is not None and _is_precondition_failure(exc):
+                raise ObjectChangedError(path) from exc
+            raise
 
-            try:
-                # `end` is inclusive, like the HTTP Range header it becomes.
-                fetched: bytes = ses.gcs_blob(path).download_as_bytes(
-                    start=start, end=start + length - 1, timeout=_GCS_TIMEOUT
-                )
-            except RequestRangeNotSatisfiable:
-                # GCS answers 416 for a start at or past the end (an empty object included).
-                return b""
-            return fetched
-        downloaded: bytes = ses.blob(path).download_blob(offset=start, length=length).readall()
-        return downloaded
+
+def _get_range(
+    ses: StoreSession, path: str, *, start: int, length: int, version: str | int | None
+) -> bytes:
+    if ses.conn_type == "s3":
+        condition = {} if version is None else {"IfMatch": str(version)}
+        # Inclusive end, per RFC 7233 — `bytes=0-1023` is the first 1024 bytes.
+        body: bytes = ses.s3.get_object(
+            Bucket=ses.s3_config.bucket,
+            Key=path,
+            Range=f"bytes={start}-{start + length - 1}",
+            **condition,
+        )["Body"].read()
+        return body
+    if ses.conn_type == "gcs":
+        from google.api_core.exceptions import RequestRangeNotSatisfiable
+
+        try:
+            # `end` is inclusive, like the HTTP Range header it becomes.
+            fetched: bytes = ses.gcs_blob(path).download_as_bytes(
+                start=start,
+                end=start + length - 1,
+                timeout=_GCS_TIMEOUT,
+                if_generation_match=version,
+            )
+        except RequestRangeNotSatisfiable:
+            # GCS answers 416 for a start at or past the end (an empty object included).
+            return b""
+        return fetched
+    match: dict[str, Any] = {}
+    if version is not None:
+        from azure.core import MatchConditions
+
+        match = {"etag": str(version), "match_condition": MatchConditions.IfNotModified}
+    downloaded: bytes = ses.blob(path).download_blob(offset=start, length=length, **match).readall()
+    return downloaded
 
 
 class RangeReader(io.RawIOBase):
@@ -423,9 +486,10 @@ class RangeReader(io.RawIOBase):
         self._chunk = chunk or self._CHUNK
         self._owns_session = session is None
         self._session = session or StoreSession(conn_type=conn_type, config=config, secret=secret)
-        self._size = object_size(
+        self._pin = object_pin(
             conn_type=conn_type, config=config, path=path, secret=secret, session=self._session
         )
+        self._size = self._pin.size
         self._pos = 0
         self._window = b""
         self._window_start = 0
@@ -499,11 +563,15 @@ class RangeReader(io.RawIOBase):
             start=start,
             length=span,
             session=self._session,
+            pin=self._pin,
         )
         self._window_start = start
         self.requests += 1
-        if len(self._window) < span:
-            self._size = start + len(self._window)
+        if len(self._window) != span:
+            # `span` never reaches past the pinned size, so a short answer is another version
+            # on a store that reported no ETag or generation to make the GET conditional on.
+            self._window = b""
+            raise ObjectChangedError(self._path)
 
 
 def parquet_row_count(
@@ -628,14 +696,20 @@ def json_schema(
         return jsonfile.stream_schema(_stream_reader(reader))
 
 
-def _extend_window(reader_args: dict[str, Any], buffered: bytearray, *, span: int) -> bool:
+def _extend_window(
+    reader_args: dict[str, Any],
+    buffered: bytearray,
+    *,
+    span: int,
+    pin: ObjectPin | None = None,
+) -> bool:
     """Grow ``buffered`` to ``span`` bytes, fetching only the delta (#1329), and
     report whether the store returned less than asked — i.e. EOF.
     """
     if span <= len(buffered):
         return False
     asked = span - len(buffered)
-    got = read_range(**reader_args, start=len(buffered), length=asked)
+    got = read_range(**reader_args, start=len(buffered), length=asked, pin=pin)
     buffered += got
     return len(got) < asked
 
@@ -1020,13 +1094,14 @@ def _csv_head_frame(
     if max_window_bytes is _CONFIGURED_CAP:
         max_window_bytes = get_settings().run_max_scan_bytes
     cap = max_window_bytes if max_window_bytes is not None and max_window_bytes > 0 else None
-    size = object_size(**reader_args)
+    pin = object_pin(**reader_args)
+    size = pin.size
     buffered = bytearray()
     window = _CSV_HEAD_BYTES
     delimiter: str | None = None
     while True:
         span = min(window if cap is None else min(window, cap), size)
-        reached_eof = _extend_window(reader_args, buffered, span=span) or span >= size
+        reached_eof = _extend_window(reader_args, buffered, span=span, pin=pin) or span >= size
         if delimiter is None:
             delimiter = sniff_delimiter(bytes(buffered[:_SNIFF_BYTES]))
         frame = _window_frame(
@@ -1134,7 +1209,7 @@ def _sampled_frame(
         indices = sample_row_indices(total=total, rows=sample.rows, seed=sample.seed)
 
     if indices is not None:
-        reader_args["session"].sizes.pop(path, None)
+        reader_args["session"].pins.pop(path, None)
     batches, schema, arrow_backed, close = _open_batch_stream(reader_args, fmt)
     try:
         if single_pass:
@@ -1189,6 +1264,17 @@ class FlatFileReadError(SafeMonitorError, RuntimeError):
     """The object couldn't be downloaded/parsed — reason CLASSIFIED, never echoed."""
 
 
+class ObjectChangedError(FlatFileReadError):
+    """The object was replaced between two range reads of one logical read."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(
+            f"{path!r} changed while it was being read: a later range read found a different "
+            "version than the one the read started on. DataQ refuses the read rather than "
+            "combine bytes from two versions of the file; re-run once the file has settled."
+        )
+
+
 def _is_temporal(series: Any) -> bool:
     """Whether ``series`` holds date/time values, numpy- **or** Arrow-backed."""
     import pandas as pd
@@ -1229,10 +1315,11 @@ def max_timestamp(series: Any, *, column: str) -> Any:
 
 @dataclass(frozen=True)
 class FileStat:
-    """One metadata call's answer: arrival time + size (both ``None`` if absent)."""
+    """One metadata call's answer: arrival time, size and version (each ``None`` if absent)."""
 
     last_modified: datetime | None = None
     size: int | None = None
+    version: str | int | None = None
 
 
 def _head_stat(ses: StoreSession, path: str) -> FileStat:
@@ -1242,13 +1329,21 @@ def _head_stat(ses: StoreSession, path: str) -> FileStat:
     """
     if ses.conn_type == "s3":
         head = ses.s3.head_object(Bucket=ses.s3_config.bucket, Key=path)
-        return FileStat(last_modified=head.get("LastModified"), size=head.get("ContentLength"))
+        return FileStat(
+            last_modified=head.get("LastModified"),
+            size=head.get("ContentLength"),
+            version=head.get("ETag"),
+        )
     if ses.conn_type == "gcs":
         blob = ses.gcs_blob(path)
         blob.reload(timeout=_GCS_TIMEOUT)
-        return FileStat(last_modified=_gcs_arrival(blob), size=blob.size)
+        return FileStat(last_modified=_gcs_arrival(blob), size=blob.size, version=blob.generation)
     properties = ses.blob(path).get_blob_properties()
-    return FileStat(last_modified=properties.last_modified, size=properties.size)
+    return FileStat(
+        last_modified=properties.last_modified,
+        size=properties.size,
+        version=properties.etag,
+    )
 
 
 def file_stat(
@@ -1430,7 +1525,11 @@ class FlatFileCheckRunner:
                         connection_type=self._conn_type,
                         error_type=type(exc).__name__,
                     )
-                    memo.append(FlatFileReadError(f"could not read {table!r} from the store"))
+                    memo.append(
+                        exc
+                        if isinstance(exc, ObjectChangedError)
+                        else FlatFileReadError(f"could not read {table!r} from the store")
+                    )
             if isinstance(memo[0], FlatFileReadError):
                 raise memo[0]
             return memo[0]

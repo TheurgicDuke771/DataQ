@@ -1,3 +1,4 @@
+import datetime
 from http import HTTPStatus
 from typing import Any
 from uuid import UUID
@@ -15,6 +16,10 @@ def _get_kwargs(
     *,
     suite_id: None | Unset | UUID = UNSET,
     status: None | str | Unset = UNSET,
+    trigger: None | str | Unset = UNSET,
+    created_from: datetime.datetime | None | Unset = UNSET,
+    created_until: datetime.datetime | None | Unset = UNSET,
+    exclude_run_id: None | Unset | UUID = UNSET,
     limit: int | Unset = 50,
     offset: int | Unset = 0,
     cursor: None | str | Unset = UNSET,
@@ -37,6 +42,40 @@ def _get_kwargs(
     else:
         json_status = status
     params["status"] = json_status
+
+    json_trigger: None | str | Unset
+    if isinstance(trigger, Unset):
+        json_trigger = UNSET
+    else:
+        json_trigger = trigger
+    params["trigger"] = json_trigger
+
+    json_created_from: None | str | Unset
+    if isinstance(created_from, Unset):
+        json_created_from = UNSET
+    elif isinstance(created_from, datetime.datetime):
+        json_created_from = created_from.isoformat()
+    else:
+        json_created_from = created_from
+    params["created_from"] = json_created_from
+
+    json_created_until: None | str | Unset
+    if isinstance(created_until, Unset):
+        json_created_until = UNSET
+    elif isinstance(created_until, datetime.datetime):
+        json_created_until = created_until.isoformat()
+    else:
+        json_created_until = created_until
+    params["created_until"] = json_created_until
+
+    json_exclude_run_id: None | str | Unset
+    if isinstance(exclude_run_id, Unset):
+        json_exclude_run_id = UNSET
+    elif isinstance(exclude_run_id, UUID):
+        json_exclude_run_id = str(exclude_run_id)
+    else:
+        json_exclude_run_id = exclude_run_id
+    params["exclude_run_id"] = json_exclude_run_id
 
     params["limit"] = limit
 
@@ -125,6 +164,10 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     suite_id: None | Unset | UUID = UNSET,
     status: None | str | Unset = UNSET,
+    trigger: None | str | Unset = UNSET,
+    created_from: datetime.datetime | None | Unset = UNSET,
+    created_until: datetime.datetime | None | Unset = UNSET,
+    exclude_run_id: None | Unset | UUID = UNSET,
     limit: int | Unset = 50,
     offset: int | Unset = 0,
     cursor: None | str | Unset = UNSET,
@@ -136,6 +179,14 @@ def sync_detailed(
         status (None | str | Unset): Filter by run execution status. Closed vocabulary — a value
             outside ['queued', 'running', 'succeeded', 'failed', 'cancelled'] is a 422, never a silent
             empty page.
+        trigger (None | str | Unset): Filter by what started the run: the kind prefix of
+            `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as
+            `adf`).
+        created_from (datetime.datetime | None | Unset): Runs created at or after this instant
+            (inclusive).
+        created_until (datetime.datetime | None | Unset): Runs created before this instant
+            (exclusive).
+        exclude_run_id (None | Unset | UUID): Leave this run out of the page and of the total.
         limit (int | Unset):  Default: 50.
         offset (int | Unset):  Default: 0.
         cursor (None | str | Unset): Start the page after the row this cursor names (the `X-Next-
@@ -155,6 +206,10 @@ def sync_detailed(
     kwargs = _get_kwargs(
         suite_id=suite_id,
         status=status,
+        trigger=trigger,
+        created_from=created_from,
+        created_until=created_until,
+        exclude_run_id=exclude_run_id,
         limit=limit,
         offset=offset,
         cursor=cursor,
@@ -172,6 +227,10 @@ def sync(
     client: AuthenticatedClient | Client,
     suite_id: None | Unset | UUID = UNSET,
     status: None | str | Unset = UNSET,
+    trigger: None | str | Unset = UNSET,
+    created_from: datetime.datetime | None | Unset = UNSET,
+    created_until: datetime.datetime | None | Unset = UNSET,
+    exclude_run_id: None | Unset | UUID = UNSET,
     limit: int | Unset = 50,
     offset: int | Unset = 0,
     cursor: None | str | Unset = UNSET,
@@ -183,6 +242,14 @@ def sync(
         status (None | str | Unset): Filter by run execution status. Closed vocabulary — a value
             outside ['queued', 'running', 'succeeded', 'failed', 'cancelled'] is a 422, never a silent
             empty page.
+        trigger (None | str | Unset): Filter by what started the run: the kind prefix of
+            `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as
+            `adf`).
+        created_from (datetime.datetime | None | Unset): Runs created at or after this instant
+            (inclusive).
+        created_until (datetime.datetime | None | Unset): Runs created before this instant
+            (exclusive).
+        exclude_run_id (None | Unset | UUID): Leave this run out of the page and of the total.
         limit (int | Unset):  Default: 50.
         offset (int | Unset):  Default: 0.
         cursor (None | str | Unset): Start the page after the row this cursor names (the `X-Next-
@@ -203,6 +270,10 @@ def sync(
         client=client,
         suite_id=suite_id,
         status=status,
+        trigger=trigger,
+        created_from=created_from,
+        created_until=created_until,
+        exclude_run_id=exclude_run_id,
         limit=limit,
         offset=offset,
         cursor=cursor,
@@ -214,6 +285,10 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     suite_id: None | Unset | UUID = UNSET,
     status: None | str | Unset = UNSET,
+    trigger: None | str | Unset = UNSET,
+    created_from: datetime.datetime | None | Unset = UNSET,
+    created_until: datetime.datetime | None | Unset = UNSET,
+    exclude_run_id: None | Unset | UUID = UNSET,
     limit: int | Unset = 50,
     offset: int | Unset = 0,
     cursor: None | str | Unset = UNSET,
@@ -225,6 +300,14 @@ async def asyncio_detailed(
         status (None | str | Unset): Filter by run execution status. Closed vocabulary — a value
             outside ['queued', 'running', 'succeeded', 'failed', 'cancelled'] is a 422, never a silent
             empty page.
+        trigger (None | str | Unset): Filter by what started the run: the kind prefix of
+            `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as
+            `adf`).
+        created_from (datetime.datetime | None | Unset): Runs created at or after this instant
+            (inclusive).
+        created_until (datetime.datetime | None | Unset): Runs created before this instant
+            (exclusive).
+        exclude_run_id (None | Unset | UUID): Leave this run out of the page and of the total.
         limit (int | Unset):  Default: 50.
         offset (int | Unset):  Default: 0.
         cursor (None | str | Unset): Start the page after the row this cursor names (the `X-Next-
@@ -244,6 +327,10 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         suite_id=suite_id,
         status=status,
+        trigger=trigger,
+        created_from=created_from,
+        created_until=created_until,
+        exclude_run_id=exclude_run_id,
         limit=limit,
         offset=offset,
         cursor=cursor,
@@ -259,6 +346,10 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     suite_id: None | Unset | UUID = UNSET,
     status: None | str | Unset = UNSET,
+    trigger: None | str | Unset = UNSET,
+    created_from: datetime.datetime | None | Unset = UNSET,
+    created_until: datetime.datetime | None | Unset = UNSET,
+    exclude_run_id: None | Unset | UUID = UNSET,
     limit: int | Unset = 50,
     offset: int | Unset = 0,
     cursor: None | str | Unset = UNSET,
@@ -270,6 +361,14 @@ async def asyncio(
         status (None | str | Unset): Filter by run execution status. Closed vocabulary — a value
             outside ['queued', 'running', 'succeeded', 'failed', 'cancelled'] is a 422, never a silent
             empty page.
+        trigger (None | str | Unset): Filter by what started the run: the kind prefix of
+            `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as
+            `adf`).
+        created_from (datetime.datetime | None | Unset): Runs created at or after this instant
+            (inclusive).
+        created_until (datetime.datetime | None | Unset): Runs created before this instant
+            (exclusive).
+        exclude_run_id (None | Unset | UUID): Leave this run out of the page and of the total.
         limit (int | Unset):  Default: 50.
         offset (int | Unset):  Default: 0.
         cursor (None | str | Unset): Start the page after the row this cursor names (the `X-Next-
@@ -291,6 +390,10 @@ async def asyncio(
             client=client,
             suite_id=suite_id,
             status=status,
+            trigger=trigger,
+            created_from=created_from,
+            created_until=created_until,
+            exclude_run_id=exclude_run_id,
             limit=limit,
             offset=offset,
             cursor=cursor,

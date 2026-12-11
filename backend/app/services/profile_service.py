@@ -23,6 +23,7 @@ from backend.app.core.logging import get_logger
 from backend.app.core.secrets import SecretStore
 from backend.app.datasources.flatfile import (
     STREAM_CHUNK,
+    ObjectChangedError,
     RangeReader,
     StoreSession,
     format_from_path,
@@ -577,7 +578,7 @@ def _file_store(connection: Connection, secret_store: SecretStore) -> Iterator[_
             # not. Each read stats afresh, so a file replaced between the listing and the
             # profile is read at its current length, as it was when each read built its own
             # session (the size memo dedups one read's count→take pair only).
-            held.session.sizes.clear()
+            held.session.pins.clear()
             try:
                 yield held
             except BaseException:
@@ -1367,7 +1368,7 @@ def _file_failure(generic: str, exc: Exception) -> str:
     """``generic``, or the reader's own DataQ-authored refusal when it gave one — "nested
     JSON columns", not "could not read the file", is what tells the author what to fix.
     """
-    if isinstance(exc, JsonFileError):
+    if isinstance(exc, JsonFileError | ObjectChangedError):
         return f"{generic}: {exc}"
     return generic
 

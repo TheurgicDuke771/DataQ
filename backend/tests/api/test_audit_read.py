@@ -399,18 +399,17 @@ def test_verify_surfaces_the_anchor_read_back_beside_the_chain_verdict(
         "verify_chain",
         lambda _session: _chain_verification(verified_count=3, chain_head_hash="abc123"),
     )
+    anchors = AnchorVerification(
+        status="mismatch",
+        checked_count=2,
+        present_count=1,
+        missing_count=1,
+        findings=[AnchorCheck("audit-anchors/x.json", "audit_chain_daily", "ff", when, "missing")],
+    )
     monkeypatch.setattr(
         audit_anchor_service,
-        "verify_anchors",
-        lambda _session, **_kw: AnchorVerification(
-            status="mismatch",
-            checked_count=2,
-            present_count=1,
-            missing_count=1,
-            findings=[
-                AnchorCheck("audit-anchors/x.json", "audit_chain_daily", "ff", when, "missing")
-            ],
-        ),
+        "verify_chain_and_anchors",
+        lambda session: (audit_chain.verify_chain(session), anchors),
     )
 
     body = client.get("/api/v1/admin/audit-events/verify").json()
@@ -449,12 +448,11 @@ def test_verify_reports_an_anchor_store_outage_as_unavailable(
     from backend.app.services.audit_anchor_service import AnchorVerification
 
     monkeypatch.setattr(audit_chain, "verify_chain", lambda _session: _chain_verification())
+    anchors = AnchorVerification(status="unavailable", error="ConnectError: refused")
     monkeypatch.setattr(
         audit_anchor_service,
-        "verify_anchors",
-        lambda _session, **_kw: AnchorVerification(
-            status="unavailable", error="ConnectError: refused"
-        ),
+        "verify_chain_and_anchors",
+        lambda session: (audit_chain.verify_chain(session), anchors),
     )
 
     body = client.get("/api/v1/admin/audit-events/verify").json()

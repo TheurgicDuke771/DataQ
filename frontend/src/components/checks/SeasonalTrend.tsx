@@ -44,10 +44,21 @@ const DECLARED_FILL = SEVERITY_SCALE.warning;
 
 /** What a detection that looked at nothing says instead of "none found". */
 const DETECTION_REASON: Record<string, string> = {
-  no_history: 'Detected periods: not looked for yet — the check has no stored periods.',
+  no_history:
+    'Detected periods: not looked for yet — no stored period could be read (for example, the check has not run yet).',
   insufficient_history: 'Detected periods: not enough history yet to look for recurring peaks.',
   invalid_config: 'Detected periods: not looked for — the check’s settings could not be read.',
   not_a_per_period_metric: 'Detected periods: only a per-period metric is looked at.',
+  yearly_off:
+    'Detected periods: not looked for — yearly seasonality is off, so the daily history is not read. Days kept from an earlier spell with it on are read again as soon as it is switched back on.',
+};
+/** The same, for a whole-table check, whose history is one value a day. */
+const DAILY_DETECTION_REASON: Record<string, string> = {
+  ...DETECTION_REASON,
+  no_history:
+    'Detected periods: not looked for yet — no closed day of the daily history could be read (for example, none has closed since yearly seasonality was switched on).',
+  insufficient_history:
+    'Detected periods: not enough days in the daily history yet to look for recurring peaks.',
 };
 const DETECTED_STROKE = CHART_COLORS.axis;
 
@@ -207,6 +218,128 @@ export function PeriodBaselineChart({
   );
 }
 
+/** One run of a whole-table yearly check, with what it was scored against. */
+export interface RunRow {
+  at: string;
+  judged: SeasonalPoint;
+}
+
+/**
+ * A whole-table yearly check's runs: each run's value, the expected value for its day where the
+ * yearly comparison applied, and the band it was scored against; attached calendar entries shaded
+ * and detected periods outlined over the days they cover.
+ */
+export function RunYearlyChart({
+  rows,
+  k,
+  declared,
+  detected,
+  formatTime,
+}: {
+  rows: RunRow[];
+  k: number;
+  declared: SeasonalPeriod[];
+  detected: DetectedPeriod[];
+  formatTime: (ms: number) => string;
+}) {
+  const data = rows.map(({ at, judged: j }) => {
+    const { mean, stddev } = j;
+    return {
+      x: Date.parse(at),
+      value: j.value ?? null,
+      expected: j.expected,
+      band:
+        j.banded && mean !== null && stddev !== null
+          ? [mean - k * stddev, mean + k * stddev]
+          : null,
+    };
+  });
+  const days = rows.flatMap((r) => (r.judged.day ? [r.judged.day] : []));
+  const first = days[0];
+  const last = days[days.length - 1];
+  const declaredAreas = first ? declaredAreasBetween(declared, first, last) : [];
+  const detectedAreas = detected.flatMap((d) =>
+    d.occurrences.map((o) => ({ key: `${d.start}${o.start}`, ...spanMs(o) })),
+  );
+  const xs = data.map((d) => d.x);
+  const domain: [number, number] = xs.length > 0 ? [Math.min(...xs), Math.max(...xs)] : [0, DAY_MS];
+
+  return (
+    <ResponsiveChart height={180} isEmpty={data.length === 0} emptyText="No yearly result yet">
+      <ComposedChart
+        data={data}
+        margin={{ top: 14, right: 12, left: 0, bottom: 0 }}
+        title="Each run’s value, the value expected for its day, and the band it was scored against"
+        desc="The caption above explains the expected line, the band and why the yearly comparison did not apply; the Table view lists every run’s numbers."
+      >
+        <CartesianGrid {...GRID_PROPS} vertical={false} />
+        <XAxis
+          dataKey="x"
+          type="number"
+          scale="time"
+          domain={domain}
+          tick={AXIS_TICK}
+          tickLine={false}
+          minTickGap={24}
+          tickFormatter={formatTime}
+        />
+        <YAxis tick={AXIS_TICK} tickLine={false} width="auto" tickFormatter={formatTick} />
+        <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(ms) => formatTime(Number(ms))} />
+        {declaredAreas.map((a) => (
+          <ReferenceArea
+            key={a.key}
+            x1={a.x1}
+            x2={a.x2}
+            ifOverflow="hidden"
+            fill={DECLARED_FILL}
+            fillOpacity={0.12}
+            label={{ value: a.name, position: 'insideTop', fontSize: 10 }}
+          />
+        ))}
+        {detectedAreas.map((a) => (
+          <ReferenceArea
+            key={a.key}
+            x1={a.x1}
+            x2={a.x2}
+            ifOverflow="hidden"
+            fill="none"
+            stroke={DETECTED_STROKE}
+            strokeDasharray="4 3"
+          />
+        ))}
+        <Area
+          dataKey="band"
+          name="Scored against"
+          stroke="none"
+          fill={CHART_COLORS.primary}
+          fillOpacity={0.12}
+          connectNulls={false}
+          isAnimationActive={false}
+        />
+        <Line
+          dataKey="expected"
+          name="Expected"
+          stroke={CHART_COLORS.axis}
+          strokeDasharray="6 3"
+          strokeWidth={1.5}
+          dot={{ r: 2, fill: CHART_COLORS.axis }}
+          connectNulls={false}
+          isAnimationActive={false}
+        />
+        <Line
+          type="monotone"
+          dataKey="value"
+          name="Value"
+          stroke={CHART_COLORS.primary}
+          strokeWidth={1.5}
+          dot={{ r: 2, fill: CHART_COLORS.primary }}
+          isAnimationActive={false}
+        />
+      </ComposedChart>
+    </ResponsiveChart>
+  );
+}
+
 function spanText(p: { start: string; end: string }): string {
   return p.start === p.end ? p.start : `${p.start} – ${p.end}`;
 }
@@ -217,12 +350,15 @@ export function DetectedPeriodsList({
   suiteId,
   checkId,
   yearly,
+  daily = false,
   onPromoted,
 }: {
   detected: DetectedSeasonalPeriods;
   suiteId: string;
   checkId: string;
   yearly: boolean;
+  /** A whole-table check: its history is the one-value-a-day series. */
+  daily?: boolean;
   onPromoted: (entryId: string, attached: boolean) => void;
 }) {
   const isAdmin = useIsWorkspaceAdmin();
@@ -235,8 +371,10 @@ export function DetectedPeriodsList({
   if (detected.periods.length === 0) {
     return (
       <Typography.Text type="secondary" style={{ fontSize: 12 }} data-testid="detected-none">
-        {DETECTION_REASON[detected.reason ?? ''] ??
-          `Detected periods: none — no run of periods at ${ratio}× the level or more in ${detected.history.points} stored points.`}
+        {(daily ? DAILY_DETECTION_REASON : DETECTION_REASON)[detected.reason ?? ''] ??
+          (daily
+            ? `Detected periods: none — no run of days at ${ratio}× the level or more in ${detected.history.points} days of daily history.`
+            : `Detected periods: none — no run of periods at ${ratio}× the level or more in ${detected.history.points} stored points.`)}
       </Typography.Text>
     );
   }
@@ -252,9 +390,9 @@ export function DetectedPeriodsList({
       aria-label="Detected periods"
     >
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        Detected periods (outlined on the chart): runs of periods at {ratio}× the level or more in
-        this check’s own history. They change no verdict unless an admin adds one to the calendar
-        and it is attached to the check.
+        Detected periods (outlined on the chart): runs of {daily ? 'days' : 'periods'} at {ratio}×
+        the level or more in this check’s own {daily ? 'daily history' : 'history'}. They change no
+        verdict unless an admin adds one to the calendar and it is attached to the check.
       </Typography.Text>
       <List
         size="small"

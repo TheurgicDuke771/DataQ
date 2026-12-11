@@ -808,10 +808,67 @@ describe('RunDetail page', () => {
       region.getByRole('button', { name: 'Compare with another run of this suite' }),
     );
     const items = await screen.findAllByRole('menuitem');
-    expect(items).toHaveLength(1);
+    // The quick list, then the entry to the full picker.
+    expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent(/succeeded · 1\/1 passed/);
+    expect(items[1]).toHaveTextContent('More runs…');
     await user.click(items[0]);
     // The older run is the base, so the deltas read as what changed since it.
+    expect(await screen.findByText('compare r0 → r1')).toBeInTheDocument();
+  });
+
+  it('"More runs…" opens the picker, and the earlier run of the pair is the base either way', async () => {
+    const newer: Run = { ...runDetail, id: 'r9', created_at: '2026-09-01T00:00:00Z' };
+    const older: Run = { ...runDetail, id: 'r0', created_at: '2026-06-10T00:00:00Z' };
+    mockGetRun.mockResolvedValue(runDetail);
+    mockGetSuite.mockResolvedValue(suite);
+    mockListChecks.mockResolvedValue([check]);
+    mockListRuns.mockImplementation(async (params) =>
+      params?.exclude_run_id
+        ? { items: [newer, older], total: 2 }
+        : { items: [runDetail, older], total: 2 },
+    );
+    renderAt('r1');
+    const region = screenRegion();
+    const user = setupUser();
+
+    await region.findByText('Orders quality');
+    await user.click(
+      region.getByRole('button', { name: 'Compare with another run of this suite' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'More runs…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Compare with another run' });
+    expect(mockListRuns).toHaveBeenLastCalledWith(
+      expect.objectContaining({ suite_id: 's1', exclude_run_id: 'r1', limit: 10, offset: 0 }),
+    );
+    const pick = await within(dialog).findAllByRole('button', { name: /^Compare with the run/ });
+    expect(pick).toHaveLength(2);
+    // A run newer than this one: this run is the base.
+    await user.click(pick[0]);
+    expect(await screen.findByText('compare r1 → r9')).toBeInTheDocument();
+  });
+
+  it('opens the older pick from the picker as the base', async () => {
+    const older: Run = { ...runDetail, id: 'r0', created_at: '2026-06-10T00:00:00Z' };
+    mockGetRun.mockResolvedValue(runDetail);
+    mockGetSuite.mockResolvedValue(suite);
+    mockListChecks.mockResolvedValue([check]);
+    mockListRuns.mockImplementation(async (params) =>
+      params?.exclude_run_id
+        ? { items: [older], total: 1 }
+        : { items: [runDetail, older], total: 2 },
+    );
+    renderAt('r1');
+    const region = screenRegion();
+    const user = setupUser();
+
+    await region.findByText('Orders quality');
+    await user.click(
+      region.getByRole('button', { name: 'Compare with another run of this suite' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'More runs…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Compare with another run' });
+    await user.click(await within(dialog).findByRole('button', { name: /^Compare with the run/ }));
     expect(await screen.findByText('compare r0 → r1')).toBeInTheDocument();
   });
 
