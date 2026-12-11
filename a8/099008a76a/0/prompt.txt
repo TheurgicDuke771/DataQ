@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bo2kmv80n</task-id>
+<tool-use-id>toolu_01AUa94s7Aen3NyoZDun9SGH</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/bo2kmv80n.output</output-file>
+<status>completed</status>
+<summary>Background command "Full suite on #3024 worktree" completed (exit code 0)</summary>
+</task-notification>

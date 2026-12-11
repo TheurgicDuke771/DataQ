@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "a8099008a76a",
+  "strategy": "manual-commit",
+  "branch": "feat/2640-platform-metrics",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/core/platform_metrics.py",
+    "backend/app/main.py",
+    "backend/app/services/platform_snapshot.py",
+    "backend/tests/core/test_platform_metrics.py",
+    "backend/tests/test_main.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/a8/099008a76a/0/metadata.json",
+      "transcript": "/a8/099008a76a/0/full.jsonl",
+      "compact_transcript": "/a8/099008a76a/0/transcript.jsonl",
+      "content_hash": "/a8/099008a76a/0/content_hash.txt",
+      "prompt": "/a8/099008a76a/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 94,
+    "cache_creation_tokens": 71323,
+    "cache_read_tokens": 8503114,
+    "output_tokens": 39752,
+    "api_call_count": 47
+  },
+  "redaction": {
+    "replacements": 134,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 59,
+      "credentialed_uri": 35,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
