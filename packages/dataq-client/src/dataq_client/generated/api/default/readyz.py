@@ -83,6 +83,9 @@ def sync_detailed(
 
      Readiness: can this instance actually serve — i.e. can it READ the database.
 
+    `broker` says whether the broker answers. It never changes the status: only starting a
+    run needs the broker.
+
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx.TimeoutException: If the request takes longer than Client.timeout.
@@ -108,6 +111,9 @@ def sync(
 
      Readiness: can this instance actually serve — i.e. can it READ the database.
 
+    `broker` says whether the broker answers. It never changes the status: only starting a
+    run needs the broker.
+
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx.TimeoutException: If the request takes longer than Client.timeout.
@@ -128,6 +134,9 @@ async def asyncio_detailed(
     """Readyz
 
      Readiness: can this instance actually serve — i.e. can it READ the database.
+
+    `broker` says whether the broker answers. It never changes the status: only starting a
+    run needs the broker.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -151,6 +160,9 @@ async def asyncio(
     """Readyz
 
      Readiness: can this instance actually serve — i.e. can it READ the database.
+
+    `broker` says whether the broker answers. It never changes the status: only starting a
+    run needs the broker.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
