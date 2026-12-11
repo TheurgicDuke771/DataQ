@@ -15,6 +15,7 @@ from backend.app.alerting.base import (
     WorkspaceSignalReport,
     mark_already_logged,
 )
+from backend.app.alerting.delivery import DeliveryOutcome
 from backend.app.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -61,10 +62,14 @@ class CompositePublisher:
     def __init__(self, publishers: Sequence[AlertPublisher]) -> None:
         self._publishers = tuple(publishers)
 
-    def publish(self, session: Session, report: RunReport) -> None:
+    def publish(self, session: Session, report: RunReport) -> list[DeliveryOutcome]:
+        """Every child's per-destination outcomes (#2639). A child that raises reports none:
+        it is logged, and its destinations keep their previous outcome.
+        """
+        outcomes: list[DeliveryOutcome] = []
         for publisher in self._publishers:
             try:
-                publisher.publish(session, report)
+                outcomes += publisher.publish(session, report) or []
             except Exception:
                 # One channel failing must not stop the others or fail the run.
                 log.exception(
@@ -72,6 +77,7 @@ class CompositePublisher:
                     channel=type(publisher).__name__,
                     run_id=str(report.run_id),
                 )
+        return outcomes
 
     def publish_health(self, session: Session, report: ConnectionHealthReport) -> bool:
         """Fan a connection poll-health edge out to every channel, isolating failures — the same

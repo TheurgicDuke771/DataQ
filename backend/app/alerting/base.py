@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, runtime_checkable
+
+from backend.app.alerting.delivery import DeliveryOutcome, Destination
 
 # Failing severity tiers (worst last) — a run is alert-worthy when any check lands in one of these
 # (or the run failed to execute).
@@ -151,6 +153,10 @@ class RunReport:
     # The stateful incidents this run's failing checks reference (ADR 0034 #761) — one per breaching
     # check that has an active incident, each carrying its deterministic evidence card.
     incidents: list[IncidentCard] = field(default_factory=list)
+    #: ``None`` for a new alert: every destination. For a repeat of the previous run's alert,
+    #: only the destinations whose last delivery for this suite failed (#2639); a publisher
+    #: sends nowhere else, and the in-app feed, which already holds the alert, writes nothing.
+    redeliver_only: frozenset[Destination] | None = None
 
     @property
     def duration_seconds(self) -> float | None:
@@ -240,7 +246,11 @@ class PollStalenessReport:
 class ResultPublisher(Protocol):
     """Sends a completed run's redacted ``RunReport`` to an external channel."""
 
-    def publish(self, session: Session, report: RunReport) -> None: ...
+    def publish(self, session: Session, report: RunReport) -> Sequence[DeliveryOutcome] | None:
+        """Deliver ``report``; return one outcome per destination it was due to send to
+        (#2639). ``None`` reports nothing: a channel with no tracked destination (in-app).
+        """
+        ...
 
 
 @dataclass(frozen=True)

@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.app.alerting.delivery import DeliveryReason
 from backend.app.core.config import get_settings
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
@@ -512,58 +513,75 @@ def list_channels_for_suite(session: Session, suite_id: uuid.UUID) -> list[Notif
     )
 
 
-def resolve_channel_webhooks(
+def _unresolved_reason(exc: SecretNotFoundError | SecretStoreUnavailableError) -> DeliveryReason:
+    if isinstance(exc, SecretNotFoundError):
+        return DeliveryReason.SECRET_MISSING
+    return DeliveryReason.SECRET_STORE_UNAVAILABLE
+
+
+def resolve_channel_webhook_targets(
     session: Session, suite_id: uuid.UUID, *, channel_type: str, secret_store: SecretStore
-) -> list[str]:
-    """Every distinct, resolved webhook URL from the suite's linked channels of
-    ``channel_type`` — a channel whose secret has gone missing is skipped (logged),
-    same fail-soft posture as the per-suite/workspace resolvers.
+) -> list[tuple[uuid.UUID, str | DeliveryReason]]:
+    """``(channel_id, url)`` for each of the suite's linked channels of ``channel_type``, or
+    ``(channel_id, reason)`` for one whose secret cannot be read (#2639): a delivery that
+    cannot happen is reported, not dropped. Not deduped by URL; the publisher groups.
     """
-    urls: list[str] = []
+    targets: list[tuple[uuid.UUID, str | DeliveryReason]] = []
     for channel in list_channels_for_suite(session, suite_id):
         if channel.type != channel_type or not channel.webhook_secret_ref:
             continue
         try:
-            url = secret_store.get(channel.webhook_secret_ref)
-        except SecretNotFoundError:
+            targets.append((channel.id, secret_store.get(channel.webhook_secret_ref)))
+        except (SecretNotFoundError, SecretStoreUnavailableError) as exc:
             log.warning(
                 "notification_channel_webhook_unresolved",
                 channel_id=str(channel.id),
                 channel_type=channel_type,
+                error_type=type(exc).__name__,
             )
-            continue
-        if url not in urls:
-            urls.append(url)
-    return urls
+            targets.append((channel.id, _unresolved_reason(exc)))
+    return targets
 
 
-def resolve_webhook_channels(
+def resolve_channel_webhooks(
+    session: Session, suite_id: uuid.UUID, *, channel_type: str, secret_store: SecretStore
+) -> list[str]:
+    """Every distinct, resolved webhook URL from the suite's linked channels of
+    ``channel_type`` — a channel whose secret cannot be read is skipped (logged),
+    same fail-soft posture as the per-suite/workspace resolvers.
+    """
+    targets = resolve_channel_webhook_targets(
+        session, suite_id, channel_type=channel_type, secret_store=secret_store
+    )
+    return list(dict.fromkeys(t for _, t in targets if not isinstance(t, DeliveryReason)))
+
+
+def resolve_webhook_channel_targets(
     session: Session, suite_id: uuid.UUID, *, secret_store: SecretStore
-) -> list[WebhookDestination]:
-    """Every distinct :class:`WebhookDestination` for the suite's linked
-    ``webhook`` channels — a channel missing the URL or the HMAC signing key
-    (never configured, or the secret has gone missing) is skipped and logged,
-    same fail-soft posture as :func:`resolve_channel_webhooks`, which this also
-    matches by deduping on URL (two channels that happen to point at the same
-    destination deliver once, not twice). The signing key never leaves the
-    process except as an HMAC digest.
+) -> list[tuple[uuid.UUID, WebhookDestination | DeliveryReason]]:
+    """``(channel_id, destination)`` for each of the suite's configured ``webhook`` channels,
+    or ``(channel_id, reason)`` when its HMAC signing key cannot be read (#2639). A channel
+    with no URL or no key ref was never configured and is left out. Not deduped by URL.
+    The signing key never leaves the process except as an HMAC digest.
 
     An unresolvable AUTH HEADER secret is a softer failure than a missing HMAC
     key: the header is an extra, optional layer some receivers want beside the
     signature, not the thing securing the request, so the destination still
     delivers — just without that header — rather than being dropped entirely.
     """
-    destinations: list[WebhookDestination] = []
-    seen_urls: set[str] = set()
+    targets: list[tuple[uuid.UUID, WebhookDestination | DeliveryReason]] = []
     for channel in list_channels_for_suite(session, suite_id):
         if channel.type != "webhook" or not channel.webhook_url or not channel.hmac_secret_ref:
             continue
-        if channel.webhook_url in seen_urls:
-            continue
         try:
             hmac_secret = secret_store.get(channel.hmac_secret_ref)
-        except SecretNotFoundError:
-            log.warning("notification_channel_hmac_unresolved", channel_id=str(channel.id))
+        except (SecretNotFoundError, SecretStoreUnavailableError) as exc:
+            log.warning(
+                "notification_channel_hmac_unresolved",
+                channel_id=str(channel.id),
+                error_type=type(exc).__name__,
+            )
+            targets.append((channel.id, _unresolved_reason(exc)))
             continue
         auth_header_value: str | None = None
         if channel.auth_header_name and channel.auth_header_secret_ref:
@@ -573,29 +591,56 @@ def resolve_webhook_channels(
                 log.warning(
                     "notification_channel_auth_header_unresolved", channel_id=str(channel.id)
                 )
-        seen_urls.add(channel.webhook_url)
-        destinations.append(
-            WebhookDestination(
-                url=channel.webhook_url,
-                hmac_secret=hmac_secret,
-                payload_template=channel.payload_template,
-                auth_header_name=channel.auth_header_name if auth_header_value else None,
-                auth_header_value=auth_header_value,
+        targets.append(
+            (
+                channel.id,
+                WebhookDestination(
+                    url=channel.webhook_url,
+                    hmac_secret=hmac_secret,
+                    payload_template=channel.payload_template,
+                    auth_header_name=channel.auth_header_name if auth_header_value else None,
+                    auth_header_value=auth_header_value,
+                ),
             )
         )
+    return targets
+
+
+def resolve_webhook_channels(
+    session: Session, suite_id: uuid.UUID, *, secret_store: SecretStore
+) -> list[WebhookDestination]:
+    """Every distinct :class:`WebhookDestination` for the suite's linked ``webhook``
+    channels, deduped by URL (two channels that point at the same destination deliver
+    once); a channel whose signing key cannot be read is skipped.
+    """
+    destinations: list[WebhookDestination] = []
+    seen_urls: set[str] = set()
+    targets = resolve_webhook_channel_targets(session, suite_id, secret_store=secret_store)
+    for _, target in targets:
+        if isinstance(target, DeliveryReason) or target.url in seen_urls:
+            continue
+        seen_urls.add(target.url)
+        destinations.append(target)
     return destinations
+
+
+def resolve_channel_email_targets(
+    session: Session, suite_id: uuid.UUID
+) -> list[tuple[uuid.UUID, tuple[str, ...]]]:
+    """``(channel_id, recipients)`` for each of the suite's linked ``email`` channels that
+    lists any recipient.
+    """
+    return [
+        (channel.id, tuple(notification_service.parse_recipients(channel.email_recipients)))
+        for channel in list_channels_for_suite(session, suite_id)
+        if channel.type == "email" and channel.email_recipients
+    ]
 
 
 def resolve_channel_email_recipients(session: Session, suite_id: uuid.UUID) -> tuple[str, ...]:
     """Every distinct recipient across the suite's linked ``email`` channels."""
-    recipients: list[str] = []
-    for channel in list_channels_for_suite(session, suite_id):
-        if channel.type != "email" or not channel.email_recipients:
-            continue
-        for addr in notification_service.parse_recipients(channel.email_recipients):
-            if addr not in recipients:
-                recipients.append(addr)
-    return tuple(recipients)
+    targets = resolve_channel_email_targets(session, suite_id)
+    return tuple(dict.fromkeys(addr for _, addrs in targets for addr in addrs))
 
 
 def link_suite(
