@@ -20,9 +20,9 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 
 | | |
 |---|---|
-| **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. The GCP window and the W1–W2 research decisions are unchanged. |
+| **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 33 (2026-12-11): Week 5: 2 · v1.5: 22 · Parked (blocked on cloud infrastructure): 9. |
+| **Open issues** | 34 (2026-12-11): Weeks 1–2: 1 · Weeks 3–4: 6 · Week 5: 1 · Weeks 5–7: 2 · v1.5 (unscheduled): 15 · Parked (blocked on cloud infrastructure): 9. |
 
 ## Before kickoff (2026-12-10)
 
@@ -34,6 +34,41 @@ Work merged into v1.5 ahead of the cycle, outside a weekly milestone.
 
 Filed: [#2954](https://github.com/TheurgicDuke771/DataQ/issues/2954) (show a skipped tick on the schedule), [#2955](https://github.com/TheurgicDuke771/DataQ/issues/2955) (a date-like
 string in a distinct-values set errors the check on a text column).
+
+## Weeks 1–2 — research and decisions
+
+Milestone `v1.5 Weeks 1–2 — research and decisions` (due 2027-01-16), started 2026-12-11. Research
+memos and the decisions table: [context/research-v1.5.md](../context/research-v1.5.md).
+
+| | Item | PR |
+|---|---|---|
+| ✅ | Research memos: feature shortlist, conda → uv, OpenLineage receiver, cloud access (parked) | [#2977](https://github.com/TheurgicDuke771/DataQ/pull/2977) |
+| ✅ | Features chosen (owner, 2026-12-11): incident ownership ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) and dbt test results import ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)), each with an ADR first | — |
+| ✅ | OpenLineage: no receiver; enrich the emitted facets ([#2980](https://github.com/TheurgicDuke771/DataQ/issues/2980)) | — |
+| 🟡 | conda → uv: the full move (owner, 2026-12-11), ADR 0054, then a six-PR rollout ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | [#2981](https://github.com/TheurgicDuke771/DataQ/pull/2981) |
+
+## Weeks 3–4 — resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
+
+Milestone `v1.5 Weeks 3–4 — resilience epic #2636` (due 2027-01-30), started 2026-12-11. #2641 stays
+parked until a cloud window.
+
+| | Item | PR |
+|---|---|---|
+| ✅ | A run lost with the broker fails after 30 minutes, not an hour, with an honest reason; a late delivery of a failed run does nothing ([#2638](https://github.com/TheurgicDuke771/DataQ/issues/2638)) | [#2976](https://github.com/TheurgicDuke771/DataQ/pull/2976) |
+| 🟡 | Record and surface alert-delivery outcomes per channel ([#2639](https://github.com/TheurgicDuke771/DataQ/issues/2639)) | — |
+| ⬜ | DR and production-readiness guide ([#2637](https://github.com/TheurgicDuke771/DataQ/issues/2637)) | — |
+| ⬜ | `/readyz` and broker state ([#2644](https://github.com/TheurgicDuke771/DataQ/issues/2644)) | — |
+| ⬜ | Scheduled-backup example for the prebuilt-image stack ([#2642](https://github.com/TheurgicDuke771/DataQ/issues/2642)) | — |
+| ⬜ | Scrapeable platform metrics ([#2640](https://github.com/TheurgicDuke771/DataQ/issues/2640)) | — |
+
+## Weeks 5–7 — chosen features
+
+Milestone `v1.5 Weeks 5–7 — chosen features` (due 2027-02-20).
+
+| | Item | PR |
+|---|---|---|
+| ⬜ | Incident ownership: assignee, asset owners, owner-aware routing — ADR first ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) | — |
+| ⬜ | dbt test results as first-class DQ signals — ADR first ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)) | — |
 
 ## Week 5 — Iceberg frame lane, dbt connections, results UX & correctness debt
 
@@ -58,6 +93,7 @@ Outside the plan, Week 5:
 |---|---|---|
 | ✅ | The dependency audit accepts four `orjson` advisories that have no fixed release, by ID and on owner decision; the ignores go when the fix ships ([#2970](https://github.com/TheurgicDuke771/DataQ/issues/2970), open until then) | [#2971](https://github.com/TheurgicDuke771/DataQ/pull/2971) |
 | ✅ | The pre-commit mypy hook also type-checks `backend/tests`, as CI does ([#2967](https://github.com/TheurgicDuke771/DataQ/issues/2967)) | [#2968](https://github.com/TheurgicDuke771/DataQ/pull/2968) |
+| ✅ | A dbt connection create, `jobs` edit or delete is refused when it would stop an enabled trigger binding firing ([#2964](https://github.com/TheurgicDuke771/DataQ/issues/2964), filed in Week 5) | [#2975](https://github.com/TheurgicDuke771/DataQ/pull/2975) |
 
 Filed: [#2964](https://github.com/TheurgicDuke771/DataQ/issues/2964) (a second dbt connection in an env silently stops bindings on unlisted jobs), [#2965](https://github.com/TheurgicDuke771/DataQ/issues/2965) (lineage health names dbt instead of asking the provider), [#2969](https://github.com/TheurgicDuke771/DataQ/issues/2969) (hashed audit rows the chain walk never reaches are not reported).
 
