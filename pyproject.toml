@@ -94,7 +94,7 @@ typecheck = [
     "structlog==26.1.0",
     "types-jsonschema==4.26.0.20261006",
     "types-openpyxl==3.1.5.20261122",
-    "types-PyYAML==6.0.12.20261122",
+    "types-PyYAML==6.0.12.20261206",
 ]
 tooling = [
     "black==26.10.1",
