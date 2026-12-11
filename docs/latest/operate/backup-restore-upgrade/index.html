@@ -13,7 +13,7 @@
         <link rel="prev" href="../kubernetes/">
       
       
-        <link rel="next" href="../observability/">
+        <link rel="next" href="../disaster-recovery/">
       
       
         
@@ -2123,6 +2123,8 @@
       
         
       
+        
+      
     
     
     
@@ -2457,6 +2459,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../disaster-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disaster recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../observability/" class="md-nav__link">
         
   
@@ -2728,7 +2758,9 @@
 <h1 id="upgrade-back-up-roll-back">Upgrade, back up &amp; roll back<a class="headerlink" href="#upgrade-back-up-roll-back" title="Permanent link">¶</a></h1>
 <p>DataQ's PostgreSQL database holds every connection, suite, check, run, result, incident and
 audit event. This page covers keeping a copy of it, moving between releases on it, undoing a
-release, and restoring the copy.</p>
+release, and restoring the copy.
+For what each failure costs and the recovery to plan for, see
+<a href="../disaster-recovery/">Disaster recovery</a>.</p>
 <h2 id="how-releases-work">How releases work<a class="headerlink" href="#how-releases-work" title="Permanent link">¶</a></h2>
 <ul>
 <li>Releases are tagged <code>vX.Y.Z</code> (<a href="https://semver.org/">Semantic Versioning</a>); the backend and
@@ -3027,13 +3059,13 @@ restore from tampering.</p>
         
         
           
-          <a href="../observability/" class="md-footer__link md-footer__link--next" aria-label="Next: Observability">
+          <a href="../disaster-recovery/" class="md-footer__link md-footer__link--next" aria-label="Next: Disaster recovery">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Observability
+                Disaster recovery
               </div>
             </div>
             <div class="md-footer__button md-icon">

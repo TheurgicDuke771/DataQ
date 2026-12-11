@@ -3,6 +3,8 @@
 DataQ's PostgreSQL database holds every connection, suite, check, run, result, incident and
 audit event. This page covers keeping a copy of it, moving between releases on it, undoing a
 release, and restoring the copy.
+For what each failure costs and the recovery to plan for, see
+[Disaster recovery](disaster-recovery.md).
 
 ## How releases work
 

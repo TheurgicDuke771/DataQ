@@ -74,9 +74,10 @@ lists which).
 - [Operate](https://theurgicduke771.github.io/DataQ/docs/latest/operate/index.md): Running DataQ: deploying it, upgrading it, watching it and fixing it.
 - [Upgrade, back up & roll back](https://theurgicduke771.github.io/DataQ/docs/latest/operate/backup-restore-upgrade/index.md): DataQ's PostgreSQL database holds every connection, suite, check, run, result, incident and
 - [Deployment](https://theurgicduke771.github.io/DataQ/docs/latest/operate/deployment/index.md): DataQ runs the same container images everywhere. What differs between installations is
+- [Disaster recovery](https://theurgicduke771.github.io/DataQ/docs/latest/operate/disaster-recovery/index.md): DataQ is self-hosted, so **you set its recovery point and recovery time**, not a vendor. This
 - [Install on Kubernetes (Helm)](https://theurgicduke771.github.io/DataQ/docs/latest/operate/kubernetes/index.md): The Helm chart at
 - [Observability](https://theurgicduke771.github.io/DataQ/docs/latest/operate/observability/index.md): Celery to Great Expectations. Personal data and secrets are redacted at the logger, so
-- [Troubleshooting](https://theurgicduke771.github.io/DataQ/docs/latest/operate/troubleshooting/index.md): Symptom first. For where logs and traces land, see [Observability](observability.md).
+- [Troubleshooting](https://theurgicduke771.github.io/DataQ/docs/latest/operate/troubleshooting/index.md): Symptom first. For where logs and traces land, see [Observability](observability.md); for
 
 ## Decision records (ADRs)
 
