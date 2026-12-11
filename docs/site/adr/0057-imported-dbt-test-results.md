@@ -3,8 +3,11 @@
 - **Status:** Proposed
 - **Date:** 2026-12-12
 - **Deciders:** @TheurgicDuke771
+- **Amends:** ADR [0029](0029-dbt-orchestration-provider.md) (the dbt provider gains a test-results
+  read) and [0034](0034-asset-entity-openlineage-identity-lineage-pull.md) (the manifest parser
+  reads test nodes, for this import only). A provider's list of responsibilities gains "import
+  externally evaluated test results, where the provider has them".
 - **Related:** ADR [0012](0012-monitor-kind-seam.md) (check kinds),
-  [0029](0029-dbt-orchestration-provider.md) (dbt as an orchestration provider),
   [0034](0034-asset-entity-openlineage-identity-lineage-pull.md) (assets and OpenLineage names
   from the dbt manifest), [0036](0036-connection-anchored-check-engines.md) (engines),
   [0038](0038-dq-dimension-classification.md) (dimensions), [0047](0047-automated-coverage-loop.md)
@@ -31,65 +34,93 @@ Constraints already in force:
 
 ## Decision
 
-1. **The import goes through the provider seam.**
-   - **The seam.** `OrchestrationProvider` gains one optional capability:
-     `read_test_results(config, secret, run)`. It returns a provider-neutral batch of
-     externally evaluated test outcomes, or `None` when the provider has none. ADF and Airflow
-     return `None`.
-   - **The dbt implementation.** It reads the job's `run_results.json` and `manifest.json`, from
-     the same artifact location as the poll. It accepts them only when the run results'
-     `invocation_id` matches the pipeline run being imported; a stale `latest/` artifact is
-     skipped and logged, never attributed to the wrong run.
-   - **Service code.** It handles the batch with no provider name in it.
+1. **The import goes through the provider seam, as an optional capability.**
+   - **The capability.** A provider may implement `read_test_results(config, secret, run)`,
+     returning a provider-neutral batch of externally evaluated test outcomes. It is found with
+     `getattr`, as `read_manifest` is today, and is **not** added to the `OrchestrationProvider`
+     protocol, so ADF and Airflow are untouched. Service code handles the batch with no provider
+     name in it.
+   - **The dbt implementation.** It reads the job's `run_results.json` and `manifest.json` from
+     the location the poll uses. It accepts them only when **both** `invocation_id`s (the run
+     results' and the manifest's `metadata`) equal the pipeline run's. dbt rewrites the manifest
+     on any invocation, so a mismatch is skipped and logged, never attributed to the wrong run.
    - **When it runs.** In the worker, after a pipeline run is recorded as finished, by either
      path (the signed callback or the poll). Never on the API request.
+   - **Late artifacts.** If the artifacts are missing or stale at that moment, the pipeline run
+     is marked `test_results_pending`. The next poll cycle retries it until the artifacts match,
+     or until 24 hours have passed, after which the miss is final and shown on the connection.
 
 2. **Off by default, per orchestration connection.** A dbt connection gains `import_test_results`
    (default `false`), which only a workspace admin can set. Turning it off stops future imports;
    what was imported stays, with its history.
 
 3. **Each test maps to an asset through the manifest.**
-   - **The asset.** A test's anchor is the model, seed, snapshot or source it is attached to
-     (`attached_node`, or the single `depends_on` node). That node's OpenLineage name is
-     resolved exactly as the lineage pull does, so it is the same asset DataQ already knows.
-   - **Unmapped tests.** A test whose node does not resolve to a known asset with a datasource
-     connection is **not imported**. Examples are a multi-model test with no attachment, or an
-     asset DataQ has never inventoried. Each run reports how many tests were unmapped, and why,
-     on the import's status; such a test is never placed on a guessed asset.
+   - **Parser extension.** The manifest parser reads test nodes for this import only (ADR 0034's
+     minimal field subset is amended for them): the test's `attached_node`, or else its single
+     `depends_on.nodes` entry. That node's OpenLineage name is built with the lineage pull's own
+     canonical naming and namespace resolution (the connection's pinned namespace, else the
+     anchor inferred from existing assets).
+   - **What qualifies.** The resolved asset must have a `connection_id` that is a datasource
+     connection (not an orchestration one), and the coverage loop's target derivation must give
+     a suite target for it.
+   - **Unmapped tests.** Anything else is **not imported**, with a reason code: no attachment,
+     an ephemeral model (it has no physical asset), no namespace anchor, an asset on no
+     datasource connection, or no derivable target. Each run reports the counts per reason on the
+     import's status. A test is never placed on a guessed asset.
 
 4. **Imported tests live in system-owned suites (the ADR 0047 shape).**
    - **One imported suite per asset.** `suites.origin = 'imported'`, on the asset's datasource
-     connection, with `asset_id` set. It is created on first import and named after the asset.
-   - **One check per dbt test.** `checks.origin = 'imported'`, `kind = 'imported'` and
-     `engine = 'external'`. `checks.external_ref` (`{provider, unique_id, test_type, column}`)
-     identifies it: a partial unique index on the suite and `unique_id` makes the upsert
+     connection, with `asset_id` set and the derived target. A partial unique index on `asset_id`
+     where `origin = 'imported'` keeps it to one, as `origin = 'auto'` is kept today.
+   - **One check per dbt test.** `checks.origin = 'imported'`, `kind = 'imported'`,
+     `engine = 'external'`, and `expectation_type` set to the dbt test type (for example
+     `not_null`). `checks.external_ref` (`{provider, unique_id, test_type, column}`) identifies
+     it, and a partial unique index on `(suite_id, external_ref->>'unique_id')` makes the upsert
      idempotent.
+   - **Why both a kind and an engine.** ADR 0036 keeps them independent: `engine` says who
+     evaluates and `kind` says how DataQ runs the monitor. An imported check is evaluated outside
+     DataQ (`external`), and DataQ never runs it (`imported`). The pair always goes together and
+     is validated as a pair.
    - **Removed tests.** A test missing from a later manifest is disabled, not deleted, so its
-     history stays (as for any disabled check).
+     history stays.
    - **Ownership, visibility and alerting.** Like ADR 0047's system-owned suites, an imported
-     suite is created with no owner (`created_by` empty). Workspace admins see it, and anyone
-     they grant it to. An admin can transfer it, grant it or change its alerting like any
+     suite is created with no owner (`created_by` empty). Workspace admins see it, and so does
+     anyone they grant it to. An admin can transfer it, grant it or change its alerting like any
      suite's.
 
-5. **Imported checks are read-only and never executed.**
-   - **No run path.** The run path refuses kind `imported`. Run now, schedules, dry-run, the
-     check editor and suggestions are not offered for imported suites, and the API and MCP
-     refuse those mutations with a named error.
-   - **What the user may change.** Only DataQ-side fields: dimension override, tags, alert
-     snooze, enabled.
+5. **Imported suites are never executed.**
+   - **The run guard.** Today an unknown engine or kind would reach the run path and write
+     `error` results, so the guard is explicit. Every run-creating path (run now, the schedule
+     dispatcher, suite-on-suite triggers, trigger bindings, gate requests and the MCP run tool)
+     goes through one check that refuses a suite with `origin = 'imported'`. The run path also
+     skips `kind = 'imported'` checks defensively.
+   - **Authoring.** The check and suite services refuse a user-made `imported` origin, kind or
+     engine, and schedules, dry-run, the check editor and suggestions are not offered for these
+     suites. `external` is not a connection capability (ADR 0036 §5), so it can never be chosen
+     as an engine.
+   - **What the user may change.** Only the dimension override, tags, alert snooze and enabled.
+   - **Other kind consumers.** Imported checks are left out of contract export, out of the
+     suggestion and monitor sets, and out of the usage-telemetry kind vocabulary, and they are
+     listed as imported in the editor and MCP.
 
-6. **One import run per suite per dbt invocation.**
-   - **Idempotent.** The run's `triggered_by` is `<provider>:<job>:<invocation_id>`. The
-     existing unique index on `(suite_id, triggered_by)` makes a repeated callback or poll a
-     no-op.
-   - **Timing.** The run's times are the tests' own (from `timing`).
+6. **One import run per suite per dbt invocation, marked as an import.**
+   - **Idempotent, and kept apart from triggered runs.** The run's `triggered_by` is
+     `import:<provider>:<job>:<invocation_id>`. The partial unique index on
+     `(suite_id, triggered_by)` is widened to admit `import:%`, so a repeated callback or poll is
+     a no-op. Its own prefix keeps the import out of every "runs triggered by this pipeline run"
+     reader (the marker queries and trigger labels), which match `<provider>:` only.
    - **No triggers.** An import run fires no trigger bindings and no suite-on-suite triggers:
      the dbt run itself already triggered whatever is bound to it.
+   - **Run fields.** The run records `succeeded` (the import itself worked; the tests' outcomes
+     are in the results) and its times come from the tests' `timing`. The worst severity and the
+     hourly result rollup are recorded as for any run.
 
 7. **What a result holds.**
    - **Status.** From dbt's own: `pass`, `warn` and `fail` as they are, so dbt's `severity` is
-     respected. `error` is an operational failure of the check (the test could not run). `skipped`
-     records no result.
+     respected. The check's own thresholds do not apply, and an imported result never reaches
+     `critical`, which dbt has no notion of.
+   - **`error` and `skipped`.** They map to DataQ's operational statuses `error` and `skip`.
+     Both are unverified, carry no health weight and are left out of severity denominators.
    - **`metric_value`.** dbt's `failures`: the count of failing rows, never the rows.
    - **What is never stored.** dbt's free-text `message` (it can quote compiled SQL and values),
      the compiled SQL and any `store_failures` table content. An errored test records a fixed
@@ -111,25 +142,41 @@ Constraints already in force:
    - **Unmapped tests.** Anything else stays `NULL` (unclassified, a coverage gap, ADR 0038)
      until a user overrides it.
 
-9. **Incidents, alerts and trends need nothing new.** A failing imported check opens and dedups
-   incidents on `(asset, check)` like any check, alerts through the suite's alerting, and feeds
-   trends and dimension scores from `metric_value`. The incident evidence states that the result
-   was evaluated by dbt and shows no rows.
+9. **Incidents, alerts and trends reuse the existing post-run hooks.**
+   - **Its own writer.** The importer does not go through the run path. Its writer stores the
+     already-final results and then calls the same post-run hooks a finished run does: incident
+     sync, alert publishing and the rollup. A failing imported check therefore opens and dedups
+     incidents on `(asset, check)`, alerts through the suite's alerting, and feeds trends and
+     dimension scores like any check.
+   - **Machine writes.** The writes are machine writes and stay out of the audit log, as ADR
+     0047's do.
+   - **Evidence.** The incident evidence states that the result was evaluated by dbt and shows
+     no rows.
 
 10. **Bounds and hostile input.**
-    - **Size limits.** The artifact parsers keep the existing size limits (`load_json_artifact`).
-    - **Per-invocation cap.** At most 20,000 tests per invocation. Any excess is reported, never
-      silently dropped.
+    - **Artifact size.** The artifacts are read whole, and the existing size limit is checked on
+      the bytes read, before parsing. The manifest is the largest artifact. The limit, not the
+      test count, is the memory bound.
+    - **Test count.** At most 20,000 tests per invocation, across all its suites. Any excess is
+      reported, never silently dropped.
     - **Batched writes.** Checks and results are written in batches inside one transaction per
       suite.
-    - **Tests.** The adversarial battery covers the new parser, with fixtures from real dbt
+    - **Tests.** The adversarial battery covers the extended parser, with fixtures from real dbt
       artifacts.
 
 11. **Migrations are additive and two-step:**
-    - `imported` joins `SUITE_ORIGINS`, `CHECK_ORIGINS` and `CHECK_KINDS`, and `external` joins
-      `CHECK_ENGINES`;
-    - `checks.external_ref` (JSONB, nullable) and its partial unique index are added;
-    - the setting lives on the orchestration connection's config.
+    - **Vocabularies.** `imported` joins `SUITE_ORIGINS`, `CHECK_ORIGINS` and `CHECK_KINDS`, and
+      `external` joins `CHECK_ENGINES`.
+    - **Constraints.** The CHECK constraints that pin those vocabularies are widened. That covers
+      the suite origin and the check origin, kind and engine, including the kind constraint on
+      `monitor_baselines`.
+    - **New column and indexes.** `checks.external_ref` (JSONB, nullable) is added, with its
+      partial unique index and the one-imported-suite-per-asset index.
+    - **Runs.** The `runs` `triggered_by` index predicate is widened to admit `import:%`.
+    - **Connection settings.** `import_test_results` and the pending marker live on the
+      orchestration connection and the pipeline run.
+    - **Docs.** The same PR updates the list of provider responsibilities in the project guide,
+      as this ADR amends it.
 
 ## Consequences
 
