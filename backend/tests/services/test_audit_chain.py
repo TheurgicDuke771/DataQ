@@ -8,8 +8,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
-from sqlalchemy import Table, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Table, delete, select, update
+from sqlalchemy import event as sa_event
+from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.db.models import AuditChainCheckpoint, AuditChainState, AuditEvent, User
 from backend.app.services import audit_chain, audit_service
@@ -313,8 +314,9 @@ def test_a_chain_longer_than_a_batch_verifies_in_batches(
 
     result = audit_chain.verify_chain(scratch_session)
     assert result.ok and result.verified_count == 25
-    # 25 rows in batches of 4 is 7 reads of rows: not one read of everything, and not one per row.
-    assert queries == 7
+    # 25 rows in batches of 4 is 7 reads of rows, plus one that finds no `access` rows: not one
+    # read of everything, and not one per row.
+    assert queries == 8
 
 
 def test_a_row_edited_in_the_middle_of_a_batch_is_found(
@@ -334,12 +336,11 @@ def test_a_row_edited_in_the_middle_of_a_batch_is_found(
     assert result.verified_count == 3
 
 
-def test_the_walk_holds_one_batch_of_rows_not_the_table(
-    scratch_session: Session,
-) -> None:
+def test_an_in_order_chain_holds_nothing_back(scratch_session: Session) -> None:
+    """One commit each: events of one transaction share `now()`, so their read order is by id."""
     for _ in range(30):
         _record(scratch_session)
-    scratch_session.commit()
+        scratch_session.commit()
     rows = audit_chain._ChainRows(scratch_session, batch=5)
     state = scratch_session.get(AuditChainState, 1)
     assert state is not None and state.head_hash is not None
@@ -347,14 +348,13 @@ def test_the_walk_holds_one_batch_of_rows_not_the_table(
     held: list[int] = []
     current: str | None = state.head_hash
     while current is not None:
-        row = rows.get(current)
-        assert row is not None
-        held.append(len(rows._loaded))
-        current = row.prev_hash
+        link = rows.get(current)
+        assert link is not None
+        held.append(len(rows._held))
+        current = link.prev_hash
 
     assert len(held) == 30
-    assert max(held) <= 4  # a batch of 5, less the one just returned
-    assert rows._loaded == {}  # every row was released as it was used
+    assert max(held) == 0  # each row read is the one the walk wants next
 
 
 # ── what the batched walk does when the table changes under it (#1597) ───────
@@ -388,9 +388,9 @@ def test_a_break_that_comes_from_the_table_changing_mid_walk_is_not_reported(
     real = audit_chain._verify_chain_once
     walks: list[int] = []
 
-    def flaky(session: Session) -> audit_chain.ChainVerification:
+    def flaky(session: Session, **kw: Any) -> audit_chain.ChainVerification:
         walks.append(1)
-        result = real(session)
+        result = real(session, **kw)
         if len(walks) == 1:  # the first pass trips over a row that was there a moment ago
             return audit_chain.ChainVerification(
                 verified_count=0,
@@ -417,9 +417,9 @@ def test_a_real_break_is_reported_after_the_second_walk_finds_it_too(
     real = audit_chain._verify_chain_once
     walks: list[int] = []
 
-    def counting(session: Session) -> audit_chain.ChainVerification:
+    def counting(session: Session, **kw: Any) -> audit_chain.ChainVerification:
         walks.append(1)
-        return real(session)
+        return real(session, **kw)
 
     monkeypatch.setattr(audit_chain, "_verify_chain_once", counting)
 
@@ -437,9 +437,9 @@ def test_an_intact_chain_is_walked_once(
     real = audit_chain._verify_chain_once
     walks: list[int] = []
 
-    def counting(session: Session) -> audit_chain.ChainVerification:
+    def counting(session: Session, **kw: Any) -> audit_chain.ChainVerification:
         walks.append(1)
-        return real(session)
+        return real(session, **kw)
 
     monkeypatch.setattr(audit_chain, "_verify_chain_once", counting)
 
@@ -447,22 +447,215 @@ def test_an_intact_chain_is_walked_once(
     assert len(walks) == 1
 
 
-def test_a_link_that_loops_back_on_itself_does_not_fill_the_lookahead(
-    scratch_session: Session,
-) -> None:
-    for _ in range(4):
-        _record(scratch_session)
-    scratch_session.commit()
-    rows = audit_chain._ChainRows(scratch_session, batch=3)
-    some_hash = next(iter(rows._links))
-    row_id, _prev = rows._links[some_hash]
-    rows._links[some_hash] = (row_id, some_hash)  # its previous row is itself
-
-    row = rows.get(some_hash)
-
-    assert row is not None and row.id == row_id
-
-
 def test_a_batch_of_zero_is_refused(scratch_session: Session) -> None:
     with pytest.raises(ValueError, match="at least one"):
         audit_chain._ChainRows(scratch_session, batch=0)
+    with pytest.raises(ValueError, match="at least one"):
+        audit_chain._ChainRows(scratch_session, window=0)
+
+
+# ── the paged walk against a hostile or moving table (#2821) ─────────────────
+
+
+def _second_session(session: Session) -> Session:
+    return sessionmaker(bind=session.get_bind())()
+
+
+def test_an_empty_chain_verifies_as_empty(scratch_session: Session) -> None:
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.ok
+    assert (result.verified_count, result.unverifiable_legacy_count) == (0, 0)
+    assert result.chain_head_hash is None
+
+
+@pytest.mark.parametrize(("edited", "verified"), [(8, 3), (7, 4)])
+def test_a_row_edited_at_a_page_boundary_is_found(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch, edited: int, verified: int
+) -> None:
+    """Pages of 4, newest first: rows 11-8 then 7-4. Row 8 ends the first page, row 7 starts the
+    second."""
+    monkeypatch.setattr(audit_chain, "_WALK_BATCH", 4)
+    events = [_record(scratch_session) for _ in range(12)]
+    scratch_session.commit()
+    events[edited].after = {"tampered": True}
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.first_break is not None and result.first_break.event_id == events[edited].id
+    assert result.verified_count == verified
+
+
+def test_a_row_deleted_from_the_middle_breaks_at_the_row_that_names_it(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audit_chain, "_WALK_BATCH", 4)
+    events = [_record(scratch_session) for _ in range(10)]
+    scratch_session.commit()
+    gone = events[5].row_hash
+    scratch_session.execute(delete(AuditEvent).where(AuditEvent.id == events[5].id))
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.first_break is not None
+    assert result.first_break.event_id == events[6].id
+    assert (result.first_break.expected_prev_hash, result.first_break.actual_prev_hash) == (
+        gone,
+        None,
+    )
+    assert result.verified_count == 4
+
+
+def test_a_link_spliced_past_a_row_is_a_break(scratch_session: Session) -> None:
+    events = [_record(scratch_session) for _ in range(6)]
+    scratch_session.commit()
+    scratch_session.execute(
+        update(AuditEvent)
+        .where(AuditEvent.id == events[4].id)
+        .values(prev_hash=events[2].row_hash)  # skip row 3
+    )
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.first_break is not None and result.first_break.event_id == events[4].id
+
+
+def test_a_copy_of_a_row_under_its_hash_is_a_break_whichever_the_table_returns_first(
+    scratch_session: Session,
+) -> None:
+    """The copy cannot recompute (its id is hashed), but a walk that happened to pick the
+    original would pass it by. Touching the original moves it behind the copy in the heap."""
+    events = [_record(scratch_session) for _ in range(5)]
+    scratch_session.commit()
+    original = events[2]
+    copy_id = uuid.uuid4()
+    scratch_session.add(
+        AuditEvent(
+            id=copy_id,
+            occurred_at=original.occurred_at,
+            action_class=original.action_class,
+            action=original.action,
+            entity_type=original.entity_type,
+            entity_id=original.entity_id,
+            actor_kind=original.actor_kind,
+            after={"forged": True},
+            prev_hash=original.prev_hash,
+            row_hash=original.row_hash,
+        )
+    )
+    scratch_session.commit()
+    scratch_session.execute(
+        update(AuditEvent).where(AuditEvent.id == original.id).values(scrubbed_at=None)
+    )
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.first_break is not None and result.first_break.event_id == copy_id
+    assert result.verified_count == 2
+
+
+def test_a_chain_out_of_time_order_beyond_the_window_still_verifies(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A transaction that began first and committed last is the head, with the oldest
+    `occurred_at`: every other row is read before it, more than the window holds."""
+    monkeypatch.setattr(audit_chain, "_WALK_BATCH", 2)
+    monkeypatch.setattr(audit_chain, "_WALK_WINDOW", 2)
+    slow = _second_session(scratch_session)
+    try:
+        slow.execute(select(1))  # its transaction, and so its `now()`, starts here
+        for _ in range(10):
+            _record(scratch_session)
+            scratch_session.commit()
+        late = _record(slow)
+        slow.commit()
+        late_id = late.id
+    finally:
+        slow.close()
+    state = scratch_session.get(AuditChainState, 1)
+    assert state is not None and state.head_event_id == late_id
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.ok, result.first_break
+    assert result.verified_count == 11
+
+
+def test_rows_committed_while_the_walk_runs_do_not_break_it(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One from a transaction that began before the walk (an `occurred_at` inside the pages still
+    to read), one that began after it; neither is behind the head the walk started from."""
+    monkeypatch.setattr(audit_chain, "_WALK_BATCH", 3)
+    for _ in range(12):
+        _record(scratch_session)
+    scratch_session.commit()
+    early = _second_session(scratch_session)
+    late = _second_session(scratch_session)
+    early.execute(select(1))
+    pages: list[str] = []
+
+    def append_after_the_first_page(_c: Any, _cur: Any, statement: str, *_rest: Any) -> None:
+        if "audit_events.after" not in statement:
+            return
+        pages.append(statement)
+        if len(pages) == 2:
+            _record(early)
+            early.commit()
+            _record(late)
+            late.commit()
+
+    bind = scratch_session.get_bind()
+    sa_event.listen(bind, "after_cursor_execute", append_after_the_first_page)
+    try:
+        result = audit_chain.verify_chain(scratch_session)
+    finally:
+        sa_event.remove(bind, "after_cursor_execute", append_after_the_first_page)
+        early.close()
+        late.close()
+
+    assert result.ok, result.first_break
+    assert result.verified_count == 12
+    assert audit_chain.verify_chain(scratch_session).verified_count == 14
+
+
+def test_a_loop_of_links_stops_as_a_break(scratch_session: Session) -> None:
+    """Two rows pointing at each other, each vouched for by a forged scrub claim, would walk
+    forever: the walk stops once it has verified more links than there are hashed rows."""
+    first = _record(scratch_session)
+    second = _record(scratch_session)
+    scratch_session.commit()
+    looped = audit_chain.compute_row_hash(first, second.row_hash)
+    audit_service.record(
+        scratch_session,
+        action=audit_chain.SCRUB_ACTION,
+        entity_type=audit_chain.SCRUB_ENTITY_TYPE,
+        entity_id=first.id,
+        actor=None,
+        actor_kind="webhook",
+        after={"target_row_hash": first.row_hash, "residual_hash": looped},
+    )
+    scratch_session.commit()
+    scratch_session.execute(
+        update(AuditEvent).where(AuditEvent.id == first.id).values(prev_hash=second.row_hash)
+    )
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.first_break is not None and result.first_break.event_id == second.id
+    assert result.verified_count == 3
+
+
+def test_positions_are_kept_for_the_tracked_hashes_only(scratch_session: Session) -> None:
+    events = [_record(scratch_session) for _ in range(5)]
+    scratch_session.commit()
+    assert events[1].row_hash is not None
+
+    result = audit_chain.verify_chain(scratch_session, track={events[1].row_hash, "f" * 64})
+
+    assert result.positions == {events[1].row_hash: 3}

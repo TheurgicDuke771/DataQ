@@ -33,7 +33,6 @@ from backend.app.mcp.auth import mcp_enabled
 from backend.app.services import admin_service as svc
 from backend.app.services import (
     audit_anchor_service,
-    audit_chain,
     audit_read_service,
     audit_scrub,
     audit_service,
@@ -883,8 +882,7 @@ def scrub_audit_event(
 )
 def verify_audit_chain(db: Annotated[Session, Depends(get_db)]) -> AuditChainStatus:
     """The verification tooling for the tamper-evidence hash chain (#1460)."""
-    result = audit_chain.verify_chain(db)
-    anchors = audit_anchor_service.verify_anchors(db, chain=result)
+    result, anchors = audit_anchor_service.verify_chain_and_anchors(db)
     if result.first_break is not None:
         status: Literal["ok", "broken", "empty"] = "broken"
     elif result.verified_count == 0:

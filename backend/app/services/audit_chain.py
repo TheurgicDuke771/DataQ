@@ -10,17 +10,23 @@ stated threat model.
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import event, func, select, text
+from sqlalchemy import event, func, or_, select, text
 from sqlalchemy.orm import Session
 
-from backend.app.db.models import AuditChainCheckpoint, AuditChainState, AuditEvent
+from backend.app.db.models import (
+    AUDIT_ACTION_CLASSES,
+    AuditChainCheckpoint,
+    AuditChainState,
+    AuditEvent,
+)
 
 #: The singleton `audit_chain_state` row id. Seeded by the migration; `_ensure_chain_state_row`
 #: is defense-in-depth for a session that only ran `Base.metadata.create_all` (tests).
@@ -63,14 +69,14 @@ def _coerce(value: Any) -> Any:
     return value
 
 
-def _canonical(event: AuditEvent, overrides: Mapping[str, Any] | None) -> dict[str, Any]:
+def _canonical(event: object, overrides: Mapping[str, Any] | None) -> dict[str, Any]:
     values = {name: getattr(event, name) for name in _HASH_FIELDS}
     values.update(overrides or {})
     return {name: _coerce(values[name]) for name in _HASH_FIELDS}
 
 
 def compute_row_hash(
-    event: AuditEvent, prev_hash: str | None, *, overrides: Mapping[str, Any] | None = None
+    event: object, prev_hash: str | None, *, overrides: Mapping[str, Any] | None = None
 ) -> str:
     """Deterministic sha256 over `event`'s content and its chain position.
 
@@ -78,6 +84,7 @@ def compute_row_hash(
     `verify_chain` recomputes it from what is stored — the two MUST agree on
     exactly what goes in, which is why this is the only place either does it.
     `overrides` replaces hashed fields, so a scrub can hash the row it is about to write.
+    `event` is an `AuditEvent` or a result row selecting the same columns.
     """
     payload = {"prev_hash": prev_hash, **_canonical(event, overrides)}
     encoded = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
@@ -221,7 +228,8 @@ class ChainVerification:
     #: Target id -> (its row_hash, its hash after the scrub), from the newest verified scrub event.
     scrub_claims: dict[uuid.UUID, tuple[str | None, str | None]] = field(default_factory=dict)
     verified_scrubs: tuple[VerifiedScrub, ...] = ()
-    #: row_hash -> chain position, for every row the walk verified.
+    #: row_hash -> chain position (0 at the head), for the verified rows `verify_chain` was asked
+    #: to track.
     positions: dict[str, int] = field(default_factory=dict)
 
     @property
@@ -229,66 +237,121 @@ class ChainVerification:
         return self.first_break is None
 
 
-#: Rows `verify_chain` loads per query while it walks the chain (#1597).
+#: Rows `verify_chain` reads per query while it walks the chain.
 _WALK_BATCH = 500
+#: Rows the walk may hold that it read before their turn in the chain. Past this it looks the row
+#: it wants up by hash instead, so the walk's memory does not grow with the history.
+_WALK_WINDOW = 5_000
+
+
+@dataclass(frozen=True, slots=True)
+class _Link:
+    """A hashed row as the walk checks it: the payload is hashed when read, then dropped."""
+
+    id: uuid.UUID
+    occurred_at: datetime
+    row_hash: str
+    prev_hash: str | None
+    recomputed: str
+    claim: tuple[uuid.UUID, tuple[str | None, str | None]] | None
+
+
+_LINK_COLUMNS = tuple(
+    getattr(AuditEvent, name) for name in dict.fromkeys((*_HASH_FIELDS, "prev_hash", "row_hash"))
+)
+_NEWEST_FIRST = (AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+
+
+def _link(row: Any) -> _Link:
+    return _Link(
+        row.id,
+        row.occurred_at,
+        row.row_hash,
+        row.prev_hash,
+        compute_row_hash(row, row.prev_hash),
+        _scrub_claim(row),
+    )
 
 
 class _ChainRows:
-    """The hashed audit rows by ``row_hash``, loaded on demand along the chain.
+    """The hashed audit rows, read newest first and handed to the walk in chain order.
 
-    `verify_chain` used to load every hashed row, content and all, before it walked back from the
-    head: memory grew with the whole history, and the JSON payloads were most of it. This keeps
-    only ``row_hash -> (id, prev_hash)`` for every row (a few hundred bytes each: enough to know
-    which rows follow which), and loads the full rows ``_WALK_BATCH`` at a time, in the order
-    the walk will want them. The walk asks for each row once, so a row is dropped from here the
-    moment it is returned and memory holds one batch of rows, not the table.
+    Rows are read ``batch`` at a time per action class, by keyset on ``(occurred_at, id)``, and
+    merged. Chain order follows that order except where transactions overlapped, so a row read
+    before the walk wants it is held until it does, up to ``window`` rows. A row not reached
+    within the window (a long transaction's event, one deleted mid-walk, one outside the known
+    classes) is looked up by its hash. Memory is a page per class plus the window, however long
+    the chain.
     """
 
-    def __init__(self, session: Session, batch: int | None = None) -> None:
-        if batch is not None and batch < 1:
+    def __init__(
+        self, session: Session, batch: int | None = None, window: int | None = None
+    ) -> None:
+        batch = _WALK_BATCH if batch is None else batch
+        window = _WALK_WINDOW if window is None else window
+        if batch < 1:
             raise ValueError("a batch holds at least one row")
+        if window < 1:
+            raise ValueError("a window holds at least one row")
         self._session = session
-        self._batch = batch if batch is not None else _WALK_BATCH
-        self._links: dict[str, tuple[uuid.UUID, str | None]] = {
-            row_hash: (row_id, prev_hash)
-            for row_hash, row_id, prev_hash in session.execute(
-                select(AuditEvent.row_hash, AuditEvent.id, AuditEvent.prev_hash)
-                .where(AuditEvent.row_hash.isnot(None))
-                .execution_options(stream_results=True, yield_per=10_000)
-            )
-            if row_hash is not None
-        }
-        self._loaded: dict[str, AuditEvent] = {}
+        self._window = window
+        self._held: dict[str, _Link] = {}
+        self._stream = heapq.merge(
+            *(self._pages(action_class, batch) for action_class in AUDIT_ACTION_CLASSES),
+            key=lambda link: (link.occurred_at, link.id),
+            reverse=True,
+        )
 
-    def get(self, row_hash: str) -> AuditEvent | None:
+    def _pages(self, action_class: str, batch: int) -> Iterator[_Link]:
+        query = (
+            select(*_LINK_COLUMNS)
+            .where(AuditEvent.action_class == action_class, AuditEvent.row_hash.isnot(None))
+            .order_by(*_NEWEST_FIRST)
+            .limit(batch)
+        )
+        page = self._session.execute(query).all()
+        while page:
+            yield from map(_link, page)
+            if len(page) < batch:
+                return
+            last = page[-1]
+            page = self._session.execute(
+                query.where(
+                    AuditEvent.occurred_at <= last.occurred_at,
+                    or_(
+                        AuditEvent.occurred_at < last.occurred_at,
+                        AuditEvent.id < last.id,
+                    ),
+                )
+            ).all()
+
+    def get(self, row_hash: str) -> _Link | None:
         """The row with this hash, or ``None`` when no hashed row has it."""
-        if row_hash not in self._links:
-            return None
-        if row_hash not in self._loaded:
-            self._load_from(row_hash)
-        # None when the row was deleted since the links were read: a dangling pointer.
-        return self._loaded.pop(row_hash, None)
+        held = self._held.pop(row_hash, None)
+        if held is not None:
+            return held
+        while len(self._held) < self._window:
+            link = next(self._stream, None)
+            if link is None:
+                break
+            if link.row_hash == row_hash:
+                return link
+            self._held.setdefault(link.row_hash, link)
+        found = self.every(row_hash, limit=1)
+        return found[0] if found else None
 
-    def _load_from(self, row_hash: str) -> None:
-        # The hashes the walk will ask for next: this row, the one its `prev_hash` names, and so on.
-        ahead: list[str] = []
-        current: str | None = row_hash
-        while current is not None and current in self._links and len(ahead) < self._batch:
-            if current in self._loaded or current in ahead:
-                break  # already here, or a link that loops back on itself
-            ahead.append(current)
-            current = self._links[current][1]
-        ids = {self._links[h][0]: h for h in ahead}
-        for row in self._session.scalars(select(AuditEvent).where(AuditEvent.id.in_(ids))):
-            self._loaded[ids[row.id]] = row
-        # A row deleted since the links were read is as good as dangling.
-        for missing in ahead:
-            if missing not in self._loaded:
-                self._links.pop(missing, None)
+    def every(self, row_hash: str, *, limit: int | None = None) -> list[_Link]:
+        """Every row carrying this hash, newest first, as it is now."""
+        query = select(*_LINK_COLUMNS).where(AuditEvent.row_hash == row_hash)
+        rows = self._session.execute(query.order_by(*_NEWEST_FIRST).limit(limit))
+        return [_link(row) for row in rows]
 
 
-def verify_chain(session: Session) -> ChainVerification:
+def verify_chain(session: Session, *, track: Collection[str] = ()) -> ChainVerification:
     """Walk the chain and report whether it holds (see `_verify_chain_once` for how).
+
+    ``track`` names the row hashes whose chain position the caller needs (the anchored heads);
+    only those land in ``positions``.
 
     A walk of a long chain takes a while and reads in several queries, so a purge, a scrub or a
     new event that commits in the middle of it can make a healthy chain look broken for that one
@@ -296,15 +359,26 @@ def verify_chain(session: Session) -> ChainVerification:
     A break is therefore believed only if a second walk, on the state as it is then, finds it
     too. Tampering is still there the second time; a race is not.
     """
-    first = _verify_chain_once(session)
+    tracked = frozenset(track)
+    first = _verify_chain_once(session, track=tracked)
     if first.first_break is None:
         return first
     # No rollback: the caller may hold pending work, and each statement of the second walk
     # already reads what has committed by then (READ COMMITTED).
-    return _verify_chain_once(session)
+    return _verify_chain_once(session, track=tracked)
 
 
-def _verify_chain_once(session: Session) -> ChainVerification:
+def _holds(link: _Link, claims: Mapping[uuid.UUID, tuple[str | None, str | None]]) -> bool:
+    """The row recomputes to its own hash, or to the residual a verified scrub vouches for."""
+    return link.recomputed == link.row_hash or claims.get(link.id) == (
+        link.row_hash,
+        link.recomputed,
+    )
+
+
+def _verify_chain_once(
+    session: Session, *, track: frozenset[str] = frozenset()
+) -> ChainVerification:
     """Walk the chain by FOLLOWING its `prev_hash` links backward from the
     current head — not by sorting rows on `occurred_at`.
 
@@ -316,22 +390,34 @@ def _verify_chain_once(session: Session) -> ChainVerification:
     trust the links, not a timestamp column that can disagree with them under
     overlapping transactions. An earlier version of this function sorted by
     `(occurred_at, id)` and reported false breaks under exactly that scenario.
+    `occurred_at` only decides the order rows are read in (`_ChainRows`).
 
     A retention-purge checkpoint's `first_surviving_event_id` is the ONE row
     allowed to have a `prev_hash` that no longer names a live row (its
     `last_deleted_row_hash`) — matched by exact event id, so a tampered row
     cannot forge continuity by copying an unrelated checkpoint's hash.
 
-    Memory: only each row's ``(row_hash, id, prev_hash)`` is held for the whole chain, plus the
-    ``positions`` the anchor check reads; the rows themselves are loaded in batches in walk order
-    and released (`_ChainRows`, #1597), so a long history costs hundreds of bytes a row, not the
-    row's payload.
+    Two hashed rows sharing a `row_hash` cannot both be genuine (the id is hashed), so reaching
+    one is a break on the copy. A walk longer than the hashed rows counted when it began is going
+    round a loop, and stops there as a break.
     """
-    legacy_count = (
-        session.scalar(
-            select(func.count()).select_from(AuditEvent).where(AuditEvent.row_hash.is_(None))
+    state = session.get(AuditChainState, _STATE_ROW_ID)
+    head_hash = state.head_hash if state else None
+    # Counted after the head is read, so every row the walk can reach from that head is counted.
+    legacy_count, hashed_count = session.execute(
+        select(
+            func.count().filter(AuditEvent.row_hash.is_(None)),
+            func.count().filter(AuditEvent.row_hash.isnot(None)),
+        ).select_from(AuditEvent)
+    ).one()
+    duplicated = set(
+        session.scalars(
+            select(AuditEvent.row_hash)
+            .where(AuditEvent.row_hash.isnot(None))
+            .group_by(AuditEvent.row_hash)
+            .having(func.count() > 1)
+            .limit(_WALK_WINDOW)
         )
-        or 0
     )
     by_hash = _ChainRows(session)
     boundary: dict[uuid.UUID, str] = {
@@ -339,9 +425,6 @@ def _verify_chain_once(session: Session) -> ChainVerification:
         for cp in session.scalars(select(AuditChainCheckpoint))
         if cp.first_surviving_event_id is not None and cp.last_deleted_row_hash is not None
     }
-
-    state = session.get(AuditChainState, _STATE_ROW_ID)
-    head_hash = state.head_hash if state else None
 
     verified = 0
     scrubbed = 0
@@ -356,8 +439,19 @@ def _verify_chain_once(session: Session) -> ChainVerification:
     blame_id = state.head_event_id if state else None
     current_hash = head_hash
     while current_hash is not None:
-        row = by_hash.get(current_hash)
-        if row is None:
+        if current_hash in duplicated:
+            candidates = by_hash.every(current_hash)
+            if len(candidates) > 1:
+                copy = next(
+                    (c for c in candidates if not _holds(c, scrub_claims)),
+                    candidates[-1],
+                )
+                first_break = ChainBreak(copy.id, copy.occurred_at, copy.prev_hash, copy.row_hash)
+                break
+            link = candidates[0] if candidates else None
+        else:
+            link = by_hash.get(current_hash)
+        if link is None:
             blamed = session.get(AuditEvent, blame_id) if blame_id is not None else None
             if blamed is not None:
                 first_break = ChainBreak(blamed.id, blamed.occurred_at, current_hash, None)
@@ -366,22 +460,21 @@ def _verify_chain_once(session: Session) -> ChainVerification:
                 # still a break, just one with no row left to read details from.
                 first_break = ChainBreak(blame_id, None, current_hash, None)
             break
-        recomputed = compute_row_hash(row, row.prev_hash)
-        if recomputed != row.row_hash:
-            if scrub_claims.get(row.id) != (row.row_hash, recomputed):
-                first_break = ChainBreak(row.id, row.occurred_at, row.prev_hash, row.row_hash)
-                break
+        if verified >= hashed_count or not _holds(link, scrub_claims):
+            first_break = ChainBreak(link.id, link.occurred_at, link.prev_hash, link.row_hash)
+            break
+        if link.recomputed != link.row_hash:
             scrubbed += 1
-        claim = _scrub_claim(row)
-        if claim is not None:
-            scrub_claims.setdefault(claim[0], claim[1])
-            verified_scrubs.append(VerifiedScrub(row.id, verified, claim[0], *claim[1]))
-        if row.row_hash is not None:
-            positions[row.row_hash] = verified
+        if link.claim is not None:
+            target, hashes = link.claim
+            scrub_claims.setdefault(target, hashes)
+            verified_scrubs.append(VerifiedScrub(link.id, verified, target, *hashes))
+        if link.row_hash in track:
+            positions[link.row_hash] = verified
         verified += 1
-        blame_id = row.id
-        prev = row.prev_hash
-        if prev is None or boundary.get(row.id) == prev:
+        blame_id = link.id
+        prev = link.prev_hash
+        if prev is None or boundary.get(link.id) == prev:
             current_hash = None  # genuine genesis, or a documented purge boundary
         else:
             current_hash = prev
@@ -403,7 +496,7 @@ SCRUB_ACTION = "audit_event.scrub"
 SCRUB_ENTITY_TYPE = "audit_event"
 
 
-def _scrub_claim(row: AuditEvent) -> tuple[uuid.UUID, tuple[str | None, str | None]] | None:
+def _scrub_claim(row: Any) -> tuple[uuid.UUID, tuple[str | None, str | None]] | None:
     if row.action != SCRUB_ACTION or row.entity_id is None or not isinstance(row.after, dict):
         return None
     return row.entity_id, (row.after.get("target_row_hash"), row.after.get("residual_hash"))
