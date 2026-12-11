@@ -2872,7 +2872,7 @@
 <tr>
 <td><a href="0055-platform-metrics-over-otlp/">0055</a></td>
 <td>Platform metrics — <strong>OTLP push only, no scrape endpoint</strong> (no new route, port or listener; Prometheus ingests through its OTLP receiver or a Collector); <strong>off by default</strong> behind the operator's <code>PLATFORM_METRICS_ENABLED</code> (refuses to boot without an OTLP or Application Insights destination), no admin opt-in; a <code>MeterProvider</code> of its own, cumulative, with <code>service.instance.id</code> per process; a <strong>stable seven-metric contract</strong> (active runs by status, oldest queued age, queue depth, broker reachable, beat heartbeat age; platform-failure and delivery-failure counters) with <strong>closed-set attributes only</strong>; <strong>unknown is absent, never zero</strong>; API gauges from a timed snapshot (no query on the request path), counters after the committing write; collection never breaks work; sample alert rules in the docs</td>
-<td>Proposed</td>
+<td>Accepted</td>
 </tr>
 </tbody>
 </table>

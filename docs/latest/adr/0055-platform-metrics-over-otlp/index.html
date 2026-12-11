@@ -2465,7 +2465,7 @@
 
 <h1 id="adr-0055-platform-metrics-over-otlp-with-no-scrape-endpoint">ADR 0055 — Platform metrics over OTLP, with no scrape endpoint<a class="headerlink" href="#adr-0055-platform-metrics-over-otlp-with-no-scrape-endpoint" title="Permanent link">¶</a></h1>
 <ul>
-<li><strong>Status:</strong> Proposed</li>
+<li><strong>Status:</strong> Accepted</li>
 <li><strong>Date:</strong> 2026-12-12</li>
 <li><strong>Deciders:</strong> @TheurgicDuke771</li>
 <li><strong>Related:</strong> ADR <a href="../0010-provider-agnostic-infrastructure-seams/">0010</a> (vendor-neutral seams),
@@ -2669,7 +2669,8 @@ counts nothing.</p>
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">¶</a></h2>
 <ul>
 <li>No new public or internal surface, no new port, and no change to any reference stack's
-  network rules. Helm and the OpenTofu stacks gain only the two settings.</li>
+  network rules. The Helm chart gains only the two settings. The OpenTofu stacks gain them
+  later, with a metrics pipeline on AWS, whose reference stack exports traces only.</li>
 <li>No new dependency: <code>opentelemetry-sdk</code> and both metric exporters are already pinned for ADR</li>
 <li>The licence check is unchanged.</li>
 <li>An operator on plain Prometheus enables its OTLP receiver or runs a Collector; one with

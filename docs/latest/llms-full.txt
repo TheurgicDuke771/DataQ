@@ -5048,7 +5048,7 @@ section below.
 - **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
 - **`/readyz` reports whether the broker answers.** The response now carries `broker`: `reachable`, `unreachable`, or `unknown` before the first check and when the last answer is more than 30 seconds old. The status code still depends on the database alone, because most of DataQ works without the broker and a shared broker's blip would otherwise take every instance out of rotation at once. Each API instance sends the broker a `PING` with 2-second timeouts every 10 seconds on its own, so the probe never waits on the broker and the signal works where nothing polls `/readyz`. A change logs `broker_unreachable` (with a category and error type, never the address) or `broker_reachable_again`.
 - **Scheduled backups for the prebuilt-image stack.** `scripts/backup-local.sh` writes one set per run: a `pg_dump` of the database (read through to the end before it counts), the vault directory with its seal key (OpenBao is stopped while it is copied so the two are consistent), and the generated CA, and checks that both archives hold what a restore needs. It keeps the newest seven sets, makes every file `0600`, and fails loudly when the stack is down, `docker compose` fails or any step fails. `--verify` restores the new dump into a scratch database before any older set is removed, and a backup of an empty workspace never rotates real backups away. `scripts/restore-local.sh` rebuilds a lost stack from a set and refuses, before writing anything, a running stack or a database, vault or CA that already exists. See *Scheduled backups of the prebuilt-image stack* in the backup guide.
-- **Decision record: platform metrics over OpenTelemetry.** ADR 0055 (Proposed) sets out how DataQ will export platform-health metrics: pushed over OTLP to the destinations traces already use, with no scrape endpoint; off by default behind one operator setting; a small, stable set of metrics whose attributes come only from closed sets; and a gauge whose source cannot be read reports nothing rather than zero.
+- **Platform metrics.** With `PLATFORM_METRICS_ENABLED=true` (Helm: `config.platformMetrics.enabled`) the API and worker export a fixed set of OpenTelemetry metrics through the exporters traces already use (Application Insights and/or OTLP): runs queued and running, the age of the oldest run waiting for a worker, task-queue depth, whether the broker answers, the age of beat's heartbeat, and counters of runs the platform failed (by reason) and of failed run-alert deliveries (by channel type). Labels come only from fixed sets, and a value DataQ cannot read is left out rather than reported as zero. DataQ serves no scrape endpoint: Prometheus receives the metrics through an OpenTelemetry Collector or its OTLP receiver. The names and sample alert rules are on the observability page. Off by default; the API refuses to start with them on and no exporter configured.
 - **Each notification channel shows whether its last alert got through.** The channel list has a
   **Last delivery** column (failed, delivered, or never attempted, with the reason in words), a
   suite's notifications panel names the linked channels whose last delivery for it failed, and
@@ -12955,6 +12955,99 @@ deploy/helm/kind-smoke/smoke.sh          # KEEP=1 keeps the cluster afterwards
   whether or not anything calls `/readyz`, and the probe only reads the last answer. An answer
   older than 30 seconds (a check stuck resolving the broker's name) reads `unknown`.
 
+## Platform metrics
+
+DataQ can export a small, fixed set of metrics about its own health, for a monitoring system
+to alert on. They are off by default.
+
+**Turn them on** with `PLATFORM_METRICS_ENABLED=true` on the API and the worker (Helm:
+`config.platformMetrics.enabled`). They leave through the same exporters as traces and logs:
+Application Insights (`APPLICATIONINSIGHTS_CONNECTION_STRING`) and/or OTLP
+(`OTEL_EXPORTER_OTLP_ENDPOINT`). With neither set, the API refuses to start.
+`PLATFORM_METRICS_INTERVAL_S` (default 60) sets how often they are exported.
+
+DataQ serves no `/metrics` endpoint. To use Prometheus:
+
+- **Through an OpenTelemetry Collector (recommended).** Point `OTEL_EXPORTER_OTLP_ENDPOINT` at
+  the Collector. Its pipelines send metrics to Prometheus (a `prometheus` exporter to scrape,
+  or remote write) and traces and logs wherever they already go.
+- **Straight to Prometheus.** Start Prometheus with `--web.enable-otlp-receiver` and set
+  `OTEL_EXPORTER_OTLP_ENDPOINT=http://<prometheus>:9090/api/v1/otlp`. DataQ derives the
+  traces and logs paths from the same base, and Prometheus does not accept those. Use this only
+  when nothing else needs DataQ's traces and logs.
+
+On the AWS reference stack, the collector sidecar has pipelines for traces and logs only, so it
+drops metrics.
+
+### What is exported
+
+| Metric (Prometheus name) | Type | Labels | Meaning |
+|---|---|---|---|
+| `dataq_runs_active` | gauge | `status`: `queued`, `running` | Runs in each state. Queued includes runs held back by admission limits |
+| `dataq_runs_queued_oldest_age_seconds` | gauge | none | Age of the oldest queued run nothing holds back (no worker has it, no limit is holding it). `0` when there is none |
+| `dataq_broker_queue_depth` | gauge | `queue`: `celery`, `llm` | Messages waiting in each task queue |
+| `dataq_broker_reachable` | gauge | none | `1` when the API's broker probe gets an answer, `0` when it does not |
+| `dataq_beat_heartbeat_age_seconds` | gauge | none | Time since beat's once-a-minute heartbeat task last ran. Beat publishes it and a worker runs it, so it also grows when the workers or the broker are down |
+| `dataq_runs_platform_failures_total` | counter | `reason`: `dispatch_failed`, `stuck`, `lost_queued`, `never_picked_up`, `worker_lost` | Runs the platform failed, not a check: the broker refused the task; the stuck-run reaper failed it (`stuck` for a running run or one held back, `lost_queued` when the broker had lost its task, `never_picked_up` when no worker took it in time); or the worker process running it was killed |
+| `dataq_alerts_delivery_failures_total` | counter | `channel_type`: `teams`, `slack`, `email`, `webhook` | Run-alert destinations whose delivery failed. Connection-health and workspace alerts are not counted |
+
+The names are a stable contract. Labels come only from the fixed sets above: no metric carries
+a suite, connection, run or user, a name, an address or error text. In OpenTelemetry the same
+metrics are named with dots (`dataq.runs.active`, `dataq.runs.queued.oldest_age`,
+`dataq.runs.platform_failures`, and so on), under the meter `dataq.platform`.
+
+How to read them:
+
+- **Unknown is a gap, not a zero.** When the API cannot read a gauge's source (the database
+  or the broker is down, beat has never run, the broker probe has not answered yet), that
+  gauge has no value until it can. A healthy idle deployment reports `0` runs in both states,
+  so the series never disappears while things work.
+- **The gauges come from the API.** Each API instance refreshes them on the export interval
+  from a few indexed reads, never on a request, and every instance reports the same values:
+  aggregate with `max`.
+- **The counters come from whichever process failed the run or recorded the delivery**: the
+  API and the worker, each worker process separately. Each process is its own series
+  (`service.instance.id`, Prometheus's `instance`), and its counters restart from zero when it
+  does: use `increase()` or `rate()`, summed. A worker process killed outright loses what it
+  counted since its last export; the runs it was running are still counted, as `worker_lost`
+  or `stuck`, by the process that fails them.
+
+### Sample alert rules
+
+```yaml
+groups:
+  - name: dataq
+    rules:
+      - alert: DataQRunsWaiting
+        expr: max(dataq_runs_queued_oldest_age_seconds) > 900
+        for: 5m
+        annotations:
+          summary: A run has waited over 15 minutes with no worker taking it
+      - alert: DataQBeatStale
+        expr: max(dataq_beat_heartbeat_age_seconds) > 600
+        for: 5m
+        annotations:
+          summary: Nothing has been scheduled for 10 minutes (beat, the workers or the broker)
+      - alert: DataQPlatformFailedRuns
+        expr: sum by (reason) (increase(dataq_runs_platform_failures_total[15m])) > 0
+        annotations:
+          summary: The platform failed runs ({{ $labels.reason }})
+      - alert: DataQAlertDeliveryFailing
+        expr: sum by (channel_type) (increase(dataq_alerts_delivery_failures_total[15m])) > 0
+        annotations:
+          summary: Run alerts are not reaching {{ $labels.channel_type }}
+      - alert: DataQBrokerUnreachable
+        expr: min(dataq_broker_reachable) == 0
+        for: 5m
+        annotations:
+          summary: An API instance cannot reach the task broker; runs started now fail
+      - alert: DataQMetricsMissing
+        expr: absent(dataq_runs_active)
+        for: 10m
+        annotations:
+          summary: DataQ's platform metrics stopped arriving
+```
+
 ## Signals worth alerting on
 
 | Log event or condition | Meaning |
@@ -13237,7 +13330,7 @@ Each ADR captures a single significant architecture decision: the context, the d
 | [0052](0052-data-contracts-odcs.md) | Consumer-side data contracts — one `contracts` row per contract **version** holding the ODCS v3 document verbatim; a suite links to one contract + one schema object (N objects → N suites); a **fixed translation table** (schema fields, `library`/`sql`/`custom` quality rules, the `latency` SLA, `classification` → the policy rung; v3.0 vocabulary normalised, keyed on the document's `id`) with an explicit `unmapped` bucket surfaced as *not enforced*; DataQ fields travel in `customProperties` vendor `dataq`, export round-trips every check; re-import reconciles with ADR 0047's rules (disable, never delete); `checks.contract_ref` + an incident `contract` evidence layer for clause-level traceability; three read-only MCP tools, import REST-only | Accepted |
 | [0053](0053-governance-catalog-seam.md) | Governance catalogs — one Admin-configured `CatalogProvider` per workspace over the catalog's HTTP API (no vendor SDK); **push** one assertion per check and one result per run from a Celery task off the critical path, never `observed_value` or samples, failures on a catalog health signal; **pull** column tags / glossary terms into `asset_column_classifications` (`source = 'catalog'`) by a **fixed** convention, **additive-only** (masks, never un-masks; above the profiler, below warehouse tags; reason `catalog_tag`); DataHub first, OpenMetadata over REST second, Collibra only on demand; first check whether OpenLineage quality facets already cover push | Proposed |
 | [0054](0054-uv-project-and-lock-manager.md) | uv as the Python project and lock manager — the root `pyproject.toml` `[project]` (exact pins kept, `package = false`) with **dependency groups** (`typecheck`, `tooling`, `test`, `dev`, `docs`, `mutation`) replacing the requirement files; a **universal, hashed `uv.lock`**; CI `uv sync --locked` per job and `pip-audit` over `uv export`; the image builder installs through a digest-pinned uv into `/opt/venv` (uv never in the runtime image; the licence gate reads the project instead of the requirement files); a `.venv` per worktree; Dependabot's `uv` ecosystem after a trial; amends ADR 0025 and rules 17, 18 and 21 | Accepted |
-| [0055](0055-platform-metrics-over-otlp.md) | Platform metrics — **OTLP push only, no scrape endpoint** (no new route, port or listener; Prometheus ingests through its OTLP receiver or a Collector); **off by default** behind the operator's `PLATFORM_METRICS_ENABLED` (refuses to boot without an OTLP or Application Insights destination), no admin opt-in; a `MeterProvider` of its own, cumulative, with `service.instance.id` per process; a **stable seven-metric contract** (active runs by status, oldest queued age, queue depth, broker reachable, beat heartbeat age; platform-failure and delivery-failure counters) with **closed-set attributes only**; **unknown is absent, never zero**; API gauges from a timed snapshot (no query on the request path), counters after the committing write; collection never breaks work; sample alert rules in the docs | Proposed |
+| [0055](0055-platform-metrics-over-otlp.md) | Platform metrics — **OTLP push only, no scrape endpoint** (no new route, port or listener; Prometheus ingests through its OTLP receiver or a Collector); **off by default** behind the operator's `PLATFORM_METRICS_ENABLED` (refuses to boot without an OTLP or Application Insights destination), no admin opt-in; a `MeterProvider` of its own, cumulative, with `service.instance.id` per process; a **stable seven-metric contract** (active runs by status, oldest queued age, queue depth, broker reachable, beat heartbeat age; platform-failure and delivery-failure counters) with **closed-set attributes only**; **unknown is absent, never zero**; API gauges from a timed snapshot (no query on the request path), counters after the committing write; collection never breaks work; sample alert rules in the docs | Accepted |
 
 
 ---
@@ -20677,7 +20770,7 @@ A stack of PRs, each one green on its own:
 
 # ADR 0055 — Platform metrics over OTLP, with no scrape endpoint
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** @TheurgicDuke771
 - **Related:** ADR [0010](0010-provider-agnostic-infrastructure-seams.md) (vendor-neutral seams),
@@ -20820,7 +20913,8 @@ Collector can expose any OTLP stream for scraping.
 ## Consequences
 
 - No new public or internal surface, no new port, and no change to any reference stack's
-  network rules. Helm and the OpenTofu stacks gain only the two settings.
+  network rules. The Helm chart gains only the two settings. The OpenTofu stacks gain them
+  later, with a metrics pipeline on AWS, whose reference stack exports traces only.
 - No new dependency: `opentelemetry-sdk` and both metric exporters are already pinned for ADR
   0050. The licence check is unchanged.
 - An operator on plain Prometheus enables its OTLP receiver or runs a Collector; one with

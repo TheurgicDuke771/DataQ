@@ -2394,6 +2394,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#platform-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Platform metrics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Platform metrics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-exported" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is exported
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sample-alert-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample alert rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#signals-worth-alerting-on" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2508,6 +2547,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#platform-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Platform metrics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Platform metrics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-exported" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is exported
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sample-alert-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample alert rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#signals-worth-alerting-on" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2604,6 +2682,134 @@
   whether or not anything calls <code>/readyz</code>, and the probe only reads the last answer. An answer
   older than 30 seconds (a check stuck resolving the broker's name) reads <code>unknown</code>.</li>
 </ul>
+<h2 id="platform-metrics">Platform metrics<a class="headerlink" href="#platform-metrics" title="Permanent link">¶</a></h2>
+<p>DataQ can export a small, fixed set of metrics about its own health, for a monitoring system
+to alert on. They are off by default.</p>
+<p><strong>Turn them on</strong> with <code>PLATFORM_METRICS_ENABLED=true</code> on the API and the worker (Helm:
+<code>config.platformMetrics.enabled</code>). They leave through the same exporters as traces and logs:
+Application Insights (<code>APPLICATIONINSIGHTS_CONNECTION_STRING</code>) and/or OTLP
+(<code>OTEL_EXPORTER_OTLP_ENDPOINT</code>). With neither set, the API refuses to start.
+<code>PLATFORM_METRICS_INTERVAL_S</code> (default 60) sets how often they are exported.</p>
+<p>DataQ serves no <code>/metrics</code> endpoint. To use Prometheus:</p>
+<ul>
+<li><strong>Through an OpenTelemetry Collector (recommended).</strong> Point <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> at
+  the Collector. Its pipelines send metrics to Prometheus (a <code>prometheus</code> exporter to scrape,
+  or remote write) and traces and logs wherever they already go.</li>
+<li><strong>Straight to Prometheus.</strong> Start Prometheus with <code>--web.enable-otlp-receiver</code> and set
+  <code>OTEL_EXPORTER_OTLP_ENDPOINT=http://&lt;prometheus&gt;:9090/api/v1/otlp</code>. DataQ derives the
+  traces and logs paths from the same base, and Prometheus does not accept those. Use this only
+  when nothing else needs DataQ's traces and logs.</li>
+</ul>
+<p>On the AWS reference stack, the collector sidecar has pipelines for traces and logs only, so it
+drops metrics.</p>
+<h3 id="what-is-exported">What is exported<a class="headerlink" href="#what-is-exported" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>Metric (Prometheus name)</th>
+<th>Type</th>
+<th>Labels</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dataq_runs_active</code></td>
+<td>gauge</td>
+<td><code>status</code>: <code>queued</code>, <code>running</code></td>
+<td>Runs in each state. Queued includes runs held back by admission limits</td>
+</tr>
+<tr>
+<td><code>dataq_runs_queued_oldest_age_seconds</code></td>
+<td>gauge</td>
+<td>none</td>
+<td>Age of the oldest queued run nothing holds back (no worker has it, no limit is holding it). <code>0</code> when there is none</td>
+</tr>
+<tr>
+<td><code>dataq_broker_queue_depth</code></td>
+<td>gauge</td>
+<td><code>queue</code>: <code>celery</code>, <code>llm</code></td>
+<td>Messages waiting in each task queue</td>
+</tr>
+<tr>
+<td><code>dataq_broker_reachable</code></td>
+<td>gauge</td>
+<td>none</td>
+<td><code>1</code> when the API's broker probe gets an answer, <code>0</code> when it does not</td>
+</tr>
+<tr>
+<td><code>dataq_beat_heartbeat_age_seconds</code></td>
+<td>gauge</td>
+<td>none</td>
+<td>Time since beat's once-a-minute heartbeat task last ran. Beat publishes it and a worker runs it, so it also grows when the workers or the broker are down</td>
+</tr>
+<tr>
+<td><code>dataq_runs_platform_failures_total</code></td>
+<td>counter</td>
+<td><code>reason</code>: <code>dispatch_failed</code>, <code>stuck</code>, <code>lost_queued</code>, <code>never_picked_up</code>, <code>worker_lost</code></td>
+<td>Runs the platform failed, not a check: the broker refused the task; the stuck-run reaper failed it (<code>stuck</code> for a running run or one held back, <code>lost_queued</code> when the broker had lost its task, <code>never_picked_up</code> when no worker took it in time); or the worker process running it was killed</td>
+</tr>
+<tr>
+<td><code>dataq_alerts_delivery_failures_total</code></td>
+<td>counter</td>
+<td><code>channel_type</code>: <code>teams</code>, <code>slack</code>, <code>email</code>, <code>webhook</code></td>
+<td>Run-alert destinations whose delivery failed. Connection-health and workspace alerts are not counted</td>
+</tr>
+</tbody>
+</table>
+<p>The names are a stable contract. Labels come only from the fixed sets above: no metric carries
+a suite, connection, run or user, a name, an address or error text. In OpenTelemetry the same
+metrics are named with dots (<code>dataq.runs.active</code>, <code>dataq.runs.queued.oldest_age</code>,
+<code>dataq.runs.platform_failures</code>, and so on), under the meter <code>dataq.platform</code>.</p>
+<p>How to read them:</p>
+<ul>
+<li><strong>Unknown is a gap, not a zero.</strong> When the API cannot read a gauge's source (the database
+  or the broker is down, beat has never run, the broker probe has not answered yet), that
+  gauge has no value until it can. A healthy idle deployment reports <code>0</code> runs in both states,
+  so the series never disappears while things work.</li>
+<li><strong>The gauges come from the API.</strong> Each API instance refreshes them on the export interval
+  from a few indexed reads, never on a request, and every instance reports the same values:
+  aggregate with <code>max</code>.</li>
+<li><strong>The counters come from whichever process failed the run or recorded the delivery</strong>: the
+  API and the worker, each worker process separately. Each process is its own series
+  (<code>service.instance.id</code>, Prometheus's <code>instance</code>), and its counters restart from zero when it
+  does: use <code>increase()</code> or <code>rate()</code>, summed. A worker process killed outright loses what it
+  counted since its last export; the runs it was running are still counted, as <code>worker_lost</code>
+  or <code>stuck</code>, by the process that fails them.</li>
+</ul>
+<h3 id="sample-alert-rules">Sample alert rules<a class="headerlink" href="#sample-alert-rules" title="Permanent link">¶</a></h3>
+<div class="highlight"><pre><span></span><code><span class="nt">groups</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dataq</span>
+<span class="w">    </span><span class="nt">rules</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">alert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DataQRunsWaiting</span>
+<span class="w">        </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">max(dataq_runs_queued_oldest_age_seconds) &gt; 900</span>
+<span class="w">        </span><span class="nt">for</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m</span>
+<span class="w">        </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">A run has waited over 15 minutes with no worker taking it</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">alert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DataQBeatStale</span>
+<span class="w">        </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">max(dataq_beat_heartbeat_age_seconds) &gt; 600</span>
+<span class="w">        </span><span class="nt">for</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m</span>
+<span class="w">        </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Nothing has been scheduled for 10 minutes (beat, the workers or the broker)</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">alert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DataQPlatformFailedRuns</span>
+<span class="w">        </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sum by (reason) (increase(dataq_runs_platform_failures_total[15m])) &gt; 0</span>
+<span class="w">        </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The platform failed runs ({{ $labels.reason }})</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">alert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DataQAlertDeliveryFailing</span>
+<span class="w">        </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sum by (channel_type) (increase(dataq_alerts_delivery_failures_total[15m])) &gt; 0</span>
+<span class="w">        </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Run alerts are not reaching {{ $labels.channel_type }}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">alert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DataQBrokerUnreachable</span>
+<span class="w">        </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">min(dataq_broker_reachable) == 0</span>
+<span class="w">        </span><span class="nt">for</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m</span>
+<span class="w">        </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">An API instance cannot reach the task broker; runs started now fail</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">alert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DataQMetricsMissing</span>
+<span class="w">        </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">absent(dataq_runs_active)</span>
+<span class="w">        </span><span class="nt">for</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10m</span>
+<span class="w">        </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DataQ's platform metrics stopped arriving</span>
+</code></pre></div>
 <h2 id="signals-worth-alerting-on">Signals worth alerting on<a class="headerlink" href="#signals-worth-alerting-on" title="Permanent link">¶</a></h2>
 <table>
 <thead>
