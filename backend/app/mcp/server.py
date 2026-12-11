@@ -2236,7 +2236,8 @@ def list_notification_channels() -> list[dict[str, Any]]:
     one suite failed with no later success, and the next repeat of that failure
     retries it; ``"delivered"`` means its last real attempt went through (later
     repeats it already had are ``skipped``, which does not hide the delivery);
-    ``"skipped"`` means only skips are recorded, never a delivery. It is the last
+    ``"skipped"`` means recorded but never delivered (a failed alert closed
+    because the destination was removed first). It is the last
     ATTEMPT, not a live probe: ``delivered`` does not promise the next send works.
     ``last_failure_reason`` is a fixed code (``rejected``, ``receiver_error``,
     ``timeout``, ``unreachable``, ``destination_not_allowed``, ``secret_missing``,
@@ -2329,9 +2330,9 @@ def get_notification_config(suite_id: str) -> dict[str, Any]:
     destination with every linked channel of the same type, so
     ``*_channel_linked`` is reported **independently** of ``*_source`` — when
     it's ``true`` alongside a ``*_source`` of ``"suite"`` or ``"workspace"``,
-    alerts go to **both** destinations, not one. This tool can only report that
-    a linked channel exists, not identify it — call ``list_suite_channels`` for
-    WHICH channel(s) and their type.
+    alerts go to **both** destinations, not one. ``deliveries`` (below) names
+    each linked channel that has a destination configured (id, name, type);
+    ``list_suite_channels`` lists every link, including one with none.
 
     A ``*_source`` of ``"suite"`` is a **legacy** inline override: a suite can no
     longer be given its own webhook or recipients (destinations are admin-defined
@@ -2358,13 +2359,17 @@ def get_notification_config(suite_id: str) -> dict[str, Any]:
     ``state`` — ``"never_attempted"`` (no alert of this suite has been due there:
     not proof it works), ``"failed"`` (its last delivery failed; the next run of
     the same failure retries it), ``"delivered"`` (last real attempt went through),
-    ``"skipped"`` (only repeats it already had, or a retry for a destination since
-    removed) — plus ``last_attempted_at``, ``last_delivered_at`` and, when
+    ``"skipped"`` (recorded but never delivered: a failed alert closed because the
+    destination was removed first) — plus ``last_attempted_at``, ``last_delivered_at`` and, when
     failed, ``last_failure_reason`` (a fixed code) with ``last_failure_reason_text``.
     The email entry is listed whenever recipients exist, even when
     ``has_email_recipients`` is false for lack of SMTP: an alert then records a
-    ``not_configured`` failure. The in-app feed is never listed (not a tracked
-    delivery). It is the last ATTEMPT, not a live probe.
+    ``not_configured`` failure. A linked channel with no destination configured
+    (no webhook secret, no recipients) is omitted; ``list_suite_channels`` lists
+    it. Entries are listed whatever ``enabled`` and ``alert_on`` say: on a suite
+    with ``enabled`` false, ``never_attempted`` means alerting is off, not that no
+    alert was due. The in-app feed is never listed (not a tracked delivery). It is
+    the last ATTEMPT, not a live probe.
 
     "Why did nobody get alerted?" is not fully answered here: ``deliveries``
     covers whether a send went through, but a check can also be **snoozed**

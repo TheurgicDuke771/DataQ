@@ -2050,7 +2050,7 @@
         "type": "object"
       },
       "ChannelDeliveryRead": {
-        "description": "The channel's alert delivery standing (#2639), from the last attempt recorded per\nsuite. `scope` says what it covers: `workspace` = every suite the channel is linked to\n(`failed_suite_count` counts them, no suite is named), `suite` = only the suite in the\npath. `state`: `never_attempted` = no alert has been due at this channel in scope, which\nis not the same as working; `failed` = its last delivery for at least one suite failed\nand no later one succeeded, and the next repeat of that failure will retry it;\n`delivered` = its last real attempt went through; `skipped` = only repeats were held\nback, never a delivery. A reason is a fixed code with its sentence, never error text.",
+        "description": "The channel's alert delivery standing (#2639), from the last attempt recorded per\nsuite. `scope` says what it covers: `workspace` = every suite the channel is linked to\n(`failed_suite_count` counts them, no suite is named), `suite` = only the suite in the\npath. `state`: `never_attempted` = no alert has been due at this channel in scope, which\nis not the same as working; `failed` = its last delivery for at least one suite failed\nand no later one succeeded, and the next repeat of that failure will retry it;\n`delivered` = its last real attempt went through; `skipped` = recorded but never\ndelivered (a failed alert closed because the destination was removed first). A reason\nis a fixed code with its sentence, never error text.",
         "properties": {
           "failed_suite_count": {
             "title": "Failed Suite Count",

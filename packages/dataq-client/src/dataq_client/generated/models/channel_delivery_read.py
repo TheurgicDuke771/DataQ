@@ -22,8 +22,9 @@ class ChannelDeliveryRead:
     path. `state`: `never_attempted` = no alert has been due at this channel in scope, which
     is not the same as working; `failed` = its last delivery for at least one suite failed
     and no later one succeeded, and the next repeat of that failure will retry it;
-    `delivered` = its last real attempt went through; `skipped` = only repeats were held
-    back, never a delivery. A reason is a fixed code with its sentence, never error text.
+    `delivered` = its last real attempt went through; `skipped` = recorded but never
+    delivered (a failed alert closed because the destination was removed first). A reason
+    is a fixed code with its sentence, never error text.
 
         Attributes:
             failed_suite_count (int):

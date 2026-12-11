@@ -152,7 +152,7 @@ def mark_repeat_skipped(session: Session, *, suite_id: uuid.UUID, run_id: uuid.U
 #: A destination's standing. `never_attempted`: no alert has been due there since it was added
 #: (or since this record began). `failed`: its last delivery failed and no later one succeeded.
 #: `delivered`: its last real attempt went through (later repeats may have been `skipped`).
-#: `skipped`: only skips are recorded, never a delivery.
+#: `skipped`: only skips are recorded, never a delivery (a failure closed as no longer configured).
 DeliveryState = Literal["never_attempted", "delivered", "failed", "skipped"]
 
 
