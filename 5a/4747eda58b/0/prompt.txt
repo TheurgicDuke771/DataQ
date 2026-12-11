@@ -1,0 +1,8 @@
+<task-notification>
+<task-id>bvyb4ngkl</task-id>
+<tool-use-id>toolu_01BQzQPUfXwdtYhkUckK4xps</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/bvyb4ngkl.output</output-file>
+<status>completed</status>
+<summary>Monitor "CI result for #2961 (seasonal UI)" stream ended</summary>
+<event>#2961 done; failing:</event>
+</task-notification>
