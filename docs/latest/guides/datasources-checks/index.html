@@ -1236,6 +1236,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#flat-files-a-file-overwritten-while-it-is-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flat files: a file overwritten while it is read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#very-large-targets-sampling-and-the-scan-cap" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3381,6 +3392,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#flat-files-a-file-overwritten-while-it-is-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flat files: a file overwritten while it is read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#very-large-targets-sampling-and-the-scan-cap" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4491,6 +4513,19 @@ large for 64 bits loses precision; send large identifiers as strings.</p>
 1 MiB</strong>. A sampled run refuses a file whose later rows disagree with that (a field that first
 appears later, a column that is null early); turn sampling off or make the first rows
 representative.</p>
+<h3 id="flat-files-a-file-overwritten-while-it-is-read">Flat files: a file overwritten while it is read<a class="headerlink" href="#flat-files-a-file-overwritten-while-it-is-read" title="Permanent link">¶</a></h3>
+<p>Many flat-file reads fetch the object in several byte-range requests: a Parquet read takes the
+footer, then the column chunks it needs; row counts, sampling, column listing and the profiler
+walk a CSV or JSON file in windows. Each of those requests is conditional on the version the
+read started on, the ETag on S3 and ADLS and the generation on Google Cloud Storage. If a
+pipeline overwrites the file part-way through, the store refuses the next request and the run
+or monitor fails with <em>"… changed while it was being read … re-run once the file has settled"</em>,
+rather than reporting a result computed from two versions of the file. A read that downloads the
+whole file does so in one request and is not affected.</p>
+<p>A store that reports no ETag or generation cannot be pinned, and only the length is left to
+check: most reads fail the same way when a range comes back shorter than the size the read
+started with, and an overwrite that keeps the size goes unnoticed. MinIO and Azurite report ETags
+and honour the condition.</p>
 <h3 id="very-large-targets-sampling-and-the-scan-cap">Very large targets: sampling and the scan cap<a class="headerlink" href="#very-large-targets-sampling-and-the-scan-cap" title="Permanent link">¶</a></h3>
 <p>Snowflake and the generic SQL engines never load rows into the worker. Unity Catalog pushes the
 common types down too (see <a href="#unity-catalog-databricks">Unity Catalog</a>). The DataFrame paths
@@ -4885,8 +4920,8 @@ index: one value per calendar day (the median of that day's runs), in the check'
 kept for three years. Recent runs are scaled by their own day's index before the mean is taken,
 so the third day of a sale does not become a new normal. The daily history cannot be seeded, so
 the first yearly verdict comes a year after <code>yearly</code> is switched on; until then <code>yearly.reason</code>
-is <code>no_earlier_year</code> and <code>daily</code> says how many days are held. Switching <code>yearly</code> off keeps both
-histories.</p>
+is <code>no_earlier_year</code> and <code>daily</code> says how many days are held and which <code>day</code> the run counted
+as. Switching <code>yearly</code> off keeps both histories.</p>
 <h4 id="declared-seasonal-periods">Declared seasonal periods<a class="headerlink" href="#declared-seasonal-periods" title="Permanent link">¶</a></h4>
 <p>A workspace calendar of known peaks, for those the weekday matching cannot line up: a sale that
 moves, or a fixed date. Workspace admins manage it in <strong>Admin → Calendar</strong> (or under
@@ -4936,17 +4971,27 @@ enough. A peak longer than about half the window lifts the level with it and is 
 than it ran; attaching an entry over it fixes that.</p>
 <p>A workspace admin turns a detected period into an entry with
 <code>POST /api/v1/admin/seasonal-periods/promote</code> with the check, the period's <code>start</code> and a <code>name</code>,
-or with <strong>Promote to calendar</strong> under a per-period check's trend. The history is read again, so a
-period it no longer shows is refused, as is one an existing entry already covers. With
-<code>attach: true</code> the check names the new entry in the same change; an automatic baseline that
-takes yearly seasonality from the coverage settings keeps inheriting them. The period is named by the first day of its most recent occurrence (on a whole-table
-check, a day in its <code>timezone</code>).</p>
+or with <strong>Promote to calendar</strong> under the trend of a per-period check or a whole-table check with
+yearly seasonality on. The history is read again, so a period it no longer shows is refused, as
+is one an existing entry already covers. With <code>attach: true</code> the check names the new entry in the
+same change; an automatic baseline that takes yearly seasonality from the coverage settings keeps
+inheriting them. The period is named by the first day of its most recent occurrence (on a
+whole-table check, a day in its <code>timezone</code>).</p>
 <p><strong>On the trend</strong>, a per-period check's baseline chart shows every stored period (filled points
 measured by a run, hollow ones seeded), the band each judged period was scored against, the
 yearly expected value as a dashed line, attached entries highlighted and detected periods
 outlined. The <strong>Table</strong> view gives the same numbers. In run detail, each result says which period
 it judged, its expected value, the entry it fell inside, and whether the calendar changed the
 verdict.</p>
+<p>A whole-table row count or freshness age with yearly seasonality plots its <strong>runs</strong>, because that
+is what each run is scored against: each run's value, the expected value for its day where the
+yearly comparison applied, the band it was scored against, attached entries highlighted and
+detected periods outlined. The caption says how many runs had the yearly comparison, why the rest
+did not (most often no earlier year yet, since the daily history cannot be seeded), and how many
+days the daily history holds. The <strong>Table</strong> view lists each run's day, value, band and expected
+value. In run detail, <strong>How this run was judged</strong> gives the day it counted as (in the check's
+<code>timezone</code>), the yearly comparison or why it did not apply, the daily history behind it, and the
+calendar's effect.</p>
 <h3 id="comparison-check">Comparison check<a class="headerlink" href="#comparison-check" title="Permanent link">¶</a></h3>
 <p><em>Does this dataset reconcile with that one?</em> A comparison check diffs the suite's target against
 a <strong>source</strong> on any other connection, cross-type and cross-environment (Snowflake DEV against QA,

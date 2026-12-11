@@ -117,7 +117,10 @@ search is `GET /api/v1/search?q=…`.
 - **Run detail:** per-check outcomes, observed against expected, and redacted failing-row
   samples. Each result shows the check as it was at that run.
 - **Run comparison:** diff two runs of a suite check by check (regressed, improved, added,
-  removed, metric delta).
+  removed, metric delta). On a run's page, **Compare with…** lists the suite's 20 most recent
+  other runs; **More runs…** opens a picker over every run of the suite, paged and filterable
+  by status, trigger and date. Either way the earlier of the two runs is the base, so the
+  deltas read as what changed since.
 - **Trend view:** a check's metric over time with its threshold bands and, for anomaly checks,
   the learned baseline.
 - **Exports:** CSV and JSON of a run, and a printable report (Print / Save as PDF).

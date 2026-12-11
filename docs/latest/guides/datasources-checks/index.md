@@ -614,6 +614,22 @@ Sampling, column listing, the profiler and schema drift type a JSON file from it
 appears later, a column that is null early); turn sampling off or make the first rows
 representative.
 
+### Flat files: a file overwritten while it is read
+
+Many flat-file reads fetch the object in several byte-range requests: a Parquet read takes the
+footer, then the column chunks it needs; row counts, sampling, column listing and the profiler
+walk a CSV or JSON file in windows. Each of those requests is conditional on the version the
+read started on, the ETag on S3 and ADLS and the generation on Google Cloud Storage. If a
+pipeline overwrites the file part-way through, the store refuses the next request and the run
+or monitor fails with *"… changed while it was being read … re-run once the file has settled"*,
+rather than reporting a result computed from two versions of the file. A read that downloads the
+whole file does so in one request and is not affected.
+
+A store that reports no ETag or generation cannot be pinned, and only the length is left to
+check: most reads fail the same way when a range comes back shorter than the size the read
+started with, and an overwrite that keeps the size goes unnoticed. MinIO and Azurite report ETags
+and honour the condition.
+
 ### Very large targets: sampling and the scan cap
 
 Snowflake and the generic SQL engines never load rows into the worker. Unity Catalog pushes the
@@ -997,8 +1013,8 @@ index: one value per calendar day (the median of that day's runs), in the check'
 kept for three years. Recent runs are scaled by their own day's index before the mean is taken,
 so the third day of a sale does not become a new normal. The daily history cannot be seeded, so
 the first yearly verdict comes a year after `yearly` is switched on; until then `yearly.reason`
-is `no_earlier_year` and `daily` says how many days are held. Switching `yearly` off keeps both
-histories.
+is `no_earlier_year` and `daily` says how many days are held and which `day` the run counted
+as. Switching `yearly` off keeps both histories.
 
 #### Declared seasonal periods
 
@@ -1056,11 +1072,12 @@ than it ran; attaching an entry over it fixes that.
 
 A workspace admin turns a detected period into an entry with
 `POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a `name`,
-or with **Promote to calendar** under a per-period check's trend. The history is read again, so a
-period it no longer shows is refused, as is one an existing entry already covers. With
-`attach: true` the check names the new entry in the same change; an automatic baseline that
-takes yearly seasonality from the coverage settings keeps inheriting them. The period is named by the first day of its most recent occurrence (on a whole-table
-check, a day in its `timezone`).
+or with **Promote to calendar** under the trend of a per-period check or a whole-table check with
+yearly seasonality on. The history is read again, so a period it no longer shows is refused, as
+is one an existing entry already covers. With `attach: true` the check names the new entry in the
+same change; an automatic baseline that takes yearly seasonality from the coverage settings keeps
+inheriting them. The period is named by the first day of its most recent occurrence (on a
+whole-table check, a day in its `timezone`).
 
 **On the trend**, a per-period check's baseline chart shows every stored period (filled points
 measured by a run, hollow ones seeded), the band each judged period was scored against, the
@@ -1068,6 +1085,16 @@ yearly expected value as a dashed line, attached entries highlighted and detecte
 outlined. The **Table** view gives the same numbers. In run detail, each result says which period
 it judged, its expected value, the entry it fell inside, and whether the calendar changed the
 verdict.
+
+A whole-table row count or freshness age with yearly seasonality plots its **runs**, because that
+is what each run is scored against: each run's value, the expected value for its day where the
+yearly comparison applied, the band it was scored against, attached entries highlighted and
+detected periods outlined. The caption says how many runs had the yearly comparison, why the rest
+did not (most often no earlier year yet, since the daily history cannot be seeded), and how many
+days the daily history holds. The **Table** view lists each run's day, value, band and expected
+value. In run detail, **How this run was judged** gives the day it counted as (in the check's
+`timezone`), the yearly comparison or why it did not apply, the daily history behind it, and the
+calendar's effect.
 
 ### Comparison check
 

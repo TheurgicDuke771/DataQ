@@ -5999,33 +5999,63 @@ of suites, not the workspace's history. At 1,000,000 runs across 10 suites, p50 
 <p>The plan reads 73 buffers in all. A plan test fails if the statement goes back to reading every
 run.</p>
 <h3 id="verifying-the-audit-chain">Verifying the audit chain<a class="headerlink" href="#verifying-the-audit-chain" title="Permanent link">¶</a></h3>
-<p><code>GET /admin/audit-events/verify</code> and the daily <code>verify_audit_chain</code> task walk the hash chain back
-from its head. The walk keeps only each row's hash, id and previous hash, and loads full rows 500
-at a time in walk order. A real chain of 100,000 rows with ~1 KB payloads:</p>
+<p><code>GET /admin/audit-events/verify</code>, the daily <code>verify_audit_chain</code> and <code>anchor_audit_chain_head</code>
+tasks and an audit-event scrub all walk the hash chain back from its head. The walk reads rows
+newest first, 500 at a time for each action class, by keyset on the existing
+<code>(action_class, occurred_at)</code> index, and merges the two streams. It hashes each row as it reads
+it and keeps only the row's id, hashes and any scrub claim.</p>
+<p>Chain order is <code>occurred_at</code> order except where transactions overlapped: <code>occurred_at</code> is when a
+transaction began, and the chain is in commit order. A row read before the walk wants it is held
+until the walk reaches it, up to 5,000 rows. Past that, the walk looks the row it wants up by
+hash, which is a full scan, since there is no index on <code>row_hash</code>. That costs time, never
+memory. It happens only when one transaction writes more than 5,000 events, or when a
+transaction stays open while more than 5,000 events commit around it. The anchor check reads
+the published heads before the walk, so the walk records chain positions for those heads only.</p>
+<p>The <code>audit_verify</code> cases seed a real chain with ~1 KB payloads, one config event in five, and
+measure the walk. Peak Python memory (<code>tracemalloc</code>) and peak RSS of the verifying process:</p>
 <table>
 <thead>
 <tr>
-<th>100,000 rows</th>
-<th>Loading every row first</th>
-<th>Batched walk</th>
+<th>Rows</th>
+<th>Python, a map of every link</th>
+<th>Python, paged walk</th>
+<th>RSS, map</th>
+<th>RSS, paged walk</th>
+<th>Wall time, paged walk</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Peak Python memory</td>
-<td>460 MiB</td>
-<td>61 MiB</td>
+<td>10,000</td>
+<td>10.5 MiB</td>
+<td>8.2 MiB</td>
+<td>202 MiB</td>
+<td>196 MiB</td>
+<td>1.5 s</td>
 </tr>
 <tr>
-<td>Wall time</td>
-<td>32 s</td>
-<td>37 s</td>
+<td>100,000</td>
+<td>63 MiB</td>
+<td>8.3 MiB</td>
+<td>323 MiB</td>
+<td>206 MiB</td>
+<td>15 s</td>
+</tr>
+<tr>
+<td>1,000,000</td>
+<td>571 MiB</td>
+<td>8.5 MiB</td>
+<td>1,371 MiB</td>
+<td>208 MiB</td>
+<td>153 s</td>
 </tr>
 </tbody>
 </table>
-<p>The wall time is the hashing; the extra 5 s is the 200 batched reads. Memory is still linear in
-the number of rows, at about 0.6 KB per row. A recursive walk was not used because it would need an
-index on <code>row_hash</code> that every audit write would maintain.</p>
+<p>Memory no longer grows with the history; the ~196 MiB RSS floor is the interpreter and its
+imports. The wall time is the hashing, about 6,500 rows a second, and is about 10% below the map's.
+Statements grow with the rows, one page read per 500 (2,005 at a million), each an index range
+scan of about 140 buffers. <code>audit_verify.10k</code> is in the CI budget (rows verified and
+statements); the larger tiers run with <code>--tag full</code>.</p>
 <h2 id="scheduler-dispatch-and-concurrent-publish">Scheduler dispatch and concurrent publish<a class="headerlink" href="#scheduler-dispatch-and-concurrent-publish" title="Permanent link">¶</a></h2>
 <h3 id="how-a-tick-dispatches">How a tick dispatches<a class="headerlink" href="#how-a-tick-dispatches" title="Permanent link">¶</a></h3>
 <p>Beat triggers <code>dispatch_due_schedules</code> every 60 s; the task runs on a worker. It works in batches

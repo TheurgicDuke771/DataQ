@@ -11462,11 +11462,23 @@
         "type": "object"
       },
       "SeasonalPointRead": {
-        "description": "A per-period anomaly result's period and what it was scored against (ADR 0048):\n`mean` and `stddev` are the centre and spread the run was scored against; `expected` is\nthe level times the seasonal index where the yearly comparison applied (otherwise\n`yearly_reason` says why not). With yearly the centre is the expected value shifted by how\nfar earlier periods ran from what was expected of them, so the two can differ.",
+        "description": "An anomaly result scored with a seasonal comparison (ADR 0048): a per-period result\n(`period_start` set) or a whole-table `row_count` / `freshness_age_hours` result with\n`yearly` on (`day` set). `mean` and `stddev` are the centre and spread the run was scored\nagainst; `expected` is the level times the seasonal index where the yearly comparison\napplied (otherwise `yearly_reason` says why not). With yearly the centre is the expected\nvalue shifted by how far earlier periods ran from what was expected of them, so the two\ncan differ; on a whole-table result the level is the mean of its recent runs, each\ndivided by its own day's index, so `mean` is `expected`.",
         "properties": {
           "banded": {
             "title": "Banded",
             "type": "boolean"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
           },
           "declared_name": {
             "anyOf": [
@@ -11523,6 +11535,17 @@
               }
             ],
             "title": "Stddev"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           },
           "verdict_changed": {
             "anyOf": [
@@ -24822,6 +24845,82 @@
               ],
               "description": "Filter by run execution status. Closed vocabulary \u2014 a value outside ['queued', 'running', 'succeeded', 'failed', 'cancelled'] is a 422, never a silent empty page.",
               "title": "Status"
+            }
+          },
+          {
+            "description": "Filter by what started the run: the kind prefix of `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`).",
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by what started the run: the kind prefix of `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`).",
+              "title": "Trigger"
+            }
+          },
+          {
+            "description": "Runs created at or after this instant (inclusive).",
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after this instant (inclusive).",
+              "title": "Created From"
+            }
+          },
+          {
+            "description": "Runs created before this instant (exclusive).",
+            "in": "query",
+            "name": "created_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before this instant (exclusive).",
+              "title": "Created Until"
+            }
+          },
+          {
+            "description": "Leave this run out of the page and of the total.",
+            "in": "query",
+            "name": "exclude_run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave this run out of the page and of the total.",
+              "title": "Exclude Run Id"
             }
           },
           {

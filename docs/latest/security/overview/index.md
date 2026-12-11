@@ -658,8 +658,10 @@ the privileges back, and the retention sweep does so by necessity.
 
 **Hash chain.** Every event is chained to the one before it.
 `GET /api/v1/admin/audit-events/verify` (Admin only) recomputes the chain and reports the
-first break, and a daily task runs the same check. Each retention purge checkpoints the
-boundary first, so a purge reads as clean.
+first break, and a daily task runs the same check. A copy of an event filed under the
+original's hash, or links that loop back on each other, also count as a break. Each retention
+purge checkpoints the boundary first, so a purge reads as clean. The check walks back from the
+newest event, so it does not examine an event that no link reaches.
 
 **External anchor.** Someone who can write the whole table could recompute the chain from
 their edit onward. The defence is to publish the chain head outside the database, daily and

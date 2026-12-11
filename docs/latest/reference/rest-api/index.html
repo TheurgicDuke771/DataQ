@@ -3148,7 +3148,7 @@ URL); linking/unlinking a suite follows that suite's own <code>view</code>/<code
 <tr>
 <td>GET</td>
 <td><code>/runs</code> · <code>/runs/{id}</code></td>
-<td>List runs / get a run with its results (reads are access-audited — ADR 0041).</td>
+<td>List runs / get a run with its results (reads are access-audited — ADR 0041). The list filters on <code>suite_id</code>, <code>status</code>, <code>trigger</code> (the kind that started the run: <code>manual</code>, <code>schedule</code>, <code>mcp</code>, <code>probe</code>, <code>suite</code>, or a provider such as <code>adf</code>), <code>created_from</code> (inclusive) and <code>created_until</code> (exclusive), and <code>exclude_run_id</code> leaves one run out of the page and the total.</td>
 </tr>
 <tr>
 <td>GET</td>
