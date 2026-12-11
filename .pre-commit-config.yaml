@@ -32,7 +32,7 @@ repos:
         name: mypy
         entry: python scripts/run-pinned-tool.py mypy
         language: system
-        files: ^backend/app/
+        files: ^backend/(app|tests)/
         types_or: [python, pyi]
         require_serial: true
 
