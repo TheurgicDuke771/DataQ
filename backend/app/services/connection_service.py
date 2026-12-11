@@ -35,6 +35,7 @@ from backend.app.db.models import (
     ConnectionVersion,
     Run,
     Suite,
+    TriggerBinding,
 )
 from backend.app.orchestration.registry import get_orchestration_provider
 from backend.app.services import audit_service, credential_health, tag_service, version_redaction
@@ -352,19 +353,38 @@ def _conflict_from_integrity_error(
     )
 
 
-def _reject_pipeline_overlap(
+def lock_pipeline_ownership(session: Session, *, conn_type: str, env: str) -> None:
+    """Serialise, until the transaction ends, every change to which of ``conn_type``'s
+    connections in ``env`` owns a pipeline, with the trigger bindings that rely on it.
+    """
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:key, hashtext(:scope))"),
+        {"key": _PIPELINE_OWNERSHIP_LOCK_KEY, "scope": f"{conn_type}:{env}"},
+    )
+
+
+def _owns(configs: Sequence[Mapping[str, Any]], key: str, pipeline: str) -> bool:
+    """Whether some connection among ``configs`` (one env's) takes runs of ``pipeline``: a
+    connection alone in its env takes every run (``orchestration_service.owns_pipeline``).
+    """
+    return len(configs) == 1 or any(pipeline in (c.get(key) or []) for c in configs)
+
+
+def _guard_pipeline_ownership(
     session: Session,
     *,
     conn_type: str,
     env: str,
-    config: Mapping[str, Any],
+    config: Mapping[str, Any] | None,
     connection_id: uuid.UUID | None,
 ) -> None:
-    """409 when a provider with several connections per env would list a pipeline another of
-    them already lists: a trigger binding names a pipeline and an env, never a connection.
+    """409 before a save (``config``) or a delete (``config=None``) that would leave a pipeline
+    owned by two connections of a provider with several per env, or would stop an enabled
+    trigger binding from firing: a binding names a pipeline and an env, never a connection,
+    so its runs must belong to exactly one connection there.
 
-    Takes a transaction-scoped advisory lock first, so two concurrent saves in one env cannot
-    both pass; the caller's commit or rollback releases it.
+    Takes a transaction-scoped advisory lock first, so concurrent saves, deletes and binding
+    writes in one env cannot both pass; the caller's commit or rollback releases it.
     """
     if conn_type not in ORCHESTRATION_PROVIDERS:
         return
@@ -372,32 +392,64 @@ def _reject_pipeline_overlap(
     key = provider.pipelines_config_key
     if not provider.multiple_per_env or key is None:
         return
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key, hashtext(:scope))"),
-        {"key": _PIPELINE_OWNERSHIP_LOCK_KEY, "scope": f"{conn_type}:{env}"},
+    lock_pipeline_ownership(session, conn_type=conn_type, env=env)
+    rows = session.execute(
+        select(Connection.id, Connection.name, Connection.config).where(
+            Connection.type == conn_type, Connection.env == env
+        )
+    ).all()
+    others = [(name, other or {}) for cid, name, other in rows if cid != connection_id]
+    if config is not None:
+        wanted = {str(p) for p in config.get(key) or []}
+        for name, other in others:
+            shared = sorted(wanted & {str(p) for p in other.get(key) or []})
+            if shared:
+                session.rollback()
+                raise ConnectionConflictError(
+                    f"{key} {', '.join(repr(p) for p in shared)} already listed on the "
+                    f"{conn_type} connection {name!r} in env {env!r}; each can be listed on one "
+                    f"{conn_type} connection per env",
+                    detail={
+                        "type": conn_type,
+                        "env": env,
+                        "field": key,
+                        "values": shared,
+                        "connection": name,
+                    },
+                )
+    before = [other or {} for _, _, other in rows]
+    after = [other for _, other in others] + ([dict(config)] if config is not None else [])
+    if not after:
+        # No connection left: the env stops taking this provider's runs at all, as it does for a
+        # provider with one connection per env.
+        return
+    bound = session.scalars(
+        select(TriggerBinding.pipeline_or_dag_id)
+        .where(
+            TriggerBinding.provider == conn_type,
+            TriggerBinding.env == env,
+            TriggerBinding.enabled.is_(True),
+        )
+        .distinct()
     )
-    wanted = {str(p) for p in config.get(key) or []}
-    stmt = select(Connection.name, Connection.config).where(
-        Connection.type == conn_type, Connection.env == env
-    )
-    if connection_id is not None:
-        stmt = stmt.where(Connection.id != connection_id)
-    for name, other in session.execute(stmt).all():
-        shared = sorted(wanted & {str(p) for p in (other or {}).get(key) or []})
-        if shared:
-            session.rollback()
-            raise ConnectionConflictError(
-                f"{key} {', '.join(repr(p) for p in shared)} already listed on the {conn_type} "
-                f"connection {name!r} in env {env!r}; each can be listed on one {conn_type} "
-                "connection per env",
-                detail={
-                    "type": conn_type,
-                    "env": env,
-                    "field": key,
-                    "values": shared,
-                    "connection": name,
-                },
-            )
+    stranded = sorted(p for p in bound if _owns(before, key, p) and not _owns(after, key, p))
+    if stranded:
+        session.rollback()
+        action = "deleting this connection" if config is None else "this change"
+        raise ConnectionConflictError(
+            f"enabled trigger bindings name {key} {', '.join(repr(p) for p in stranded)} in env "
+            f"{env!r}, and after {action} no {conn_type} connection there would take their "
+            f"runs: with several {conn_type} connections in one env, a run counts only for the "
+            f"connection whose {key} lists it. Add each to the {key} of one of the env's "
+            f"{conn_type} connections, or disable those bindings, first",
+            detail={
+                "type": conn_type,
+                "env": env,
+                "field": key,
+                "values": stranded,
+                "reason": "bindings_stranded",
+            },
+        )
 
 
 def record_connection_version(
@@ -521,7 +573,7 @@ def create_connection(
             capabilities=capabilities,
         )
 
-    _reject_pipeline_overlap(
+    _guard_pipeline_ownership(
         session, conn_type=conn_type, env=env, config=config, connection_id=None
     )
     conn = Connection(
@@ -769,7 +821,7 @@ def update_connection(
         )
 
     if config is not None:
-        _reject_pipeline_overlap(
+        _guard_pipeline_ownership(
             session,
             conn_type=conn_type,
             env=conn_env,
@@ -1140,6 +1192,9 @@ def delete_connection(
             "check(s) — repoint or delete them first",
             detail=checks_detail,
         )
+    _guard_pipeline_ownership(
+        session, conn_type=conn.type, env=conn.env, config=None, connection_id=conn.id
+    )
     secret_ref = conn.secret_ref
     # Every SECOND credential's ref too (#1181) — `*_secret_name` by convention, same as
     # `_extra_secrets`/`_write_extra_secret` — captured before the row goes away.

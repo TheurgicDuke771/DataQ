@@ -14,7 +14,16 @@ from sqlalchemy import select
 from backend.app.core.auth import get_current_user
 from backend.app.core.secret_names import connection_secret_ref
 from backend.app.core.secrets import SecretWriteError
-from backend.app.db.models import AuditEvent, Check, Connection, Result, Run, Suite, User
+from backend.app.db.models import (
+    AuditEvent,
+    Check,
+    Connection,
+    Result,
+    Run,
+    Suite,
+    TriggerBinding,
+    User,
+)
 from backend.app.db.session import get_db
 from backend.app.main import app
 from backend.app.services import connection_service as svc
@@ -329,6 +338,131 @@ def test_dbt_blank_project_name_returns_422(client: tuple[TestClient, FakeSecret
     api, _ = client
     resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-blank", "  ", ["a"]))
     assert resp.status_code == 422
+
+
+def _bind(
+    db_session: Any, job: str, *, env: str = "dev", enabled: bool = True, provider: str = "dbt"
+) -> None:
+    """An enabled-or-not trigger binding on ``job``, on a suite of a throwaway warehouse."""
+    owner = User(aad_object_id=uuid.uuid4().hex, email=f"o-{uuid.uuid4().hex[:8]}@example.com")
+    db_session.add(owner)
+    db_session.flush()
+    warehouse = Connection(
+        name=f"pg-{uuid.uuid4().hex[:8]}",
+        type="postgres",
+        env=env,
+        config={},
+        created_by=owner.id,
+    )
+    db_session.add(warehouse)
+    db_session.flush()
+    suite = Suite(name=f"s-{uuid.uuid4().hex[:8]}", connection_id=warehouse.id, created_by=owner.id)
+    db_session.add(suite)
+    db_session.flush()
+    db_session.add(
+        TriggerBinding(
+            provider=provider, pipeline_or_dag_id=job, env=env, suite_id=suite.id, enabled=enabled
+        )
+    )
+    db_session.commit()
+
+
+def _created(api: TestClient, payload: dict[str, Any]) -> dict[str, Any]:
+    resp = api.post("/api/v1/connections", json=payload)
+    assert resp.status_code == 201, resp.text
+    return dict(resp.json())
+
+
+def _assert_stranded(resp: Any, jobs: list[str]) -> None:
+    assert resp.status_code == 409, resp.text
+    error = resp.json()["error"]
+    assert error["code"] == "connection_conflict"
+    assert error["detail"]["reason"] == "bindings_stranded"
+    assert error["detail"]["values"] == jobs
+
+
+def test_a_second_dbt_connection_that_would_strand_a_bound_job_returns_409(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _created(api, _dbt_payload("dbt-shop", "shop", ["nightly"]))
+    # Alone in its env, dbt-shop takes runs of a job it does not list, so this binding fires.
+    _bind(db_session, "adhoc")
+
+    resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-fin", "fin", ["fin_daily"]))
+    _assert_stranded(resp, ["adhoc"])
+    assert "adhoc" in resp.json()["error"]["message"]
+    assert db_session.scalars(select(Connection.name).where(Connection.type == "dbt")).all() == [
+        "dbt-shop"
+    ]
+
+    # Listing the job on the new project gives its runs a home.
+    _created(api, _dbt_payload("dbt-fin", "fin", ["fin_daily", "adhoc"]))
+
+
+def test_only_enabled_dbt_bindings_in_the_env_hold_a_second_connection_back(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _created(api, _dbt_payload("dbt-shop", "shop", ["nightly"]))
+    _bind(db_session, "paused", enabled=False)
+    _bind(db_session, "other_env", env="qa")
+    _bind(db_session, "adhoc", provider="adf")
+    _created(api, _dbt_payload("dbt-fin", "fin", ["fin_daily"]))
+
+
+def test_a_dbt_binding_already_stranded_does_not_hold_other_changes_back(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _created(api, _dbt_payload("dbt-shop", "shop", ["nightly"]))
+    fin = _created(api, _dbt_payload("dbt-fin", "fin", ["fin_daily"]))
+    # Bound after the env had two connections: the binding's own warning already said so.
+    _bind(db_session, "adhoc")
+
+    _created(api, _dbt_payload("dbt-ops", "ops", ["ops_daily"]))
+    edited = api.patch(
+        f"/api/v1/connections/{fin['id']}",
+        json={"config": {**fin["config"], "jobs": ["fin_daily", "fin_hourly"]}, "skip_test": True},
+    )
+    assert edited.status_code == 200, edited.text
+
+
+def test_a_dbt_edit_that_unlists_a_bound_job_beside_a_sibling_returns_409(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    shop = _created(api, _dbt_payload("dbt-shop", "shop", ["nightly", "hourly"]))
+    _created(api, _dbt_payload("dbt-fin", "fin", ["fin_daily"]))
+    _bind(db_session, "hourly")
+
+    resp = api.patch(
+        f"/api/v1/connections/{shop['id']}",
+        json={"config": {**shop["config"], "jobs": ["nightly"]}, "skip_test": True},
+    )
+    _assert_stranded(resp, ["hourly"])
+    stored = db_session.get(Connection, uuid.UUID(shop["id"]))
+    db_session.refresh(stored)
+    assert stored.config["jobs"] == ["nightly", "hourly"]
+
+
+def test_deleting_the_dbt_connection_that_lists_a_bound_job_returns_409(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _created(api, _dbt_payload("dbt-shop", "shop", ["nightly"]))
+    fin = _created(api, _dbt_payload("dbt-fin", "fin", ["fin_daily"]))
+    ops = _created(api, _dbt_payload("dbt-ops", "ops", ["ops_daily"]))
+    _bind(db_session, "fin_daily")
+
+    _assert_stranded(api.delete(f"/api/v1/connections/{fin['id']}"), ["fin_daily"])
+    assert db_session.get(Connection, uuid.UUID(fin["id"])) is not None
+
+    # With one connection left it takes every run, so the binding still fires.
+    ops_deleted = api.delete(f"/api/v1/connections/{ops['id']}")
+    assert ops_deleted.status_code == 204
+    fin_deleted = api.delete(f"/api/v1/connections/{fin['id']}")
+    assert fin_deleted.status_code == 204
 
 
 def test_list_filters_by_adf_type(client: tuple[TestClient, FakeSecretStore]) -> None:

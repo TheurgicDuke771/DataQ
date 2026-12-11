@@ -101,6 +101,13 @@ location), so a workspace with two dbt projects in production could observe only
    env with several dbt connections, none of which lists the job, returns the advisory warning
    `pipeline_not_listed`. The cross-env `ambiguous_orchestration_url` warning now checks every
    connection in the env, not the first one found.
+5. **A connection change cannot silence a binding that fires** (added 2026-12-11). A dbt connection create,
+   `jobs` edit or delete is refused with `409 connection_conflict`
+   (`reason: bindings_stranded`) when an enabled binding's job is taken by a connection in the
+   env before the change and by none after it, as when a second project joins an env whose
+   lone connection was taking an unlisted job. Removing the env's last connection is not
+   refused, as for ADF and Airflow. Creating or enabling a binding takes the same advisory lock,
+   so a binding and a connection saved at once cannot each miss the other.
 
 **Alternatives considered.**
 

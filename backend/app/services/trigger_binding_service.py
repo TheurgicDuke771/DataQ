@@ -13,13 +13,14 @@ from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.db.models import (
     ENVS,
+    ORCHESTRATION_PROVIDERS,
     SUITE_TRIGGER_PROVIDER,
     TRIGGER_PROVIDERS,
     Connection,
     TriggerBinding,
 )
 from backend.app.orchestration.registry import get_orchestration_provider
-from backend.app.services import audit_service, suite_service
+from backend.app.services import audit_service, connection_service, suite_service
 from backend.app.services.suite_authz import require_permission
 
 log = get_logger(__name__)
@@ -210,6 +211,17 @@ def _ambiguous_orchestration_warnings(
     return warnings
 
 
+def _lock_pipeline_ownership(session: Session, *, provider: str, env: str) -> None:
+    """Order an enabled binding's write against connection saves and deletes in its env, which
+    refuse to strand an enabled binding they can see (``connection_service``).
+    """
+    if provider not in ORCHESTRATION_PROVIDERS:
+        return
+    impl = get_orchestration_provider(provider)
+    if impl.multiple_per_env and impl.pipelines_config_key is not None:
+        connection_service.lock_pipeline_ownership(session, conn_type=provider, env=env)
+
+
 def create_binding(
     session: Session,
     *,
@@ -231,6 +243,8 @@ def create_binding(
             session, pipeline_or_dag_id=pipeline_or_dag_id, suite_id=suite_id, user_id=user_id
         )
     assert env is not None
+    if enabled:
+        _lock_pipeline_ownership(session, provider=provider, env=env)
 
     binding = TriggerBinding(
         provider=provider,
@@ -331,6 +345,8 @@ def update_binding(
     """
     binding = _get_owned(session, binding_id, user_id, minimum="edit")
     audit_before = audit_service.snapshot("trigger_binding", binding)
+    if enabled:
+        _lock_pipeline_ownership(session, provider=binding.provider, env=binding.env)
     binding.enabled = enabled
     audit_service.record_entity_change(
         session,
