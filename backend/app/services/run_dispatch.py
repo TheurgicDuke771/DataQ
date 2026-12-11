@@ -95,6 +95,17 @@ REAPED_REASON = (
     "The run did not complete in time and was marked failed — the worker may have "
     "stopped mid-execution."
 )
+#: A `queued` run no worker ever picked up, found while the broker held no message (#2638).
+LOST_QUEUED_REASON = (
+    "The run was queued but no worker picked it up, and the task queue no longer holds it — "
+    "the queue may have been lost when the broker restarted. Run the suite again."
+)
+#: A `queued` run no worker picked up within the stuck-run threshold, while the broker still
+#: held messages: the workers were stopped or busy throughout.
+NEVER_PICKED_UP_REASON = (
+    "The run was queued for longer than allowed and no worker picked it up — the workers may "
+    "be stopped or busy with other runs. Run the suite again."
+)
 #: The worker process executing this run died outright (SIGKILL) — overwhelmingly the OOM killer on
 #: a large materialisation (#755).
 WORKER_LOST_REASON = (
@@ -108,7 +119,12 @@ def dispatch_failed_values(
     *, at: datetime | None = None, reason: str = DISPATCH_FAILED_REASON
 ) -> dict[str, Any]:
     """The canonical terminal-failed shape for a broker/dispatch failure, as column values."""
-    return {"status": "failed", "finished_at": at or datetime.now(UTC), "failure_reason": reason}
+    return {
+        "status": "failed",
+        "finished_at": at or datetime.now(UTC),
+        "failure_reason": reason,
+        "queued_reason": None,
+    }
 
 
 def mark_dispatch_failed(

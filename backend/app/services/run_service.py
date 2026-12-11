@@ -451,8 +451,8 @@ def execute_run(
     coverage: SuiteCoverage | None = None,
 ) -> Run:
     """Run ``checks`` against ``table`` via ``runner`` and persist the outcome."""
-    run.status = "running"
-    run.started_at = _now()
+    if not begin_run(session, run):
+        return run
     # Resolved once per run, not per check: the switch is a workspace setting read
     # per task (#1887), and a run must persist under one consistent policy.
     zero_sample = privacy_settings_service.zero_sample_mode(session)
@@ -607,8 +607,8 @@ def _discard_results_if_any(session: Session, run: Run, *, published: bool) -> N
 
 def skip_run(session: Session, *, run: Run, checks: list[Check], reason: str) -> Run:
     """Record a run that had nothing to evaluate — every check `skip`ped (#122)."""
-    run.status = "running"
-    run.started_at = _now()
+    if not begin_run(session, run):
+        return run
     session.commit()
     rows = [
         Result(run_id=run.id, check_id=check.id, status="skip", observed_value={"reason": reason})
@@ -884,6 +884,21 @@ def still_non_terminal(session: Session, run: Run) -> bool:
     """
     session.refresh(run, with_for_update=True)
     return run.status in _NON_TERMINAL_STATUSES
+
+
+def begin_run(session: Session, run: Run) -> bool:
+    """Move a ``queued`` run to ``running`` (not committed); ``False``, changing nothing, when
+    the reaper or a cancel ended it first — a late worker must not take it out of ``failed``.
+    """
+    session.refresh(run, with_for_update=True)
+    if run.status != "queued":
+        session.commit()  # releases the row lock
+        log.warning("run_not_started_not_queued", run_id=str(run.id), status=run.status)
+        return False
+    run.status = "running"
+    run.started_at = _now()
+    run.queued_reason = None
+    return True
 
 
 def cancel_run(session: Session, run: Run) -> bool:
@@ -2179,22 +2194,59 @@ def purge_expired_sample_failures(
     return sample_progress + observed_progress + unparsed_progress
 
 
+def _never_picked_up(run: Run) -> bool:
+    """A ``queued`` run no worker has touched: one being admitted or started has a reason."""
+    return run.status == "queued" and run.queued_reason is None
+
+
 def reap_stuck_runs(
-    session: Session, *, threshold_minutes: int, now: datetime | None = None
+    session: Session,
+    *,
+    threshold_minutes: int,
+    now: datetime | None = None,
+    queued_threshold_minutes: int = 0,
+    broker_idle: Callable[[], bool] | None = None,
 ) -> list[Run]:
-    """Drive runs stuck in a non-terminal state past ``threshold_minutes`` to ``failed``."""
-    if threshold_minutes <= 0:
-        return []
+    """Drive runs stuck in a non-terminal state past ``threshold_minutes`` to ``failed``.
+
+    A ``queued`` run no worker has picked up is failed sooner, past
+    ``queued_threshold_minutes``, when ``broker_idle()`` says the broker holds no message at
+    all: its task was lost (#2638). With messages waiting it may be in a backlog, so it keeps
+    the long threshold.
+    """
     moment = now or _now()
-    cutoff = moment - timedelta(minutes=threshold_minutes)
     reference = func.coalesce(Run.started_at, Run.created_at)
-    candidates = list(
-        session.scalars(
+    candidates: dict[uuid.UUID, Run] = {}
+    if threshold_minutes > 0:
+        cutoff = moment - timedelta(minutes=threshold_minutes)
+        for run in session.scalars(
             select(Run).where(Run.status.in_(_NON_TERMINAL_STATUSES), reference < cutoff)
+        ):
+            candidates[run.id] = run
+    lost_ids: set[uuid.UUID] = set()
+    if queued_threshold_minutes > 0 and broker_idle is not None:
+        queued_cutoff = moment - timedelta(minutes=queued_threshold_minutes)
+        unclaimed = list(
+            session.scalars(
+                select(Run).where(
+                    Run.status == "queued",
+                    Run.queued_reason.is_(None),
+                    Run.created_at < queued_cutoff,
+                )
+            )
         )
-    )
-    # Each one re-read under a lock: a run a worker finished since is not stuck.
-    stuck = [run for run in candidates if still_non_terminal(session, run)]
+        # Read after the runs: a message published since cannot belong to one of them.
+        if unclaimed and broker_idle():
+            for run in unclaimed:
+                candidates[run.id] = run
+                lost_ids.add(run.id)
+    # Each one re-read under a lock: a run a worker finished since is not stuck, and one a
+    # worker has picked up since is not lost.
+    stuck = [
+        run
+        for run in candidates.values()
+        if still_non_terminal(session, run) and (run.id not in lost_ids or _never_picked_up(run))
+    ]
     if candidates and not stuck:
         session.commit()  # nothing pending; releases the row locks the re-reads took
     reaped_ids = [str(run.id) for run in stuck]  # capture before commit expires attrs
@@ -2204,8 +2256,15 @@ def reap_stuck_runs(
     # Only `running` runs emitted an OpenLineage START; capture before the flip so
     # only those get the terminal close.
     started_ids = list(discard_ids)
+    lost_run_ids = [str(run.id) for run in stuck if run.id in lost_ids]
     for run in stuck:
-        run_dispatch.mark_dispatch_failed(run, at=moment, reason=run_dispatch.REAPED_REASON)
+        if run.id in lost_ids:
+            reason = run_dispatch.LOST_QUEUED_REASON
+        elif _never_picked_up(run):
+            reason = run_dispatch.NEVER_PICKED_UP_REASON
+        else:
+            reason = run_dispatch.REAPED_REASON
+        run_dispatch.mark_dispatch_failed(run, at=moment, reason=reason)
     if stuck:
         session.commit()
         for run_id in discard_ids:
@@ -2214,8 +2273,9 @@ def reap_stuck_runs(
             "stuck_runs_reaped",
             count=len(stuck),
             threshold_minutes=threshold_minutes,
-            cutoff=cutoff.isoformat(),
+            queued_threshold_minutes=queued_threshold_minutes,
             run_ids=reaped_ids,
+            lost_queued_run_ids=lost_run_ids,
         )
         # Close each dangling START with a terminal FAIL (ADR 0034) after the flip
         # commits. Lazy import breaks the lineage↔run_service cycle; fail-open.

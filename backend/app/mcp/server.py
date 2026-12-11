@@ -887,7 +887,8 @@ def get_suite_results(suite_id: str) -> dict[str, Any]:
     ``run.results_removed`` is above 0, in which case the checks it evaluated have since
     been deleted, with their results. Neither is a clean bill of health. If it is ``queued``, read
     ``run.queued_reason``: ``awaiting_worker_memory`` means worker-memory
-    admission control is holding it back, not that it is stuck (see
+    admission control is holding it back, and ``starting`` that a worker has it and
+    is connecting and reading the data; neither means it is stuck (see
     ``get_run_results`` for the full explanation).
     """
     sid = _parse_uuid(suite_id, field="suite_id")
@@ -1672,9 +1673,14 @@ def list_runs(
     still queued: ``awaiting_worker_memory`` means the worker is already holding
     as much dataset in memory as it is allowed to and this run is being re-queued
     until room frees up (it is not stuck, and it is not running — no check has
-    evaluated any data yet). It proceeds anyway once its wait budget runs out. A **null**
+    evaluated any data yet). It proceeds anyway once its wait budget runs out.
+    ``starting`` means a worker has picked it up and is connecting to the
+    datasource and reading the data; no check has run yet. A **null**
     ``queued_reason`` on a queued run means the ordinary case, waiting on the
-    broker for a free worker slot — never that it has started.
+    broker for a free worker slot — never that it has started. A run left that way
+    while the broker holds no message at all is failed as lost after
+    ``STUCK_QUEUED_RUN_THRESHOLD_MINUTES`` (default 30), with a failure reason
+    saying the task queue no longer holds it.
 
     ``since_hours``/``until_hours`` scope by ``created_at`` and are relative
     offsets from now ("N hours ago"), not clock times — you don't need to know
@@ -1815,10 +1821,11 @@ def get_run_results(run_id: str) -> dict[str, Any]:
     ``run.results_final`` is false — it is still executing, or it failed and
     never produced a complete account. Report the run's status in that case; do
     not describe the data's quality from it. ``run.queued_reason`` distinguishes
-    the two shapes of ``queued``: ``awaiting_worker_memory`` means admission
+    the shapes of ``queued``: ``awaiting_worker_memory`` means admission
     control is re-queueing it until the worker has room to hold its dataset (no
-    check has evaluated any data yet, and it is not stuck), while null means it is
-    simply waiting on the broker. Requires view access to the run's suite.
+    check has evaluated any data yet, and it is not stuck), ``starting`` means a
+    worker has it and is connecting and reading the data, and null means it is
+    waiting on the broker. Requires view access to the run's suite.
     """
     rid = _parse_uuid(run_id, field="run_id")
     with _ctx() as (session, user), _service_errors():
@@ -2606,8 +2613,10 @@ def get_run_status(run_id: str) -> dict[str, Any]:
     holding it back until the worker has room for its dataset, so it can sit at
     ``queued`` with a **null** ``elapsed_ms`` for several minutes across repeated
     polls without being stuck — no check has evaluated any data yet, and it starts
-    on its own once room frees up or its wait budget runs out. A null
-    ``queued_reason`` on a queued run is the ordinary case, waiting on the broker.
+    on its own once room frees up or its wait budget runs out. ``starting`` means a
+    worker has picked it up and is connecting and reading the data, which can also
+    take minutes on a large target. A null ``queued_reason`` on a queued run is the
+    ordinary case, waiting on the broker.
 
     The checks listed are the ones this run took: a check that was switched off
     (``enabled: false``) when it started is absent, and ``total_checks`` does not

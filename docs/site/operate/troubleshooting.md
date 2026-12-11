@@ -34,8 +34,13 @@ table that does not exist), *connectivity* (network, DNS, TLS, timeout) or *perm
 (credential rejected or a grant missing).
 
 **A run stays `queued`.** The broker (Redis) was unreachable or no worker picked the task up.
-The stuck-run reaper fails runs left non-terminal past `STUCK_RUN_THRESHOLD_MINUTES`
-(default 60); re-run once the worker and broker are healthy.
+Its `queued_reason` says which kind of waiting it is: `awaiting_worker_memory` (the worker is
+making room for its dataset), `starting` (a worker has it and is connecting or reading the
+data) or none (waiting for a worker). A run no worker picked up is failed after
+`STUCK_QUEUED_RUN_THRESHOLD_MINUTES` (default 30) once the broker holds no message at all,
+with a reason saying the queue no longer holds it: Redis lost it, usually in a restart. Every
+other run left non-terminal is failed after `STUCK_RUN_THRESHOLD_MINUTES` (default 60). Re-run
+once the worker and broker are healthy.
 
 **A check is `error` or `skip`.** Operational statuses, kept apart from data failures: `error`
 means the check could not be evaluated (a missing column, a cast failure, a SQL error), so fix

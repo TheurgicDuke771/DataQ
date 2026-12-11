@@ -4,10 +4,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import select, text
 
 from backend.app.db.models import Check, Connection, Result, Run, Suite, User
-from backend.app.services import run_dispatch, run_service
+from backend.app.services import run_admission, run_dispatch, run_service
 
 NOW = datetime(2026, 6, 29, 12, 0, tzinfo=UTC)
 
@@ -67,7 +68,8 @@ def test_reaps_queued_run_past_threshold(db_session: Any) -> None:
     assert stuck.status == "failed"
     assert stuck.finished_at == NOW
     assert stuck.started_at is None  # never started → left NULL (canonical shape)
-    assert stuck.failure_reason == run_dispatch.REAPED_REASON  # #605
+    # Never picked up: says so instead of blaming a worker that never had it (#2638).
+    assert stuck.failure_reason == run_dispatch.NEVER_PICKED_UP_REASON
 
 
 def test_reaps_running_run_stuck_past_threshold(db_session: Any) -> None:
@@ -240,3 +242,168 @@ def test_a_run_that_is_still_running_is_still_cancelled(db_session: Any) -> None
     assert run_service.cancel_run(db_session, run) is True
 
     assert run.status == "cancelled"
+
+
+# ───────────── lost queued runs: the shorter threshold (#2638) ─────────────
+
+
+def _reap_lost(db_session: Any, *, idle: bool) -> list[Run]:
+    return run_service.reap_stuck_runs(
+        db_session,
+        threshold_minutes=60,
+        queued_threshold_minutes=20,
+        broker_idle=lambda: idle,
+        now=NOW,
+    )
+
+
+def test_a_queued_run_no_worker_took_is_failed_as_lost_once_the_broker_is_empty(
+    db_session: Any,
+) -> None:
+    lost = _run(db_session, status="queued", created_min_ago=25)
+    fresh = _run(db_session, status="queued", created_min_ago=10)
+
+    assert [r.id for r in _reap_lost(db_session, idle=True)] == [lost.id]
+    db_session.refresh(lost)
+    db_session.refresh(fresh)
+    assert lost.status == "failed"
+    assert lost.failure_reason == run_dispatch.LOST_QUEUED_REASON
+    assert lost.finished_at == NOW
+    assert fresh.status == "queued"
+
+
+def test_a_queued_run_waits_for_the_long_threshold_while_the_broker_holds_messages(
+    db_session: Any,
+) -> None:
+    """A backlog behind busy workers looks the same as a lost message from the database."""
+    waiting = _run(db_session, status="queued", created_min_ago=25)
+
+    assert _reap_lost(db_session, idle=False) == []
+    db_session.refresh(waiting)
+    assert waiting.status == "queued"
+
+
+def test_the_broker_is_not_asked_when_no_queued_run_is_old_enough(db_session: Any) -> None:
+    _run(db_session, status="queued", created_min_ago=5)
+    asked: list[bool] = []
+
+    def broker_idle() -> bool:
+        asked.append(True)
+        return True
+
+    run_service.reap_stuck_runs(
+        db_session,
+        threshold_minutes=60,
+        queued_threshold_minutes=20,
+        broker_idle=broker_idle,
+        now=NOW,
+    )
+    assert asked == []
+
+
+@pytest.mark.parametrize("reason", ["awaiting_worker_memory", "starting"])
+def test_a_queued_run_a_worker_holds_is_never_failed_as_lost(db_session: Any, reason: str) -> None:
+    """Deferred for worker memory, or picked up and still connecting: not lost."""
+    held = _run(db_session, status="queued", created_min_ago=25)
+    held.queued_reason = reason
+    db_session.commit()
+
+    assert _reap_lost(db_session, idle=True) == []
+    db_session.refresh(held)
+    assert held.status == "queued"
+
+
+def test_a_running_run_keeps_the_long_threshold(db_session: Any) -> None:
+    running = _run(db_session, status="running", created_min_ago=40, started_min_ago=35)
+
+    assert _reap_lost(db_session, idle=True) == []
+    db_session.refresh(running)
+    assert running.status == "running"
+
+
+def test_a_run_picked_up_between_the_read_and_the_flip_is_not_failed(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The broker check runs after the candidate read; a worker that claims the run in
+    between must win."""
+    run = _run(db_session, status="queued", created_min_ago=25)
+
+    def claimed_meanwhile() -> bool:
+        db_session.execute(
+            text("UPDATE runs SET queued_reason = 'starting' WHERE id = :id"), {"id": run.id}
+        )
+        return True
+
+    reaped = run_service.reap_stuck_runs(
+        db_session,
+        threshold_minutes=60,
+        queued_threshold_minutes=20,
+        broker_idle=claimed_meanwhile,
+        now=NOW,
+    )
+    assert reaped == []
+    db_session.refresh(run)
+    assert run.status == "queued"
+
+
+def test_a_non_positive_queued_threshold_turns_the_short_path_off(db_session: Any) -> None:
+    waiting = _run(db_session, status="queued", created_min_ago=45)
+    reaped = run_service.reap_stuck_runs(
+        db_session,
+        threshold_minutes=60,
+        queued_threshold_minutes=0,
+        broker_idle=lambda: True,
+        now=NOW,
+    )
+    assert reaped == []
+    db_session.refresh(waiting)
+    assert waiting.status == "queued"
+
+
+def test_a_lost_run_past_the_long_threshold_says_it_was_lost(db_session: Any) -> None:
+    lost = _run(db_session, status="queued", created_min_ago=90)
+
+    assert [r.id for r in _reap_lost(db_session, idle=True)] == [lost.id]
+    db_session.refresh(lost)
+    assert lost.failure_reason == run_dispatch.LOST_QUEUED_REASON
+
+
+def test_a_worker_reaching_a_reaped_run_leaves_it_failed(db_session: Any) -> None:
+    """The task survived after all (a slow broker, not a lost one): the run the reaper failed
+    must stay failed, whichever step the worker reaches it at (#2638)."""
+    lost = _run(db_session, status="queued", created_min_ago=25)
+    _reap_lost(db_session, idle=True)
+
+    assert run_admission.claim_queued(db_session, run=lost) is False
+    assert run_service.begin_run(db_session, lost) is False
+    db_session.refresh(lost)
+    assert lost.status == "failed"
+    assert lost.failure_reason == run_dispatch.LOST_QUEUED_REASON
+    assert lost.started_at is None
+
+
+def test_a_worker_claims_and_starts_a_queued_run(db_session: Any) -> None:
+    run = _run(db_session, status="queued", created_min_ago=1)
+
+    assert run_admission.claim_queued(db_session, run=run) is True
+    db_session.refresh(run)
+    assert run.queued_reason == run_admission.STARTING
+    assert run_service.begin_run(db_session, run) is True
+    db_session.commit()
+    status, reason, started = db_session.execute(
+        select(Run.status, Run.queued_reason, Run.started_at).where(Run.id == run.id)
+    ).one()
+    assert (status, reason) == ("running", None)
+    assert started is not None
+
+
+def test_a_held_queued_run_past_the_long_threshold_is_still_reaped(db_session: Any) -> None:
+    """A worker holding a run for an hour is stuck, not lost: the long threshold still applies."""
+    held = _run(db_session, status="queued", created_min_ago=90)
+    held.queued_reason = "starting"
+    db_session.commit()
+
+    assert [r.id for r in _reap_lost(db_session, idle=True)] == [held.id]
+    db_session.refresh(held)
+    assert held.failure_reason == run_dispatch.REAPED_REASON
+    assert held.queued_reason is None
