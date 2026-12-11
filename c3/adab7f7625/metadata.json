@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "c3adab7f7625",
+  "strategy": "manual-commit",
+  "branch": "feat/2638-reap-lost-queued-runs",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "changelog.d/2638.changed.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/c3/adab7f7625/0/metadata.json",
+      "transcript": "/c3/adab7f7625/0/full.jsonl",
+      "compact_transcript": "/c3/adab7f7625/0/transcript.jsonl",
+      "content_hash": "/c3/adab7f7625/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 1199,
+    "cache_read_tokens": 288358,
+    "output_tokens": 1056,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 61,
+    "layers": {
+      "betterleaks": 15,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 33,
+      "credentialed_uri": 2,
+      "entropy": 5,
+      "key_context": 7,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
