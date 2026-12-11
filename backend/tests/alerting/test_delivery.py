@@ -54,12 +54,12 @@ def _status_error(status: int, url: str) -> httpx.HTTPStatusError:
         (lambda u: _status_error(429, u), DeliveryReason.REJECTED, 429),
         (lambda u: _status_error(502, u), DeliveryReason.RECEIVER_ERROR, 502),
         (lambda u: httpx.ReadTimeout(f"timed out {u}"), DeliveryReason.TIMEOUT, None),
-        (lambda u: TimeoutError(u), DeliveryReason.TIMEOUT, None),
+        (TimeoutError, DeliveryReason.TIMEOUT, None),
         (lambda u: httpx.ConnectError(f"cannot reach {u}"), DeliveryReason.UNREACHABLE, None),
-        (lambda u: ConnectionRefusedError(u), DeliveryReason.UNREACHABLE, None),
-        (lambda u: SecretNotFoundError(u), DeliveryReason.SECRET_MISSING, None),
+        (ConnectionRefusedError, DeliveryReason.UNREACHABLE, None),
+        (SecretNotFoundError, DeliveryReason.SECRET_MISSING, None),
         (
-            lambda u: SecretStoreUnavailableError(u),
+            SecretStoreUnavailableError,
             DeliveryReason.SECRET_STORE_UNAVAILABLE,
             None,
         ),
@@ -74,8 +74,8 @@ def _status_error(status: int, url: str) -> httpx.HTTPStatusError:
             None,
         ),
         (lambda u: smtplib.SMTPDataError(554, u.encode()), DeliveryReason.SMTP_REFUSED, None),
-        (lambda u: smtplib.SMTPServerDisconnected(u), DeliveryReason.UNREACHABLE, None),
-        (lambda u: RuntimeError(u), DeliveryReason.UNKNOWN, None),
+        (smtplib.SMTPServerDisconnected, DeliveryReason.UNREACHABLE, None),
+        (RuntimeError, DeliveryReason.UNKNOWN, None),
     ],
 )
 def test_classification_reads_the_type_never_the_message(
