@@ -237,6 +237,28 @@ def test_a_disabled_suite_records_nothing(
     assert _records(db_session, suite)["suite"].outcome == "delivered"
 
 
+def test_a_failed_destination_the_suite_no_longer_has_stops_being_retried(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch, teams: None
+) -> None:
+    suite, check = _suite(db_session)
+    post = _Post({_WS_URL: [500]})
+    monkeypatch.setattr(httpx, "post", post)
+    _publish(db_session, suite, check, seq=1)
+    # The workspace default is removed: the suite has no Teams destination any more.
+    unconfigured = CompositePublisher(
+        [TeamsPublisher(secret_store=FakeSecretStore({}), workspace_secret_name=None)]
+    )
+    monkeypatch.setattr(registry, "get_result_publisher", lambda: unconfigured)
+
+    _publish(db_session, suite, check, seq=2)
+    record = _records(db_session, suite)["suite"]
+    assert (record.outcome, record.reason) == ("skipped", "no_longer_configured")
+
+    # The failure is closed, so the next repeat is suppressed rather than sent nowhere.
+    assert _publish(db_session, suite, check, seq=3) is False
+    assert post.calls == [_WS_URL]
+
+
 def test_a_channel_whose_secret_is_gone_records_a_failure(
     db_session: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

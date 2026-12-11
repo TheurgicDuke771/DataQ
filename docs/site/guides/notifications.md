@@ -142,7 +142,9 @@ previous run's failures goes again to every destination whose last delivery for 
 failed, and to no other; the others record it as `skipped` (a repeat they already have).
 When no destination's last delivery failed, the repeat is suppressed as before. So an alert
 lost to a Slack outage or a revoked webhook is retried on the next run of the same failure,
-until one delivery gets through. The in-app feed is written once per alert and is not retried.
+until one delivery gets through. A failed destination the suite no longer has (its override
+and the workspace default removed, or the channel unlinked) is closed as `skipped` instead of
+retried. The in-app feed is written once per alert and is not retried.
 
 A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
 reached, the SMTP server refuses the login or the message, or DataQ cannot use the

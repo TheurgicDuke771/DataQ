@@ -53,6 +53,8 @@ class DeliveryReason(StrEnum):
     UNKNOWN = "unknown"
     #: Skipped: a repeat of an alert this destination already received.
     REPEAT = "repeat_alert"
+    #: Skipped: a redelivery was owed, but the suite no longer has this destination.
+    NO_LONGER_CONFIGURED = "no_longer_configured"
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,16 @@ def split_targets[T](
             unresolved.append(failed(destination, target))
         else:
             sendable.append((destination, target))
+    if redeliver_only is not None:
+        # A destination owed a redelivery that this suite no longer has (its override and the
+        # workspace default removed, or the channel's destination cleared): close its failure,
+        # or every later repeat would be sent for it and reach nothing.
+        present = {destination for destination, _ in pairs}
+        unresolved += [
+            DeliveryOutcome(destination, SKIPPED, DeliveryReason.NO_LONGER_CONFIGURED)
+            for destination in redeliver_only
+            if destination.channel_type == channel_type and destination not in present
+        ]
     return sendable, unresolved
 
 
