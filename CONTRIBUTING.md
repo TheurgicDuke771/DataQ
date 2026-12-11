@@ -174,7 +174,10 @@ Every check runs on every PR and blocks merge.
 17. **Dependency CVEs:** `pip-audit` over `backend/requirements-dev.txt` and
     `packages/dataq-client/requirements-dev.txt`, and `node scripts/audit_bulk.cjs
     --audit-level=high` in `frontend/` (npm's bulk advisory endpoint; the legacy one behind
-    `pnpm audit` is retired), plus Dependabot version and security updates.
+    `pnpm audit` is retired), plus Dependabot version and security updates. An advisory
+    with no fixed release is accepted only by the owner. It is ignored by ID in the CI step,
+    with a comment naming its tracking issue and why DataQ is or isn't exposed. The
+    ignore goes when the fix ships.
 
 ---
 
