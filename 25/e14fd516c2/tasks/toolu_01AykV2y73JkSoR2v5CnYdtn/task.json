@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01AykV2y73JkSoR2v5CnYdtn",
+  "agent_id": "a1d1eae247bcba127",
+  "subagent_type": "orchestration-abstraction-guard",
+  "task_description": "Orchestration guard on PR 2975",
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 53377,
+    "cache_read_tokens": 342844,
+    "output_tokens": 5901,
+    "api_call_count": 9
+  },
+  "started_at": "2026-12-11T15:35:38.096234+05:30",
+  "completed_at": "2026-12-11T15:36:31.950326+05:30"
+}
