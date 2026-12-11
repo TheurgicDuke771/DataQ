@@ -105,6 +105,8 @@ class AirflowProvider:
     provider = "airflow"
     display_name = "Apache Airflow"
     resource_config_key = "base_url"
+    pipelines_config_key: str | None = None
+    multiple_per_env = False
     # Signed-callback (HMAC) auth scheme — ADR 0007.
     webhook_auth = WebhookAuthDescriptor(
         mode="hmac",

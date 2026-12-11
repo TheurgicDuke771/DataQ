@@ -18,7 +18,12 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
 from backend.app.datasources import iceberg as iceberg_mod
-from backend.app.datasources.iceberg import ICEBERG_RUN_OVERHEAD_BYTES, snapshot_row_bytes
+from backend.app.datasources.base import SampleSpec
+from backend.app.datasources.iceberg import (
+    ICEBERG_RUN_OVERHEAD_BYTES,
+    sampled_frame_bytes,
+    snapshot_row_bytes,
+)
 from backend.app.db.models import Check, Connection, Run, Suite
 from backend.app.services import run_admission
 
@@ -63,16 +68,23 @@ def _no_secret_store(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _estimate(
-    properties: dict[str, Any], table: str, *, kinds: tuple[str, ...] = ("expectation",)
+    properties: dict[str, Any],
+    table: str,
+    *,
+    kinds: tuple[str, ...] = ("expectation",),
+    sampling: dict[str, Any] | None = None,
 ) -> run_admission.MemoryEstimate | None:
     suite_id, conn_id, user_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     namespace, name = table.split(".")
+    target: dict[str, Any] = {"namespace": namespace, "table": name}
+    if sampling is not None:
+        target["sampling"] = sampling
     suite = Suite(
         id=suite_id,
         name="s",
         connection_id=conn_id,
         created_by=user_id,
-        target={"namespace": namespace, "table": name},
+        target=target,
     )
     connection = Connection(
         id=conn_id,
@@ -179,12 +191,13 @@ def test_a_fixed_width_schema_is_priced_without_reading_any_data(
     assert snapshot_row_bytes(table) == 26 + 14 + 8 + 34 + 14 + 26
 
 
-def test_variable_width_columns_are_sampled_one_at_a_time_from_at_most_three_files(
+def test_variable_width_columns_are_sampled_one_at_a_time_from_a_few_files(
     catalog: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A pyiceberg scan applies its row limit only after reading whole files — 0.9 GiB to
     sample 1,000 rows of a long-text table on the rig — so the sample never goes through it.
-    However many files the snapshot holds, the sample reads three at most (#2221)."""
+    However many files the snapshot holds, a uniform table is sampled from three at most (#2221);
+    the bound picks' own limit is pinned below."""
     import pyarrow.parquet as pq
     from pyiceberg.table import DataScan
 
@@ -543,6 +556,136 @@ def test_one_unreadable_sampled_file_still_prices_at_least_the_fallback(
     )
     assert snapshot_row_bytes(table) == 26 + per_cell
     assert len(opened) == 2
+
+
+# ── files the manifests' column bounds point at (#2820) ──
+
+_LABELS = [f"{k:03d}" + "x" * 97 for k in range(20)]
+
+
+def _text_frame(rows: int, *, short: int | None, columns: int = 4, seed: int = 0) -> pa.Table:
+    """``short`` random characters per cell, or (``None``) 100-character labels from 20 values."""
+    import random
+    import string
+
+    rnd = random.Random(seed)
+
+    def cells(i: int) -> list[str]:
+        if short is None:
+            return [_LABELS[(r + i) % 20] for r in range(rows)]
+        return ["".join(rnd.choices(string.ascii_letters, k=short)) for _ in range(rows)]
+
+    return pa.table(
+        {
+            "id": pa.array(range(rows), pa.int64()),
+            **{f"t{i}": pa.array(cells(i)) for i in range(columns)},
+        }
+    )
+
+
+def _hidden_labels(cat: Any, name: str, *, short: int, rows: int = 400) -> Any:
+    """Long labels in every file but the three the size- and head-based picks read: those hold
+    short random text, so they are the head (appended last), the largest and the widest."""
+    table = cat.create_table(name, schema=_text_frame(1, short=short).schema)
+    for _ in range(8):
+        table.append(_text_frame(rows, short=None))
+    for f in range(3):
+        table.append(_text_frame(rows, short=short, seed=f))
+    return table
+
+
+def _sampled_files(table: Any, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The data files the width sample actually opened, in order."""
+    opened: list[str] = []
+    real_new_input = table.io.new_input
+
+    def _spy(location: str) -> Any:
+        if location.endswith(".parquet"):  # not the manifests the plan reads
+            opened.append(location)
+        return real_new_input(location)
+
+    monkeypatch.setattr(table.io, "new_input", _spy)
+    snapshot_row_bytes(table)
+    monkeypatch.setattr(table.io, "new_input", real_new_input)
+    assert len(opened) == len(set(opened))
+    return opened
+
+
+def _size_and_head_picks(table: Any) -> list[str]:
+    tasks = list(table.scan().plan_files())
+    return [t.file.file_path for t in iceberg_mod._sample_files(tasks, [])]
+
+
+@pytest.mark.parametrize("short", [4, 20])
+def test_long_labels_hidden_from_the_size_and_head_picks_are_still_priced(
+    catalog: Any, short: int
+) -> None:
+    """#2820. With 4 characters the short files' bounds are shorter than the labels'; with 20 both
+    reach the 16-byte truncation, and the labels' file is told apart by its compression."""
+    cat, properties = catalog
+    table = _hidden_labels(cat, "sales.hidden", short=short)
+    tasks = list(table.scan().plan_files())
+    short_paths = {t.file.file_path for t in tasks[:3]}
+    assert set(_size_and_head_picks(table)) <= short_paths  # the old picks saw no label
+    labels_only = cat.create_table("sales.labels_only", schema=table.schema())
+    labels_only.append(_text_frame(400, short=None))
+
+    estimate = _estimate(properties, "sales.hidden")
+
+    assert estimate is not None
+    # Priced as the labels the other eight files hold, which cost more than the short text.
+    assert estimate.bytes == ICEBERG_RUN_OVERHEAD_BYTES + 4400 * snapshot_row_bytes(labels_only)
+    assert estimate.bytes - ICEBERG_RUN_OVERHEAD_BYTES >= _decoded_bytes(table)
+
+
+def test_a_uniform_table_reads_no_extra_file(catalog: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Equal bounds at equal compression: the size and head picks already stand for every file."""
+    cat, _ = catalog
+    table = cat.create_table("sales.uniform", schema=_text_frame(1, short=None).schema)
+    for _ in range(6):
+        table.append(_text_frame(300, short=None))
+
+    assert len(_sampled_files(table, monkeypatch)) == len(set(_size_and_head_picks(table)))
+
+
+def test_the_bound_picks_add_at_most_three_files_however_many_columns_point_elsewhere(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Six columns, each long in a file of its own: the sample stays bounded."""
+    cat, _ = catalog
+    columns = 6
+    schema = _text_frame(1, short=4, columns=columns).schema
+    table = cat.create_table("sales.scattered", schema=schema)
+    for i in range(columns):
+        frame = _text_frame(200, short=4, columns=columns, seed=i)
+        frame = frame.set_column(i + 1, f"t{i}", pa.array([_LABELS[r % 20] for r in range(200)]))
+        table.append(frame)
+    for f in range(3):
+        table.append(_text_frame(200, short=4, columns=columns, seed=100 + f))
+
+    sampled = _sampled_files(table, monkeypatch)
+
+    base = set(_size_and_head_picks(table))
+    assert len(sampled) == len(base) + iceberg_mod._MAX_BOUND_PICKS
+
+
+def test_a_table_written_without_column_bounds_keeps_the_size_and_head_picks(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Metrics mode `none` records no bounds: nothing to point at, and nothing breaks."""
+    cat, properties = catalog
+    table = cat.create_table(
+        "sales.nometrics",
+        schema=_text_frame(1, short=4).schema,
+        properties={"write.metadata.metrics.default": "none"},
+    )
+    for f in range(4):
+        table.append(_text_frame(200, short=None if f < 3 else 4, seed=f))
+    task = next(iter(table.scan().plan_files()))
+    assert not task.file.upper_bounds and not task.file.lower_bounds
+
+    assert len(_sampled_files(table, monkeypatch)) == len(set(_size_and_head_picks(table)))
+    assert _estimate(properties, "sales.nometrics") is not None
 
 
 # ── the estimate ──
@@ -918,3 +1061,93 @@ def test_an_aggregate_monitor_is_priced_as_the_read_it_is(catalog: Any) -> None:
     assert estimate is not None
     assert estimate.basis == "iceberg_schema_width"
     assert estimate.bytes > 0
+
+
+def _appended(cat: Any, name: str, sizes: list[int]) -> Any:
+    table = cat.create_table(name, schema=_text_frame(1, short=None).schema)
+    for k, rows in enumerate(sizes):
+        table.append(_text_frame(rows, short=None, seed=k))
+    return cat.load_table(name)
+
+
+_HEAD_100 = {"strategy": "head", "rows": 100}
+
+
+def test_a_sampled_suite_is_priced_as_the_sample_plus_the_largest_file(catalog: Any) -> None:
+    """The sample streams file by file, so it holds the sample and one file, never the table."""
+    cat, properties = catalog
+    table = _appended(cat, "sales.sampled", [300, 1_000, 200])
+    row_bytes = snapshot_row_bytes(table)
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    need = ICEBERG_RUN_OVERHEAD_BYTES + (100 + 1_000) * row_bytes
+    assert estimate == run_admission.MemoryEstimate(bytes=need, basis="iceberg_sample_width")
+    assert sampled_frame_bytes(table, SampleSpec(strategy="head", rows=100)) == need
+
+
+def test_a_sampled_suite_over_the_scan_row_cap_is_still_admitted(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The row cap guards full reads; sampling is what its refusal advises."""
+    cat, properties = catalog
+    _appended(cat, "sales.sampled", [300, 300])
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS_ICEBERG", "500")
+    get_settings.cache_clear()
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate is not None
+    assert estimate.basis == "iceberg_sample_width"
+    assert estimate.bytes > 0
+
+
+def test_a_sample_over_the_sample_cap_reserves_nothing(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cat, properties = catalog
+    _appended(cat, "sales.sampled", [300])
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS", "50")
+    get_settings.cache_clear()
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+
+
+def test_a_sample_over_the_frame_cap_reserves_nothing(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cat, properties = catalog
+    table = _appended(cat, "sales.sampled", [300])
+    need = sampled_frame_bytes(table, SampleSpec(strategy="head", rows=100))
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", str(need - 1))
+    get_settings.cache_clear()
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+
+
+def test_a_sampled_suite_whose_aggregate_scans_reserves_the_whole_read(catalog: Any) -> None:
+    """Monitors are never sampled: an aggregate reads the whole snapshot after the sample."""
+    cat, properties = catalog
+    table = _appended(cat, "sales.sampled", [300, 1_000, 200])
+
+    estimate = _estimate(
+        properties, "sales.sampled", kinds=("expectation", "aggregate"), sampling=_HEAD_100
+    )
+
+    assert estimate == run_admission.MemoryEstimate(
+        bytes=ICEBERG_RUN_OVERHEAD_BYTES + 1_500 * snapshot_row_bytes(table),
+        basis="iceberg_sample_width",
+    )
+
+
+def test_a_sampled_suite_on_an_empty_table_reserves_nothing(catalog: Any) -> None:
+    cat, properties = catalog
+    cat.create_table("sales.sampled", schema=_text_frame(1, short=None).schema)
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_sample_empty")

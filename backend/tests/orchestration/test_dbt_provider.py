@@ -2,14 +2,22 @@
 
 import json
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import pytest
+import sqlalchemy as sa
 from pydantic import ValidationError
 
+from backend.app.db.models import (
+    MULTI_CONNECTION_ORCHESTRATION_KEYS,
+    ORCHESTRATION_PROVIDERS,
+    SINGLE_CONNECTION_ORCHESTRATION_PROVIDERS,
+    Connection,
+)
 from backend.app.orchestration import dbt as dbt_mod
 from backend.app.orchestration.base import MalformedEventError
 from backend.app.orchestration.dbt import DbtConfig, DbtConnectionAdapter, DbtProvider
+from backend.app.orchestration.registry import get_orchestration_provider
 
 _CALLBACK = {
     "project_name": "dataq_lineage",
@@ -50,6 +58,39 @@ def test_provider_identity() -> None:
     p = DbtProvider()
     assert p.provider == "dbt"
     assert p.resource_config_key == "project_name"
+    assert p.pipelines_config_key == "jobs"
+    assert p.multiple_per_env is True
+
+
+@pytest.mark.parametrize("project", ["", "   "])
+def test_config_rejects_a_blank_project_name(project: str) -> None:
+    with pytest.raises(ValidationError, match="project_name"):
+        DbtConfig.model_validate(
+            {"project_name": project, "artifacts_uri": "file:///dbt", "jobs": ["a"]}
+        )
+
+
+def test_several_connections_per_env_agree_with_the_schema() -> None:
+    """A provider that repeats per env is told apart by its resource key, which the unique index
+    on `connections` covers, and declares its pipelines so a binding still names one connection.
+    """
+    multi = {
+        name: impl.resource_config_key
+        for name, impl in ((p, get_orchestration_provider(p)) for p in ORCHESTRATION_PROVIDERS)
+        if impl.multiple_per_env
+    }
+    assert multi == MULTI_CONNECTION_ORCHESTRATION_KEYS
+    for name in multi:
+        assert get_orchestration_provider(name).pipelines_config_key is not None
+    indexed = {
+        str(idx.name): str(idx.dialect_options["postgresql"]["where"])
+        for idx in cast(sa.Table, Connection.__table__).indexes
+        if idx.unique
+    }
+    assert indexed["uq_connections_dbt_env_project"] == "type = 'dbt'"
+    for provider in SINGLE_CONNECTION_ORCHESTRATION_PROVIDERS:
+        assert f"'{provider}'" in indexed["uq_connections_orchestrator_single_type_env"]
+    assert "'dbt'" not in indexed["uq_connections_orchestrator_single_type_env"]
 
 
 def test_parse_success_maps_fields() -> None:

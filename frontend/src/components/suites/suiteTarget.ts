@@ -131,6 +131,7 @@ export const SAMPLING_CAPABLE_TYPES: ReadonlySet<ConnectionType> = new Set([
   's3',
   'gcs',
   'unity_catalog',
+  'iceberg',
 ]);
 
 export function supportsSampling(type: ConnectionType | undefined): boolean {

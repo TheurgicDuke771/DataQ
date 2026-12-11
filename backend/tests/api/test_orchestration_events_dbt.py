@@ -161,3 +161,115 @@ def test_signing_key_not_configured_returns_503(client: tuple[TestClient, FakeSe
     resp = _post(api, body, _sign(body))
     assert resp.status_code == 503
     assert resp.json()["error"]["code"] == "webhook_not_configured"
+
+
+# ───────────────────── several dbt projects in one env ─────────────────────
+
+
+def _seed_project(
+    db_session: Any, *, name: str, project: str, jobs: list[str], env: str = "dev"
+) -> Connection:
+    user = User(aad_object_id=uuid.uuid4().hex, email=f"dev-{uuid.uuid4().hex[:8]}@example.com")
+    db_session.add(user)
+    db_session.flush()
+    conn = Connection(
+        name=name,
+        type="dbt",
+        env=env,
+        config={"project_name": project, "artifacts_uri": "file:///dbt", "jobs": jobs},
+        created_by=user.id,
+    )
+    db_session.add(conn)
+    db_session.commit()
+    return conn
+
+
+def _bind(db_session: Any, conn: Connection, job: str) -> Suite:
+    suite = Suite(name=f"s-{job}", connection_id=conn.id, created_by=conn.created_by)
+    db_session.add(suite)
+    db_session.flush()
+    db_session.add(
+        TriggerBinding(provider="dbt", pipeline_or_dag_id=job, env=conn.env, suite_id=suite.id)
+    )
+    db_session.commit()
+    return suite
+
+
+def _callback(project: str, job: str) -> bytes:
+    return json.dumps(
+        {**_CALLBACK, "project_name": project, "job_name": job, "invocation_id": uuid.uuid4().hex}
+    ).encode()
+
+
+def test_callback_is_attributed_to_its_own_project_in_a_shared_env(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _seed_project(db_session, name="dbt-shop", project="shop", jobs=["shop_daily"])
+    fin = _seed_project(db_session, name="dbt-fin", project="fin", jobs=["fin_daily"])
+    suite = _bind(db_session, fin, "fin_daily")
+
+    body = _callback("fin", "fin_daily")
+    resp = _post(api, body, _sign(body))
+
+    assert resp.json() == {"status": "recorded", "triggered": 1}
+    assert db_session.scalars(select(PipelineRun.connection_id)).one() == fin.id
+    assert db_session.scalars(select(Run.suite_id)).one() == suite.id
+
+
+def test_callback_for_a_job_another_project_lists_is_not_attributed(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _seed_project(db_session, name="dbt-shop", project="shop", jobs=["shop_daily"])
+    fin = _seed_project(db_session, name="dbt-fin", project="fin", jobs=["fin_daily"])
+    _bind(db_session, fin, "fin_daily")
+
+    body = _callback("shop", "fin_daily")
+    resp = _post(api, body, _sign(body))
+
+    assert resp.json() == {"status": "ignored", "triggered": 0}
+    assert db_session.scalars(select(PipelineRun)).all() == []
+    assert db_session.scalars(select(Run)).all() == []
+
+
+def test_unlisted_job_is_attributed_only_while_its_project_is_alone_in_the_env(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    shop = _seed_project(db_session, name="dbt-shop", project="shop", jobs=["shop_daily"])
+
+    alone = _callback("shop", "adhoc")
+    assert _post(api, alone, _sign(alone)).json()["status"] == "recorded"
+
+    _seed_project(db_session, name="dbt-fin", project="fin", jobs=["fin_daily"])
+    shared = _callback("shop", "adhoc")
+    assert _post(api, shared, _sign(shared)).json()["status"] == "ignored"
+    assert db_session.scalars(select(PipelineRun.connection_id)).all() == [shop.id]
+
+
+def test_one_project_in_two_envs_resolves_to_the_env_that_lists_the_job(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _seed_project(db_session, name="dbt-shop-dev", project="shop", jobs=["dev_build"])
+    _seed_project(db_session, name="dbt-fin-dev", project="fin", jobs=["fin_daily"])
+    qa = _seed_project(db_session, name="dbt-shop-qa", project="shop", jobs=["qa_build"], env="qa")
+
+    body = _callback("shop", "qa_build")
+    assert _post(api, body, _sign(body)).json()["status"] == "recorded"
+    assert db_session.scalars(select(PipelineRun.connection_id)).one() == qa.id
+
+
+def test_callback_for_an_unknown_project_is_ignored(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any
+) -> None:
+    api, _ = client
+    _seed_project(db_session, name="dbt-shop", project="shop", jobs=["shop_daily"])
+
+    body = _callback("marketing", "shop_daily")
+    resp = _post(api, body, _sign(body))
+
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ignored", "triggered": 0}
+    assert db_session.scalars(select(PipelineRun)).all() == []

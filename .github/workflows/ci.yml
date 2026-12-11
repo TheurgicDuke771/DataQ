@@ -164,10 +164,21 @@ jobs:
       - name: pip-audit (full runtime + test surface)
         # Synchronous CVE gate over the entire runtime + test dependency tree (single source:
         # requirements-dev.txt) + transitive deps, against the PyPI/OSV advisory DB.
+        #
+        # Accepted advisories, each with no fixed release, ignored by ID only. Remove an
+        # ignore when its fix ships and pin the fixed version as a direct floor.
+        # - orjson 3.13.0 (via trino; DataQ only reaches loads() on Trino server responses):
+        #   PYSEC-2026-4403/4404/4405/4406, tracked in #2970.
         run: |
+          ignores=(
+            --ignore-vuln PYSEC-2026-4403
+            --ignore-vuln PYSEC-2026-4404
+            --ignore-vuln PYSEC-2026-4405
+            --ignore-vuln PYSEC-2026-4406
+          )
           audit() {
-            pip-audit -r backend/requirements-dev.txt \
-              && pip-audit -r packages/dataq-client/requirements-dev.txt
+            pip-audit "${ignores[@]}" -r backend/requirements-dev.txt \
+              && pip-audit "${ignores[@]}" -r packages/dataq-client/requirements-dev.txt
           }
           for attempt in 1 2 3 4; do
             if audit; then

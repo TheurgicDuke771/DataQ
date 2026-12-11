@@ -971,10 +971,13 @@ def get_pipeline_status(
 
     Use this for 'why did the customer pipeline fail?'. Returns the most recent
     ADF / Airflow / dbt pipeline runs —
-    provider, pipeline/DAG id, run status, start/end times — and, when a DQ suite
+    provider, pipeline/DAG id, environment, the orchestration ``connection`` it
+    was reported through, run status, start/end times — and, when a DQ suite
     was triggered by that pipeline run (and is visible to the user), the triggered
     run's id and status. Optionally filter by ``provider`` ('adf', 'airflow' or
-    'dbt') and/or ``status``.
+    'dbt') and/or ``status``. One environment can hold several dbt projects, each
+    its own connection, so name the ``connection`` (with ``env``) when you report
+    a dbt run; a dbt ``pipeline`` is the job name.
 
     **There is no time filter**, so "did anything fail overnight?" cannot be
     asked directly: this returns the ``limit`` most recent runs, and
@@ -985,8 +988,15 @@ def get_pipeline_status(
 
     Only pipelines DataQ has ingested appear here. A short or empty result can
     also mean no orchestration connection is configured for that provider and
-    environment, or that its poller is failing — check ``list_connections``
-    before reporting an all-clear.
+    environment, that its poller is failing, or — for dbt, when an environment
+    has several dbt connections — that the job is not in its project's ``jobs``,
+    so its runs are not recorded at all (with a single dbt connection in the
+    environment, every job is recorded). Check ``list_connections`` before
+    reporting an all-clear; it shows connection state, not a connection's
+    ``jobs``.
+
+    ``connection`` names the connection that recorded the run, as
+    ``list_connections`` names it.
 
     ``dq_run`` is ``null`` with ``dq_run_ambiguous: true`` when two pipeline runs
     share one trigger marker (a colon inside a dbt job name or run id) — the DQ
@@ -1015,6 +1025,15 @@ def get_pipeline_status(
         # Shared reconstruct-and-compare correlation (#1728): a colliding marker
         # yields NO run rather than another row's run.
         triggered = markers.triggered_runs(session, runs)
+        connection_names = dict(
+            session.execute(
+                select(Connection.id, Connection.name).where(
+                    Connection.id.in_({pr.connection_id for pr in runs})
+                )
+            )
+            .tuples()
+            .all()
+        )
         out: list[dict[str, Any]] = []
         for pr in runs:
             dq_runs = [session.get(Run, rid) for rid in triggered.by_pipeline_run.get(pr.id, [])]
@@ -1026,6 +1045,9 @@ def get_pipeline_status(
                 {
                     "provider": pr.provider,
                     "pipeline": pr.pipeline_or_dag_id,
+                    "env": pr.env,
+                    # Several dbt projects can share an env; this names the one that ran.
+                    "connection": connection_names.get(pr.connection_id),
                     "status": pr.status,
                     "started_at": pr.started_at.isoformat() if pr.started_at else None,
                     "finished_at": pr.finished_at.isoformat() if pr.finished_at else None,
@@ -3245,7 +3267,7 @@ def dryrun_check(
     check a monitor is to create it and run the suite.
 
     **A preview reads what a real run would read, so it inherits the target's
-    sampling.** On ADLS / S3 / GCS / Iceberg the evaluation may be over a capped
+    sampling.** On ADLS / S3 / GCS / Unity Catalog / Iceberg the evaluation may be over a capped
     sample rather than the whole dataset — so a ``pass`` describes the
     sample, and an ``expect_table_row_count_to_be_between`` preview's row
     count is the SAMPLE's count, not the file's. (This is unrelated to the
@@ -3586,6 +3608,18 @@ def create_trigger_binding(
     before telling the user it is wired. When they later report the suite did not
     run, ``get_near_misses`` shows the mismatches actually observed.
 
+    For ``dbt``, ``pipeline_or_dag_id`` is the **job name**, and the binding does
+    not name a project. When one environment has several dbt connections (one per
+    project), a run counts only for the connection whose ``jobs`` list it, and no
+    two of them may list the same job. A ``pipeline_not_listed`` warning is raised
+    only when the environment has several dbt connections and none lists this
+    job, so no run will trigger it; with exactly one dbt connection every job is
+    recorded and no warning is raised. Such a run leaves no near-miss and no
+    ``get_pipeline_status`` row (it is dropped before it is recorded), so an empty
+    ``get_near_misses`` does not clear it. The fix is for an admin to add the job
+    to the right dbt connection's ``jobs`` in the app: no MCP tool edits a
+    connection, and ``list_connections`` does not show ``jobs``.
+
     **An "already exists" error does not mean the trigger works.** The uniqueness
     key is provider + pipeline + environment + suite and does **not** include
     ``enabled``, so a *disabled* binding collides here exactly like a live one. If
@@ -3651,7 +3685,10 @@ def update_trigger_binding(binding_id: str, enabled: bool) -> dict[str, Any]:
     Any returned ``warnings`` are advisory, not errors — read them out. They are
     recomputed on enable rather than carried over from creation, because
     re-enabling a binding is exactly when a provider/environment ambiguity
-    becomes able to lose triggers again; ``get_near_misses`` reports the
+    becomes able to lose triggers again. They include ``pipeline_not_listed``
+    when the environment has several dbt connections and none lists this dbt
+    job (no run will trigger it, and that leaves no near-miss; an admin adds the
+    job to a connection's ``jobs`` in the app); ``get_near_misses`` reports the
     mismatches that have actually cost a trigger. Requires edit access to the
     binding's suite.
     """
@@ -5688,8 +5725,9 @@ def profile_column(
     given, so it only needs passing alongside your own ``table``. **Snowflake, Unity
     Catalog, PostgreSQL, MySQL, Trino, SQL Server, Athena, Redshift and BigQuery are
     profiled in full; ADLS, S3, GCS and Iceberg targets are profiled over a sample of at
-    most 100,000 rows** (for an ADLS, S3 or GCS file, its first 100,000 rows — not a
-    random draw). On Athena and BigQuery every statistic is a billed query (on BigQuery,
+    most 100,000 rows** (for an ADLS, S3 or GCS file, its first 100,000 rows; for an
+    Iceberg table, its first 100,000 rows in scan order — neither is a random draw). On
+    Athena and BigQuery every statistic is a billed query (on BigQuery,
     refused uncharged when it would bill more than the connection's
     ``maximum_bytes_billed``). When ``sampled`` is true, ``row_count`` is the number of
     rows **sampled** — not the size of the file or table — and every statistic describes

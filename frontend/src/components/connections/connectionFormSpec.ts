@@ -745,7 +745,13 @@ export const CONNECTION_FORM_SPECS: Record<ConnectionType, TypeSpec> = {
   // surface (the run_results.json artifact + a post-build callback), never a host API.
   dbt: {
     textFields: [
-      { name: 'project_name', label: 'Project name' },
+      {
+        name: 'project_name',
+        label: 'Project name',
+        extra:
+          'One connection per dbt project. An environment can hold several projects, each ' +
+          'with its own name; the callback must send the same name.',
+      },
       {
         name: 'artifacts_uri',
         label: 'Artifacts URI',
@@ -755,7 +761,9 @@ export const CONNECTION_FORM_SPECS: Record<ConnectionType, TypeSpec> = {
         name: 'jobs',
         label: 'Jobs',
         type: 'tags',
-        extra: 'dbt job names polled under the artifacts URI. Type a name and press Enter.',
+        extra:
+          'dbt job names polled under the artifacts URI. Type a name and press Enter. A job ' +
+          'can belong to one project per environment; list every job this project reports.',
       },
       { name: 'region', label: 'Region (S3 only)', optional: true },
       { name: 'access_key_id', label: 'Access key ID (S3 only)', optional: true },

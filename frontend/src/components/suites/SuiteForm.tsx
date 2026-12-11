@@ -418,7 +418,7 @@ export function TargetFields({
 
 /**
  * The `sampling` authoring block (#595/#1325) — rendered only for the datasources whose runners
- * materialise rows (ADLS Gen2 / S3 / Unity Catalog).
+ * materialise rows (ADLS Gen2 / S3 / GCS / Unity Catalog / Apache Iceberg).
  */
 function SamplingFields() {
   const form = Form.useFormInstance();
