@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_016fTbJEpBj6srQN8yNcgP6e",
+  "agent_id": "a47bf3718049fc6f7",
+  "subagent_type": "docs-consistency-guard",
+  "task_description": "Docs-consistency review of #3018",
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 49593,
+    "cache_read_tokens": 123951,
+    "output_tokens": 3501,
+    "api_call_count": 4
+  },
+  "started_at": "2026-12-11T23:55:17.21766+05:30",
+  "completed_at": "2026-12-11T23:55:43.651362+05:30"
+}

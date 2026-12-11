@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "9e0a8d05b1fd",
+  "strategy": "manual-commit",
+  "branch": "ops/2642-scheduled-backup-example",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "backend/tests/scripts/test_backup_local_script.py",
+    "docs/site/get-started/install.md",
+    "docs/site/operate/backup-restore-upgrade.md",
+    "scripts/backup-local.sh",
+    "scripts/restore-local.sh"
+  ],
+  "sessions": [
+    {
+      "metadata": "/9e/0a8d05b1fd/0/metadata.json",
+      "transcript": "/9e/0a8d05b1fd/0/full.jsonl",
+      "compact_transcript": "/9e/0a8d05b1fd/0/transcript.jsonl",
+      "content_hash": "/9e/0a8d05b1fd/0/content_hash.txt",
+      "prompt": "/9e/0a8d05b1fd/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 134,
+    "cache_creation_tokens": 75660,
+    "cache_read_tokens": 16657444,
+    "output_tokens": 43747,
+    "api_call_count": 67,
+    "subagent_tokens": {
+      "input_tokens": 14,
+      "cache_creation_tokens": 117794,
+      "cache_read_tokens": 178588,
+      "output_tokens": 3639,
+      "api_call_count": 6
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 118,
+    "layers": {
+      "betterleaks": 36,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 47,
+      "credentialed_uri": 35,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
