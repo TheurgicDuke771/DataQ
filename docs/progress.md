@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. The GCP window and the W1–W2 research decisions are unchanged. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace, which refused to start its warehouse on 2026-12-10 (`INACTIVE`) until the owner signs in again. Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 34 (2026-12-11): Week 5: 3 · v1.5: 22 · Parked (blocked on cloud infrastructure): 9. |
+| **Open issues** | 33 (2026-12-11): Week 5: 2 · v1.5: 22 · Parked (blocked on cloud infrastructure): 9. |
 
 ## Before kickoff (2026-12-10)
 
@@ -46,7 +46,7 @@ Milestone `v1.5 Week 5 — …` (due 2027-02-06), started 2026-12-10. No GCP thi
 | ✅ | Iceberg: head and random sampling through the Arrow batch reader ([#2817](https://github.com/TheurgicDuke771/DataQ/issues/2817)) | [#2963](https://github.com/TheurgicDuke771/DataQ/pull/2963) |
 | ✅ | Several dbt connections per env, one per project ([#2860](https://github.com/TheurgicDuke771/DataQ/issues/2860)) | [#2960](https://github.com/TheurgicDuke771/DataQ/pull/2960) |
 | ✅ | Detected seasonal periods for whole-table yearly anomaly checks ([#2490](https://github.com/TheurgicDuke771/DataQ/issues/2490)) | [#2956](https://github.com/TheurgicDuke771/DataQ/pull/2956) |
-| 🟡 | The yearly comparison explained on whole-table anomaly checks ([#2498](https://github.com/TheurgicDuke771/DataQ/issues/2498)) | [#2961](https://github.com/TheurgicDuke771/DataQ/pull/2961) |
+| ✅ | The yearly comparison explained on whole-table anomaly checks ([#2498](https://github.com/TheurgicDuke771/DataQ/issues/2498)) | [#2961](https://github.com/TheurgicDuke771/DataQ/pull/2961) |
 | ✅ | A full run picker for "Compare with…" ([#2528](https://github.com/TheurgicDuke771/DataQ/issues/2528)) | [#2973](https://github.com/TheurgicDuke771/DataQ/pull/2973) |
 | ✅ | Flat-file range reads pinned to one object version ([#2946](https://github.com/TheurgicDuke771/DataQ/issues/2946)) | [#2966](https://github.com/TheurgicDuke771/DataQ/pull/2966) |
 | ✅ | `contain_set` fetches only the expected set on SQL lanes: +624 MiB → 0 on 2M distinct values; live-matched on BigQuery, MariaDB, Trino ([#2819](https://github.com/TheurgicDuke771/DataQ/issues/2819)) | [#2958](https://github.com/TheurgicDuke771/DataQ/pull/2958) |
