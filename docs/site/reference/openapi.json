@@ -24825,6 +24825,82 @@
             }
           },
           {
+            "description": "Filter by what started the run: the kind prefix of `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`).",
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by what started the run: the kind prefix of `triggered_by` (`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`).",
+              "title": "Trigger"
+            }
+          },
+          {
+            "description": "Runs created at or after this instant (inclusive).",
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after this instant (inclusive).",
+              "title": "Created From"
+            }
+          },
+          {
+            "description": "Runs created before this instant (exclusive).",
+            "in": "query",
+            "name": "created_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before this instant (exclusive).",
+              "title": "Created Until"
+            }
+          },
+          {
+            "description": "Leave this run out of the page and of the total.",
+            "in": "query",
+            "name": "exclude_run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave this run out of the page and of the total.",
+              "title": "Exclude Run Id"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,

@@ -52,6 +52,7 @@ import {
   runReportTitle,
 } from '../components/results/resultsFormat';
 import { Page } from '../components/layout/Page';
+import { CompareRunPicker } from '../components/runs/CompareRunPicker';
 import { RunReport } from '../components/results/RunReport';
 import { SampledRunNotice, SampledTag } from '../components/results/sampling';
 import { isSampled } from '../components/results/samplingFormat';
@@ -77,8 +78,7 @@ const ACTIVE_INCIDENT_STATUSES = new Set(['open', 'acknowledged']);
  */
 const OBSERVED_COLUMN_WIDTH = 220;
 /** How many of the suite's most recent OTHER runs the "Compare with…" menu offers (the page
- *  fetched includes the run itself, hence the +1 below). An older run is still comparable by
- *  URL — `/results/<older>/compare/<this>` — or through the API. */
+ *  fetched includes the run itself, hence the +1 below); "More runs…" opens the full picker. */
 const COMPARE_CANDIDATES = 20;
 
 /**
@@ -434,11 +434,13 @@ function DownloadMenu({
 }
 
 /**
- * "Compare with…" — the suite's other recent runs, newest first. Picking one opens the comparison
- * with the EARLIER run as the base, so the deltas read as what changed since.
+ * "Compare with…" — the suite's other recent runs, newest first, then "More runs…" for the full
+ * picker. Picking one opens the comparison with the EARLIER run as the base, so the deltas read
+ * as what changed since.
  */
 function CompareMenu({ run, siblings }: { run: Run; siblings: Run[] }) {
   const navigate = useNavigate();
+  const [pickerOpen, setPickerOpen] = useState(false);
   const outcome = (r: Run) =>
     r.checks_total === 0 ? '' : ` · ${r.checks_passed}/${r.checks_total} passed`;
   const items = siblings.map((r) => ({
@@ -456,11 +458,29 @@ function CompareMenu({ run, siblings }: { run: Run; siblings: Run[] }) {
     );
   }
   return (
-    <Dropdown menu={{ items }} trigger={['click']}>
-      <Button icon={<SwapOutlined />} aria-label="Compare with another run of this suite">
-        Compare with…
-      </Button>
-    </Dropdown>
+    <>
+      <Dropdown
+        menu={{
+          items: [
+            ...items,
+            { type: 'divider' },
+            { key: 'more', label: 'More runs…', onClick: () => setPickerOpen(true) },
+          ],
+        }}
+        trigger={['click']}
+      >
+        <Button icon={<SwapOutlined />} aria-label="Compare with another run of this suite">
+          Compare with…
+        </Button>
+      </Dropdown>
+      <CompareRunPicker
+        open={pickerOpen}
+        suiteId={run.suite_id}
+        currentRunId={run.id}
+        onPick={(other) => navigate(compareRunsPath(run, other))}
+        onClose={() => setPickerOpen(false)}
+      />
+    </>
   );
 }
 
