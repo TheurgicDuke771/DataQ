@@ -5042,6 +5042,7 @@ section below.
   now reports each pipeline run's environment and connection. Rollback: the migration downgrades
   only while no environment holds more than one dbt connection.
 - **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
+- **`/readyz` reports whether the broker answers.** The response now carries `broker`: `reachable`, `unreachable`, or `unknown` before the first check and when the last answer is more than 30 seconds old. The status code still depends on the database alone, because most of DataQ works without the broker and a shared broker's blip would otherwise take every instance out of rotation at once. Each API instance sends the broker a `PING` with 2-second timeouts every 10 seconds on its own, so the probe never waits on the broker and the signal works where nothing polls `/readyz`. A change logs `broker_unreachable` (with a category and error type, never the address) or `broker_reachable_again`.
 - **Each notification channel shows whether its last alert got through.** The channel list has a
   **Last delivery** column (failed, delivered, or never attempted, with the reason in words), a
   suite's notifications panel names the linked channels whose last delivery for it failed, and
@@ -12715,6 +12716,21 @@ deploy/helm/kind-smoke/smoke.sh          # KEEP=1 keeps the cluster afterwards
 - **Admin → Overview**, *Workspace health* — the scheduler's heartbeat, broker queue depths,
   per-connection poll staleness and the audit chain.
 
+## Health probes
+
+- `GET /healthz` is liveness: the process answers. It touches nothing else, so a database or
+  broker problem never gets a container restarted.
+- `GET /readyz` is readiness: it reads the database under a 2 s timeout and returns 503
+  `database unavailable` when it cannot. A load balancer or a Kubernetes `readinessProbe` takes
+  the instance out of rotation on that.
+- `/readyz` also reports `broker`: `reachable`, `unreachable`, or `unknown` until the first
+  check after start-up. It never changes the status code. Most of DataQ works without the
+  broker; only starting a run needs it, and a run that cannot be dispatched fails with that
+  reason. A shared broker's blip would otherwise take every instance out of rotation at once.
+  Each API instance sends the broker a `PING` with 2 s timeouts every 10 seconds on its own,
+  whether or not anything calls `/readyz`, and the probe only reads the last answer. An answer
+  older than 30 seconds (a check stuck resolving the broker's name) reads `unknown`.
+
 ## Signals worth alerting on
 
 | Log event or condition | Meaning |
@@ -12723,6 +12739,7 @@ deploy/helm/kind-smoke/smoke.sh          # KEEP=1 keeps the cluster afterwards
 | `run_suite_not_queued` (warning) | a worker received the task of a run that was already failed or finished, and left it alone |
 | `result_rollup_drift_repaired` (warning) | the dashboard's pre-counted result histogram had drifted from the results and was repaired |
 | `auth_oidc_no_signup_allowlist` (warning, at start) | OIDC is on with no email or domain allowlist |
+| `broker_unreachable` (warning) | this API instance cannot reach the broker (Redis): runs started now fail to dispatch. `category` (`connectivity`, `permission`, `config` or `unknown`) and `error_type` say why; `broker_reachable_again` follows on recovery |
 | `query_limit_not_applied` | a Snowflake or Unity Catalog warehouse refused the per-query time limit |
 
 **`result_rollup_drift_repaired`.** Every write keeps the dashboard's histogram table equal to

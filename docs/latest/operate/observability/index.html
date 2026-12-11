@@ -2353,6 +2353,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#health-probes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health probes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#signals-worth-alerting-on" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2456,6 +2467,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#health-probes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health probes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#signals-worth-alerting-on" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2537,6 +2559,21 @@
 <li><strong>Admin → Overview</strong>, <em>Workspace health</em> — the scheduler's heartbeat, broker queue depths,
   per-connection poll staleness and the audit chain.</li>
 </ul>
+<h2 id="health-probes">Health probes<a class="headerlink" href="#health-probes" title="Permanent link">¶</a></h2>
+<ul>
+<li><code>GET /healthz</code> is liveness: the process answers. It touches nothing else, so a database or
+  broker problem never gets a container restarted.</li>
+<li><code>GET /readyz</code> is readiness: it reads the database under a 2 s timeout and returns 503
+  <code>database unavailable</code> when it cannot. A load balancer or a Kubernetes <code>readinessProbe</code> takes
+  the instance out of rotation on that.</li>
+<li><code>/readyz</code> also reports <code>broker</code>: <code>reachable</code>, <code>unreachable</code>, or <code>unknown</code> until the first
+  check after start-up. It never changes the status code. Most of DataQ works without the
+  broker; only starting a run needs it, and a run that cannot be dispatched fails with that
+  reason. A shared broker's blip would otherwise take every instance out of rotation at once.
+  Each API instance sends the broker a <code>PING</code> with 2 s timeouts every 10 seconds on its own,
+  whether or not anything calls <code>/readyz</code>, and the probe only reads the last answer. An answer
+  older than 30 seconds (a check stuck resolving the broker's name) reads <code>unknown</code>.</li>
+</ul>
 <h2 id="signals-worth-alerting-on">Signals worth alerting on<a class="headerlink" href="#signals-worth-alerting-on" title="Permanent link">¶</a></h2>
 <table>
 <thead>
@@ -2561,6 +2598,10 @@
 <tr>
 <td><code>auth_oidc_no_signup_allowlist</code> (warning, at start)</td>
 <td>OIDC is on with no email or domain allowlist</td>
+</tr>
+<tr>
+<td><code>broker_unreachable</code> (warning)</td>
+<td>this API instance cannot reach the broker (Redis): runs started now fail to dispatch. <code>category</code> (<code>connectivity</code>, <code>permission</code>, <code>config</code> or <code>unknown</code>) and <code>error_type</code> say why; <code>broker_reachable_again</code> follows on recovery</td>
 </tr>
 <tr>
 <td><code>query_limit_not_applied</code></td>

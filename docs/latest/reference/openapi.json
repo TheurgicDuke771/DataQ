@@ -32824,7 +32824,7 @@
     },
     "/readyz": {
       "get": {
-        "description": "Readiness: can this instance actually serve \u2014 i.e. can it READ the database.",
+        "description": "Readiness: can this instance actually serve \u2014 i.e. can it READ the database.\n\n`broker` says whether the broker answers. It never changes the status: only starting a\nrun needs the broker.",
         "operationId": "readyz",
         "responses": {
           "200": {
