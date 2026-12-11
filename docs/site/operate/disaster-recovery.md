@@ -15,8 +15,8 @@ depend on your database size, your provider and whether someone is on hand to ac
 | Component | What DataQ does | What is lost | What you do |
 |---|---|---|---|
 | **PostgreSQL** (every connection, suite, check, run, result, incident and audit event) | `/readyz` returns 503 so a load balancer stops routing to the API; nothing can be read or written. A run in flight cannot record its result, stays `running`, and is failed by the stuck-run reaper once the database is back | Everything written since your last backup, if the database itself is lost | Restore from a backup or point in time ([Restore](backup-restore-upgrade.md#restore)) |
-| **Redis** (the task broker) | Starting a run fails it at once with a dispatch reason. Scheduled ticks ride out a gap of about 35 seconds. `/readyz` stays ready and reports `broker: unreachable`; the rate limiter and the memory budget fail open | Queued work: a run queued but not yet picked up is failed after 30 minutes when the broker holds no messages. Rate-limit counters reset | Restart Redis. Nothing to restore ([below](#redis-holds-nothing-to-restore)) |
-| **Worker** | A worker killed mid-run fails that run with a worker-lost reason. A task is acknowledged when a worker takes it, so a run that killed its worker is not handed to the next one | The run in flight; start it again | Restart or scale the worker |
+| **Redis** (the task broker) | Starting a run fails it at once with a dispatch reason. Beat's own publishes ride out a gap of about 35 seconds. Email sign-in codes cannot be sent; single sign-on and access tokens are unaffected. `/readyz` stays ready and reports `broker: unreachable`; the rate limiter and the memory budget fail open | Queued work: a run queued but not yet picked up is failed 30 to 40 minutes after it was queued when the broker holds no messages. Rate-limit counters reset | Restart Redis. Nothing to restore ([below](#redis-holds-nothing-to-restore)) |
+| **Worker** | A worker child process killed mid-run (out of memory, most often) fails that run at once with a worker-lost reason. If the whole worker, its container or its node is lost, nothing is left to record the failure: the run stays `running` until the stuck-run reaper fails it, 60 to 70 minutes after it started. A task is acknowledged when a worker takes it, so neither run is handed to the next worker | The runs in flight; start them again | Restart or scale the worker |
 | **Beat** (schedules and sweeps) | Nothing is scheduled while it is down. When it returns, each schedule that came due fires **once**, not once per missed slot, and the sweeps resume | Scheduled runs during the outage, collapsed to one per schedule | Restart beat. Run exactly one: a second fires every periodic task twice |
 | **API** | Liveness (`/healthz`) restarts a dead process; readiness (`/readyz`) takes an instance that cannot read the database out of rotation | Requests in flight | Run two or more replicas behind the frontend |
 | **Secret store** | A run that needs a stored credential fails with a reason naming the secret store (unreachable, sealed or on a standby node) | Nothing, while the store is intact | Restore or reconnect the store. It is the system of record for credentials: a database restored without it brings connections back without credentials ([What to back up](backup-restore-upgrade.md#what-to-back-up)) |
@@ -35,8 +35,9 @@ backs it up, and none needs to:
 - **Queued work is lost on a restart.** A run is a database row first; its task in Redis only
   tells a worker to start. A run whose task is lost stays `queued` until the reaper fails it,
   after 30 minutes when the broker is empty, or after 60 minutes otherwise
-  (`STUCK_QUEUED_RUN_THRESHOLD_MINUTES`, `STUCK_RUN_THRESHOLD_MINUTES`). Start it again; a
-  schedule fires on its next slot.
+  (`STUCK_QUEUED_RUN_THRESHOLD_MINUTES`, `STUCK_RUN_THRESHOLD_MINUTES`). The reaper runs every
+  10 minutes from beat, so allow up to 10 minutes more, and longer if beat is down too. Start
+  the run again; a schedule fires on its next slot.
 - **Tasks are acknowledged early, on purpose.** A run that kills its worker (out of memory, say)
   would kill the next one too if it were redelivered, so it is failed instead.
 - **Counters reset.** Rate limits and sign-in code quotas start again from zero.
@@ -93,7 +94,9 @@ Tier 2, plus:
   provider fails over to a synchronous standby; Azure documents 60 to 120 seconds with no data
   loss ([Amazon RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html),
   [Azure high availability](https://learn.microsoft.com/azure/postgresql/high-availability/concepts-high-availability)).
-- **Redis with a replica,** so a node loss does not fail new runs until it is replaced.
+- **Redis with automatic failover behind one stable endpoint,** such as a managed primary with
+  a replica, so a node loss does not fail new runs until it is replaced. DataQ connects to a
+  single `REDIS_URL` and does no Sentinel discovery of its own.
 - **Two or more API and frontend replicas.** The Helm chart renders a PodDisruptionBudget for
   each once it runs more than one.
 - **Two or more workers,** so a lost worker costs only its runs in flight.
@@ -104,6 +107,9 @@ Tier 2, plus:
 |---|---|---|
 | RPO | near zero for a zone failure | a synchronous standby; a deleted or corrupted row still needs tier 2's point-in-time restore |
 | RTO | minutes for a zone failure | provider failover plus readiness probes moving traffic; a lost region falls back to tier 2's figures in another region |
+
+The reference stacks run PostgreSQL without a standby, a single Redis node and each service from
+one replica: reaching this tier means changing those settings, not only the replica counts.
 
 ## What DataQ does not offer
 
@@ -128,7 +134,10 @@ the first one. Each step has to pass:
    images you would restore with.
 3. **The API answers:** start an API on it; `/healthz` returns 200 and `/readyz` returns 200.
 4. **The audit chain verifies:** as an admin, `GET /api/v1/admin/audit-events/verify` returns
-   `ok` (or `empty` for a workspace with no chained events).
+   `status: ok` (`empty` is fine for a workspace with no chained events; `broken` is the
+   failure). If you anchor the chain, its `anchors` can report heads written after the backup
+   as missing, as [What a restore loses](backup-restore-upgrade.md#what-a-restore-loses)
+   describes.
 5. **One suite runs:** with the secret store restored beside it, a suite run succeeds. That
    proves credentials, datasource access and the results path together.
 6. **Record the time it took.** That is your measured RTO; compare it with the one you planned.
