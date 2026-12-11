@@ -367,10 +367,14 @@ def send_to_each[T](
     if not retries:
         return outcomes
 
-    if clock() + RETRY_BACKOFF_S < deadline:
-        for _, _, first in retries:
-            _log_retry("alert_delivery_retrying", first, context)
-        (sleep or _sleep)(RETRY_BACKOFF_S)
+    if clock() + RETRY_BACKOFF_S >= deadline:  # no time to wait first: no retry
+        for _, destinations, first in retries:
+            _log_retry("alert_delivery_retry_skipped", first, context, why="budget")
+            fail(destinations, first)
+        return outcomes
+    for _, _, first in retries:
+        _log_retry("alert_delivery_retrying", first, context)
+    (sleep or _sleep)(RETRY_BACKOFF_S)
     for target, destinations, first in retries:
         if clock() >= deadline:
             _log_retry("alert_delivery_retry_skipped", first, context, why="budget")

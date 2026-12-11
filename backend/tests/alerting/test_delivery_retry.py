@@ -176,6 +176,17 @@ def test_no_retry_starts_after_the_deadline_and_a_skipped_one_keeps_the_first_re
     ] * 2
 
 
+def test_no_retry_goes_out_without_its_backoff() -> None:
+    """With less than the backoff left, a retry would hit a receiver that just said 429 or
+    503 at once: it is skipped instead."""
+    now = [0.0]
+    waits: list[float] = []
+    receiver = _Receiver({"a": [_status(429)]}, now, cost_s=delivery.RETRY_BUDGET_S - 1)
+    (outcome,) = _send(receiver, ["a"], sleep=waits.append, clock=lambda: now[0])
+    assert receiver.calls == ["a"] and waits == []
+    assert (outcome.status, outcome.http_status) == ("failed", 429)
+
+
 def test_one_deadline_covers_every_channel_of_a_publish() -> None:
     """A deadline already spent by earlier channels leaves no retry to a later one."""
     now = [0.0]
