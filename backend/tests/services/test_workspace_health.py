@@ -1004,3 +1004,39 @@ class TestBrokerQueueDepths:
         depths, error = svc.broker_queue_depths("redis://x", ("celery", "llm"))
         assert depths is None
         assert error is not None and "redis" in error.lower()
+
+
+class _FakeBrokerClient(_FakeRedisClient):
+    def __init__(self, depths: dict[str, int], unacked: int) -> None:
+        super().__init__(depths)
+        self._unacked = unacked
+
+    def hlen(self, name: str) -> int:
+        assert name == "unacked"
+        return self._unacked
+
+
+class TestBrokerHoldsNoMessages:
+    @pytest.mark.parametrize(
+        ("depths", "unacked", "idle"),
+        [
+            ({"celery": 0, "llm": 0}, 0, True),
+            ({"celery": 2, "llm": 0}, 0, False),
+            ({"celery": 0, "llm": 1}, 0, False),
+            # Prefetched by a busy worker, or a countdown retry waiting for its time.
+            ({"celery": 0, "llm": 0}, 3, False),
+        ],
+    )
+    def test_idle_only_when_every_queue_and_the_unacked_set_are_empty(
+        self, monkeypatch: pytest.MonkeyPatch, depths: dict[str, int], unacked: int, idle: bool
+    ) -> None:
+        import redis
+
+        monkeypatch.setattr(redis, "from_url", lambda *a, **kw: _FakeBrokerClient(depths, unacked))
+        assert svc.broker_holds_no_messages("redis://x", ("celery", "llm")) is idle
+
+    def test_an_unreachable_broker_is_never_idle(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import redis
+
+        monkeypatch.setattr(redis, "from_url", lambda *a, **kw: _BrokenRedisClient())
+        assert svc.broker_holds_no_messages("redis://x", ("celery", "llm")) is False

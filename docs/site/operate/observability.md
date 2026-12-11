@@ -27,7 +27,8 @@
 
 | Log event or condition | Meaning |
 |---|---|
-| Runs failed by the stuck-run reaper | a worker died or the queue lost a task; see [Troubleshooting](troubleshooting.md#runs-and-checks) |
+| `stuck_runs_reaped` (warning) | the stuck-run reaper failed runs: a worker died, or a run was still queued past the threshold. `lost_queued_run_ids` are runs the broker lost (no worker picked them up and the broker was empty), usually after a Redis restart; see [Troubleshooting](troubleshooting.md#runs-and-checks) |
+| `run_suite_not_queued` (warning) | a worker received the task of a run that was already failed or finished, and left it alone |
 | `result_rollup_drift_repaired` (warning) | the dashboard's pre-counted result histogram had drifted from the results and was repaired |
 | `auth_oidc_no_signup_allowlist` (warning, at start) | OIDC is on with no email or domain allowlist |
 | `query_limit_not_applied` | a Snowflake or Unity Catalog warehouse refused the per-query time limit |

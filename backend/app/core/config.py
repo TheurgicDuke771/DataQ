@@ -193,6 +193,10 @@ class Settings(BaseSettings):
 
     # Stuck-run reaper (#309).
     stuck_run_threshold_minutes: int = 60
+    # A `queued` run no worker has picked up, failed sooner than the threshold above, and only
+    # while the broker holds no message at all: past this its task was lost with the broker.
+    # A backlog defers it to `stuck_run_threshold_minutes`. Non-positive = off.
+    stuck_queued_run_threshold_minutes: int = 30
 
     # llm_invocations reaper (#1644): pending covers a lost dispatch (API died before
     # send_task, or the broker dropped the message). `llm_invoke` has its own Celery

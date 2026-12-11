@@ -93,7 +93,11 @@ class FakeSession:
         self._staged_from = 0
         return SimpleNamespace(rowcount=0)
 
-    def refresh(self, obj: object) -> None:
+    def refresh(self, obj: object, with_for_update: bool = False) -> None:
+        if with_for_update:
+            # `begin_run`'s locked read: the run is still `queued`; `refresh_status` models a
+            # status committed while the run executes.
+            return
         if self._refresh_status is not None:
             obj.status = self._refresh_status  # type: ignore[attr-defined]
 
