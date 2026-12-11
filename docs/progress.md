@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 34 (2026-12-11): Weeks 1–2: 1 · Weeks 3–4: 6 · Week 5: 1 · Weeks 5–7: 2 · v1.5 (unscheduled): 15 · Parked (blocked on cloud infrastructure): 9. |
+| **Open issues** | 35 (2026-12-11): Weeks 1–2: 1 · Weeks 3–4: 7 · Week 5: 1 · Weeks 5–7: 2 · v1.5 (unscheduled): 15 · Parked (blocked on cloud infrastructure): 9. |
 
 ## Before kickoff (2026-12-10)
 
@@ -45,7 +45,7 @@ memos and the decisions table: [context/research-v1.5.md](../context/research-v1
 | ✅ | Research memos: feature shortlist, conda → uv, OpenLineage receiver, cloud access (parked) | [#2977](https://github.com/TheurgicDuke771/DataQ/pull/2977) |
 | ✅ | Features chosen (owner, 2026-12-11): incident ownership ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) and dbt test results import ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)), each with an ADR first | — |
 | ✅ | OpenLineage: no receiver; enrich the emitted facets ([#2980](https://github.com/TheurgicDuke771/DataQ/issues/2980)) | — |
-| 🟡 | conda → uv: the full move (owner, 2026-12-11), ADR 0054, then a six-PR rollout ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | [#2981](https://github.com/TheurgicDuke771/DataQ/pull/2981) |
+| 🟡 | conda → uv: the full move (owner, 2026-12-11), ADR 0054 and its rollout. Done: the project and lock, CI, the image (same package set, less pip), and the local env with its docs (conda and the requirement files removed). Left: the Dependabot `uv` trial ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | [#2981](https://github.com/TheurgicDuke771/DataQ/pull/2981), [#2987](https://github.com/TheurgicDuke771/DataQ/pull/2987), [#2988](https://github.com/TheurgicDuke771/DataQ/pull/2988), [#2989](https://github.com/TheurgicDuke771/DataQ/pull/2989), [#2990](https://github.com/TheurgicDuke771/DataQ/pull/2990) |
 
 ## Weeks 3–4 — resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
 
@@ -55,11 +55,13 @@ parked until a cloud window.
 | | Item | PR |
 |---|---|---|
 | ✅ | A run lost with the broker fails after 30 minutes, not an hour, with an honest reason; a late delivery of a failed run does nothing ([#2638](https://github.com/TheurgicDuke771/DataQ/issues/2638)) | [#2976](https://github.com/TheurgicDuke771/DataQ/pull/2976) |
-| 🟡 | Record and surface alert-delivery outcomes per channel ([#2639](https://github.com/TheurgicDuke771/DataQ/issues/2639)) | — |
+| ✅ | Each destination's delivery outcome is recorded, a failed delivery no longer counts as alerted (a repeat retries only what failed), and the last delivery shows on channels, admin health, the API and MCP ([#2639](https://github.com/TheurgicDuke771/DataQ/issues/2639)) | [#2983](https://github.com/TheurgicDuke771/DataQ/pull/2983), [#2986](https://github.com/TheurgicDuke771/DataQ/pull/2986) |
 | ⬜ | DR and production-readiness guide ([#2637](https://github.com/TheurgicDuke771/DataQ/issues/2637)) | — |
 | ⬜ | `/readyz` and broker state ([#2644](https://github.com/TheurgicDuke771/DataQ/issues/2644)) | — |
 | ⬜ | Scheduled-backup example for the prebuilt-image stack ([#2642](https://github.com/TheurgicDuke771/DataQ/issues/2642)) | — |
 | ⬜ | Scrapeable platform metrics ([#2640](https://github.com/TheurgicDuke771/DataQ/issues/2640)) | — |
+
+Filed: [#2984](https://github.com/TheurgicDuke771/DataQ/issues/2984) (one bounded retry for a transient delivery failure), [#2985](https://github.com/TheurgicDuke771/DataQ/issues/2985) (a suite's own failed Teams, Slack or email delivery on its notifications panel).
 
 ## Weeks 5–7 — chosen features
 
