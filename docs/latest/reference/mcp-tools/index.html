@@ -2603,7 +2603,7 @@ connection mutation, and a credential must never transit an LLM.</p>
 <tr>
 <td><code>get_detected_seasonal_periods</code></td>
 <td><code>view</code> on the suite</td>
-<td>Detect the sale seasons and one-off peaks in an anomaly check's own stored history (read-only; changes no verdict): runs of days or weeks at or above <code>thresholds.ratio</code> (1.5) times the level of the periods the check is scored against (their median with <code>yearly</code> on, their mean without: <code>thresholds.level</code>).</td>
+<td>Detect the sale seasons and one-off peaks in an anomaly check's own stored history (read-only; changes no verdict): runs of days or weeks at or above <code>thresholds.ratio</code> (1.5) times the level of the periods the check is scored against (their median with <code>yearly</code> on, their mean without: <code>thresholds.level</code>; on a whole-table check, the median of the days its yearly index takes its level from).</td>
 </tr>
 <tr>
 <td><code>get_doc</code></td>

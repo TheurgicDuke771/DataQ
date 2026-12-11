@@ -26,6 +26,7 @@ section below.
   now reports each pipeline run's environment and connection. Rollback: the migration downgrades
   only while no environment holds more than one dbt connection.
 - **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
+- **Detected seasonal periods on whole-table yearly checks.** A row-count or freshness-age anomaly check with yearly seasonality on now reports the periods its daily history shows, read with the same thresholds and level as a per-period check, with days dated in the check's time zone and today left out until it ends. Its days cannot be seeded, so the seeded count is always zero. An admin can promote one to the calendar and attach it as on a per-period check. A whole-table check without yearly seasonality answers `yearly_off`.
 
 ### Changed
 

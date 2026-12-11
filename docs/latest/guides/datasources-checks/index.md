@@ -1029,7 +1029,7 @@ A suite export carries the ids; importing into a workspace whose calendar lacks 
 
 #### Detected seasonal periods
 
-A per-period check's own history can show its peaks:
+A check's own history can show its peaks:
 `GET /api/v1/suites/{suite_id}/checks/{check_id}/seasonal-periods/detected` (view access), or the
 `get_detected_seasonal_periods` MCP tool. A period is detected where the value ran at **1.5
 times** its level or more for at least **two days in a row** (or one week on a weekly check).
@@ -1037,17 +1037,30 @@ Seen at about the same time in two or more years it is **recurring**, otherwise 
 The response lists occurrences by year with peak ratio and how many points were seeded, any
 attached entry that overlaps, and how much history stood behind it.
 
-Detection changes no verdict. An empty list with a `reason` (`not_a_per_period_metric`,
-`no_history`, `insufficient_history`, `invalid_config`) means nothing could be examined; with no
-reason, nothing reached 1.5 times for long enough. A peak longer than about half the window
-lifts the level with it and is reported shorter than it ran; attaching an entry over it fixes
-that.
+A per-period check is read from its stored periods. A whole-table `row_count` or
+`freshness_age_hours` check with yearly seasonality on (for an automatic baseline, the setting it
+inherits) is read from its daily history, the same one-value-a-day series its yearly index uses,
+with the same thresholds and level. Its dates are days in the check's `timezone`, today is left
+out until it ends, and no point is ever seeded, so `backfilled` is always 0. A snapshot table's
+sale period can be found this way once the daily history holds it.
 
-A workspace admin turns a detected period into an entry with **Promote to calendar** under the
-trend, or `POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a
-`name`. The history is read again, so a period it no longer shows is refused, as is one an
-existing entry already covers. With `attach: true` the check names the new entry in the same
-change.
+Detection changes no verdict. An empty list with a `reason` means nothing could be examined:
+`not_a_per_period_metric` (any other check, or the column profile), `yearly_off` (a whole-table
+check without yearly seasonality: its daily history is neither read nor added to while the
+setting is off, though days from an earlier spell with it on are kept and read again as soon as it
+is switched back on), `no_history` (no stored point could be read, for example because the check
+has not run, its baseline was dropped, or no day has closed yet), `insufficient_history` or
+`invalid_config`. With no reason, nothing reached 1.5 times for long
+enough. A peak longer than about half the window lifts the level with it and is reported shorter
+than it ran; attaching an entry over it fixes that.
+
+A workspace admin turns a detected period into an entry with
+`POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a `name`,
+or with **Promote to calendar** under a per-period check's trend. The history is read again, so a
+period it no longer shows is refused, as is one an existing entry already covers. With
+`attach: true` the check names the new entry in the same change; an automatic baseline that
+takes yearly seasonality from the coverage settings keeps inheriting them. The period is named by the first day of its most recent occurrence (on a whole-table
+check, a day in its `timezone`).
 
 **On the trend**, a per-period check's baseline chart shows every stored period (filled points
 measured by a run, hollow ones seeded), the band each judged period was scored against, the

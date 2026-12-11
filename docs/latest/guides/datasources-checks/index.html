@@ -4912,23 +4912,35 @@ attached:</p>
 </ul>
 <p>A suite export carries the ids; importing into a workspace whose calendar lacks them is refused.</p>
 <h4 id="detected-seasonal-periods">Detected seasonal periods<a class="headerlink" href="#detected-seasonal-periods" title="Permanent link">¶</a></h4>
-<p>A per-period check's own history can show its peaks:
+<p>A check's own history can show its peaks:
 <code>GET /api/v1/suites/{suite_id}/checks/{check_id}/seasonal-periods/detected</code> (view access), or the
 <code>get_detected_seasonal_periods</code> MCP tool. A period is detected where the value ran at <strong>1.5
 times</strong> its level or more for at least <strong>two days in a row</strong> (or one week on a weekly check).
 Seen at about the same time in two or more years it is <strong>recurring</strong>, otherwise <strong>seen once</strong>.
 The response lists occurrences by year with peak ratio and how many points were seeded, any
 attached entry that overlaps, and how much history stood behind it.</p>
-<p>Detection changes no verdict. An empty list with a <code>reason</code> (<code>not_a_per_period_metric</code>,
-<code>no_history</code>, <code>insufficient_history</code>, <code>invalid_config</code>) means nothing could be examined; with no
-reason, nothing reached 1.5 times for long enough. A peak longer than about half the window
-lifts the level with it and is reported shorter than it ran; attaching an entry over it fixes
-that.</p>
-<p>A workspace admin turns a detected period into an entry with <strong>Promote to calendar</strong> under the
-trend, or <code>POST /api/v1/admin/seasonal-periods/promote</code> with the check, the period's <code>start</code> and a
-<code>name</code>. The history is read again, so a period it no longer shows is refused, as is one an
-existing entry already covers. With <code>attach: true</code> the check names the new entry in the same
-change.</p>
+<p>A per-period check is read from its stored periods. A whole-table <code>row_count</code> or
+<code>freshness_age_hours</code> check with yearly seasonality on (for an automatic baseline, the setting it
+inherits) is read from its daily history, the same one-value-a-day series its yearly index uses,
+with the same thresholds and level. Its dates are days in the check's <code>timezone</code>, today is left
+out until it ends, and no point is ever seeded, so <code>backfilled</code> is always 0. A snapshot table's
+sale period can be found this way once the daily history holds it.</p>
+<p>Detection changes no verdict. An empty list with a <code>reason</code> means nothing could be examined:
+<code>not_a_per_period_metric</code> (any other check, or the column profile), <code>yearly_off</code> (a whole-table
+check without yearly seasonality: its daily history is neither read nor added to while the
+setting is off, though days from an earlier spell with it on are kept and read again as soon as it
+is switched back on), <code>no_history</code> (no stored point could be read, for example because the check
+has not run, its baseline was dropped, or no day has closed yet), <code>insufficient_history</code> or
+<code>invalid_config</code>. With no reason, nothing reached 1.5 times for long
+enough. A peak longer than about half the window lifts the level with it and is reported shorter
+than it ran; attaching an entry over it fixes that.</p>
+<p>A workspace admin turns a detected period into an entry with
+<code>POST /api/v1/admin/seasonal-periods/promote</code> with the check, the period's <code>start</code> and a <code>name</code>,
+or with <strong>Promote to calendar</strong> under a per-period check's trend. The history is read again, so a
+period it no longer shows is refused, as is one an existing entry already covers. With
+<code>attach: true</code> the check names the new entry in the same change; an automatic baseline that
+takes yearly seasonality from the coverage settings keeps inheriting them. The period is named by the first day of its most recent occurrence (on a whole-table
+check, a day in its <code>timezone</code>).</p>
 <p><strong>On the trend</strong>, a per-period check's baseline chart shows every stored period (filled points
 measured by a run, hollow ones seeded), the band each judged period was scored against, the
 yearly expected value as a dashed line, attached entries highlighted and detected periods

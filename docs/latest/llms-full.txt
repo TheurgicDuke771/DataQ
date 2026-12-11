@@ -3345,7 +3345,7 @@ A suite export carries the ids; importing into a workspace whose calendar lacks 
 
 #### Detected seasonal periods
 
-A per-period check's own history can show its peaks:
+A check's own history can show its peaks:
 `GET /api/v1/suites/{suite_id}/checks/{check_id}/seasonal-periods/detected` (view access), or the
 `get_detected_seasonal_periods` MCP tool. A period is detected where the value ran at **1.5
 times** its level or more for at least **two days in a row** (or one week on a weekly check).
@@ -3353,17 +3353,30 @@ Seen at about the same time in two or more years it is **recurring**, otherwise 
 The response lists occurrences by year with peak ratio and how many points were seeded, any
 attached entry that overlaps, and how much history stood behind it.
 
-Detection changes no verdict. An empty list with a `reason` (`not_a_per_period_metric`,
-`no_history`, `insufficient_history`, `invalid_config`) means nothing could be examined; with no
-reason, nothing reached 1.5 times for long enough. A peak longer than about half the window
-lifts the level with it and is reported shorter than it ran; attaching an entry over it fixes
-that.
+A per-period check is read from its stored periods. A whole-table `row_count` or
+`freshness_age_hours` check with yearly seasonality on (for an automatic baseline, the setting it
+inherits) is read from its daily history, the same one-value-a-day series its yearly index uses,
+with the same thresholds and level. Its dates are days in the check's `timezone`, today is left
+out until it ends, and no point is ever seeded, so `backfilled` is always 0. A snapshot table's
+sale period can be found this way once the daily history holds it.
 
-A workspace admin turns a detected period into an entry with **Promote to calendar** under the
-trend, or `POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a
-`name`. The history is read again, so a period it no longer shows is refused, as is one an
-existing entry already covers. With `attach: true` the check names the new entry in the same
-change.
+Detection changes no verdict. An empty list with a `reason` means nothing could be examined:
+`not_a_per_period_metric` (any other check, or the column profile), `yearly_off` (a whole-table
+check without yearly seasonality: its daily history is neither read nor added to while the
+setting is off, though days from an earlier spell with it on are kept and read again as soon as it
+is switched back on), `no_history` (no stored point could be read, for example because the check
+has not run, its baseline was dropped, or no day has closed yet), `insufficient_history` or
+`invalid_config`. With no reason, nothing reached 1.5 times for long
+enough. A peak longer than about half the window lifts the level with it and is reported shorter
+than it ran; attaching an entry over it fixes that.
+
+A workspace admin turns a detected period into an entry with
+`POST /api/v1/admin/seasonal-periods/promote` with the check, the period's `start` and a `name`,
+or with **Promote to calendar** under a per-period check's trend. The history is read again, so a
+period it no longer shows is refused, as is one an existing entry already covers. With
+`attach: true` the check names the new entry in the same change; an automatic baseline that
+takes yearly seasonality from the coverage settings keeps inheriting them. The period is named by the first day of its most recent occurrence (on a whole-table
+check, a day in its `timezone`).
 
 **On the trend**, a per-period check's baseline chart shows every stored period (filled points
 measured by a run, hollow ones seeded), the band each judged period was scored against, the
@@ -4946,6 +4959,7 @@ section below.
   now reports each pipeline run's environment and connection. Rollback: the migration downgrades
   only while no environment holds more than one dbt connection.
 - **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
+- **Detected seasonal periods on whole-table yearly checks.** A row-count or freshness-age anomaly check with yearly seasonality on now reports the periods its daily history shows, read with the same thresholds and level as a per-period check, with days dated in the check's time zone and today left out until it ends. Its days cannot be seeded, so the seeded count is always zero. An admin can promote one to the calendar and attach it as on a per-period check. A whole-table check without yearly seasonality answers `yearly_off`.
 
 ### Changed
 
@@ -7354,7 +7368,7 @@ connection mutation, and a credential must never transit an LLM.
 | `get_column_policy` | `view` on the suite | Get the suite's failing-sample redaction policy — which columns are masked. |
 | `get_contract` | `view` on one of the contract's suites (or a workspace admin) | Get one data contract with its compliance rollup — is each clause holding? |
 | `get_coverage` | any signed-in user | Get how much of the asset inventory is watched, and how often automatic checks cry wolf. |
-| `get_detected_seasonal_periods` | `view` on the suite | Detect the sale seasons and one-off peaks in an anomaly check's own stored history (read-only; changes no verdict): runs of days or weeks at or above ``thresholds.ratio`` (1.5) times the level of the periods the check is scored against (their median with ``yearly`` on, their mean without: ``thresholds.level``). |
+| `get_detected_seasonal_periods` | `view` on the suite | Detect the sale seasons and one-off peaks in an anomaly check's own stored history (read-only; changes no verdict): runs of days or weeks at or above ``thresholds.ratio`` (1.5) times the level of the periods the check is scored against (their median with ``yearly`` on, their mean without: ``thresholds.level``; on a whole-table check, the median of the days its yearly index takes its level from). |
 | `get_doc` | any signed-in user | Read a published DataQ user-facing doc page, verbatim. |
 | `get_health_score` | any signed-in user | Get the workspace data-quality health score and its trend. |
 | `get_incident` | `view` on the incident's suite | Get one incident with its evidence card — why it opened and what else broke. |
@@ -19116,7 +19130,7 @@ this time of year usually looks like.
    > - **Declared periods** attach as on a per-period metric. Runs on a day inside an attached
    >   period are left out of the run-by-run priors, and the first-year rule compares the value
    >   with the level of the priors left. Detection (decision 5) does not read the daily series:
-   >   a whole-table check reports `not_a_per_period_metric`.
+   >   a whole-table check reports `not_a_per_period_metric`. *(Superseded 2026-12-10, below.)*
    > - **Retention.** The daily series keeps three years of days plus the window (seven times
    >   the window with weekday seasonality), by date; the run-by-run points keep what they kept.
    > - **A prior day with no index** (no earlier year matched, or a zero level then) is divided
@@ -19127,6 +19141,19 @@ this time of year usually looks like.
    >   midnight may be matched one day off until the history turns over), and for the hours
    >   after moving the zone west, a run dated before the newest stored day adds nothing to
    >   the series. The result reports the zone in use.
+
+   > **Amended 2026-12-10.** Detection (decision 5) reads a whole-table check's daily series
+   > when `yearly` is on, with the same thresholds and level rule (the median of the window of
+   > days before, which is the level the index takes), unit `day`. Only closed days are read,
+   > as the index reads them: the day in progress, in the check's zone, is not history yet.
+   > `backfilled` is always 0 there, since nothing can be seeded. Promoting names the period by
+   > the first day of its most recent occurrence, a day in the check's zone, the same days the
+   > calendar is matched on when the check scores. A whole-table check with `yearly` off
+   > reports `yearly_off`: its daily series is neither read nor added to while the setting is
+   > off, though days kept from an earlier spell with it on stay stored and are read again as
+   > soon as it is switched back on. `not_a_per_period_metric` stays for every other check and
+   > for the column profile. Attaching a promoted entry to an automatic baseline that inherits
+   > `yearly` from the coverage settings keeps it inheriting.
 
    Automatic coverage (ADR 0047) gets it through the setting it already has: the baseline
    shape gains a `yearly` switch, default off, which applies to the automatic row-count and

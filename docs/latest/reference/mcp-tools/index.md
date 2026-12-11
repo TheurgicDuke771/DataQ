@@ -27,7 +27,7 @@ connection mutation, and a credential must never transit an LLM.
 | `get_column_policy` | `view` on the suite | Get the suite's failing-sample redaction policy — which columns are masked. |
 | `get_contract` | `view` on one of the contract's suites (or a workspace admin) | Get one data contract with its compliance rollup — is each clause holding? |
 | `get_coverage` | any signed-in user | Get how much of the asset inventory is watched, and how often automatic checks cry wolf. |
-| `get_detected_seasonal_periods` | `view` on the suite | Detect the sale seasons and one-off peaks in an anomaly check's own stored history (read-only; changes no verdict): runs of days or weeks at or above ``thresholds.ratio`` (1.5) times the level of the periods the check is scored against (their median with ``yearly`` on, their mean without: ``thresholds.level``). |
+| `get_detected_seasonal_periods` | `view` on the suite | Detect the sale seasons and one-off peaks in an anomaly check's own stored history (read-only; changes no verdict): runs of days or weeks at or above ``thresholds.ratio`` (1.5) times the level of the periods the check is scored against (their median with ``yearly`` on, their mean without: ``thresholds.level``; on a whole-table check, the median of the days its yearly index takes its level from). |
 | `get_doc` | any signed-in user | Read a published DataQ user-facing doc page, verbatim. |
 | `get_health_score` | any signed-in user | Get the workspace data-quality health score and its trend. |
 | `get_incident` | `view` on the incident's suite | Get one incident with its evidence card — why it opened and what else broke. |
