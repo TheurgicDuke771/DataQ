@@ -1093,6 +1093,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#delivery-status-did-the-alert-get-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delivery status — did the alert get through?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#snooze-suppression" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2589,6 +2600,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#delivery-status-did-the-alert-get-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delivery status — did the alert get through?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#snooze-suppression" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2819,6 +2841,28 @@ reached, the SMTP server refuses the login or the message, or DataQ cannot use t
 destination at all: its secret is missing from the secret store, the secret store is down,
 its host is not on the allowed list, or email has recipients but no SMTP settings. The
 recorded reason is one of those codes, never the error text, which can carry the webhook URL.</p>
+<h2 id="delivery-status-did-the-alert-get-through">Delivery status — did the alert get through?<a class="headerlink" href="#delivery-status-did-the-alert-get-through" title="Permanent link">¶</a></h2>
+<p>Each channel shows the outcome of its last delivery, so a revoked webhook or an expired SMTP
+password shows up before someone asks why nobody was told:</p>
+<ul>
+<li><strong>Settings → Notification channels</strong> has a <strong>Last delivery</strong> column. <strong>Last delivery
+  failed</strong> carries when, the reason in words (the HTTP status where there was one) and how
+  many suites it failed for. <strong>Delivered</strong> carries when the last alert got through. <strong>Never
+  attempted</strong> means no alert has been due to that channel yet: it has not been shown to
+  work, which is not the same as working. <strong>No delivery yet</strong> means DataQ has a record but nothing
+  has got through: a failed alert was closed because the destination was removed first.</li>
+<li><strong>A suite's Notifications panel</strong> names each linked channel whose last delivery for <em>that
+  suite</em> failed.</li>
+<li><strong>Admin → Overview</strong> raises an <strong>Alert delivery failed</strong> row in <em>Needs attention</em> for each
+  failing channel, and one for suites' own Teams, Slack or email destinations (overrides and
+  the workspace default together).</li>
+</ul>
+<p>The state is that of the last <em>attempt</em>, read from DataQ's own record: DataQ does not probe
+the receiver to show it. A failure clears on the next delivery that gets through, which is
+the next run of the same failure, or the next new failure. The same fields are in the REST
+API (<code>delivery</code> on each notification channel, <code>failed_deliveries</code> on the admin workspace
+health) and in the MCP tools <code>list_notification_channels</code>, <code>list_suite_channels</code> and
+<code>get_notification_config</code> (which also covers the suite's own destinations).</p>
 <h2 id="snooze-suppression">Snooze / suppression<a class="headerlink" href="#snooze-suppression" title="Permanent link">¶</a></h2>
 <p>Snooze a specific check's alerts for N hours from the suite's check list (e.g. during a
 known upstream incident). A run alerts only if at least one <strong>un-snoozed</strong> check is
@@ -2896,6 +2940,10 @@ card shows the same comparison for the pipeline run that triggered a failing sui
 <tr>
 <td>No alert on a failing run</td>
 <td>Suite panel: enabled? threshold covers the severity? Dedup: did the <em>same</em> checks already fail in the previous run? All failing checks snoozed?</td>
+</tr>
+<tr>
+<td>No alert arrived, though the run should have alerted</td>
+<td>The channel's <strong>Last delivery</strong> state. <strong>Last delivery failed</strong> names the reason: a rejected or revoked webhook, a missing secret, an unreachable host or an SMTP refusal. Fix it and the next run of the same failure is sent again. <strong>Never attempted</strong> means no alert has been due there yet.</td>
 </tr>
 <tr>
 <td>Teams/Slack alert rejected</td>

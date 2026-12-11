@@ -241,7 +241,7 @@
         "type": "object"
       },
       "AdminHealthRead": {
-        "description": "Poll staleness + beat heartbeat + broker queue depth + datasource credential\nhealth, in one page (#1885/#1697).\n\n`queues` is `null` \u2014 never a fake `0` \u2014 when the broker could not be reached;\n`queues_error` then carries the classified, secret-free reason.\n\n`credentials` lists every DATASOURCE connection (orchestration providers are in\n`polling` instead), worst status first.",
+        "description": "Poll staleness + beat heartbeat + broker queue depth + datasource credential\nhealth, in one page (#1885/#1697).\n\n`queues` is `null` \u2014 never a fake `0` \u2014 when the broker could not be reached;\n`queues_error` then carries the classified, secret-free reason.\n\n`credentials` lists every DATASOURCE connection (orchestration providers are in\n`polling` instead), worst status first.\n\n`failed_deliveries` lists only the alert destinations whose last delivery failed, most\nrecent first; an empty list means none has failed since it last delivered, not that every\ndestination has been tried (a destination no alert has reached yet is not listed).",
         "properties": {
           "beat": {
             "$ref": "#/components/schemas/BeatHealthRead"
@@ -251,6 +251,13 @@
               "$ref": "#/components/schemas/AdminCredentialHealthRead"
             },
             "title": "Credentials",
+            "type": "array"
+          },
+          "failed_deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/FailedDeliveryRead"
+            },
+            "title": "Failed Deliveries",
             "type": "array"
           },
           "generated_at": {
@@ -297,6 +304,7 @@
           "queues",
           "queues_error",
           "credentials",
+          "failed_deliveries",
           "generated_at"
         ],
         "title": "AdminHealthRead",
@@ -2041,6 +2049,115 @@
         "title": "ChannelCreate",
         "type": "object"
       },
+      "ChannelDeliveryRead": {
+        "description": "The channel's alert delivery standing (#2639), from the last attempt recorded per\nsuite. `scope` says what it covers: `workspace` = every suite the channel is linked to\n(`failed_suite_count` counts them, no suite is named), `suite` = only the suite in the\npath. `state`: `never_attempted` = no alert has been due at this channel in scope, which\nis not the same as working; `failed` = its last delivery for at least one suite failed\nand no later one succeeded, and the next repeat of that failure will retry it;\n`delivered` = its last real attempt went through; `skipped` = recorded but never\ndelivered (a failed alert closed because the destination was removed first). A reason\nis a fixed code with its sentence, never error text.",
+        "properties": {
+          "failed_suite_count": {
+            "title": "Failed Suite Count",
+            "type": "integer"
+          },
+          "last_attempted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempted At"
+          },
+          "last_delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivered At"
+          },
+          "last_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failed At"
+          },
+          "last_failure_http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Http Status"
+          },
+          "last_failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Reason"
+          },
+          "last_failure_reason_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Reason Text"
+          },
+          "scope": {
+            "enum": [
+              "workspace",
+              "suite"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "never_attempted",
+              "delivered",
+              "failed",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "state",
+          "last_attempted_at",
+          "last_delivered_at",
+          "failed_suite_count",
+          "last_failed_at",
+          "last_failure_reason",
+          "last_failure_reason_text",
+          "last_failure_http_status"
+        ],
+        "title": "ChannelDeliveryRead",
+        "type": "object"
+      },
       "ChannelRead": {
         "description": "A channel's shape as any authenticated caller may see it. The Teams/Slack\nwebhook and the generic webhook's HMAC signing key are credentials and\nnever returned, only whether one is set \u2014 `webhook_url` is the exception:\nfor a generic webhook it is the destination, not the credential (the HMAC\nsignature is), so it is safe to echo back for admin visibility.\n\n`payload_template` is a partial exception: it isn't itself a SecretStore-\nbacked credential column, but an admin authoring one (e.g. a PagerDuty\nEvents-API body) commonly has nowhere else to put that receiver's static\nrouting/integration key than as a literal in the template JSON \u2014 which\nfunctions as a credential even though the field's storage doesn't treat\nit as one (#1663 review). It's therefore only ever included for an\nAdmin caller; every other authenticated user gets `has_payload_template`\ninstead, the same presence-only shape already used for genuine secrets.",
         "properties": {
@@ -2054,6 +2171,9 @@
               }
             ],
             "title": "Auth Header Name"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/ChannelDeliveryRead"
           },
           "email_recipients": {
             "anyOf": [
@@ -2138,7 +2258,8 @@
           "name",
           "type",
           "has_webhook",
-          "email_recipients"
+          "email_recipients",
+          "delivery"
         ],
         "title": "ChannelRead",
         "type": "object"
@@ -6875,6 +6996,103 @@
           "detail"
         ],
         "title": "ExternalTransfer",
+        "type": "object"
+      },
+      "FailedDeliveryRead": {
+        "description": "A destination whose last alert delivery failed for at least one suite (#2639), with no\nlater success. `channel_id` null groups the suites' OWN destinations of `channel_type`\n(their legacy override, or the workspace default they share), named by no channel. The\nsuite and failure fields are the most recent failure's; `failed_suite_count` counts every\nsuite still failing there. The next repeat of each failure retries it. `reason` is a\nfixed code (`reason_text` its sentence), never error text.",
+        "properties": {
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "channel_type": {
+            "title": "Channel Type",
+            "type": "string"
+          },
+          "failed_suite_count": {
+            "title": "Failed Suite Count",
+            "type": "integer"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "last_failed_at": {
+            "format": "date-time",
+            "title": "Last Failed At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Text"
+          },
+          "suite_id": {
+            "format": "uuid",
+            "title": "Suite Id",
+            "type": "string"
+          },
+          "suite_name": {
+            "title": "Suite Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_type",
+          "channel_id",
+          "channel_name",
+          "failed_suite_count",
+          "last_failed_at",
+          "suite_id",
+          "suite_name",
+          "reason",
+          "reason_text",
+          "http_status"
+        ],
+        "title": "FailedDeliveryRead",
         "type": "object"
       },
       "FalsePositiveGroupRead": {

@@ -1171,6 +1171,7 @@ fixed — the connection, the suites list, or the health item further down the p
 | Polling stalled / failing | An orchestration connection is overdue for a poll, or is being polled on schedule and erroring. Pipeline completions may not be reaching DataQ. |
 | Stored credential rejected | A datasource rejected the stored credential the last time real work used it. |
 | Trigger env mismatch | A pipeline keeps succeeding in one environment while the only enabled binding targets another, so no suite is triggered. Only mismatches on suites you can see are listed. |
+| Alert delivery failed | The last alert to a channel, or to suites' own Teams, Slack or email destinations, did not get through. The row names the reason and the suite; the next run of the same failure retries it. |
 | Orphan secrets found | The last sweep found stored credentials that no connection references any more. |
 | Anything marked **not monitored** | See below. |
 
@@ -1506,6 +1507,9 @@ destinations are not set in the app: they come from the deployment's configurati
 alerts through them **in addition to** its linked channels. The card above the channel list
 says so and names the variables; the [notifications guide](notifications.md#channels) has
 the detail.
+
+The list's **Last delivery** column shows whether each channel's last alert got through, and
+why not when it failed ([delivery status](notifications.md#delivery-status-did-the-alert-get-through)).
 
 ## Settings — sign-in access (read-only)
 
@@ -4072,6 +4076,30 @@ destination at all: its secret is missing from the secret store, the secret stor
 its host is not on the allowed list, or email has recipients but no SMTP settings. The
 recorded reason is one of those codes, never the error text, which can carry the webhook URL.
 
+## Delivery status — did the alert get through?
+
+Each channel shows the outcome of its last delivery, so a revoked webhook or an expired SMTP
+password shows up before someone asks why nobody was told:
+
+- **Settings → Notification channels** has a **Last delivery** column. **Last delivery
+  failed** carries when, the reason in words (the HTTP status where there was one) and how
+  many suites it failed for. **Delivered** carries when the last alert got through. **Never
+  attempted** means no alert has been due to that channel yet: it has not been shown to
+  work, which is not the same as working. **No delivery yet** means DataQ has a record but nothing
+  has got through: a failed alert was closed because the destination was removed first.
+- **A suite's Notifications panel** names each linked channel whose last delivery for *that
+  suite* failed.
+- **Admin → Overview** raises an **Alert delivery failed** row in *Needs attention* for each
+  failing channel, and one for suites' own Teams, Slack or email destinations (overrides and
+  the workspace default together).
+
+The state is that of the last *attempt*, read from DataQ's own record: DataQ does not probe
+the receiver to show it. A failure clears on the next delivery that gets through, which is
+the next run of the same failure, or the next new failure. The same fields are in the REST
+API (`delivery` on each notification channel, `failed_deliveries` on the admin workspace
+health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
+`get_notification_config` (which also covers the suite's own destinations).
+
 ## Snooze / suppression
 
 Snooze a specific check's alerts for N hours from the suite's check list (e.g. during a
@@ -4153,6 +4181,7 @@ card shows the same comparison for the pipeline run that triggered a failing sui
 | Symptom | Check |
 |---|---|
 | No alert on a failing run | Suite panel: enabled? threshold covers the severity? Dedup: did the *same* checks already fail in the previous run? All failing checks snoozed? |
+| No alert arrived, though the run should have alerted | The channel's **Last delivery** state. **Last delivery failed** names the reason: a rejected or revoked webhook, a missing secret, an unreachable host or an SMTP refusal. Fix it and the next run of the same failure is sent again. **Never attempted** means no alert has been due there yet. |
 | Teams/Slack alert rejected | Webhook host must be on the allowed-hosts list; the URL secret must exist in the secret store. |
 | Alert on every run wanted | Set the suite's threshold to **Always (every run)**: every run alerts, clean runs and repeated failures included; dedup does not apply. |
 
@@ -5013,6 +5042,11 @@ section below.
   now reports each pipeline run's environment and connection. Rollback: the migration downgrades
   only while no environment holds more than one dbt connection.
 - **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
+- **Each notification channel shows whether its last alert got through.** The channel list has a
+  **Last delivery** column (failed, delivered, or never attempted, with the reason in words), a
+  suite's notifications panel names the linked channels whose last delivery for it failed, and
+  Admin → Overview raises an **Alert delivery failed** row. The same state is in the REST API and
+  the MCP notification tools, which say when a channel has never been tried.
 - **Compare with any run of a suite.** A run's **Compare with…** menu still lists the 20 most recent other runs, and now ends with **More runs…**, which opens a picker over every run of the suite: paged, filterable by status, trigger and date, and never offering the run you are on. The earlier run is the base, as before. To back it, `GET /runs` takes `trigger` (the kind that started the run, such as `manual`, `schedule` or `adf`), `created_from` and `created_until`, and `exclude_run_id`; the Python client has the same parameters.
 - **The trend and run detail explain the yearly comparison on whole-table anomaly checks.** A row-count or freshness-age check with yearly seasonality now plots each run's value with the expected value for its day and the band it was scored against, highlights attached calendar entries, outlines detected periods (which an admin can promote from there), and says in text how many runs had the yearly comparison and why the rest did not. The Table view lists each run's day, value, band and expected value. In run detail, **How this run was judged** shows the day the run counted as, the yearly comparison or why it did not apply, and the daily history behind it. A check's result history now carries each such run's day and measured value.
 - **Detected seasonal periods on whole-table yearly checks.** A row-count or freshness-age anomaly check with yearly seasonality on now reports the periods its daily history shows, read with the same thresholds and level as a per-period check, with days dated in the check's time zone and today left out until it ends. Its days cannot be seeded, so the seeded count is always zero. An admin can promote one to the calendar and attach it as on a per-period check. A whole-table check without yearly seasonality answers `yearly_off`.
@@ -12821,6 +12855,15 @@ warn and worse; `fail-only` suppresses warnings); dedup (you are alerted on the 
 and on escalation, not every run — the **Results** page is the ground truth); a snooze on the
 check; and the channel's webhook or secret. More in
 [Notifications](../guides/notifications.md#troubleshooting).
+
+**No alert arrived.** The run alerted but nobody got the message. Look at the channel's
+**Last delivery** under **Settings → Notification channels**, or the **Alert delivery
+failed** rows in **Admin → Overview**: a failed delivery names its reason (the receiver
+rejected the message, timed out or could not be reached; the secret is missing or the secret
+store is down; the host is not allowed; SMTP refused or is not configured). Fix the cause and
+the next run of the same failure is sent again to that destination only. **Never attempted**
+means no alert has been due there yet. More in
+[Notifications](../guides/notifications.md#delivery-status-did-the-alert-get-through).
 
 ## Sign-in, API and MCP
 

@@ -3432,6 +3432,10 @@ fixed — the connection, the suites list, or the health item further down the p
 <td>A pipeline keeps succeeding in one environment while the only enabled binding targets another, so no suite is triggered. Only mismatches on suites you can see are listed.</td>
 </tr>
 <tr>
+<td>Alert delivery failed</td>
+<td>The last alert to a channel, or to suites' own Teams, Slack or email destinations, did not get through. The row names the reason and the suite; the next run of the same failure retries it.</td>
+</tr>
+<tr>
 <td>Orphan secrets found</td>
 <td>The last sweep found stored credentials that no connection references any more.</td>
 </tr>
@@ -3748,6 +3752,8 @@ destinations are not set in the app: they come from the deployment's configurati
 alerts through them <strong>in addition to</strong> its linked channels. The card above the channel list
 says so and names the variables; the <a href="../notifications/#channels">notifications guide</a> has
 the detail.</p>
+<p>The list's <strong>Last delivery</strong> column shows whether each channel's last alert got through, and
+why not when it failed (<a href="../notifications/#delivery-status-did-the-alert-get-through">delivery status</a>).</p>
 <h2 id="settings-sign-in-access-read-only">Settings — sign-in access (read-only)<a class="headerlink" href="#settings-sign-in-access-read-only" title="Permanent link">¶</a></h2>
 <p>The <strong>Sign-in access</strong> card names the sign-in mode this deployment uses (Entra ID, OIDC,
 email code or the developer bypass) and shows its allowlists exactly as configured — the

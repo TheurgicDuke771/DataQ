@@ -2687,6 +2687,14 @@ warn and worse; <code>fail-only</code> suppresses warnings); dedup (you are aler
 and on escalation, not every run — the <strong>Results</strong> page is the ground truth); a snooze on the
 check; and the channel's webhook or secret. More in
 <a href="../../guides/notifications/#troubleshooting">Notifications</a>.</p>
+<p><strong>No alert arrived.</strong> The run alerted but nobody got the message. Look at the channel's
+<strong>Last delivery</strong> under <strong>Settings → Notification channels</strong>, or the <strong>Alert delivery
+failed</strong> rows in <strong>Admin → Overview</strong>: a failed delivery names its reason (the receiver
+rejected the message, timed out or could not be reached; the secret is missing or the secret
+store is down; the host is not allowed; SMTP refused or is not configured). Fix the cause and
+the next run of the same failure is sent again to that destination only. <strong>Never attempted</strong>
+means no alert has been due there yet. More in
+<a href="../../guides/notifications/#delivery-status-did-the-alert-get-through">Notifications</a>.</p>
 <h2 id="sign-in-api-and-mcp">Sign-in, API and MCP<a class="headerlink" href="#sign-in-api-and-mcp" title="Permanent link">¶</a></h2>
 <ul>
 <li><strong><code>401</code> on the API or <code>/mcp/</code></strong> — no valid token. For scripts, mint a new
