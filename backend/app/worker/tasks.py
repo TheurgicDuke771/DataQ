@@ -102,6 +102,7 @@ def _terminal_failed(
     run.started_at = run.started_at or datetime.now(UTC)
     run.finished_at = datetime.now(UTC)
     run.failure_reason = reason
+    run.queued_reason = None  # only meaningful while queued
     session.commit()
     log.exception(event, run_id=str(run_id))
     return "failed"

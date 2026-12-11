@@ -540,8 +540,11 @@ def _run_results_payload(
             # Explicit, so a client branches on a field rather than inferring
             # "no checks" means "nothing failed" (#318).
             "results_final": final,
-            # A `queued` run is not necessarily waiting on the broker (#1998).
+            # A `queued` run is not necessarily waiting on the broker (#1998): null, waiting
+            # for a worker; `awaiting_worker_memory`; or `starting` (#2638).
             "queued_reason": run.queued_reason,
+            # Redaction-safe, classified (#605); null unless the run failed.
+            "failure_reason": run.failure_reason,
             # Results deleted with their checks since the run finished (#2348): `checks` below
             # is then not the whole run. Null when the run is not final.
             "results_removed": (
@@ -888,8 +891,9 @@ def get_suite_results(suite_id: str) -> dict[str, Any]:
     been deleted, with their results. Neither is a clean bill of health. If it is ``queued``, read
     ``run.queued_reason``: ``awaiting_worker_memory`` means worker-memory
     admission control is holding it back, and ``starting`` that a worker has it and
-    is connecting and reading the data; neither means it is stuck (see
-    ``get_run_results`` for the full explanation).
+    is connecting and reading the data; neither means it is stuck within the first
+    hour (see ``get_run_status`` for the full explanation). A failed run's
+    ``run.failure_reason`` says why it failed.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
     with _ctx() as (session, user), _service_errors():
@@ -1677,10 +1681,14 @@ def list_runs(
     ``starting`` means a worker has picked it up and is connecting to the
     datasource and reading the data; no check has run yet. A **null**
     ``queued_reason`` on a queued run means the ordinary case, waiting on the
-    broker for a free worker slot — never that it has started. A run left that way
-    while the broker holds no message at all is failed as lost after
-    ``STUCK_QUEUED_RUN_THRESHOLD_MINUTES`` (default 30), with a failure reason
-    saying the task queue no longer holds it.
+    broker for a free worker slot — never that it has started. No worker picking
+    it up ends in ``failed`` one of two ways: after 30 minutes (by default) if the
+    broker holds no message at all, with a ``failure_reason`` saying the task queue
+    no longer holds it (lost, usually in a broker restart); otherwise after 60
+    minutes, with a ``failure_reason`` saying no worker picked it up. A long wait
+    behind a backlog is therefore not yet a failure. Any queued run, whatever its
+    reason, is failed 60 minutes after it was created. ``queued_reason`` is only
+    meaningful while ``status`` is ``queued``; it is null once the run moves on.
 
     ``since_hours``/``until_hours`` scope by ``created_at`` and are relative
     offsets from now ("N hours ago"), not clock times — you don't need to know
@@ -1825,7 +1833,11 @@ def get_run_results(run_id: str) -> dict[str, Any]:
     control is re-queueing it until the worker has room to hold its dataset (no
     check has evaluated any data yet, and it is not stuck), ``starting`` means a
     worker has it and is connecting and reading the data, and null means it is
-    waiting on the broker. Requires view access to the run's suite.
+    waiting on the broker. A run still ``queued`` for whatever reason is failed
+    by the reaper 60 minutes after it was created, so a ``starting`` or
+    ``awaiting_worker_memory`` run older than that is no longer healthy. For a
+    ``failed`` run, ``run.failure_reason`` says why. Requires view access to the
+    run's suite.
     """
     rid = _parse_uuid(run_id, field="run_id")
     with _ctx() as (session, user), _service_errors():
@@ -2615,8 +2627,13 @@ def get_run_status(run_id: str) -> dict[str, Any]:
     polls without being stuck — no check has evaluated any data yet, and it starts
     on its own once room frees up or its wait budget runs out. ``starting`` means a
     worker has picked it up and is connecting and reading the data, which can also
-    take minutes on a large target. A null ``queued_reason`` on a queued run is the
-    ordinary case, waiting on the broker.
+    take minutes on a large target; ``elapsed_ms`` stays null then too. A null
+    ``queued_reason`` on a queued run is the ordinary case, waiting on the broker.
+    A run still ``queued`` for whatever reason is failed by the reaper 60 minutes
+    after it was created, so a ``starting`` or ``awaiting_worker_memory`` run older
+    than that is no longer healthy. ``failure_reason`` says why a ``failed`` run
+    failed (the reaper's reasons say whether the run was lost, never picked up, or
+    stopped mid-run).
 
     The checks listed are the ones this run took: a check that was switched off
     (``enabled: false``) when it started is absent, and ``total_checks`` does not
@@ -2644,8 +2661,11 @@ def get_run_status(run_id: str) -> dict[str, Any]:
             "counts": progress.counts,
             "elapsed_ms": progress.elapsed_ms,
             # Why a `queued` run is still queued — `elapsed_ms` is null throughout
-            # the wait, so nothing else here distinguishes the two shapes (#1998).
+            # the wait, so nothing else here tells null, `awaiting_worker_memory` and
+            # `starting` apart (#1998, #2638).
             "queued_reason": progress.run.queued_reason,
+            # Redaction-safe, classified (#605); null unless the run failed.
+            "failure_reason": progress.run.failure_reason,
             "batched_pending": progress.batched_pending,
             "checks": [{"name": c.name, "status": c.status} for c in progress.checks],
         }

@@ -910,6 +910,7 @@ def cancel_run(session: Session, run: Run) -> bool:
         return False
     run.status = "cancelled"
     run.finished_at = _now()
+    run.queued_reason = None  # only meaningful while queued
     session.commit()
     log.info("run_cancelled", run_id=str(run.id))
     return True

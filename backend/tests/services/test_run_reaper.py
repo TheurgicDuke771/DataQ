@@ -407,3 +407,16 @@ def test_a_held_queued_run_past_the_long_threshold_is_still_reaped(db_session: A
     db_session.refresh(held)
     assert held.failure_reason == run_dispatch.REAPED_REASON
     assert held.queued_reason is None
+
+
+@pytest.mark.parametrize("reason", ["awaiting_worker_memory", "starting"])
+def test_cancelling_a_held_run_clears_why_it_was_queued(db_session: Any, reason: str) -> None:
+    """``queued_reason`` describes a queued run only: a cancelled run must not read as one a
+    worker is still starting."""
+    run = _run(db_session, status="queued", created_min_ago=1)
+    run.queued_reason = reason
+    db_session.commit()
+
+    assert run_service.cancel_run(db_session, run) is True
+    reread = db_session.scalar(select(Run.queued_reason).where(Run.id == run.id))
+    assert reread is None
