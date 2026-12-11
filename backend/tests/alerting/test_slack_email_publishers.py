@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import smtplib
 import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar, cast
@@ -496,6 +497,45 @@ def test_email_publish_noop_when_password_secret_missing(
     assert fake_smtp == []
 
 
+def test_email_publish_retries_once_when_the_server_dropped_before_the_message(
+    db_session: Any, fake_smtp: list[_FakeSmtp], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.app.core import usage_telemetry
+
+    emitted: list[Any] = []
+    monkeypatch.setattr(usage_telemetry, "emit", lambda event, **_k: emitted.append(event))
+    real_starttls = _FakeSmtp.starttls
+
+    def _starttls(self: _FakeSmtp, context: Any = None) -> None:
+        if len(_FakeSmtp.instances) == 1:
+            raise smtplib.SMTPServerDisconnected("dropped at STARTTLS")
+        real_starttls(self, context)
+
+    monkeypatch.setattr(_FakeSmtp, "starttls", _starttls)
+    outcomes = _email_publisher(FakeSecretStore({"smtp-pass": "not-a-real-password"})).publish(
+        db_session, _report(worst="fail")
+    )
+    assert len(fake_smtp) == 2 and "send" in fake_smtp[1].calls
+    assert {o.status for o in outcomes} == {"delivered"}
+    assert emitted == [usage_telemetry.UsageEvent.ALERT_DELIVERED]
+
+
+def test_email_publish_never_resends_after_the_message_was_handed_over(
+    db_session: Any, fake_smtp: list[_FakeSmtp], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A drop after DATA may follow acceptance: a retry would mail every recipient twice."""
+
+    def _send_message(self: _FakeSmtp, message: Any) -> None:
+        raise smtplib.SMTPServerDisconnected("dropped after DATA")
+
+    monkeypatch.setattr(_FakeSmtp, "send_message", _send_message)
+    outcomes = _email_publisher(FakeSecretStore({"smtp-pass": "not-a-real-password"})).publish(
+        db_session, _report(worst="fail")
+    )
+    assert len(fake_smtp) == 1
+    assert {(o.status, o.reason) for o in outcomes} == {("failed", "unreachable")}
+
+
 class _CapturePost:
     """httpx.post stand-in returning a REAL httpx.Response, so raise_for_status
     is the genuine article — a 4xx/5xx genuinely raises `HTTPStatusError` inside
@@ -544,7 +584,7 @@ def test_slack_publish_isolates_a_webhook_http_error(
     monkeypatch.setattr("backend.app.alerting.slack.httpx.post", post)
     store = FakeSecretStore({"wh": "https://hooks.slack.com/services/T00/B00/xyz"})
     _slack_publisher(store).publish(db_session, _report(worst="fail"))
-    assert len(post.calls) == 2, "a 5xx is retried once"
+    assert len(post.calls) == 1, "a 5xx may follow a delivery: never retried"
 
 
 def test_slack_every_destination_failing_still_logs_the_aggregate_event(

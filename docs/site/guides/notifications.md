@@ -146,14 +146,25 @@ until one delivery gets through. A failed destination the suite no longer has (i
 and the workspace default removed, or the channel unlinked) is closed as `skipped` instead of
 retried. The in-app feed is written once per alert and is not retried.
 
-**A brief outage is retried at once.** When a Teams, Slack, webhook or email delivery fails
-because the receiver answered 5xx, timed out or could not be reached, DataQ waits two seconds
-and tries that destination once more, within the same run. The recorded outcome is the
-second attempt's. A refusal (4xx, a rejected SMTP login or message), a blocked host or a
-missing secret is not retried: trying again would get the same answer. Every first attempt
-goes out before any retry, so a failing destination never delays the others, and no retry
-starts once 20 seconds have passed since the retries began, so receivers that hang cannot hold
-a worker for long. Connection-health and workspace alerts are sent once.
+**A failure that delivered nothing is retried once, in the same run.** DataQ sends a run
+alert to a destination a second time only when the receiver provably did not take the first:
+
+- Teams, Slack and webhooks: the connection could not be made, or the receiver answered 408,
+  429 or 503.
+- Email: the connection, TLS negotiation or sign-in failed before the message was handed
+  over, or the server answered with a temporary (4xx) refusal.
+
+A gateway error (500, 502, 504) or a timeout after the request went out is not retried: the
+receiver may already have posted the alert, and a retry would post it twice. Neither is a
+refusal (other 4xx, a rejected SMTP login or message), a certificate the receiver's host
+fails, a blocked host or a missing secret: trying again would get the same answer.
+
+Within a channel, every destination's first attempt goes out before any retry, and the
+retries share one two-second wait. A retry checks the destination's host again before it
+sends. No retry starts more than 20 seconds after the alert began sending, across all its
+channels; a destination left without its retry keeps its first attempt's outcome. Otherwise
+the recorded outcome is the second attempt's. Connection-health and workspace alerts are sent
+once.
 
 A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
 reached, the SMTP server refuses the login or the message, or DataQ cannot use the

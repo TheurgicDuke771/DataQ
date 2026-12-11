@@ -184,7 +184,7 @@ def test_a_destination_that_keeps_failing_is_retried_on_every_repeat(
     for seq in (1, 2, 3):
         _publish(db_session, suite, check, seq=seq)
 
-    assert post.calls == [_WS_URL] * 6, "each publish sends, then retries once"
+    assert post.calls == [_WS_URL] * 3, "a 5xx may follow a delivery: never retried"
     record = _records(db_session, suite)["suite"]
     assert (record.outcome, record.reason, record.http_status) == ("failed", "receiver_error", 500)
     assert record.delivered_at is None
@@ -256,7 +256,7 @@ def test_a_failed_destination_the_suite_no_longer_has_stops_being_retried(
 
     # The failure is closed, so the next repeat is suppressed rather than sent nowhere.
     assert _publish(db_session, suite, check, seq=3) is False
-    assert post.calls == [_WS_URL] * 2, "the first publish and its retry only"
+    assert post.calls == [_WS_URL]
 
 
 def test_a_channel_whose_secret_is_gone_records_a_failure(
