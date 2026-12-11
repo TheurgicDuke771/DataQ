@@ -104,6 +104,13 @@ unique across the projects of one environment:
   dbt connection, a run counts only for the connection whose `jobs` list it; a callback for an
   unlisted job is acknowledged and ignored. Binding a suite to a job that no connection in the
   environment lists returns a `pipeline_not_listed` warning.
+- **A connection change never silences a binding that fires.** Adding a dbt connection,
+  editing a connection's `jobs` or deleting a connection is refused with
+  `409 connection_conflict` (`reason: bindings_stranded`) when, afterwards, no dbt connection
+  in the environment would take the runs of a job an enabled binding names. The error names
+  the jobs: list each on one of the environment's dbt connections (on the new one, when adding
+  a project), or disable those bindings, and save again. Deleting the last dbt connection in an
+  environment is not refused.
 - **A callback whose `project_name` matches no dbt connection is ignored.** DataQ answers
   `200 {"status": "ignored"}`, records nothing and triggers nothing, so a typo in
   `DATAQ_DBT_PROJECT` never fails the build; the API log names the project
