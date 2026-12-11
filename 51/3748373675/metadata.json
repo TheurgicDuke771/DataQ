@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "513748373675",
+  "strategy": "manual-commit",
+  "branch": "build/2523-dependabot-uv",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "docs/progress.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/51/3748373675/0/metadata.json",
+      "transcript": "/51/3748373675/0/full.jsonl",
+      "compact_transcript": "/51/3748373675/0/transcript.jsonl",
+      "content_hash": "/51/3748373675/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 110,
+    "layers": {
+      "betterleaks": 35,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 33,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
