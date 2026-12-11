@@ -195,6 +195,9 @@ export function CompareRunPicker({
             Clear filters
           </Button>
         </Flex>
+        <div role="status" className="dq-sr-only">
+          {loading ? 'Loading runs' : `${data?.total ?? 0} runs match`}
+        </div>
         {error && <Alert type="error" showIcon title={`Could not load runs: ${error}`} />}
         <Table<Run>
           size="small"
