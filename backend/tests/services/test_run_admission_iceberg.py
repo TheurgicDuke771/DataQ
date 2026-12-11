@@ -18,7 +18,12 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
 from backend.app.datasources import iceberg as iceberg_mod
-from backend.app.datasources.iceberg import ICEBERG_RUN_OVERHEAD_BYTES, snapshot_row_bytes
+from backend.app.datasources.base import SampleSpec
+from backend.app.datasources.iceberg import (
+    ICEBERG_RUN_OVERHEAD_BYTES,
+    sampled_frame_bytes,
+    snapshot_row_bytes,
+)
 from backend.app.db.models import Check, Connection, Run, Suite
 from backend.app.services import run_admission
 
@@ -63,16 +68,23 @@ def _no_secret_store(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _estimate(
-    properties: dict[str, Any], table: str, *, kinds: tuple[str, ...] = ("expectation",)
+    properties: dict[str, Any],
+    table: str,
+    *,
+    kinds: tuple[str, ...] = ("expectation",),
+    sampling: dict[str, Any] | None = None,
 ) -> run_admission.MemoryEstimate | None:
     suite_id, conn_id, user_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     namespace, name = table.split(".")
+    target: dict[str, Any] = {"namespace": namespace, "table": name}
+    if sampling is not None:
+        target["sampling"] = sampling
     suite = Suite(
         id=suite_id,
         name="s",
         connection_id=conn_id,
         created_by=user_id,
-        target={"namespace": namespace, "table": name},
+        target=target,
     )
     connection = Connection(
         id=conn_id,
@@ -1049,3 +1061,93 @@ def test_an_aggregate_monitor_is_priced_as_the_read_it_is(catalog: Any) -> None:
     assert estimate is not None
     assert estimate.basis == "iceberg_schema_width"
     assert estimate.bytes > 0
+
+
+def _appended(cat: Any, name: str, sizes: list[int]) -> Any:
+    table = cat.create_table(name, schema=_text_frame(1, short=None).schema)
+    for k, rows in enumerate(sizes):
+        table.append(_text_frame(rows, short=None, seed=k))
+    return cat.load_table(name)
+
+
+_HEAD_100 = {"strategy": "head", "rows": 100}
+
+
+def test_a_sampled_suite_is_priced_as_the_sample_plus_the_largest_file(catalog: Any) -> None:
+    """The sample streams file by file, so it holds the sample and one file, never the table."""
+    cat, properties = catalog
+    table = _appended(cat, "sales.sampled", [300, 1_000, 200])
+    row_bytes = snapshot_row_bytes(table)
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    need = ICEBERG_RUN_OVERHEAD_BYTES + (100 + 1_000) * row_bytes
+    assert estimate == run_admission.MemoryEstimate(bytes=need, basis="iceberg_sample_width")
+    assert sampled_frame_bytes(table, SampleSpec(strategy="head", rows=100)) == need
+
+
+def test_a_sampled_suite_over_the_scan_row_cap_is_still_admitted(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The row cap guards full reads; sampling is what its refusal advises."""
+    cat, properties = catalog
+    _appended(cat, "sales.sampled", [300, 300])
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS_ICEBERG", "500")
+    get_settings.cache_clear()
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate is not None
+    assert estimate.basis == "iceberg_sample_width"
+    assert estimate.bytes > 0
+
+
+def test_a_sample_over_the_sample_cap_reserves_nothing(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cat, properties = catalog
+    _appended(cat, "sales.sampled", [300])
+    monkeypatch.setenv("RUN_MAX_SCAN_ROWS", "50")
+    get_settings.cache_clear()
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+
+
+def test_a_sample_over_the_frame_cap_reserves_nothing(
+    catalog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cat, properties = catalog
+    table = _appended(cat, "sales.sampled", [300])
+    need = sampled_frame_bytes(table, SampleSpec(strategy="head", rows=100))
+    monkeypatch.setenv("RUN_MAX_FRAME_BYTES", str(need - 1))
+    get_settings.cache_clear()
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+
+
+def test_a_sampled_suite_whose_aggregate_scans_reserves_the_whole_read(catalog: Any) -> None:
+    """Monitors are never sampled: an aggregate reads the whole snapshot after the sample."""
+    cat, properties = catalog
+    table = _appended(cat, "sales.sampled", [300, 1_000, 200])
+
+    estimate = _estimate(
+        properties, "sales.sampled", kinds=("expectation", "aggregate"), sampling=_HEAD_100
+    )
+
+    assert estimate == run_admission.MemoryEstimate(
+        bytes=ICEBERG_RUN_OVERHEAD_BYTES + 1_500 * snapshot_row_bytes(table),
+        basis="iceberg_sample_width",
+    )
+
+
+def test_a_sampled_suite_on_an_empty_table_reserves_nothing(catalog: Any) -> None:
+    cat, properties = catalog
+    cat.create_table("sales.sampled", schema=_text_frame(1, short=None).schema)
+
+    estimate = _estimate(properties, "sales.sampled", sampling=_HEAD_100)
+
+    assert estimate == run_admission.MemoryEstimate(bytes=0, basis="iceberg_sample_empty")
