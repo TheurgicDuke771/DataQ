@@ -22,6 +22,7 @@ on:
       - uv.lock
       - .github/workflows/docs.yml
   pull_request:
+    branches-ignore: [dependabot-uv-trial]
     paths:
       - docs/site/**
       - docs/hooks/**
