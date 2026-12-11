@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "9a7c013137db",
+  "strategy": "manual-commit",
+  "branch": "build/2523-dependabot-uv",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".github/dependabot.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/docs.yml",
+    "CLAUDE.md",
+    "docs/progress.md",
+    "docs/site/adr/0054-uv-project-and-lock-manager.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/9a/7c013137db/0/metadata.json",
+      "transcript": "/9a/7c013137db/0/full.jsonl",
+      "compact_transcript": "/9a/7c013137db/0/transcript.jsonl",
+      "content_hash": "/9a/7c013137db/0/content_hash.txt",
+      "prompt": "/9a/7c013137db/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 40,
+    "cache_creation_tokens": 22626,
+    "cache_read_tokens": 3879824,
+    "output_tokens": 12396,
+    "api_call_count": 20
+  },
+  "redaction": {
+    "replacements": 110,
+    "layers": {
+      "betterleaks": 35,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 33,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
