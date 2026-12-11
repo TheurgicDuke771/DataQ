@@ -23,6 +23,7 @@ import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useFocusFallback } from '../../hooks/useFocusFallback';
 import { errorMessage, fetchFailure } from '../../utils/errors';
+import { DeliveryState } from '../notifications/DeliveryState';
 import { Modal } from '../shared/Modal';
 
 const ALERT_ON_OPTIONS: { value: AlertOn; label: string }[] = [
@@ -175,6 +176,15 @@ function ChannelPicker({ suiteId, canManage }: { suiteId: string; canManage: boo
             ))}
         </>
       )}
+      {linked.state.status === 'ok' &&
+        linked.state.data
+          .filter((c) => c.delivery?.state === 'failed')
+          .map((c) => (
+            <Flex key={c.id} gap={4} align="start">
+              <Typography.Text strong>{c.name}</Typography.Text>
+              <DeliveryState delivery={c.delivery} />
+            </Flex>
+          ))}
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
         Channels are created once by a workspace admin under{' '}
         <Link to="/admin/settings">Settings → Notification channels</Link> and linked here. A suite

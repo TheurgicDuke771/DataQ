@@ -113,6 +113,15 @@ and on escalation, not every run — the **Results** page is the ground truth); 
 check; and the channel's webhook or secret. More in
 [Notifications](../guides/notifications.md#troubleshooting).
 
+**No alert arrived.** The run alerted but nobody got the message. Look at the channel's
+**Last delivery** under **Settings → Notification channels**, or the **Alert delivery
+failed** rows in **Admin → Overview**: a failed delivery names its reason (the receiver
+rejected the message, timed out or could not be reached; the secret is missing or the secret
+store is down; the host is not allowed; SMTP refused or is not configured). Fix the cause and
+the next run of the same failure is sent again to that destination only. **Never attempted**
+means no alert has been due there yet. More in
+[Notifications](../guides/notifications.md#delivery-status-did-the-alert-get-through).
+
 ## Sign-in, API and MCP
 
 - **`401` on the API or `/mcp/`** — no valid token. For scripts, mint a new

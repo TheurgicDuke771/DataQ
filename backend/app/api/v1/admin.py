@@ -14,6 +14,7 @@ from pydantic import ConfigDict, Field
 from sqlalchemy import distinct, func, or_, select
 from sqlalchemy.orm import Session
 
+from backend.app.alerting.delivery import reason_text
 from backend.app.api.v1._base import ApiModel, ApiRequestModel
 from backend.app.core.auth import require_workspace_admin
 from backend.app.core.config import Settings, get_settings
@@ -37,6 +38,7 @@ from backend.app.services import (
     audit_scrub,
     audit_service,
     data_subject_requests,
+    delivery_service,
     llm_service,
     privacy_settings_service,
     run_dispatch,
@@ -353,6 +355,27 @@ class AdminCredentialHealthRead(ApiModel):
     last_error: str | None
 
 
+class FailedDeliveryRead(ApiModel):
+    """A destination whose last alert delivery failed for at least one suite (#2639), with no
+    later success. `channel_id` null groups the suites' OWN destinations of `channel_type`
+    (their legacy override, or the workspace default they share), named by no channel. The
+    suite and failure fields are the most recent failure's; `failed_suite_count` counts every
+    suite still failing there. The next repeat of each failure retries it. `reason` is a
+    fixed code (`reason_text` its sentence), never error text.
+    """
+
+    channel_type: str
+    channel_id: UUID | None
+    channel_name: str | None
+    failed_suite_count: int
+    last_failed_at: datetime
+    suite_id: UUID
+    suite_name: str
+    reason: str | None
+    reason_text: str | None
+    http_status: int | None
+
+
 class AdminHealthRead(ApiModel):
     """Poll staleness + beat heartbeat + broker queue depth + datasource credential
     health, in one page (#1885/#1697).
@@ -362,6 +385,10 @@ class AdminHealthRead(ApiModel):
 
     `credentials` lists every DATASOURCE connection (orchestration providers are in
     `polling` instead), worst status first.
+
+    `failed_deliveries` lists only the alert destinations whose last delivery failed, most
+    recent first; an empty list means none has failed since it last delivered, not that every
+    destination has been tried (a destination no alert has reached yet is not listed).
     """
 
     polling: list[PollHealthRead]
@@ -369,6 +396,7 @@ class AdminHealthRead(ApiModel):
     queues: list[QueueDepthRead] | None
     queues_error: str | None
     credentials: list[AdminCredentialHealthRead]
+    failed_deliveries: list[FailedDeliveryRead]
     generated_at: datetime
 
 
@@ -433,12 +461,29 @@ def get_workspace_health(db: Annotated[Session, Depends(get_db)]) -> AdminHealth
         for row in workspace_health_service.list_credential_health(db)
     ]
 
+    failed_deliveries = [
+        FailedDeliveryRead(
+            channel_type=row.channel_type,
+            channel_id=row.channel_id,
+            channel_name=row.channel_name,
+            failed_suite_count=row.failed_suite_count,
+            last_failed_at=row.last_failed_at,
+            suite_id=row.suite_id,
+            suite_name=row.suite_name,
+            reason=row.reason,
+            reason_text=reason_text(row.reason),
+            http_status=row.http_status,
+        )
+        for row in delivery_service.list_failed_destinations(db)
+    ]
+
     return AdminHealthRead(
         polling=polling,
         beat=beat,
         queues=queues,
         queues_error=queues_error,
         credentials=credentials,
+        failed_deliveries=failed_deliveries,
         generated_at=now,
     )
 
