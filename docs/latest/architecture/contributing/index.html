@@ -2530,8 +2530,8 @@ repository's <code>CONTRIBUTING.md</code>. The short version:</p>
 GitHub Pages by the <code>docs</code> workflow on every push to <code>main</code>. To change a page, edit the
 Markdown under <code>docs/site/</code> and open a PR — the <strong>Edit</strong> pencil on any page links straight to
 the source. Preview locally:</p>
-<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements-docs.txt
-mkdocs<span class="w"> </span>serve<span class="w">         </span><span class="c1"># live-reload preview at http://127.0.0.1:8000</span>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--group<span class="w"> </span>docs
+uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>serve<span class="w">         </span><span class="c1"># live-reload preview at http://127.0.0.1:8000</span>
 </code></pre></div>
 <p>Keep modules <strong>short and plain-language</strong>; link to the in-repo source of truth (ADRs,
 <code>CONTRIBUTING.md</code>, <code>deploy/README.md</code>) rather than duplicating it.</p>

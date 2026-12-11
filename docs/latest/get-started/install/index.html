@@ -2664,8 +2664,8 @@ is the same UI over recorded sample data, in your browser, with nothing to insta
 save, run or connect to anything; the steps below give you a DataQ that can.</p>
 <h2 id="evaluate-locally-from-prebuilt-images">Evaluate locally from prebuilt images<a class="headerlink" href="#evaluate-locally-from-prebuilt-images" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../assets/screenshots/connections-list.png" data-desc-position="bottom"><img alt="After sign-in: the Connections page, where the first thing you add is a datasource" class="screenshot" src="../../assets/screenshots/connections-list.png"></a></p>
-<p><strong>Prerequisite:</strong> Docker (Compose v2). No source checkout, no conda, no Node, no Azure
-tenant.</p>
+<p><strong>Prerequisite:</strong> Docker (Compose v2). No source checkout, no Python toolchain, no Node, no
+Azure tenant.</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-O<span class="w"> </span>https://raw.githubusercontent.com/TheurgicDuke771/DataQ/main/docker-compose.ghcr.yml
 <span class="nb">export</span><span class="w"> </span><span class="nv">OPENBAO_TOKEN</span><span class="o">=</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">16</span><span class="k">)</span><span class="w">     </span><span class="c1"># root token for the bundled vault</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">DATAQ_SIGNIN_EMAIL</span><span class="o">=</span>you@example.com<span class="w">        </span><span class="c1"># the address allowed to sign in</span>
@@ -2905,13 +2905,13 @@ to real SSO with <strong>no rebuild</strong> (ADR 0028):</p>
   session cookie is deliberately rejected) — see <a href="../../guides/api-keys/">API keys</a>.</li>
 </ul>
 <h2 id="develop-from-source">Develop from source<a class="headerlink" href="#develop-from-source" title="Permanent link">¶</a></h2>
-<p><strong>Prerequisites:</strong> <strong>conda</strong> (the backend uses a conda env — not venv/poetry),
+<p><strong>Prerequisites:</strong> <strong><a href="https://docs.astral.sh/uv/">uv</a></strong> (it builds the backend's environment from the lock file),
 <strong>Docker</strong> + Docker Compose, and <strong>Node 24+ / pnpm 9+</strong> for the frontend.</p>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/TheurgicDuke771/DataQ.git
 <span class="nb">cd</span><span class="w"> </span>DataQ
-./scripts/setup.sh<span class="w">     </span><span class="c1"># creates the `dataq` conda env, installs pre-commit, pulls</span>
+./scripts/setup.sh<span class="w">     </span><span class="c1"># builds .venv from uv.lock, installs pre-commit, pulls</span>
 <span class="w">                       </span><span class="c1"># images, runs DB migrations, seeds dev data, writes a local .env</span>
-conda<span class="w"> </span>activate<span class="w"> </span>dataq
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 docker-compose<span class="w"> </span>up<span class="w">      </span><span class="c1"># Postgres + Redis + FastAPI (:8000) + React (:3000) + Celery</span>
 <span class="w">                       </span><span class="c1">#   + Mailpit (:8025), the local inbox for sign-in codes</span>
 </code></pre></div>
@@ -3004,10 +3004,10 @@ scripts/test-backend.sh<span class="w"> </span>-k<span class="w"> </span>notific
 <span class="c1">#    so the DB tests run — no env vars, no wrapper. The one real-broker E2E test</span>
 <span class="c1">#    still skips here (see the note below):</span>
 docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>postgres<span class="w"> </span>redis
-conda<span class="w"> </span>run<span class="w"> </span>-n<span class="w"> </span>dataq<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>backend/tests<span class="w">           </span><span class="c1"># → all pass, 1 skipped</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>backend/tests<span class="w">           </span><span class="c1"># → all pass, 1 skipped</span>
 
 <span class="c1"># 3. No services at all — the DB-backed tests skip, the pure-unit suite still runs green:</span>
-conda<span class="w"> </span>run<span class="w"> </span>-n<span class="w"> </span>dataq<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>backend/tests<span class="w">           </span><span class="c1"># → passes with the DB tests skipped</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>backend/tests<span class="w">           </span><span class="c1"># → passes with the DB tests skipped</span>
 
 <span class="c1"># Frontend:</span>
 <span class="nb">cd</span><span class="w"> </span>frontend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pnpm<span class="w"> </span><span class="nb">test</span>

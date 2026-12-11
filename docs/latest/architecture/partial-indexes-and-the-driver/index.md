@@ -15,7 +15,7 @@ driver is a decision and not an accident.
 **Nothing is affected under either driver.** Where an index compares a column with a constant
 (a status, a kind, a JSON key, a separator), the app writes that constant into the SQL as a
 literal (`sql_constant` in `backend/app/db/literals.py`), not as a bind parameter. The driver is
-still pinned (`psycopg2-binary` in `backend/requirements.txt`), and one shared test guard
+still pinned (`psycopg2-binary` in `pyproject.toml`), and one shared test guard
 (`tests/support/driver_guard.py`) fails every test that depends on client-side binding the
 moment the driver changes, with a message that points here.
 
@@ -83,5 +83,5 @@ other. Use `column.op("->", return_type=JSONB)(sql_constant("key"))` to match a 
 ## Swapping the driver
 
 Run the audit tests: the shared guard fails first and names this page. Change the driver in
-`backend/requirements.txt` and the shared guard together. The app-statement test then says
+`pyproject.toml` and the shared guard together. The app-statement test then says
 whether any query misses its index under the new driver.

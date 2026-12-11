@@ -2659,6 +2659,12 @@ licence allowlist and what the gate rejects, the frontend's pnpm, and Black, Ruf
 <li>CONTRIBUTING rules 17, 18 and 21, CLAUDE.md §§6, 8 and 11, the local-dev docs and a changelog
    fragment.</li>
 </ol>
+<blockquote>
+<p><strong>As shipped (2026-12-11):</strong> steps 4 and 6 landed as one PR, so no document pointed at a removed
+file, and the stack is five PRs. CI audits every group, <code>mutation</code> included (<code>uv export
+--all-groups</code>), which supersedes "never audited by CI" in the groups table above; <code>uv sync</code>
+still leaves the <code>mutation</code> group out.</p>
+</blockquote>
 <h2 id="alternatives-considered">Alternatives considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">¶</a></h2>
 <ul>
 <li><strong>Stay on conda with direct pins.</strong> No cost, but the drift and the unreproducible production

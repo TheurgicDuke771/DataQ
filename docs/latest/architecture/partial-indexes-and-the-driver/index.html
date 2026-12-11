@@ -2549,7 +2549,7 @@ driver is a decision and not an accident.</p>
 <p><strong>Nothing is affected under either driver.</strong> Where an index compares a column with a constant
 (a status, a kind, a JSON key, a separator), the app writes that constant into the SQL as a
 literal (<code>sql_constant</code> in <code>backend/app/db/literals.py</code>), not as a bind parameter. The driver is
-still pinned (<code>psycopg2-binary</code> in <code>backend/requirements.txt</code>), and one shared test guard
+still pinned (<code>psycopg2-binary</code> in <code>pyproject.toml</code>), and one shared test guard
 (<code>tests/support/driver_guard.py</code>) fails every test that depends on client-side binding the
 moment the driver changes, with a message that points here.</p>
 <h2 id="what-defeats-a-partial-index-and-what-does-not">What defeats a partial index, and what does not<a class="headerlink" href="#what-defeats-a-partial-index-and-what-does-not" title="Permanent link">¶</a></h2>
@@ -2762,7 +2762,7 @@ other. Use <code>column.op("-&gt;", return_type=JSONB)(sql_constant("key"))</cod
 <code>.astext</code> for <code>-&gt;&gt;</code>.</p>
 <h2 id="swapping-the-driver">Swapping the driver<a class="headerlink" href="#swapping-the-driver" title="Permanent link">¶</a></h2>
 <p>Run the audit tests: the shared guard fails first and names this page. Change the driver in
-<code>backend/requirements.txt</code> and the shared guard together. The app-statement test then says
+<code>pyproject.toml</code> and the shared guard together. The app-statement test then says
 whether any query misses its index under the new driver.</p>
 
 

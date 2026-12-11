@@ -606,8 +606,8 @@ save, run or connect to anything; the steps below give you a DataQ that can.
 
 ![After sign-in: the Connections page, where the first thing you add is a datasource](../assets/screenshots/connections-list.png){ .screenshot }
 
-**Prerequisite:** Docker (Compose v2). No source checkout, no conda, no Node, no Azure
-tenant.
+**Prerequisite:** Docker (Compose v2). No source checkout, no Python toolchain, no Node, no
+Azure tenant.
 
 ```bash
 curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/main/docker-compose.ghcr.yml
@@ -856,15 +856,15 @@ to real SSO with **no rebuild** (ADR 0028):
 
 ## Develop from source
 
-**Prerequisites:** **conda** (the backend uses a conda env — not venv/poetry),
+**Prerequisites:** **[uv](https://docs.astral.sh/uv/)** (it builds the backend's environment from the lock file),
 **Docker** + Docker Compose, and **Node 24+ / pnpm 9+** for the frontend.
 
 ```bash
 git clone https://github.com/TheurgicDuke771/DataQ.git
 cd DataQ
-./scripts/setup.sh     # creates the `dataq` conda env, installs pre-commit, pulls
+./scripts/setup.sh     # builds .venv from uv.lock, installs pre-commit, pulls
                        # images, runs DB migrations, seeds dev data, writes a local .env
-conda activate dataq
+source .venv/bin/activate
 docker-compose up      # Postgres + Redis + FastAPI (:8000) + React (:3000) + Celery
                        #   + Mailpit (:8025), the local inbox for sign-in codes
 ```
@@ -976,10 +976,10 @@ scripts/test-backend.sh -k notifications   # extra pytest args pass through
 #    so the DB tests run — no env vars, no wrapper. The one real-broker E2E test
 #    still skips here (see the note below):
 docker compose up -d postgres redis
-conda run -n dataq python -m pytest backend/tests           # → all pass, 1 skipped
+uv run python -m pytest backend/tests           # → all pass, 1 skipped
 
 # 3. No services at all — the DB-backed tests skip, the pure-unit suite still runs green:
-conda run -n dataq python -m pytest backend/tests           # → passes with the DB tests skipped
+uv run python -m pytest backend/tests           # → passes with the DB tests skipped
 
 # Frontend:
 cd frontend && pnpm test
@@ -5058,6 +5058,7 @@ section below.
 - **"Column distinct values contain set" no longer reads the whole column on SQL datasources.** The check now asks the database only for the expected values it finds, so its cost is bounded by the size of the set, not by the column's number of distinct values. On a column with 2 million distinct values the worker's memory use fell from about 620 MiB to nothing measurable. Results are unchanged. The check is now safe on high-cardinality columns.
 - **A failed alert delivery no longer silences the next run of the same failure.** DataQ now records the outcome of every run alert at each of a suite's destinations (delivered, failed or skipped, with a reason code that never carries the webhook URL or error text). When a run repeats the previous run's failures, it is sent again to each destination whose last delivery failed, and to no other, so an alert lost to an outage or a revoked webhook is retried on the next run instead of being deduplicated against an alert nobody received. A linked channel whose secret is missing, and email with recipients but no SMTP settings, now count as failed deliveries rather than quiet skips. The **Always** threshold's description now matches its behaviour: every run alerts, repeats included.
 - **A run lost with the broker fails within about half an hour instead of an hour.** Redis keeps no queue on disk, so a restart between dispatch and pickup loses the task, and the run sat `queued` until the stuck-run reaper's 60 minutes. Now a `queued` run no worker has picked up is failed after `STUCK_QUEUED_RUN_THRESHOLD_MINUTES` (default 30) when the broker holds no message at all, with a reason that says the queue no longer holds it and to run the suite again; with a backlog it keeps the long threshold, since a lost run cannot then be told from a waiting one. A run a worker has picked up now reports `queued_reason: starting` until its checks begin, and is never failed this way. A task delivered after its run was failed now does nothing, where before it ran the suite and overwrote the failure. A run that waited out the long threshold without a worker now says so instead of blaming a worker that stopped mid-run. `<=0` disables the new threshold. The MCP run tools now return `failure_reason` with the run, and a cancelled or failed run no longer keeps a `queued_reason`.
+- **Contributors build the backend environment with uv from a lock file.** `pyproject.toml` declares the backend's dependencies and dependency groups, and `uv.lock` pins every package, transitive ones included, with hashes. `scripts/setup.sh` builds a `.venv` per worktree with `uv sync`; CI and the backend image install with `uv sync --locked`, so what a contributor tests, what CI checks and what the image ships are the same versions. The conda environment and the `requirements*.txt` files are gone: install [uv](https://docs.astral.sh/uv/), run `scripts/setup.sh`, and bump a dependency by editing `pyproject.toml` and running `uv lock`. The image contents are unchanged.
 
 ### Fixed
 
@@ -8191,8 +8192,8 @@ Markdown under `docs/site/` and open a PR — the **Edit** pencil on any page li
 the source. Preview locally:
 
 ```bash
-pip install -r requirements-docs.txt
-mkdocs serve         # live-reload preview at http://127.0.0.1:8000
+uv sync --group docs
+uv run mkdocs serve         # live-reload preview at http://127.0.0.1:8000
 ```
 
 Keep modules **short and plain-language**; link to the in-repo source of truth (ADRs,
@@ -9364,7 +9365,7 @@ driver is a decision and not an accident.
 **Nothing is affected under either driver.** Where an index compares a column with a constant
 (a status, a kind, a JSON key, a separator), the app writes that constant into the SQL as a
 literal (`sql_constant` in `backend/app/db/literals.py`), not as a bind parameter. The driver is
-still pinned (`psycopg2-binary` in `backend/requirements.txt`), and one shared test guard
+still pinned (`psycopg2-binary` in `pyproject.toml`), and one shared test guard
 (`tests/support/driver_guard.py`) fails every test that depends on client-side binding the
 moment the driver changes, with a message that points here.
 
@@ -9432,7 +9433,7 @@ other. Use `column.op("->", return_type=JSONB)(sql_constant("key"))` to match a 
 ## Swapping the driver
 
 Run the audit tests: the shared guard fails first and names this page. Change the driver in
-`backend/requirements.txt` and the shared guard together. The app-statement test then says
+`pyproject.toml` and the shared guard together. The app-statement test then says
 whether any query misses its index under the new driver.
 
 
@@ -20398,6 +20399,11 @@ A stack of PRs, each one green on its own:
 5. The Dependabot `uv` trial; then the `pip` entry is replaced.
 6. CONTRIBUTING rules 17, 18 and 21, CLAUDE.md §§6, 8 and 11, the local-dev docs and a changelog
    fragment.
+
+> **As shipped (2026-12-11):** steps 4 and 6 landed as one PR, so no document pointed at a removed
+> file, and the stack is five PRs. CI audits every group, `mutation` included (`uv export
+> --all-groups`), which supersedes "never audited by CI" in the groups table above; `uv sync`
+> still leaves the `mutation` group out.
 
 ## Alternatives considered
 
