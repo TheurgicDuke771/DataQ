@@ -152,6 +152,30 @@ destination at all: its secret is missing from the secret store, the secret stor
 its host is not on the allowed list, or email has recipients but no SMTP settings. The
 recorded reason is one of those codes, never the error text, which can carry the webhook URL.
 
+## Delivery status — did the alert get through?
+
+Each channel shows the outcome of its last delivery, so a revoked webhook or an expired SMTP
+password shows up before someone asks why nobody was told:
+
+- **Settings → Notification channels** has a **Last delivery** column. **Last delivery
+  failed** carries when, the reason in words (the HTTP status where there was one) and how
+  many suites it failed for. **Delivered** carries when the last alert got through. **Never
+  attempted** means no alert has been due to that channel yet: it has not been shown to
+  work, which is not the same as working. **No delivery yet** means DataQ has a record but nothing
+  has got through: a failed alert was closed because the destination was removed first.
+- **A suite's Notifications panel** names each linked channel whose last delivery for *that
+  suite* failed.
+- **Admin → Overview** raises an **Alert delivery failed** row in *Needs attention* for each
+  failing channel, and one for suites' own Teams, Slack or email destinations (overrides and
+  the workspace default together).
+
+The state is that of the last *attempt*, read from DataQ's own record: DataQ does not probe
+the receiver to show it. A failure clears on the next delivery that gets through, which is
+the next run of the same failure, or the next new failure. The same fields are in the REST
+API (`delivery` on each notification channel, `failed_deliveries` on the admin workspace
+health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
+`get_notification_config` (which also covers the suite's own destinations).
+
 ## Snooze / suppression
 
 Snooze a specific check's alerts for N hours from the suite's check list (e.g. during a
@@ -233,5 +257,6 @@ card shows the same comparison for the pipeline run that triggered a failing sui
 | Symptom | Check |
 |---|---|
 | No alert on a failing run | Suite panel: enabled? threshold covers the severity? Dedup: did the *same* checks already fail in the previous run? All failing checks snoozed? |
+| No alert arrived, though the run should have alerted | The channel's **Last delivery** state. **Last delivery failed** names the reason: a rejected or revoked webhook, a missing secret, an unreachable host or an SMTP refusal. Fix it and the next run of the same failure is sent again. **Never attempted** means no alert has been due there yet. |
 | Teams/Slack alert rejected | Webhook host must be on the allowed-hosts list; the URL secret must exist in the secret store. |
 | Alert on every run wanted | Set the suite's threshold to **Always (every run)**: every run alerts, clean runs and repeated failures included; dedup does not apply. |

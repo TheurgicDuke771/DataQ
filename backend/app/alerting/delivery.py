@@ -57,6 +57,49 @@ class DeliveryReason(StrEnum):
     NO_LONGER_CONFIGURED = "no_longer_configured"
 
 
+#: The fixed sentence each reason reads as on the API, MCP and UI.
+REASON_TEXT: Final[dict[DeliveryReason, str]] = {
+    DeliveryReason.REJECTED: (
+        "The receiver refused the message (HTTP 4xx): the webhook may have been revoked or "
+        "its URL changed."
+    ),
+    DeliveryReason.RECEIVER_ERROR: "The receiver failed to handle the message (HTTP 5xx).",
+    DeliveryReason.TIMEOUT: "The receiver did not answer in time.",
+    DeliveryReason.UNREACHABLE: "The receiver could not be reached (network, DNS or TLS).",
+    DeliveryReason.NOT_ALLOWED: (
+        "The destination's host is not on DataQ's allowed list for this channel type, so "
+        "nothing was sent."
+    ),
+    DeliveryReason.SECRET_MISSING: (
+        "The destination's secret is missing from the secret store, so nothing was sent."
+    ),
+    DeliveryReason.SECRET_STORE_UNAVAILABLE: (
+        "The secret store could not be reached, so nothing was sent."
+    ),
+    DeliveryReason.NOT_CONFIGURED: (
+        "Email has recipients but the workspace SMTP settings are incomplete, so nothing was "
+        "sent."
+    ),
+    DeliveryReason.SMTP_AUTH: "The SMTP server rejected DataQ's login.",
+    DeliveryReason.SMTP_REFUSED: "The SMTP server refused the message, sender or recipients.",
+    DeliveryReason.UNKNOWN: "The send failed for a reason DataQ did not classify.",
+    DeliveryReason.REPEAT: "A repeat of an alert this destination already received.",
+    DeliveryReason.NO_LONGER_CONFIGURED: (
+        "A retry was due, but the suite no longer has this destination."
+    ),
+}
+
+
+def reason_text(reason: str | None) -> str | None:
+    """The fixed sentence for a stored reason code; ``None`` for no reason or an unknown code."""
+    if reason is None:
+        return None
+    try:
+        return REASON_TEXT[DeliveryReason(reason)]
+    except ValueError:
+        return None
+
+
 @dataclass(frozen=True)
 class Destination:
     """One place a run alert goes: a linked channel, or the suite's own destination."""

@@ -72,6 +72,7 @@ fixed — the connection, the suites list, or the health item further down the p
 | Polling stalled / failing | An orchestration connection is overdue for a poll, or is being polled on schedule and erroring. Pipeline completions may not be reaching DataQ. |
 | Stored credential rejected | A datasource rejected the stored credential the last time real work used it. |
 | Trigger env mismatch | A pipeline keeps succeeding in one environment while the only enabled binding targets another, so no suite is triggered. Only mismatches on suites you can see are listed. |
+| Alert delivery failed | The last alert to a channel, or to suites' own Teams, Slack or email destinations, did not get through. The row names the reason and the suite; the next run of the same failure retries it. |
 | Orphan secrets found | The last sweep found stored credentials that no connection references any more. |
 | Anything marked **not monitored** | See below. |
 
@@ -407,6 +408,9 @@ destinations are not set in the app: they come from the deployment's configurati
 alerts through them **in addition to** its linked channels. The card above the channel list
 says so and names the variables; the [notifications guide](notifications.md#channels) has
 the detail.
+
+The list's **Last delivery** column shows whether each channel's last alert got through, and
+why not when it failed ([delivery status](notifications.md#delivery-status-did-the-alert-get-through)).
 
 ## Settings — sign-in access (read-only)
 

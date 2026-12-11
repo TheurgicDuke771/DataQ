@@ -42,6 +42,17 @@ const TEAMS_CHANNEL: NotificationChannel = {
   has_payload_template: false,
   auth_header_name: null,
   has_auth_header: false,
+  delivery: {
+    scope: 'workspace',
+    state: 'never_attempted',
+    last_attempted_at: null,
+    last_delivered_at: null,
+    failed_suite_count: 0,
+    last_failed_at: null,
+    last_failure_reason: null,
+    last_failure_reason_text: null,
+    last_failure_http_status: null,
+  },
 };
 
 const WEBHOOK_CHANNEL: NotificationChannel = {
@@ -57,6 +68,17 @@ const WEBHOOK_CHANNEL: NotificationChannel = {
   has_payload_template: false,
   auth_header_name: null,
   has_auth_header: false,
+  delivery: {
+    scope: 'workspace',
+    state: 'never_attempted',
+    last_attempted_at: null,
+    last_delivered_at: null,
+    failed_suite_count: 0,
+    last_failed_at: null,
+    last_failure_reason: null,
+    last_failure_reason_text: null,
+    last_failure_http_status: null,
+  },
 };
 
 function renderPanel() {
@@ -80,6 +102,33 @@ describe('NotificationChannelsPanel', () => {
     expect(screen.getByText('https://events.example/hook')).toBeInTheDocument();
     expect(screen.queryByText('THE_HMAC_SECRET')).not.toBeInTheDocument();
     expect(screen.queryByText('secret-value')).not.toBeInTheDocument();
+  });
+
+  it('says in text when a channel last failed to deliver, and why', async () => {
+    mockList.mockResolvedValue([
+      {
+        ...TEAMS_CHANNEL,
+        delivery: {
+          ...TEAMS_CHANNEL.delivery,
+          state: 'failed',
+          failed_suite_count: 2,
+          last_failed_at: '2026-12-01T10:00:00Z',
+          last_failure_reason: 'rejected',
+          last_failure_reason_text: 'The receiver refused the message.',
+          last_failure_http_status: 404,
+        },
+      },
+      WEBHOOK_CHANNEL,
+    ]);
+    renderPanel();
+
+    expect(await screen.findByText('Last delivery failed')).toBeInTheDocument();
+    expect(
+      screen.getByText(/\(HTTP 404\): The receiver refused the message\./),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/For 2 suite\(s\)\./)).toBeInTheDocument();
+    // A channel no alert has reached is not shown as working.
+    expect(screen.getByText('Never attempted')).toBeInTheDocument();
   });
 
   it('shows an empty state when there are no channels', async () => {

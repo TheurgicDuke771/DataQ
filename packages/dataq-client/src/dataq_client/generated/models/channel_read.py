@@ -11,6 +11,7 @@ from typing_extensions import Self
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.channel_delivery_read import ChannelDeliveryRead
     from ..models.channel_read_payload_template_type_0 import ChannelReadPayloadTemplateType0
 
 
@@ -35,6 +36,16 @@ class ChannelRead:
     instead, the same presence-only shape already used for genuine secrets.
 
         Attributes:
+            delivery (ChannelDeliveryRead): The channel's alert delivery standing (#2639), from the last attempt recorded
+                per
+                suite. `scope` says what it covers: `workspace` = every suite the channel is linked to
+                (`failed_suite_count` counts them, no suite is named), `suite` = only the suite in the
+                path. `state`: `never_attempted` = no alert has been due at this channel in scope, which
+                is not the same as working; `failed` = its last delivery for at least one suite failed
+                and no later one succeeded, and the next repeat of that failure will retry it;
+                `delivered` = its last real attempt went through; `skipped` = recorded but never
+                delivered (a failed alert closed because the destination was removed first). A reason
+                is a fixed code with its sentence, never error text.
             email_recipients (None | str):
             has_webhook (bool):
             id (UUID):
@@ -49,6 +60,7 @@ class ChannelRead:
             webhook_url (None | str | Unset):
     """
 
+    delivery: ChannelDeliveryRead
     email_recipients: None | str
     has_webhook: bool
     id: UUID
@@ -65,6 +77,8 @@ class ChannelRead:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.channel_read_payload_template_type_0 import ChannelReadPayloadTemplateType0
+
+        delivery = self.delivery.to_dict()
 
         email_recipients: None | str
         email_recipients = self.email_recipients
@@ -113,6 +127,7 @@ class ChannelRead:
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
+                "delivery": delivery,
                 "email_recipients": email_recipients,
                 "has_webhook": has_webhook,
                 "id": id,
@@ -139,9 +154,11 @@ class ChannelRead:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.channel_delivery_read import ChannelDeliveryRead
         from ..models.channel_read_payload_template_type_0 import ChannelReadPayloadTemplateType0
 
         d = dict(src_dict)
+        delivery = ChannelDeliveryRead.from_dict(d.pop("delivery"))
 
         def _parse_email_recipients(data: object) -> None | str:
             if data is None:
@@ -209,6 +226,7 @@ class ChannelRead:
         webhook_url = _parse_webhook_url(d.pop("webhook_url", UNSET))
 
         channel_read = cls(
+            delivery=delivery,
             email_recipients=email_recipients,
             has_webhook=has_webhook,
             id=id,

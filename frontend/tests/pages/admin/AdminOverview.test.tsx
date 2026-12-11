@@ -57,6 +57,7 @@ const HEALTHY: AdminHealth = {
       last_error: null,
     },
   ],
+  failed_deliveries: [],
   generated_at: '2026-09-05T09:00:00Z',
 };
 
@@ -158,6 +159,54 @@ describe('AdminOverview needs-attention feed', () => {
       'href',
       '/connections/d1/edit',
     );
+  });
+
+  it('raises a failed alert delivery with the channel, the suite count and the reason', async () => {
+    mocked.getAdminHealth.mockResolvedValue({
+      ...HEALTHY,
+      failed_deliveries: [
+        {
+          channel_type: 'slack',
+          channel_id: 'ch1',
+          channel_name: 'ops-slack',
+          failed_suite_count: 3,
+          last_failed_at: '2026-09-05T08:30:00Z',
+          suite_id: 's1',
+          suite_name: 'orders',
+          reason: 'rejected',
+          reason_text: 'The receiver refused the message.',
+          http_status: 404,
+        },
+        {
+          channel_type: 'teams',
+          channel_id: null,
+          channel_name: null,
+          failed_suite_count: 1,
+          last_failed_at: '2026-09-05T08:40:00Z',
+          suite_id: 's2',
+          suite_name: 'payments',
+          reason: 'timeout',
+          reason_text: 'The receiver did not answer in time.',
+          http_status: null,
+        },
+      ],
+    });
+    renderSubPage(<AdminOverview />);
+
+    expect(
+      await screen.findByText('Alert delivery failed — Slack channel ops-slack'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/3 suites, most recently orders \(HTTP 404\)/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View channels' })).toHaveAttribute(
+      'href',
+      '/admin/settings',
+    );
+    expect(
+      screen.getByText(
+        "Alert delivery failed — Microsoft Teams (suites' own destination or the workspace default)",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View suite' })).toHaveAttribute('href', '/suites/s2');
   });
 
   it('renders a never-observed credential as not monitored rather than omitting it', async () => {
