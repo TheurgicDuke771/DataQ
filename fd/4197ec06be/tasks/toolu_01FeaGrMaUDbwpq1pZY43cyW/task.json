@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01FeaGrMaUDbwpq1pZY43cyW",
+  "agent_id": "ac3bcfd4bf76e2248",
+  "subagent_type": "docs-consistency-guard",
+  "task_description": "Docs consistency review PR 2981",
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 61722,
+    "cache_read_tokens": 293844,
+    "output_tokens": 8600,
+    "api_call_count": 7
+  },
+  "started_at": "2026-12-11T16:15:40.101922+05:30",
+  "completed_at": "2026-12-11T16:16:44.436131+05:30"
+}
