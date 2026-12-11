@@ -84,6 +84,11 @@ class Settings(BaseSettings):
     telemetry_file_path: str = ""
     telemetry_export_interval_s: int = Field(default=60, ge=1, le=3600)
 
+    # Platform metrics (ADR 0055): the operator's switch alone, exported through the exporters
+    # above. The interval is both the export interval and the API's snapshot refresh.
+    platform_metrics_enabled: bool = False
+    platform_metrics_interval_s: int = Field(default=60, ge=5, le=3600)
+
     # OpenLineage emission (ADR 0034, #758) — dark by default.
     openlineage_url: str | None = None
     openlineage_disabled: bool = False
@@ -676,6 +681,17 @@ class Settings(BaseSettings):
         ):
             raise ValueError(
                 "TELEMETRY_SINK=otlp requires OTEL_EXPORTER_OTLP_ENDPOINT or "
+                "APPLICATIONINSIGHTS_CONNECTION_STRING"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_platform_metrics(self) -> "Settings":
+        if self.platform_metrics_enabled and not (
+            self.otel_exporter_otlp_endpoint or self.applicationinsights_connection_string
+        ):
+            raise ValueError(
+                "PLATFORM_METRICS_ENABLED requires OTEL_EXPORTER_OTLP_ENDPOINT or "
                 "APPLICATIONINSIGHTS_CONNECTION_STRING"
             )
         return self

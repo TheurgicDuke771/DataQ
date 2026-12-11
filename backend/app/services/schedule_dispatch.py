@@ -30,7 +30,7 @@ from typing import Any
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.orm import Session
 
-from backend.app.core import usage_telemetry
+from backend.app.core import platform_metrics, usage_telemetry
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Connection, Run, Schedule, Suite
@@ -408,14 +408,24 @@ def _dispatch_batch(
                 "task_ids": [task_id for _, task_id in sent],
             },
         )
+    failed_rows = 0
     if failed:
-        session.execute(
+        result = session.execute(
             update(Run)
             .where(Run.id.in_([item.run_id for item in failed]), Run.status == "queued")
             .values(**run_dispatch.dispatch_failed_values(at=datetime.now(UTC)))
         )
+        rowcount = getattr(result, "rowcount", -1)
+        if isinstance(rowcount, int) and rowcount >= 0:
+            failed_rows = rowcount
+        else:  # the driver could not say: count the runs this tick tried to fail
+            log.warning("schedule_dispatch_rowcount_unknown", attempted=len(failed))
+            failed_rows = len(failed)
     if sent or failed:
         session.commit()
+        platform_metrics.record_platform_failures(
+            platform_metrics.PlatformFailure.DISPATCH_FAILED, failed_rows
+        )
     outcomes["dispatched"] = len(sent)
     outcomes["dispatch_failed"] = len(failed)
     outcomes["claimed"] = len(claimed)

@@ -38,6 +38,99 @@
   whether or not anything calls `/readyz`, and the probe only reads the last answer. An answer
   older than 30 seconds (a check stuck resolving the broker's name) reads `unknown`.
 
+## Platform metrics
+
+DataQ can export a small, fixed set of metrics about its own health, for a monitoring system
+to alert on. They are off by default.
+
+**Turn them on** with `PLATFORM_METRICS_ENABLED=true` on the API and the worker (Helm:
+`config.platformMetrics.enabled`). They leave through the same exporters as traces and logs:
+Application Insights (`APPLICATIONINSIGHTS_CONNECTION_STRING`) and/or OTLP
+(`OTEL_EXPORTER_OTLP_ENDPOINT`). With neither set, the API refuses to start.
+`PLATFORM_METRICS_INTERVAL_S` (default 60) sets how often they are exported.
+
+DataQ serves no `/metrics` endpoint. To use Prometheus:
+
+- **Through an OpenTelemetry Collector (recommended).** Point `OTEL_EXPORTER_OTLP_ENDPOINT` at
+  the Collector. Its pipelines send metrics to Prometheus (a `prometheus` exporter to scrape,
+  or remote write) and traces and logs wherever they already go.
+- **Straight to Prometheus.** Start Prometheus with `--web.enable-otlp-receiver` and set
+  `OTEL_EXPORTER_OTLP_ENDPOINT=http://<prometheus>:9090/api/v1/otlp`. DataQ derives the
+  traces and logs paths from the same base, and Prometheus does not accept those. Use this only
+  when nothing else needs DataQ's traces and logs.
+
+On the AWS reference stack, the collector sidecar has pipelines for traces and logs only, so it
+drops metrics.
+
+### What is exported
+
+| Metric (Prometheus name) | Type | Labels | Meaning |
+|---|---|---|---|
+| `dataq_runs_active` | gauge | `status`: `queued`, `running` | Runs in each state. Queued includes runs held back by admission limits |
+| `dataq_runs_queued_oldest_age_seconds` | gauge | none | Age of the oldest queued run nothing holds back (no worker has it, no limit is holding it). `0` when there is none |
+| `dataq_broker_queue_depth` | gauge | `queue`: `celery`, `llm` | Messages waiting in each task queue |
+| `dataq_broker_reachable` | gauge | none | `1` when the API's broker probe gets an answer, `0` when it does not |
+| `dataq_beat_heartbeat_age_seconds` | gauge | none | Time since beat's once-a-minute heartbeat task last ran. Beat publishes it and a worker runs it, so it also grows when the workers or the broker are down |
+| `dataq_runs_platform_failures_total` | counter | `reason`: `dispatch_failed`, `stuck`, `lost_queued`, `never_picked_up`, `worker_lost` | Runs the platform failed, not a check: the broker refused the task; the stuck-run reaper failed it (`stuck` for a running run or one held back, `lost_queued` when the broker had lost its task, `never_picked_up` when no worker took it in time); or the worker process running it was killed |
+| `dataq_alerts_delivery_failures_total` | counter | `channel_type`: `teams`, `slack`, `email`, `webhook` | Run-alert destinations whose delivery failed. Connection-health and workspace alerts are not counted |
+
+The names are a stable contract. Labels come only from the fixed sets above: no metric carries
+a suite, connection, run or user, a name, an address or error text. In OpenTelemetry the same
+metrics are named with dots (`dataq.runs.active`, `dataq.runs.queued.oldest_age`,
+`dataq.runs.platform_failures`, and so on), under the meter `dataq.platform`.
+
+How to read them:
+
+- **Unknown is a gap, not a zero.** When the API cannot read a gauge's source (the database
+  or the broker is down, beat has never run, the broker probe has not answered yet), that
+  gauge has no value until it can. A healthy idle deployment reports `0` runs in both states,
+  so the series never disappears while things work.
+- **The gauges come from the API.** Each API instance refreshes them on the export interval
+  from a few indexed reads, never on a request, and every instance reports the same values:
+  aggregate with `max`.
+- **The counters come from whichever process failed the run or recorded the delivery**: the
+  API and the worker, each worker process separately. Each process is its own series
+  (`service.instance.id`, Prometheus's `instance`), and its counters restart from zero when it
+  does: use `increase()` or `rate()`, summed. A worker process killed outright loses what it
+  counted since its last export; the runs it was running are still counted, as `worker_lost`
+  or `stuck`, by the process that fails them.
+
+### Sample alert rules
+
+```yaml
+groups:
+  - name: dataq
+    rules:
+      - alert: DataQRunsWaiting
+        expr: max(dataq_runs_queued_oldest_age_seconds) > 900
+        for: 5m
+        annotations:
+          summary: A run has waited over 15 minutes with no worker taking it
+      - alert: DataQBeatStale
+        expr: max(dataq_beat_heartbeat_age_seconds) > 600
+        for: 5m
+        annotations:
+          summary: Nothing has been scheduled for 10 minutes (beat, the workers or the broker)
+      - alert: DataQPlatformFailedRuns
+        expr: sum by (reason) (increase(dataq_runs_platform_failures_total[15m])) > 0
+        annotations:
+          summary: The platform failed runs ({{ $labels.reason }})
+      - alert: DataQAlertDeliveryFailing
+        expr: sum by (channel_type) (increase(dataq_alerts_delivery_failures_total[15m])) > 0
+        annotations:
+          summary: Run alerts are not reaching {{ $labels.channel_type }}
+      - alert: DataQBrokerUnreachable
+        expr: min(dataq_broker_reachable) == 0
+        for: 5m
+        annotations:
+          summary: An API instance cannot reach the task broker; runs started now fail
+      - alert: DataQMetricsMissing
+        expr: absent(dataq_runs_active)
+        for: 10m
+        annotations:
+          summary: DataQ's platform metrics stopped arriving
+```
+
 ## Signals worth alerting on
 
 | Log event or condition | Meaning |

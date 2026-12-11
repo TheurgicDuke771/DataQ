@@ -213,7 +213,7 @@ def test_http_error_is_isolated_not_raised(
     post = _CapturePost(status_code=500)
     monkeypatch.setattr(httpx, "post", post)
     _publisher({_WS_NAME: _WS_URL}).publish(db_session, _report(suite, worst="critical"))
-    assert post.calls == [_WS_URL]
+    assert post.calls == [_WS_URL], "a 5xx may follow a delivery: never retried"
 
 
 def test_channel_alone_delivers_with_no_suite_or_workspace_webhook(
