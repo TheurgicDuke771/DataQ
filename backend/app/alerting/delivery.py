@@ -43,8 +43,8 @@ class DeliveryReason(StrEnum):
     #: The destination failed DataQ's send-time host check (allowlist / private address).
     NOT_ALLOWED = "destination_not_allowed"
     #: The destination's secret is gone from the secret store.
-    SECRET_MISSING = "secret_missing"  # noqa: S105 — a reason code, not a secret
-    SECRET_STORE_UNAVAILABLE = "secret_store_unavailable"  # noqa: S105 — a reason code
+    SECRET_MISSING = "secret_missing"  # noqa: S105  # nosec B105 — a reason code
+    SECRET_STORE_UNAVAILABLE = "secret_store_unavailable"  # noqa: S105  # nosec B105
     #: The channel type's transport is not configured (email without SMTP settings).
     NOT_CONFIGURED = "not_configured"
     SMTP_AUTH = "smtp_auth"
