@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_014KDfZEJrGaDGq6kMhciLwc",
+  "agent_id": "a07385a11df9da467",
+  "subagent_type": "docs-consistency-guard",
+  "task_description": "Review ADR 0055 PR 3021",
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 61113,
+    "cache_read_tokens": 413544,
+    "output_tokens": 11702,
+    "api_call_count": 9
+  },
+  "started_at": "2026-12-12T01:28:17.899638+05:30",
+  "completed_at": "2026-12-12T01:29:50.485218+05:30"
+}

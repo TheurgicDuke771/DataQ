@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "d99f0c24459f",
+  "strategy": "manual-commit",
+  "branch": "docs/2640-adr-platform-metrics",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "docs/site/adr/0055-platform-metrics-over-otlp.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/d9/9f0c24459f/0/metadata.json",
+      "transcript": "/d9/9f0c24459f/0/full.jsonl",
+      "compact_transcript": "/d9/9f0c24459f/0/transcript.jsonl",
+      "content_hash": "/d9/9f0c24459f/0/content_hash.txt",
+      "prompt": "/d9/9f0c24459f/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 30597,
+    "cache_read_tokens": 1445393,
+    "output_tokens": 9339,
+    "api_call_count": 9,
+    "subagent_tokens": {
+      "input_tokens": 26,
+      "cache_creation_tokens": 120292,
+      "cache_read_tokens": 621933,
+      "output_tokens": 13103,
+      "api_call_count": 13
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 120,
+    "layers": {
+      "betterleaks": 36,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 49,
+      "credentialed_uri": 35,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
