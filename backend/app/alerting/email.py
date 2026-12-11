@@ -414,7 +414,10 @@ class EmailPublisher:
             html=render_html_body(report),
         )
         try:
-            self._send(message, password=password)
+            delivery.send_with_retry(
+                lambda: self._send(message, password=password),
+                log_context={"run_id": str(report.run_id), "channel_type": "email"},
+            )
         except Exception as exc:
             log.exception("email_send_failed", run_id=str(report.run_id))
             log.warning(
@@ -506,8 +509,17 @@ class EmailPublisher:
         property that must not be able to differ between two copies of it.
         """
         context = ssl.create_default_context()
-        with smtplib.SMTP(self._smtp_host, self._smtp_port, timeout=self._timeout) as server:
-            server.starttls(context=context)
-            # mypy: guarded by the transport check in both callers.
-            server.login(self._username or "", password)
+        try:
+            server = smtplib.SMTP(self._smtp_host, self._smtp_port, timeout=self._timeout)
+        except Exception as exc:
+            delivery.mark_not_delivered(exc)
+            raise
+        with server:
+            try:
+                server.starttls(context=context)
+                # mypy: guarded by the transport check in both callers.
+                server.login(self._username or "", password)
+            except Exception as exc:
+                delivery.mark_not_delivered(exc)
+                raise
             server.send_message(message)

@@ -254,13 +254,18 @@ class WebhookPublisher:
                 failed_checks=report.failed_checks,
             )
 
-        def on_error(_exc: BaseException) -> None:
+        def on_error(exc: BaseException) -> None:
             # One bad destination must not block delivery to the others.
-            log.exception("webhook_destination_send_failed", run_id=str(report.run_id))
+            log.error("webhook_destination_send_failed", run_id=str(report.run_id), exc_info=exc)
 
         # Two channels with the same URL deliver once, signed with the first one's key.
         outcomes += delivery.send_to_each(
-            targets, send, url_of=lambda dest: dest.url, allowed=allowed, on_error=on_error
+            targets,
+            send,
+            url_of=lambda dest: dest.url,
+            allowed=allowed,
+            on_error=on_error,
+            log_context={"run_id": str(report.run_id), "channel_type": "webhook"},
         )
         if outcomes and not any(o.status == delivery.DELIVERED for o in outcomes):
             # Every destination failed/was blocked — the aggregate signal

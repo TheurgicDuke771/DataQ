@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from backend.app.alerting import delivery
 from backend.app.alerting.base import (
     AlertPublisher,
     AlertUndeliverableError,
@@ -67,16 +68,17 @@ class CompositePublisher:
         it is logged, and its destinations keep their previous outcome.
         """
         outcomes: list[DeliveryOutcome] = []
-        for publisher in self._publishers:
-            try:
-                outcomes += publisher.publish(session, report) or []
-            except Exception:
-                # One channel failing must not stop the others or fail the run.
-                log.exception(
-                    "channel_publish_failed",
-                    channel=type(publisher).__name__,
-                    run_id=str(report.run_id),
-                )
+        with delivery.retry_window():  # one retry deadline across every channel
+            for publisher in self._publishers:
+                try:
+                    outcomes += publisher.publish(session, report) or []
+                except Exception:
+                    # One channel failing must not stop the others or fail the run.
+                    log.exception(
+                        "channel_publish_failed",
+                        channel=type(publisher).__name__,
+                        run_id=str(report.run_id),
+                    )
         return outcomes
 
     def publish_health(self, session: Session, report: ConnectionHealthReport) -> bool:
