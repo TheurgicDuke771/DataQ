@@ -353,6 +353,7 @@ def reservoir_sample(
 
         if local:
             held = _write_slots(held, batch, local, slots)
+        del batch
 
     if held is None:
         return [], walked
