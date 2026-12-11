@@ -284,9 +284,12 @@ Task-level status is in [docs/progress.md](docs/progress.md); this section holds
 **v1.4 closed 2026-12-09: `v1.4.0` released** (clearance, planned to 12-16, closed a week
 early). Every issue open at the plan was fixed, closed with a reason, rolled to v1.5 by name,
 or parked in `Parked — blocked on cloud infrastructure` (label `blocked/infra`).
-**Current cycle: v1.5, 2027-01-04 → 02-27** ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)).
-Week 5's no-cloud build items were pulled forward (milestone 41) and all ten merged by
-2026-12-11; the umbrella milestone holds the rest until the per-week milestones are cut at kickoff.
+**Current cycle: v1.5, planned 2027-01-04 → 02-27, started early on 2026-12-11 by the owner**
+([context/roadmap-v1.5.md](context/roadmap-v1.5.md)). Week 5's no-cloud items all merged by
+2026-12-11. Weeks 1–2 decisions are made ([context/research-v1.5.md](context/research-v1.5.md)):
+features incident ownership (#2978) and dbt test-results import (#2979), each ADR-first; no
+OpenLineage receiver (#2980, enrich emission); a **full move to uv** (ADR 0054, #2523; conda
+stays the rule until its rollout lands). Weeks 3–4 (resilience epic #2636) are under way.
 - **Active blockers:** none. The Databricks Free Edition warehouse starts again (owner signed in
   2026-12-11); it stays stopped by default.
 - **Accepted advisories:** four `orjson` 3.13.0 advisories with no fixed release are ignored by
