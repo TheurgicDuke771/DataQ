@@ -113,8 +113,8 @@ config:
     # and beat; events go to usage-events.jsonl in it. ReadWriteMany if those pods span nodes.
     existingClaim: ""
   # Platform metrics (backend v1.5.0 on): queue depth, run states, platform failures, pushed
-  # over OTLP to otlpEndpoint (or App Insights from existingSecret); the api refuses to start
-  # enabled without one. No scrape endpoint.
+  # over OTLP to otlpEndpoint (or App Insights from existingSecret); the api, worker and beat
+  # refuse to start enabled without one. No scrape endpoint.
   platformMetrics:
     enabled: false
     intervalSeconds: 60

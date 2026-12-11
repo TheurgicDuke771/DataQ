@@ -415,7 +415,12 @@ def _dispatch_batch(
             .where(Run.id.in_([item.run_id for item in failed]), Run.status == "queued")
             .values(**run_dispatch.dispatch_failed_values(at=datetime.now(UTC)))
         )
-        failed_rows = int(getattr(result, "rowcount", 0) or 0)
+        rowcount = getattr(result, "rowcount", -1)
+        if isinstance(rowcount, int) and rowcount >= 0:
+            failed_rows = rowcount
+        else:  # the driver could not say: count the runs this tick tried to fail
+            log.warning("schedule_dispatch_rowcount_unknown", attempted=len(failed))
+            failed_rows = len(failed)
     if sent or failed:
         session.commit()
         platform_metrics.record_platform_failures(

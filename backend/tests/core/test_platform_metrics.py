@@ -283,14 +283,127 @@ def test_a_failing_database_leaves_its_gauges_unknown() -> None:
     )
 
 
-def test_refresh_never_raises_and_keeps_the_last_snapshot(reader: Any) -> None:
-    platform_metrics._snapshot = previous = _snapshot()
+def test_a_failed_refresh_reports_every_gauge_unknown_at_once(reader: Any) -> None:
+    """The last good values must not stand in for three intervals after the source failed."""
+    platform_metrics._snapshot = _snapshot()
 
     def _factory() -> Any:
         raise RuntimeError("pool exhausted")
 
     platform_metrics.refresh_snapshot(_factory)
-    assert platform_metrics._snapshot is previous
+    points = _points(reader)
+    assert not points.get("dataq.runs.active")
+    assert not points.get("dataq.broker.queue.depth")
+    assert not points.get("dataq.beat.heartbeat.age")
+
+
+def test_a_refresh_that_outlasts_the_interval_is_reported_and_not_stacked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    import threading
+
+    release = threading.Event()
+    calls: list[int] = []
+    warned: list[str] = []
+
+    def _hung(_factory: Any) -> None:
+        calls.append(1)
+        release.wait(5)
+
+    monkeypatch.setattr(platform_metrics, "refresh_snapshot", _hung)
+    monkeypatch.setattr(platform_metrics, "_warn", lambda kind, **_k: warned.append(kind))
+
+    async def _run() -> None:
+        stop = asyncio.Event()
+        no_session: Any = lambda: None  # noqa: E731 - the hung refresh never opens one
+        task = asyncio.create_task(platform_metrics.snapshot_loop(no_session, stop, 0.05))
+        await asyncio.sleep(0.3)
+        stop.set()
+        release.set()
+        await asyncio.wait_for(task, 2)
+
+    asyncio.run(_run())
+    assert len(calls) == 1, "a hung refresh must keep its slot, not start a second"
+    assert "snapshot_timeout" in warned
+
+
+def test_a_failure_logs_at_once_then_at_most_once_per_interval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from structlog.testing import capture_logs
+
+    clock = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    platform_metrics._warned.clear()
+    with capture_logs() as logs:
+        for _ in range(3):
+            platform_metrics._warn("runs", exc_info=False)
+        clock[0] += platform_metrics._WARN_EVERY_S + 1
+        platform_metrics._warn("runs", exc_info=False)
+        platform_metrics._recovered("runs")
+        platform_metrics._warn("runs", exc_info=False)
+
+    lines = [e for e in logs if e["event"] == "platform_metrics_failed"]
+    assert [e["suppressed"] for e in lines] == [0, 2, 0]
+
+
+def test_a_rejected_attribute_value_is_named_in_the_log(reader: Any) -> None:
+    from structlog.testing import capture_logs
+
+    platform_metrics._warned.clear()
+    with capture_logs() as logs:
+        platform_metrics.record_platform_failures("bogus_reason")
+    (line,) = [e for e in logs if e["event"] == "platform_metrics_failed"]
+    assert line["value"] == "bogus_reason"
+    assert line["exc_info"] is False
+
+
+def test_a_forked_child_never_exports_through_the_inherited_reader(
+    tmp_path: Any,
+) -> None:
+    """The SDK restarts an inherited reader's thread in the child: without the owner check the
+    child would send the parent's counts again, under the parent's instance id."""
+    import warnings
+
+    from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult
+
+    out = tmp_path / "exports"
+
+    class _Recording(MetricExporter):  # type: ignore[misc]
+        def export(self, metrics_data: Any, timeout_millis: float = 0, **_k: Any) -> Any:
+            with out.open("a") as fh:
+                fh.write(f"{os.getpid()}\n")
+            return MetricExportResult.SUCCESS
+
+        def force_flush(self, timeout_millis: float = 0) -> bool:
+            return True
+
+        def shutdown(self, timeout_millis: float = 0, **_k: Any) -> None:
+            pass
+
+    platform_metrics.reset()
+    settings = Settings(platform_metrics_enabled=True, otel_exporter_otlp_endpoint="http://c:4318")
+    try:
+        assert platform_metrics.configure("test", settings, metric_exporters=[_Recording()])
+        platform_metrics.record_platform_failures(PlatformFailure.STUCK)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)  # fork with threads
+            pid = os.fork()
+        if pid == 0:  # pragma: no cover - the child
+            code = 0
+            try:
+                platform_metrics._state.meter_provider.force_flush()  # type: ignore[union-attr]
+            except BaseException:
+                code = 1
+            os._exit(code)
+        _, status = os.waitpid(pid, 0)
+        assert os.waitstatus_to_exitcode(status) == 0
+        assert not out.exists(), "the child exported through the parent's reader"
+        platform_metrics.flush()
+        assert out.read_text().split() == [str(os.getpid())]
+    finally:
+        platform_metrics.reset()
 
 
 # ─────────────────────────────── counting sites ───────────────────────────────
@@ -387,6 +500,32 @@ def test_the_schedule_tick_counts_the_runs_it_failed(
 
     assert summary["dispatch_failed"] == 3
     assert _counter(reader, "dataq.runs.platform_failures") == {"dispatch_failed": 3}
+
+
+def test_the_schedule_tick_counts_its_attempts_when_the_driver_hides_the_rowcount(
+    db_session: Any, reader: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _schedules(db_session, _schedule_suite(db_session), 2)
+
+    def _down(_run_id: object) -> str:
+        raise ConnectionError("broker down")
+
+    class _NoRowcount:
+        def __init__(self, inner: Any) -> None:
+            self._inner = inner
+            self.rowcount = -1
+
+    real_execute = db_session.execute
+
+    def _execute(stmt: Any, *a: Any, **k: Any) -> Any:
+        result = real_execute(stmt, *a, **k)
+        return _NoRowcount(result) if getattr(stmt, "is_update", False) else result
+
+    monkeypatch.setattr(run_dispatch, "dispatch_run", _down)
+    monkeypatch.setattr(db_session, "execute", _execute)
+    schedule_dispatch.dispatch_due_schedules(db_session, now=SCHEDULE_NOW)
+
+    assert _counter(reader, "dataq.runs.platform_failures") == {"dispatch_failed": 2}
 
 
 def test_failed_deliveries_count_by_channel_type(db_session: Any, reader: Any) -> None:

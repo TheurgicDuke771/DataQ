@@ -311,8 +311,11 @@ def _flush_child_usage_telemetry(**_kwargs: Any) -> None:
     """A recycled child exits without the SDK's atexit; flush what it counted."""
     from backend.app.core import platform_metrics, usage_telemetry
 
-    usage_telemetry.flush()
-    platform_metrics.flush()
+    for flush in (usage_telemetry.flush, platform_metrics.flush):
+        try:
+            flush()
+        except Exception:  # one exporter's failure must not cost the other its flush
+            get_logger(__name__).warning("child_telemetry_flush_failed", exc_info=True)
 
 
 @worker_process_init.connect  # type: ignore[untyped-decorator]  # celery signal .connect is unannotated

@@ -10,13 +10,14 @@ its gauge without a point rather than a false zero. Nothing here raises into a r
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import enum
 import os
 import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final
 
 from backend.app.core import otel
@@ -70,17 +71,67 @@ class _State:
 _state: _State | None = None
 _snapshot: Snapshot | None = None
 _broker_state: Callable[[], str] | None = None
-_warned: set[str] = set()
+
+#: A failing kind logs at once, then at most once per interval with the count it held back.
+_WARN_EVERY_S: Final = 600.0
+_warned: dict[str, tuple[float, int]] = {}
+_warned_pid = os.getpid()
 
 
-def _warn_once(kind: str) -> None:
-    if kind not in _warned:
-        _warned.add(kind)
-        log.warning("platform_metrics_failed", kind=kind, exc_info=True)
+def _warn(kind: str, *, exc_info: bool = True, **context: Any) -> None:
+    global _warned_pid
+    if _warned_pid != os.getpid():  # a forked child starts its own count
+        _warned.clear()
+        _warned_pid = os.getpid()
+    now = time.monotonic()
+    last = _warned.get(kind)
+    if last is not None and now - last[0] < _WARN_EVERY_S:
+        _warned[kind] = (last[0], last[1] + 1)
+        return
+    _warned[kind] = (now, 0)
+    log.warning(
+        "platform_metrics_failed",
+        kind=kind,
+        suppressed=last[1] if last else 0,
+        exc_info=exc_info,
+        **context,
+    )
 
 
 def _recovered(kind: str) -> None:
-    _warned.discard(kind)
+    """The next failure of this kind logs at once."""
+    _warned.pop(kind, None)
+
+
+def _owned_by(pid: int, exporter: Any) -> Any:
+    """Wrap `exporter` so only process `pid` exports through it. The SDK restarts an
+    inherited reader's thread in a forked child, which would send the parent's counts again.
+    """
+    from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult
+
+    class _Owned(MetricExporter):  # type: ignore[misc]  # untyped SDK base
+        def __init__(self) -> None:
+            super().__init__(
+                preferred_temporality=exporter._preferred_temporality,
+                preferred_aggregation=exporter._preferred_aggregation,
+            )
+
+        def export(self, metrics_data: Any, timeout_millis: float = 10_000, **kwargs: Any) -> Any:
+            if os.getpid() != pid:
+                return MetricExportResult.SUCCESS
+            return exporter.export(metrics_data, timeout_millis=timeout_millis, **kwargs)
+
+        def force_flush(self, timeout_millis: float = 10_000) -> bool:
+            if os.getpid() != pid:
+                return True
+            return bool(exporter.force_flush(timeout_millis=timeout_millis))
+
+        def shutdown(self, timeout_millis: float = 30_000, **kwargs: Any) -> None:
+            if os.getpid() != pid:
+                return
+            exporter.shutdown(timeout_millis=timeout_millis, **kwargs)
+
+    return _Owned()
 
 
 def configured() -> bool:
@@ -94,6 +145,7 @@ def configure(
     gauges: bool = False,
     broker_state: Callable[[], str] | None = None,
     metric_readers: Sequence[Any] | None = None,
+    metric_exporters: Sequence[Any] | None = None,
 ) -> bool:
     """Build this process's provider; `gauges` only in the API. True when metrics are on.
 
@@ -104,7 +156,8 @@ def configure(
     if configured():
         return True
     settings = settings or get_settings()
-    if not settings.platform_metrics_enabled and metric_readers is None:
+    injected = metric_readers is not None or metric_exporters is not None
+    if not settings.platform_metrics_enabled and not injected:
         return False
     _state = None
     try:
@@ -114,9 +167,17 @@ def configure(
         interval_s = settings.platform_metrics_interval_s
         readers = list(metric_readers or ())
         if metric_readers is None:
+            exporters = (
+                metric_exporters
+                if metric_exporters is not None
+                else otel.build_metric_exporters(settings, cumulative=True)
+            )
+            pid = os.getpid()
             readers = [
-                PeriodicExportingMetricReader(e, export_interval_millis=interval_s * 1000)
-                for e in otel.build_metric_exporters(settings, cumulative=True)
+                PeriodicExportingMetricReader(
+                    _owned_by(pid, e), export_interval_millis=interval_s * 1000
+                )
+                for e in exporters
             ]
         resource = otel.build_resource(service_name, instance_id=uuid.uuid4().hex)
         provider = MeterProvider(resource=resource, metric_readers=readers)
@@ -173,7 +234,8 @@ def configure(
         log.info("platform_metrics_configured", service_name=service_name, gauges=gauges)
         return True
     except Exception:
-        log.warning("platform_metrics_setup_failed", service_name=service_name, exc_info=True)
+        # The operator turned them on: their absence is an error, not a warning.
+        log.error("platform_metrics_setup_failed", service_name=service_name, exc_info=True)
         return False
 
 
@@ -181,9 +243,12 @@ def flush() -> None:
     if not configured():
         return
     try:
-        _state.meter_provider.force_flush()  # type: ignore[union-attr]
+        flushed = _state.meter_provider.force_flush()  # type: ignore[union-attr]
     except Exception:
-        _warn_once("flush")
+        _warn("flush")
+        return
+    if flushed is False:
+        _warn("flush", exc_info=False, reason="timed out")
 
 
 def reset() -> None:
@@ -208,12 +273,13 @@ def record_platform_failures(reason: PlatformFailure | str, count: int = 1) -> N
     try:
         value = PlatformFailure(reason).value
     except ValueError:
-        _warn_once("platform_failure_reason")
+        _warn("platform_failure_reason", exc_info=False, value=str(reason)[:64])
         return
     try:
         _state.failures.add(count, attributes={"reason": value})  # type: ignore[union-attr]
+        _recovered("platform_failures")
     except Exception:
-        _warn_once("platform_failures")
+        _warn("platform_failures")
 
 
 def record_delivery_failures(counts: Mapping[str, int]) -> None:
@@ -224,14 +290,15 @@ def record_delivery_failures(counts: Mapping[str, int]) -> None:
         if count <= 0:
             continue
         if channel_type not in _CHANNEL_TYPES:
-            _warn_once("delivery_channel_type")
+            _warn("delivery_channel_type", exc_info=False, value=str(channel_type)[:64])
             continue
         try:
             _state.deliveries.add(  # type: ignore[union-attr]
                 count, attributes={"channel_type": channel_type}
             )
+            _recovered("delivery_failures")
         except Exception:
-            _warn_once("delivery_failures")
+            _warn("delivery_failures")
 
 
 # ─────────────────────────────── gauges (API only) ───────────────────────────────
@@ -289,14 +356,30 @@ def _observe_broker(_options: Any) -> Iterable[Any]:
         return []
     try:
         state = probe()
+        _recovered("broker_state")
     except Exception:
-        _warn_once("broker_state")
+        _warn("broker_state")
         return []
     if state == "reachable":
         return [_observation(1)]
     if state == "unreachable":
         return [_observation(0)]
     return []
+
+
+def _rollback(session: Session) -> None:
+    with contextlib.suppress(Exception):
+        session.rollback()
+
+
+def _unknown() -> Snapshot:
+    return Snapshot(
+        taken_at=time.monotonic(),
+        runs_active=None,
+        oldest_queued_age_s=None,
+        queue_depths=None,
+        beat_heartbeat_age_s=None,
+    )
 
 
 def take_snapshot(
@@ -306,16 +389,19 @@ def take_snapshot(
     queue_names: Sequence[str],
     now: datetime | None = None,
 ) -> Snapshot:
-    """Read every gauge's source; each one that fails is `None`, never a zero."""
+    """Read every gauge's source; each one that fails is `None`, never a zero. Ages are
+    measured against the database's clock, which wrote the timestamps, not this host's."""
     from sqlalchemy import func, select
 
     from backend.app.db.models import Run
     from backend.app.services import workspace_health_service
 
-    moment = now or datetime.now(UTC)
+    moment: datetime | None = now
     runs_active: dict[str, int] | None = None
     oldest: float | None = None
     try:
+        if moment is None:
+            moment = session.scalar(select(func.now()))
         rows = session.execute(
             select(Run.status, func.count())
             .where(Run.status.in_(EXPOSED_RUN_STATUSES))
@@ -327,24 +413,32 @@ def take_snapshot(
                 Run.status == "queued", Run.queued_reason.is_(None)
             )
         )
-        oldest = max(0.0, (moment - oldest_at).total_seconds()) if oldest_at else 0.0
+        oldest = max(0.0, (moment - oldest_at).total_seconds()) if oldest_at and moment else 0.0
         _recovered("runs")
     except Exception:
-        session.rollback()
+        _rollback(session)
         runs_active, oldest = None, None
-        _warn_once("runs")
+        _warn("runs")
 
     beat_age: float | None = None
-    try:
-        beat_at = workspace_health_service.read_beat_heartbeat(session)
-        beat_age = max(0.0, (moment - beat_at).total_seconds()) if beat_at else None
-        _recovered("beat")
-    except Exception:
-        session.rollback()
-        _warn_once("beat")
+    if moment is not None:
+        try:
+            beat_at = workspace_health_service.read_beat_heartbeat(session)
+            beat_age = max(0.0, (moment - beat_at).total_seconds()) if beat_at else None
+            _recovered("beat")
+        except Exception:
+            _rollback(session)
+            _warn("beat")
 
-    depths, _reason = workspace_health_service.broker_queue_depths(redis_url, queue_names)
-    queue_depths = {row.name: row.depth for row in depths} if depths is not None else None
+    depths, reason = workspace_health_service.broker_queue_depths(
+        redis_url, queue_names, log_failure=False
+    )
+    queue_depths: dict[str, int] | None = None
+    if depths is None:
+        _warn("queue_depth", exc_info=False, reason=reason)
+    else:
+        queue_depths = {row.name: row.depth for row in depths}
+        _recovered("queue_depth")
 
     return Snapshot(
         taken_at=time.monotonic(),
@@ -356,7 +450,8 @@ def take_snapshot(
 
 
 def refresh_snapshot(session_factory: Callable[[], Session]) -> None:
-    """One refresh, for the API's timer. Never raises."""
+    """One refresh, for the API's timer. Never raises; a refresh that fails reports every
+    gauge unknown at once rather than the last values."""
     global _snapshot
     from backend.app.worker.celery_app import MONITORED_QUEUE_NAMES
 
@@ -369,19 +464,30 @@ def refresh_snapshot(session_factory: Callable[[], Session]) -> None:
             )
         _recovered("snapshot")
     except Exception:
-        _warn_once("snapshot")
+        _snapshot = _unknown()
+        _warn("snapshot")
 
 
 async def snapshot_loop(
     session_factory: Callable[[], Session], stop: asyncio.Event, interval_s: float
 ) -> None:
-    """Refresh the snapshot every `interval_s` until `stop` is set, off the event loop."""
-    while not stop.is_set():
-        try:
-            await asyncio.to_thread(refresh_snapshot, session_factory)
-        except Exception:
-            _warn_once("snapshot_loop")
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=interval_s)
-        except TimeoutError:
-            pass
+    """Refresh the snapshot every `interval_s` until `stop` is set, on a thread of its own.
+    One refresh at a time: one that outlasts the interval is reported and not stacked."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    loop = asyncio.get_running_loop()
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="platform-metrics")
+    pending: asyncio.Future[None] | None = None
+    try:
+        while not stop.is_set():
+            if pending is None or pending.done():
+                pending = loop.run_in_executor(executor, refresh_snapshot, session_factory)
+            done, _ = await asyncio.wait({pending}, timeout=interval_s)
+            if not done:
+                _warn("snapshot_timeout", exc_info=False, after_s=interval_s)
+                continue  # the slow refresh keeps its slot; the gauges age out meanwhile
+            _recovered("snapshot_timeout")
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), timeout=interval_s)
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)

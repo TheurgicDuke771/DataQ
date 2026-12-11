@@ -143,7 +143,8 @@ Collector can expose any OTLP stream for scraping.
 ## Consequences
 
 - No new public or internal surface, no new port, and no change to any reference stack's
-  network rules. Helm and the OpenTofu stacks gain only the two settings.
+  network rules. The Helm chart gains only the two settings. The OpenTofu stacks gain them
+  later, with a metrics pipeline on AWS, whose reference stack exports traces only.
 - No new dependency: `opentelemetry-sdk` and both metric exporters are already pinned for ADR
   0050. The licence check is unchanged.
 - An operator on plain Prometheus enables its OTLP receiver or runs a Collector; one with

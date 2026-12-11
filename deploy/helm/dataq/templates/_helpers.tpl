@@ -118,7 +118,7 @@ depends on it, so `helm template` fails as well as `helm install`.
 {{- if and (ne $tel.sink "off") (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" $tag) (semverCompare "<1.3.0-0" $tag) -}}
 {{- fail (printf "config.telemetry.sink=%s needs a backend image from v1.3.0 on; %s ignores the setting and records nothing" $tel.sink $tag) -}}
 {{- end -}}
-{{- if and .Values.config.platformMetrics.enabled (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" $tag) (semverCompare "<1.5.0-0" $tag) -}}
+{{- if and (dig "platformMetrics" "enabled" false .Values.config) (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" $tag) (semverCompare "<1.5.0-0" $tag) -}}
 {{- fail (printf "config.platformMetrics.enabled needs a backend image from v1.5.0 on; %s ignores the setting and exports nothing" $tag) -}}
 {{- end -}}
 {{- $managed := include "dataq.chartEnv" . | fromYaml -}}
@@ -152,9 +152,9 @@ depends on it, so `helm template` fails as well as `helm install`.
 {{- with $v.config.otlpEndpoint }}{{ $_ := set $env "OTEL_EXPORTER_OTLP_ENDPOINT" . }}{{ end -}}
 {{- if ne $v.config.telemetry.sink "off" }}{{ $_ := set $env "TELEMETRY_SINK" $v.config.telemetry.sink }}{{ end -}}
 {{- if eq $v.config.telemetry.sink "file" }}{{ $_ := set $env "TELEMETRY_FILE_PATH" "/var/lib/dataq/usage-events.jsonl" }}{{ end -}}
-{{- if $v.config.platformMetrics.enabled -}}
+{{- if dig "platformMetrics" "enabled" false $v.config -}}
 {{- $_ := set $env "PLATFORM_METRICS_ENABLED" "true" -}}
-{{- $_ := set $env "PLATFORM_METRICS_INTERVAL_S" (toString $v.config.platformMetrics.intervalSeconds) -}}
+{{- $_ := set $env "PLATFORM_METRICS_INTERVAL_S" (toString (dig "platformMetrics" "intervalSeconds" 60 $v.config)) -}}
 {{- end -}}
 {{- if eq $v.secretStore.backend "openbao" -}}
 {{- $_ := set $env "OPENBAO_ADDR" $v.secretStore.openbao.addr -}}
