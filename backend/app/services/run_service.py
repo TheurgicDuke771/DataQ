@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+from backend.app.core import platform_metrics
 from backend.app.core.errors import DataQError
 from backend.app.core.jsonsafe import sanitize_json
 from backend.app.core.logging import get_logger
@@ -2258,16 +2259,22 @@ def reap_stuck_runs(
     # only those get the terminal close.
     started_ids = list(discard_ids)
     lost_run_ids = [str(run.id) for run in stuck if run.id in lost_ids]
+    by_metric: Counter[platform_metrics.PlatformFailure] = Counter()
     for run in stuck:
         if run.id in lost_ids:
             reason = run_dispatch.LOST_QUEUED_REASON
+            by_metric[platform_metrics.PlatformFailure.LOST_QUEUED] += 1
         elif _never_picked_up(run):
             reason = run_dispatch.NEVER_PICKED_UP_REASON
+            by_metric[platform_metrics.PlatformFailure.NEVER_PICKED_UP] += 1
         else:
             reason = run_dispatch.REAPED_REASON
+            by_metric[platform_metrics.PlatformFailure.STUCK] += 1
         run_dispatch.mark_dispatch_failed(run, at=moment, reason=reason)
     if stuck:
         session.commit()
+        for failure, count in by_metric.items():
+            platform_metrics.record_platform_failures(failure, count)
         for run_id in discard_ids:
             discard_run_results(session, run_id)
         log.warning(
@@ -2301,6 +2308,7 @@ def fail_run_worker_lost(
     was_running = run.status == "running"
     run_dispatch.mark_dispatch_failed(run, at=moment, reason=run_dispatch.WORKER_LOST_REASON)
     session.commit()
+    platform_metrics.record_platform_failures(platform_metrics.PlatformFailure.WORKER_LOST)
     if was_running:
         # SIGKILLed child cleared nothing (#318); same hygiene reasoning as the reaper.
         discard_run_results(session, run_id)

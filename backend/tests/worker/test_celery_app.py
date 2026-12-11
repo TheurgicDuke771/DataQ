@@ -485,3 +485,26 @@ def test_beat_publishes_ride_out_a_thirty_second_broker_gap() -> None:
     assert app.conf.task_publish_retry_policy is None or (
         app.conf.task_publish_retry_policy.get("max_retries", 3) <= 3
     )
+
+
+def test_platform_metrics_are_configured_in_the_parent_and_each_child(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The parent counts worker-lost failures; a child counts what its tasks fail (ADR 0055)."""
+    from backend.app.core import platform_metrics, usage_telemetry
+
+    configured: list[str] = []
+    flushed: list[bool] = []
+    monkeypatch.setattr(
+        platform_metrics, "configure", lambda name, *a, **k: configured.append(name)
+    )
+    monkeypatch.setattr(platform_metrics, "flush", lambda: flushed.append(True))
+    monkeypatch.setattr(usage_telemetry, "configure", lambda *a, **k: True)
+    monkeypatch.setattr(usage_telemetry, "flush", lambda: None)
+
+    celery_app._platform_metrics_worker_parent()
+    celery_app._configure_child_usage_telemetry()
+    celery_app._flush_child_usage_telemetry()
+
+    assert configured == ["dataq-worker", "dataq-worker"]
+    assert flushed == [True], "a recycled child flushes what it counted"

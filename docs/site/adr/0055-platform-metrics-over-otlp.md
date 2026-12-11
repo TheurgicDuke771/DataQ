@@ -1,6 +1,6 @@
 # ADR 0055 — Platform metrics over OTLP, with no scrape endpoint
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** @TheurgicDuke771
 - **Related:** ADR [0010](0010-provider-agnostic-infrastructure-seams.md) (vendor-neutral seams),

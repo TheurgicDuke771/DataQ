@@ -290,19 +290,29 @@ def _usage_telemetry_worker_started(**_kwargs: Any) -> None:
     usage_telemetry.flush()
 
 
+@worker_ready.connect  # type: ignore[untyped-decorator]  # celery signal .connect is unannotated
+def _platform_metrics_worker_parent(**_kwargs: Any) -> None:
+    """The parent counts worker-lost failures; each child configures its own on init."""
+    from backend.app.core import platform_metrics
+
+    platform_metrics.configure("dataq-worker")
+
+
 @worker_process_init.connect  # type: ignore[untyped-decorator]  # celery signal .connect is unannotated
 def _configure_child_usage_telemetry(**_kwargs: Any) -> None:
-    from backend.app.core import usage_telemetry
+    from backend.app.core import platform_metrics, usage_telemetry
 
     usage_telemetry.configure("dataq-worker")
+    platform_metrics.configure("dataq-worker")
 
 
 @worker_process_shutdown.connect  # type: ignore[untyped-decorator]  # celery signal .connect is unannotated
 def _flush_child_usage_telemetry(**_kwargs: Any) -> None:
     """A recycled child exits without the SDK's atexit; flush what it counted."""
-    from backend.app.core import usage_telemetry
+    from backend.app.core import platform_metrics, usage_telemetry
 
     usage_telemetry.flush()
+    platform_metrics.flush()
 
 
 @worker_process_init.connect  # type: ignore[untyped-decorator]  # celery signal .connect is unannotated
