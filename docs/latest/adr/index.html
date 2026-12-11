@@ -2869,6 +2869,11 @@
 <td>uv as the Python project and lock manager — the root <code>pyproject.toml</code> <code>[project]</code> (exact pins kept, <code>package = false</code>) with <strong>dependency groups</strong> (<code>typecheck</code>, <code>tooling</code>, <code>test</code>, <code>dev</code>, <code>docs</code>, <code>mutation</code>) replacing the requirement files; a <strong>universal, hashed <code>uv.lock</code></strong>; CI <code>uv sync --locked</code> per job and <code>pip-audit</code> over <code>uv export</code>; the image builder installs through a digest-pinned uv into <code>/opt/venv</code> (uv never in the runtime image; the licence gate reads the project instead of the requirement files); a <code>.venv</code> per worktree; Dependabot's <code>uv</code> ecosystem after a trial; amends ADR 0025 and rules 17, 18 and 21</td>
 <td>Accepted</td>
 </tr>
+<tr>
+<td><a href="0055-platform-metrics-over-otlp/">0055</a></td>
+<td>Platform metrics — <strong>OTLP push only, no scrape endpoint</strong> (no new route, port or listener; Prometheus ingests through its OTLP receiver or a Collector); <strong>off by default</strong> behind the operator's <code>PLATFORM_METRICS_ENABLED</code> (refuses to boot without an OTLP or Application Insights destination), no admin opt-in; a <code>MeterProvider</code> of its own, cumulative, with <code>service.instance.id</code> per process; a <strong>stable seven-metric contract</strong> (active runs by status, oldest queued age, queue depth, broker reachable, beat heartbeat age; platform-failure and delivery-failure counters) with <strong>closed-set attributes only</strong>; <strong>unknown is absent, never zero</strong>; API gauges from a timed snapshot (no query on the request path), counters after the committing write; collection never breaks work; sample alert rules in the docs</td>
+<td>Proposed</td>
+</tr>
 </tbody>
 </table>
 
