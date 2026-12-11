@@ -21,6 +21,7 @@ section below.
   job no connection lists returns a `pipeline_not_listed` warning. `get_pipeline_status` (MCP)
   now reports each pipeline run's environment and connection. Rollback: the migration downgrades
   only while no environment holds more than one dbt connection.
+- **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
 
 ### Changed
 

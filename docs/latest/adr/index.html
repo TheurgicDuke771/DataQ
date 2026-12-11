@@ -2716,7 +2716,7 @@
 </tr>
 <tr>
 <td><a href="0030-iceberg-native-read-path/">0030</a></td>
-<td>Apache Iceberg — engine-level read (Snowflake/UC iceberg tables) is free &amp; zero-code; the only new build is a <strong>native <code>pyiceberg</code> read</strong> (v2 baseline, v3 deferred) behind a thin <code>IcebergCheckRunner</code> (scan → DataFrame → <code>gx_runner</code>); new <strong>self-contained</strong> <code>iceberg</code> connection type (Option A: own catalog + storage credential — independent lifecycle, cascade-safe), Option B two-connection ref deferred to 0015; reads Delta UniForm too; native impl deferred</td>
+<td>Apache Iceberg — engine-level read (Snowflake/UC iceberg tables) is free &amp; zero-code; the only new build is a <strong>native <code>pyiceberg</code> read</strong> (v2 baseline, v3 deferred) behind a thin <code>IcebergCheckRunner</code> (scan → DataFrame → <code>gx_runner</code>); new <strong>self-contained</strong> <code>iceberg</code> connection type (Option A: own catalog + storage credential — independent lifecycle, cascade-safe), Option B two-connection ref deferred to 0015; reads Delta UniForm too; native impl deferred. <strong>Amended 2026-12-11: Iceberg targets can be sampled</strong>, read one data file at a time (not <code>to_arrow_batch_reader()</code>, which submits every file at once) and priced as the sample plus the largest file</td>
 <td>Accepted (native read shipped; introspection built)</td>
 </tr>
 <tr>

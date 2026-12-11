@@ -2951,8 +2951,8 @@ from the column types, sampling the text columns' widths, and refuse a frame est
 and the cap. On Iceberg this applies to the expectations' read; monitors that fall back to a
 scan read one column and keep the row cap alone.
 
-**Sampling, per suite.** Add a `sampling` block to the run target of a flat-file or Unity
-Catalog suite and checks run on a bounded sample:
+**Sampling, per suite.** Add a `sampling` block to the run target of a flat-file, Unity
+Catalog or Iceberg suite and checks run on a bounded sample:
 
 ```json
 { "path": "landing/orders.csv",
@@ -2963,6 +2963,12 @@ Catalog suite and checks run on a bounded sample:
   time). Good for a smoke check, not for a uniqueness claim.
 - `random`: N rows drawn uniformly. Add `"seed": <int>` to make runs reproducible. On Unity
   Catalog a seeded sample is pushed down as `TABLESAMPLE (p PERCENT) REPEATABLE (seed)`.
+
+On Iceberg the sample is read one data file at a time, in the order the scan plans them: `head`
+stops once it has N rows, and `random` reads every file once and keeps a uniform draw. The worker
+holds the sample plus one data file, so the frame cap prices exactly that: N rows plus the
+largest file's rows, at the table's bytes per row. Monitors are never sampled; a freshness,
+volume or aggregate monitor that has to scan still reads the whole snapshot under the row cap.
 
 Sampling replaces the scan cap for that suite. Every result says whether it was sampled, per
 check, and a sample larger than the data is reported as a complete read.
@@ -4935,6 +4941,7 @@ section below.
   job no connection lists returns a `pipeline_not_listed` warning. `get_pipeline_status` (MCP)
   now reports each pipeline run's environment and connection. Rollback: the migration downgrades
   only while no environment holds more than one dbt connection.
+- **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
 
 ### Changed
 
@@ -9621,8 +9628,7 @@ frame). The 25-check suite has 8 checks that fail widely:
 
 Pushdown remains strictly better where it exists, so Snowflake and the engine-generic SQL
 datasources do not accept a `sampling` block at all: a sampled verdict there would be a worse
-answer for no saving. Iceberg targets cannot be sampled either; a large Iceberg table must be
-narrowed to a smaller target. Comparison sources cannot be sampled, by decision: two independent
+answer for no saving. Comparison sources cannot be sampled, by decision: two independent
 draws from two large sides share almost no keys and would report everything as a mismatch (see
 [ADR 0015's amendment](../adr/0015-two-connection-comparison-check-model.md#amendment-2026-09-16-comparison-sources-do-not-support-sampling)).
 `COMPARISON_MAX_ROWS` and a query filter on the source are the alternatives.
@@ -9900,6 +9906,32 @@ about 200 MiB under the rig's limit and would not fit a deployed worker that idl
 The standard shape is estimated at 586 MiB at the 3M-row cap, so for narrow tables the row cap
 still binds first.
 
+### Sampled reads
+
+A sampled Iceberg suite reads its sample one data file at a time, in plan order: `head` stops
+once it has its rows, and `random` keeps a uniform reservoir over one pass of every file. The
+table's own batch reader (`to_arrow_batch_reader()`) is not used, because it hands every file to
+pyiceberg's thread pool at once: a consumer slower than the reads holds the snapshot, and a
+`random` draw through it peaked at the full read's memory. Each file still decodes whole before
+its first batch is yielded, so the read holds the sample plus one file. The sample cap
+(`RUN_MAX_SCAN_ROWS`) bounds the sample, and the frame cap prices it as the sample's rows plus
+the largest data file's rows, at the snapshot's bytes per row. The row cap does not apply:
+sampling is what its refusal advises. Monitors are never sampled.
+
+Development machine, local `file://` warehouse, 2M rows of an integer and four 80-character
+strings; peak RSS over a baseline with Great Expectations already imported, 100k-row sample:
+
+| Data files | Full `to_arrow()` | `random` via the batch reader | `head` | `random` | Frame-cap estimate |
+|---|---|---|---|---|---|
+| 20 × 100k rows | 1,104 MiB | 1,101 MiB | 161 MiB | 235 MiB | 352 MiB |
+| 2 × 1M rows | 1,865 MiB | n/a | 884–936 MiB | 1,159–1,172 MiB | 1,308 MiB |
+
+A `random` sample over files of a million rows each costs most of a full read, since the largest
+file dominates; table maintenance that writes smaller files makes sampling cheap. An early build
+held the previous file's last batch while the next file decoded, which kept two files resident
+(1,503–1,645 MiB on the 2 × 1M table, over the estimate); the reader and the reservoir now drop
+it first.
+
 ### Admission estimate
 
 An Iceberg run reserves:
@@ -9910,6 +9942,11 @@ The row count comes from the same manifest plan the row cap reads. Fixed-width c
 from the schema alone: 8 B per boolean cell, 14 B per integer, float or temporal cell of 32 bits
 or fewer, 26 B at 64 bits, 34 B per decimal. Strings, binary and nested columns cost
 8 B + 3 × their mean Arrow size per cell.
+
+A sampled suite reserves the same per-row cost for the sample's rows plus the largest data
+file's rows ([sampled reads](#sampled-reads)), or the whole read when an aggregate monitor, or a monitor
+whose metadata answer needs a scan, will read the snapshot after it. A sample the sample cap or
+the frame cap refuses reserves nothing.
 
 That size has to be sampled, because no metadata records it. The manifests carry on-disk sizes and
 bounds truncated to 16 characters, and the Parquet footer's "uncompressed" size is still the
@@ -12767,7 +12804,7 @@ Each ADR captures a single significant architecture decision: the context, the d
 | [0027](0027-suite-permission-model-workspace-admin.md) | Suite permissions — workspace-admin is implicit `admin` on every suite (governance/break-glass); drop grantable suite-admin; normal users get owner/edit/view; workspace-admin gets workspace-wide visibility (supersedes earlier, narrower workspace-admin decisions) | Accepted (amended by 0033 — admin source → stored `users.role`; Viewer share-cap) |
 | [0028](0028-cloud-neutral-image-runtime-config-generic-oidc.md) | Cloud-neutral image — one multi-arch frontend image, nothing baked; auth config injected at runtime (`window.__DATAQ_CONFIG__` via nginx envsubst) behind a generic `DATAQ_AUTH_*` contract; bypass fail-closed (explicit `DATAQ_AUTH_MODE=bypass` only); replace MSAL with a generic OIDC client validated against Azure; frontend SWA→Container App (amends 0024); AWS/GCP IaC post-v1 | Accepted (amended by 0032 — `otp` mode + cookie session credential) |
 | [0029](0029-dbt-orchestration-provider.md) | dbt as a **third** `OrchestrationProvider` (mirrors the Airflow callback model 0007) — HMAC webhook + artifacts poll of `run_results.json` (adls/s3/file); binds to dbt's universal surface (no host API); job-level grain; migration widens the connection-type/provider/dedup value-sets | Accepted (amended 2026-12-10 — several dbt connections per env, one per `project_name`; a job is listed on one of them) |
-| [0030](0030-iceberg-native-read-path.md) | Apache Iceberg — engine-level read (Snowflake/UC iceberg tables) is free & zero-code; the only new build is a **native `pyiceberg` read** (v2 baseline, v3 deferred) behind a thin `IcebergCheckRunner` (scan → DataFrame → `gx_runner`); new **self-contained** `iceberg` connection type (Option A: own catalog + storage credential — independent lifecycle, cascade-safe), Option B two-connection ref deferred to 0015; reads Delta UniForm too; native impl deferred | Accepted (native read shipped; introspection built) |
+| [0030](0030-iceberg-native-read-path.md) | Apache Iceberg — engine-level read (Snowflake/UC iceberg tables) is free & zero-code; the only new build is a **native `pyiceberg` read** (v2 baseline, v3 deferred) behind a thin `IcebergCheckRunner` (scan → DataFrame → `gx_runner`); new **self-contained** `iceberg` connection type (Option A: own catalog + storage credential — independent lifecycle, cascade-safe), Option B two-connection ref deferred to 0015; reads Delta UniForm too; native impl deferred. **Amended 2026-12-11: Iceberg targets can be sampled**, read one data file at a time (not `to_arrow_batch_reader()`, which submits every file at once) and priced as the sample plus the largest file | Accepted (native read shipped; introspection built) |
 | [0031](0031-oss-byol-distribution-licensing.md) | Distribution licensing — **free open-source (MIT) + customer-deployed BYOL**; no entitlement/license-key (amends 0013: supersedes its §5 licensing-model line + licensed-revenue framing); marketplace listings are free offers of the OSS artifacts; THIRD-PARTY-NOTICES/SBOM in images + releases; standing no-strong-copyleft dependency guardrail (CONTRIBUTING rule 40) | Accepted (amended 2026-12-09 — SOC 2 and penetration testing deferred until a hosted offer or a buyer requires them) |
 | [0032](0032-email-otp-signin.md) | Email OTP sign-in — passwordless **third authenticator** behind `get_current_user` (`dq_sess_` cookie sessions, PAT-style sha256-at-rest); auth-mode ladder `bypass · otp · oidc`, fail-closed startup; mandatory signup allowlist (no open registration); one user row per normalized email (aad_object_id → nullable, two-step); separate `AUTH_EMAIL_*` mailer + SMTP pre-flight; hard prereq = the rate-limiting auth slice; amends 0026 (email-identity slice) + 0028 (mode enum + cookie credential) | Accepted (amended by 0033 — signup default role + widened trust statement) |
 | [0033](0033-workspace-roles-rbac.md) | Workspace roles — **Admin / Member / Viewer** as stored `users.role` on the two-axis model (role × per-suite ladder, ladder untouched); **connection mutations Admin-only** (closes the workspace-global hole, breaking for Members); Viewer capped at `view`; `WORKSPACE_ADMIN_EMAILS` demotes to bootstrap/break-glass; in-app role management + last-admin guard; amends 0027 (admin source) + 0032 (signup default role) | Accepted |
@@ -15989,6 +16026,31 @@ Deliberately skipped. The SQL runners are **format-transparent by construction**
 - **Option B two-connection reference now** — rejected for this build (needs connection→connection machinery DataQ lacks and ADR 0015 to settle); recorded as the future evolution.
 - **Iceberg v3 baseline** — rejected: uneven engine support and immature `pyiceberg` v3 read; v2 is the portable baseline, v3 behind a later capability gate.
 - **Iceberg as a capability flag on the `adls_gen2`/`s3` connection** (not a new type) — rejected: one connection with two runner behaviours fights the registry's "one type → one runner" invariant and muddies the connection model. A sibling `iceberg` type (as `unity_catalog` is its own type over cloud storage) is cleaner.
+
+## Amendment — 2026-12-11: Iceberg targets can be sampled, one data file at a time
+
+An Iceberg suite's run target now takes the same `sampling` block as flat files and Unity
+Catalog (`head` or seeded `random`, bounded by `RUN_MAX_SCAN_ROWS`). The expectations run on the
+sample, every result records it, and table row-count expectations are refused on a sampled suite
+as they are elsewhere. Monitors are never sampled: freshness and volume still answer from
+metadata, and their scan fallbacks and aggregates read the whole snapshot under
+`RUN_MAX_SCAN_ROWS_ICEBERG`.
+
+- **Not `to_arrow_batch_reader()`.** The Consequences above call it the streaming escape hatch.
+  In the pinned `pyiceberg` it hands every planned file to its thread pool at once, so a consumer
+  slower than the reads ends up holding the snapshot: a `random` draw through it peaked at the
+  full read's memory. The sample is read with `ArrowScan.to_record_batches` one planned task at a
+  time, which holds one decoded file. The private lazy per-file generator was measured slightly
+  lower and rejected as an unpinned internal.
+- **Priced as the sample plus the largest data file.** A file decodes whole before its first
+  batch, so a sampled read holds the sample and one file. The frame cap (`RUN_MAX_FRAME_BYTES`)
+  and admission price that many rows at the snapshot's bytes per row. A table written in files
+  of a million rows therefore samples at close to a full read's cost.
+- **`head` follows plan order**, which is not insertion order, and stops at its rows plus one so
+  a complete read can report the table's size; a truncated `head` records no total.
+  **`random` reads every live row once** (deletes applied) and records the population it walked.
+- The row cap does not apply to a sampled read; its refusal message now advises sampling. A
+  monitor's refusal does not, because a monitor is never sampled.
 
 ## Related
 

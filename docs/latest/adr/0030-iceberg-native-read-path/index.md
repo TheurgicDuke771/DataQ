@@ -79,6 +79,31 @@ Deliberately skipped. The SQL runners are **format-transparent by construction**
 - **Iceberg v3 baseline** — rejected: uneven engine support and immature `pyiceberg` v3 read; v2 is the portable baseline, v3 behind a later capability gate.
 - **Iceberg as a capability flag on the `adls_gen2`/`s3` connection** (not a new type) — rejected: one connection with two runner behaviours fights the registry's "one type → one runner" invariant and muddies the connection model. A sibling `iceberg` type (as `unity_catalog` is its own type over cloud storage) is cleaner.
 
+## Amendment — 2026-12-11: Iceberg targets can be sampled, one data file at a time
+
+An Iceberg suite's run target now takes the same `sampling` block as flat files and Unity
+Catalog (`head` or seeded `random`, bounded by `RUN_MAX_SCAN_ROWS`). The expectations run on the
+sample, every result records it, and table row-count expectations are refused on a sampled suite
+as they are elsewhere. Monitors are never sampled: freshness and volume still answer from
+metadata, and their scan fallbacks and aggregates read the whole snapshot under
+`RUN_MAX_SCAN_ROWS_ICEBERG`.
+
+- **Not `to_arrow_batch_reader()`.** The Consequences above call it the streaming escape hatch.
+  In the pinned `pyiceberg` it hands every planned file to its thread pool at once, so a consumer
+  slower than the reads ends up holding the snapshot: a `random` draw through it peaked at the
+  full read's memory. The sample is read with `ArrowScan.to_record_batches` one planned task at a
+  time, which holds one decoded file. The private lazy per-file generator was measured slightly
+  lower and rejected as an unpinned internal.
+- **Priced as the sample plus the largest data file.** A file decodes whole before its first
+  batch, so a sampled read holds the sample and one file. The frame cap (`RUN_MAX_FRAME_BYTES`)
+  and admission price that many rows at the snapshot's bytes per row. A table written in files
+  of a million rows therefore samples at close to a full read's cost.
+- **`head` follows plan order**, which is not insertion order, and stops at its rows plus one so
+  a complete read can report the table's size; a truncated `head` records no total.
+  **`random` reads every live row once** (deletes applied) and records the population it walked.
+- The row cap does not apply to a sampled read; its refusal message now advises sampling. A
+  monitor's refusal does not, because a monitor is never sampled.
+
 ## Related
 
 - This spike + the deferred native build.

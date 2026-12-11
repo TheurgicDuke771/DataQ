@@ -2454,6 +2454,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#amendment-2026-12-11-iceberg-targets-can-be-sampled-one-data-file-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment — 2026-12-11: Iceberg targets can be sampled, one data file at a time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2600,6 +2611,30 @@
 <li><strong>Option B two-connection reference now</strong> — rejected for this build (needs connection→connection machinery DataQ lacks and ADR 0015 to settle); recorded as the future evolution.</li>
 <li><strong>Iceberg v3 baseline</strong> — rejected: uneven engine support and immature <code>pyiceberg</code> v3 read; v2 is the portable baseline, v3 behind a later capability gate.</li>
 <li><strong>Iceberg as a capability flag on the <code>adls_gen2</code>/<code>s3</code> connection</strong> (not a new type) — rejected: one connection with two runner behaviours fights the registry's "one type → one runner" invariant and muddies the connection model. A sibling <code>iceberg</code> type (as <code>unity_catalog</code> is its own type over cloud storage) is cleaner.</li>
+</ul>
+<h2 id="amendment-2026-12-11-iceberg-targets-can-be-sampled-one-data-file-at-a-time">Amendment — 2026-12-11: Iceberg targets can be sampled, one data file at a time<a class="headerlink" href="#amendment-2026-12-11-iceberg-targets-can-be-sampled-one-data-file-at-a-time" title="Permanent link">¶</a></h2>
+<p>An Iceberg suite's run target now takes the same <code>sampling</code> block as flat files and Unity
+Catalog (<code>head</code> or seeded <code>random</code>, bounded by <code>RUN_MAX_SCAN_ROWS</code>). The expectations run on the
+sample, every result records it, and table row-count expectations are refused on a sampled suite
+as they are elsewhere. Monitors are never sampled: freshness and volume still answer from
+metadata, and their scan fallbacks and aggregates read the whole snapshot under
+<code>RUN_MAX_SCAN_ROWS_ICEBERG</code>.</p>
+<ul>
+<li><strong>Not <code>to_arrow_batch_reader()</code>.</strong> The Consequences above call it the streaming escape hatch.
+  In the pinned <code>pyiceberg</code> it hands every planned file to its thread pool at once, so a consumer
+  slower than the reads ends up holding the snapshot: a <code>random</code> draw through it peaked at the
+  full read's memory. The sample is read with <code>ArrowScan.to_record_batches</code> one planned task at a
+  time, which holds one decoded file. The private lazy per-file generator was measured slightly
+  lower and rejected as an unpinned internal.</li>
+<li><strong>Priced as the sample plus the largest data file.</strong> A file decodes whole before its first
+  batch, so a sampled read holds the sample and one file. The frame cap (<code>RUN_MAX_FRAME_BYTES</code>)
+  and admission price that many rows at the snapshot's bytes per row. A table written in files
+  of a million rows therefore samples at close to a full read's cost.</li>
+<li><strong><code>head</code> follows plan order</strong>, which is not insertion order, and stops at its rows plus one so
+  a complete read can report the table's size; a truncated <code>head</code> records no total.
+  <strong><code>random</code> reads every live row once</strong> (deletes applied) and records the population it walked.</li>
+<li>The row cap does not apply to a sampled read; its refusal message now advises sampling. A
+  monitor's refusal does not, because a monitor is never sampled.</li>
 </ul>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">¶</a></h2>
 <ul>

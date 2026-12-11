@@ -4508,8 +4508,8 @@ from the column types, sampling the text columns' widths, and refuse a frame est
 1.25 GiB (<code>RUN_MAX_FRAME_BYTES</code>). The message gives the estimate, the rows, the bytes per row
 and the cap. On Iceberg this applies to the expectations' read; monitors that fall back to a
 scan read one column and keep the row cap alone.</p>
-<p><strong>Sampling, per suite.</strong> Add a <code>sampling</code> block to the run target of a flat-file or Unity
-Catalog suite and checks run on a bounded sample:</p>
+<p><strong>Sampling, per suite.</strong> Add a <code>sampling</code> block to the run target of a flat-file, Unity
+Catalog or Iceberg suite and checks run on a bounded sample:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"landing/orders.csv"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"sampling"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"strategy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"head"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rows"</span><span class="p">:</span><span class="w"> </span><span class="mi">100000</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
@@ -4519,6 +4519,11 @@ Catalog suite and checks run on a bounded sample:</p>
 <li><code>random</code>: N rows drawn uniformly. Add <code>"seed": &lt;int&gt;</code> to make runs reproducible. On Unity
   Catalog a seeded sample is pushed down as <code>TABLESAMPLE (p PERCENT) REPEATABLE (seed)</code>.</li>
 </ul>
+<p>On Iceberg the sample is read one data file at a time, in the order the scan plans them: <code>head</code>
+stops once it has N rows, and <code>random</code> reads every file once and keeps a uniform draw. The worker
+holds the sample plus one data file, so the frame cap prices exactly that: N rows plus the
+largest file's rows, at the table's bytes per row. Monitors are never sampled; a freshness,
+volume or aggregate monitor that has to scan still reads the whole snapshot under the row cap.</p>
 <p>Sampling replaces the scan cap for that suite. Every result says whether it was sampled, per
 check, and a sample larger than the data is reported as a complete read.</p>
 <p>Refused rather than silently wrong:</p>

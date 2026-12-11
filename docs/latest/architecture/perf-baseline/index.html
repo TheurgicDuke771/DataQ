@@ -2031,6 +2031,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sampled-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sampled reads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#admission-estimate" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3283,6 +3294,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sampled-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sampled reads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#admission-estimate" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4425,8 +4447,7 @@ frame). The 25-check suite has 8 checks that fail widely:</p>
 </ul>
 <p>Pushdown remains strictly better where it exists, so Snowflake and the engine-generic SQL
 datasources do not accept a <code>sampling</code> block at all: a sampled verdict there would be a worse
-answer for no saving. Iceberg targets cannot be sampled either; a large Iceberg table must be
-narrowed to a smaller target. Comparison sources cannot be sampled, by decision: two independent
+answer for no saving. Comparison sources cannot be sampled, by decision: two independent
 draws from two large sides share almost no keys and would report everything as a mismatch (see
 <a href="../../adr/0015-two-connection-comparison-check-model/#amendment-2026-09-16-comparison-sources-do-not-support-sampling">ADR 0015's amendment</a>).
 <code>COMPARISON_MAX_ROWS</code> and a query filter on the source are the alternatives.</p>
@@ -4989,6 +5010,53 @@ refuses some tables measured to pass on the rig. Of the measured tables below, i
 about 200 MiB under the rig's limit and would not fit a deployed worker that idles near 1 GiB.
 The standard shape is estimated at 586 MiB at the 3M-row cap, so for narrow tables the row cap
 still binds first.</p>
+<h3 id="sampled-reads">Sampled reads<a class="headerlink" href="#sampled-reads" title="Permanent link">¶</a></h3>
+<p>A sampled Iceberg suite reads its sample one data file at a time, in plan order: <code>head</code> stops
+once it has its rows, and <code>random</code> keeps a uniform reservoir over one pass of every file. The
+table's own batch reader (<code>to_arrow_batch_reader()</code>) is not used, because it hands every file to
+pyiceberg's thread pool at once: a consumer slower than the reads holds the snapshot, and a
+<code>random</code> draw through it peaked at the full read's memory. Each file still decodes whole before
+its first batch is yielded, so the read holds the sample plus one file. The sample cap
+(<code>RUN_MAX_SCAN_ROWS</code>) bounds the sample, and the frame cap prices it as the sample's rows plus
+the largest data file's rows, at the snapshot's bytes per row. The row cap does not apply:
+sampling is what its refusal advises. Monitors are never sampled.</p>
+<p>Development machine, local <code>file://</code> warehouse, 2M rows of an integer and four 80-character
+strings; peak RSS over a baseline with Great Expectations already imported, 100k-row sample:</p>
+<table>
+<thead>
+<tr>
+<th>Data files</th>
+<th>Full <code>to_arrow()</code></th>
+<th><code>random</code> via the batch reader</th>
+<th><code>head</code></th>
+<th><code>random</code></th>
+<th>Frame-cap estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20 × 100k rows</td>
+<td>1,104 MiB</td>
+<td>1,101 MiB</td>
+<td>161 MiB</td>
+<td>235 MiB</td>
+<td>352 MiB</td>
+</tr>
+<tr>
+<td>2 × 1M rows</td>
+<td>1,865 MiB</td>
+<td>n/a</td>
+<td>884–936 MiB</td>
+<td>1,159–1,172 MiB</td>
+<td>1,308 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>random</code> sample over files of a million rows each costs most of a full read, since the largest
+file dominates; table maintenance that writes smaller files makes sampling cheap. An early build
+held the previous file's last batch while the next file decoded, which kept two files resident
+(1,503–1,645 MiB on the 2 × 1M table, over the estimate); the reader and the reservoir now drop
+it first.</p>
 <h3 id="admission-estimate">Admission estimate<a class="headerlink" href="#admission-estimate" title="Permanent link">¶</a></h3>
 <p>An Iceberg run reserves:</p>
 <blockquote>
@@ -4998,6 +5066,10 @@ still binds first.</p>
 from the schema alone: 8 B per boolean cell, 14 B per integer, float or temporal cell of 32 bits
 or fewer, 26 B at 64 bits, 34 B per decimal. Strings, binary and nested columns cost
 8 B + 3 × their mean Arrow size per cell.</p>
+<p>A sampled suite reserves the same per-row cost for the sample's rows plus the largest data
+file's rows (<a href="#sampled-reads">sampled reads</a>), or the whole read when an aggregate monitor, or a monitor
+whose metadata answer needs a scan, will read the snapshot after it. A sample the sample cap or
+the frame cap refuses reserves nothing.</p>
 <p>That size has to be sampled, because no metadata records it. The manifests carry on-disk sizes and
 bounds truncated to 16 characters, and the Parquet footer's "uncompressed" size is still the
 dictionary-encoded size: a dictionary-encoded column of 20 distinct 100-character labels is about
