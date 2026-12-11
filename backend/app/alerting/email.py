@@ -8,7 +8,7 @@ from email.message import EmailMessage
 
 from sqlalchemy.orm import Session
 
-from backend.app.alerting import render
+from backend.app.alerting import delivery, render
 from backend.app.alerting.base import (
     CheckReport,
     ConnectionHealthReport,
@@ -17,10 +17,11 @@ from backend.app.alerting.base import (
     WorkspaceSignalReport,
     unverified_checks,
 )
+from backend.app.alerting.delivery import DeliveryOutcome, DeliveryReason
 from backend.app.alerting.routing import route_for
 from backend.app.core import usage_telemetry
 from backend.app.core.logging import get_logger
-from backend.app.core.secrets import SecretNotFoundError, SecretStore
+from backend.app.core.secrets import SecretNotFoundError, SecretStore, SecretStoreUnavailableError
 from backend.app.services import channel_service, notification_service
 
 log = get_logger(__name__)
@@ -366,32 +367,43 @@ class EmailPublisher:
         self._recipients = recipients
         self._timeout = timeout
 
-    def publish(self, session: Session, report: RunReport) -> None:
-        """Send the email per the run's suite notification policy."""
-        # The SMTP transport is workspace-level and mandatory (recipients are per-suite).
-        if not (self._username and self._password_secret_name and self._sender):
-            return
+    def publish(self, session: Session, report: RunReport) -> list[DeliveryOutcome]:
+        """Send the email per the run's suite notification policy. One message goes to the
+        union of the recipients, so every email destination shares its outcome (#2639).
+        """
         config = notification_service.get_config(session, report.suite_id)
         if config is not None and not config.enabled:
-            return
+            return []
         policy = config.alert_on if config is not None else notification_service.DEFAULT_ALERT_ON
         route = route_for(report, policy)
         if not route.should_send:
-            return
-        primary = notification_service.resolve_email_recipients(
+            return []
+        suite_recipients = notification_service.resolve_email_recipients(
             config, workspace_recipients=self._recipients
         )
-        channel_recipients = channel_service.resolve_channel_email_recipients(
-            session, report.suite_id
+        targets, _ = delivery.split_targets(
+            "email",
+            suite_recipients or None,
+            channel_service.resolve_channel_email_targets(session, report.suite_id),
+            redeliver_only=report.redeliver_only,
         )
-        recipients = tuple(dict.fromkeys([*primary, *channel_recipients]))
+        destinations = [destination for destination, _ in targets]
+        recipients = tuple(dict.fromkeys(addr for _, addrs in targets for addr in addrs))
         if not recipients:
-            return  # no per-suite override, no linked email channel, no workspace EMAIL_TO
+            return []  # no per-suite override, no linked email channel, no workspace EMAIL_TO
+        # The SMTP transport is workspace-level and mandatory (recipients are per-suite).
+        if not (self._username and self._password_secret_name and self._sender):
+            log.warning("email_transport_not_configured", run_id=str(report.run_id))
+            return [delivery.failed(d, DeliveryReason.NOT_CONFIGURED) for d in destinations]
         try:
             password = self._secret_store.get(self._password_secret_name)
-        except SecretNotFoundError:
-            log.warning("email_password_unresolved", secret_name=self._password_secret_name)
-            return
+        except (SecretNotFoundError, SecretStoreUnavailableError) as exc:
+            log.warning(
+                "email_password_unresolved",
+                secret_name=self._password_secret_name,
+                error_type=type(exc).__name__,
+            )
+            return [delivery.failed_from(d, exc) for d in destinations]
 
         message = self._message(
             subject=render_subject(report),
@@ -399,7 +411,14 @@ class EmailPublisher:
             text=render_text_body(report),
             html=render_html_body(report),
         )
-        self._send(message, password=password)
+        try:
+            self._send(message, password=password)
+        except Exception as exc:
+            log.exception("email_send_failed", run_id=str(report.run_id))
+            log.warning(
+                "channel_publish_failed", channel="EmailPublisher", run_id=str(report.run_id)
+            )
+            return [delivery.failed_from(d, exc) for d in destinations]
         usage_telemetry.emit(
             usage_telemetry.UsageEvent.ALERT_DELIVERED, session=session, channel="email"
         )
@@ -410,6 +429,7 @@ class EmailPublisher:
             recipients=len(recipients),
             worst_severity=report.worst_severity,
         )
+        return [delivery.delivered(d) for d in destinations]
 
     def publish_health(self, session: Session, report: ConnectionHealthReport) -> bool:
         """Email a connection poll-health edge to the **workspace** recipients (#837)."""

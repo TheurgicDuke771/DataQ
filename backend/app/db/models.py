@@ -141,6 +141,8 @@ ALERT_ON_POLICIES = ("fail", "warn", "always")
 # Reusable notification channels (#1514) — a destination, not a routing policy (that stays on
 # SuiteNotification).
 NOTIFICATION_CHANNEL_TYPES = ("teams", "slack", "email", "webhook")
+# The last delivery outcome of one alert destination for one suite (#2639).
+DELIVERY_OUTCOMES = ("delivered", "failed", "skipped")
 
 # Incident lifecycle (ADR 0034 decision 4, #761): open → acknowledged → resolved; a resolved row
 # never reopens (a new incident links via `prior_incident_id`).
@@ -1389,6 +1391,48 @@ class SuiteNotificationChannel(Base):
         primary_key=True,
     )
     created_at: Mapped[datetime] = _created_at()
+
+
+class ChannelDelivery(Base):
+    """The last delivery outcome of one alert destination for one suite (#2639): one row
+    per (suite, channel type, destination), overwritten on every attempt. A destination is
+    a linked channel (`channel_id`) or the suite's own destination of that type, its
+    per-suite override or else the workspace default (`channel_id` NULL,
+    `destination_key` 'suite'). `reason` is a code from a closed vocabulary
+    (`alerting.delivery.DeliveryReason`), never exception text: webhook URLs are secrets.
+    """
+
+    __tablename__ = "channel_deliveries"
+    __table_args__ = (
+        _in_check("outcome", DELIVERY_OUTCOMES, "channel_delivery_outcome_valid"),
+        _in_check("channel_type", NOTIFICATION_CHANNEL_TYPES, "channel_delivery_type_valid"),
+        UniqueConstraint(
+            "suite_id",
+            "channel_type",
+            "destination_key",
+            name="uq_channel_deliveries_destination",
+        ),
+        Index("ix_channel_deliveries_channel_id", "channel_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    suite_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("suites.id", ondelete="CASCADE"), nullable=False
+    )
+    channel_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    channel_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("notification_channels.id", ondelete="CASCADE")
+    )
+    destination_key: Mapped[str] = mapped_column(String(36), nullable=False)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="SET NULL")
+    )
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(32))
+    http_status: Mapped[int | None] = mapped_column(SmallInteger)
+    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # The last time this destination accepted an alert for the suite; NULL = never.
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AssetColumnClassification(Base):

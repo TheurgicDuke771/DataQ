@@ -44,6 +44,7 @@ from backend.app.services import (
     connection_service,
     coverage_settings_service,
     credential_health,
+    delivery_service,
     incident_service,
     llm_kinds,  # noqa: F401 — registers every LLM feature kind in the worker
     llm_retention,
@@ -915,9 +916,17 @@ def purge_sessions() -> int:
 def purge_notifications() -> int:
     """Daily feed retention sweep: a row per recipient per alerted run accrues without
     bound otherwise. Returns the count deleted; ``<= 0`` no-ops inside the service.
+
+    Also drops the delivery records of channels unlinked from their suite (#2639), which
+    keeps that table at one row per suite per current destination.
     """
     session = get_session()
     try:
+        try:
+            delivery_service.purge_unlinked(session)
+        except Exception:
+            log.exception("channel_deliveries_purge_failed")
+            session.rollback()
         retention_days = get_settings().notifications_retention_days
         return notification_feed_service.purge_expired(session, older_than_days=retention_days)
     finally:

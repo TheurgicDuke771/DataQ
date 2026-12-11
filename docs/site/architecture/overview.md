@@ -432,6 +432,17 @@ erDiagram
         uuid suite_id PK,FK "CASCADE"
         uuid channel_id PK,FK "RESTRICT - unlink before deleting a live channel"
     }
+    channel_deliveries {
+        uuid id PK
+        uuid suite_id FK "CASCADE"
+        string channel_type "teams / slack / email / webhook"
+        uuid channel_id FK "CASCADE; NULL = the suite's own destination"
+        string destination_key "'suite' or the channel id; unique with suite_id + channel_type"
+        uuid run_id FK "SET NULL"
+        string outcome "delivered / failed / skipped (last attempt)"
+        string reason "closed code, never error text"
+        timestamptz delivered_at "last accepted alert"
+    }
     workspace_health {
         string key PK "signal name, e.g. orchestration_poll_staleness"
         timestamptz alerted_at "set only after a publish succeeded"
@@ -561,6 +572,8 @@ erDiagram
     suites ||--o| suite_notifications : "alert config (CASCADE)"
     suites ||--o{ suite_notification_channels : "linked channels (CASCADE)"
     notification_channels ||--o{ suite_notification_channels : "referenced by (RESTRICT)"
+    suites ||--o{ channel_deliveries : "last delivery per destination (CASCADE)"
+    notification_channels |o--o{ channel_deliveries : "delivery outcomes (CASCADE)"
     users |o--o{ notification_channels : "created_by (SET NULL)"
 
     checks ||--o| monitor_baselines : "diff reference (CASCADE)"

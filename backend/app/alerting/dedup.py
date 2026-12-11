@@ -1,11 +1,20 @@
-"""Alert dedup — fire on the *first* failure, not every subsequent run."""
+"""Alert dedup — fire on the *first* failure, not every subsequent run.
+
+The rule (:func:`redelivery_destinations`, #2639): a run whose failures repeat the previous
+executed run's (:func:`is_duplicate_alert`) is a repeat. A repeat goes to each destination whose
+last recorded delivery for the suite failed, and to no other; with no such destination it is
+suppressed. A delivery that failed therefore never counts as alerted: the next run of the same
+unresolved failure tries that destination again, until one delivery succeeds.
+"""
 
 from __future__ import annotations
 
 from sqlalchemy import and_, or_, select, tuple_
 from sqlalchemy.orm import Session
 
+from backend.app.alerting.delivery import Destination
 from backend.app.db.models import SEVERITY_RANK, Result, Run
+from backend.app.services import delivery_service
 from backend.app.services.rollup import AGGREGATABLE_RUN_STATUSES, run_evaluated_a_check
 
 # Dedup ranks failing checks by the single shared severity order (`SEVERITY_RANK`, #386/#655) so it
@@ -60,3 +69,12 @@ def is_duplicate_alert(session: Session, run: Run) -> bool:
     previous = _failing_ranks(session, previous_run)
     # New alert if any failing check is worse than (or absent in) the prior run.
     return not any(rank > previous.get(key, 0) for key, rank in current.items())
+
+
+def redelivery_destinations(session: Session, run: Run) -> frozenset[Destination] | None:
+    """Where ``run``'s alert goes: ``None`` for a new alert (every destination); for a repeat,
+    the destinations whose last delivery for the suite failed — empty means suppress it.
+    """
+    if not is_duplicate_alert(session, run):
+        return None
+    return delivery_service.failed_destinations(session, run.suite_id)

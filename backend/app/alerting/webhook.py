@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 from sqlalchemy.orm import Session
 
+from backend.app.alerting import delivery
 from backend.app.alerting.base import (
     CheckReport,
     ConnectionHealthReport,
@@ -23,6 +24,7 @@ from backend.app.alerting.base import (
     RunReport,
     WorkspaceSignalReport,
 )
+from backend.app.alerting.delivery import DeliveryOutcome
 from backend.app.alerting.routing import route_for
 from backend.app.core import usage_telemetry
 from backend.app.core.logging import get_logger
@@ -192,33 +194,41 @@ class WebhookPublisher:
         self._secret_store = secret_store
         self._timeout = timeout
 
-    def publish(self, session: Session, report: RunReport) -> None:
+    def publish(self, session: Session, report: RunReport) -> list[DeliveryOutcome]:
+        """Deliver to every linked webhook channel; one outcome per channel it was due to
+        reach (#2639).
+        """
         config = notification_service.get_config(session, report.suite_id)
         if config is not None and not config.enabled:
-            return
+            return []
         policy = config.alert_on if config is not None else notification_service.DEFAULT_ALERT_ON
         route = route_for(report, policy)
         if not route.should_send:
-            return
-        destinations = channel_service.resolve_webhook_channels(
-            session, report.suite_id, secret_store=self._secret_store
+            return []
+        targets, outcomes = delivery.split_targets(
+            "webhook",
+            None,
+            channel_service.resolve_webhook_channel_targets(
+                session, report.suite_id, secret_store=self._secret_store
+            ),
+            redeliver_only=report.redeliver_only,
         )
-        if not destinations:
-            return
         base_payload = render_webhook_payload(report)
         # Computed once — reused verbatim for every destination with no
         # template of its own, the common case (templates are opt-in).
         base_body = json.dumps(base_payload, sort_keys=True).encode("utf-8")
-        delivered = 0
-        # destinations is already deduped by URL (channel_service.resolve_webhook_channels).
-        for dest in destinations:
+
+        def allowed(dest: channel_service.WebhookDestination) -> bool:
             # Re-checked at send time (not just at channel-config time): a
             # DNS-rebinding-style SSRF defends against the resolved address
             # changing after validation, same posture as Teams/Slack's
             # send-time host re-check.
-            if not notification_service.is_safe_generic_webhook_url(dest.url):
-                log.warning("webhook_destination_not_allowed", run_id=str(report.run_id))
-                continue
+            if notification_service.is_safe_generic_webhook_url(dest.url):
+                return True
+            log.warning("webhook_destination_not_allowed", run_id=str(report.run_id))
+            return False
+
+        def send(dest: channel_service.WebhookDestination) -> None:
             if dest.payload_template is not None:
                 payload = render_templated_payload(base_payload, dest.payload_template)
                 body = json.dumps(payload, sort_keys=True).encode("utf-8")
@@ -230,16 +240,8 @@ class WebhookPublisher:
             }
             if dest.auth_header_name and dest.auth_header_value:
                 headers[dest.auth_header_name] = dest.auth_header_value
-            try:
-                response = httpx.post(
-                    dest.url, content=body, headers=headers, timeout=self._timeout
-                )
-                response.raise_for_status()
-            except Exception:
-                # One bad destination must not block delivery to the others.
-                log.exception("webhook_destination_send_failed", run_id=str(report.run_id))
-                continue
-            delivered += 1
+            response = httpx.post(dest.url, content=body, headers=headers, timeout=self._timeout)
+            response.raise_for_status()
             usage_telemetry.emit(
                 usage_telemetry.UsageEvent.ALERT_DELIVERED, session=session, channel="webhook"
             )
@@ -251,7 +253,16 @@ class WebhookPublisher:
                 urgency=route.urgency,
                 failed_checks=report.failed_checks,
             )
-        if delivered == 0:
+
+        def on_error(_exc: BaseException) -> None:
+            # One bad destination must not block delivery to the others.
+            log.exception("webhook_destination_send_failed", run_id=str(report.run_id))
+
+        # Two channels with the same URL deliver once, signed with the first one's key.
+        outcomes += delivery.send_to_each(
+            targets, send, url_of=lambda dest: dest.url, allowed=allowed, on_error=on_error
+        )
+        if outcomes and not any(o.status == delivery.DELIVERED for o in outcomes):
             # Every destination failed/was blocked — the aggregate signal
             # CompositePublisher's own try/except would otherwise see, restored
             # here since fan-out means one destination failing must never
@@ -259,6 +270,7 @@ class WebhookPublisher:
             log.warning(
                 "channel_publish_failed", channel="WebhookPublisher", run_id=str(report.run_id)
             )
+        return outcomes
 
     def publish_health(self, session: Session, report: ConnectionHealthReport) -> bool:
         return False

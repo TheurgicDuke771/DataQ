@@ -21,6 +21,10 @@ class InAppPublisher:
     """Writes a run's outcome into the recipients' feeds in the run's own session."""
 
     def publish(self, session: Session, report: RunReport) -> None:
+        if report.redeliver_only is not None:
+            # A repeat sent again only to destinations whose delivery failed (#2639): the feed
+            # already holds this ongoing failure, and its write is not a tracked delivery.
+            return
         config = notification_service.get_config(session, report.suite_id)
         if config is not None and not config.enabled:
             return
