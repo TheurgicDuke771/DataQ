@@ -96,7 +96,8 @@ class RunRead(ApiModel):
     # message (never raw adapter text). NULL for non-failed runs and older rows.
     failure_reason: str | None = None
     # Why a `queued` run is still queued (#1998): `awaiting_worker_memory` when worker memory
-    # admission control is holding it back. NULL = the ordinary case, waiting on the broker.
+    # admission control is holding it back, `starting` once a worker has picked it up and is
+    # connecting and reading its data (#2638). NULL = waiting on the broker for a worker.
     queued_reason: str | None = None
 
 
@@ -223,7 +224,8 @@ class RunProgressRead(ApiModel):
     finished_at: datetime | None
     elapsed_ms: int | None = None
     #: Why a `queued` run is still queued (#1998) — `awaiting_worker_memory` while admission
-    #: control holds it back; NULL means it is simply waiting on the broker.
+    #: control holds it back, `starting` once a worker has it and is connecting and reading its
+    #: data; NULL means it is waiting on the broker for a worker.
     queued_reason: str | None = None
     #: True when at least one unresolved check belongs to a kind that resolves as a GROUP rather
     #: than one at a time (everything but `comparison`).

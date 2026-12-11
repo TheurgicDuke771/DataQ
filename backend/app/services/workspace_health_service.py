@@ -475,6 +475,31 @@ def broker_queue_depths(
         return None, classify_broker_reason(exc)
 
 
+#: The hash kombu's Redis transport keeps a copy of each delivered, not yet acknowledged
+#: message in: a worker's prefetched tasks, and a countdown retry waiting for its time.
+_UNACKED_KEY = "unacked"
+
+
+def broker_holds_no_messages(redis_url: str, queue_names: Sequence[str]) -> bool:
+    """Whether the broker holds no message at all: every queue empty and nothing prefetched.
+
+    ``False`` on any broker failure: only a confirmed-empty broker may say a run was lost.
+    """
+    try:
+        import redis
+
+        with redis.from_url(
+            redis_url,
+            socket_connect_timeout=_BROKER_TIMEOUT_S,
+            socket_timeout=_BROKER_TIMEOUT_S,
+        ) as client:
+            held = sum(int(client.llen(q)) for q in queue_names) + int(client.hlen(_UNACKED_KEY))
+        return held == 0
+    except Exception:  # broad: an unknown broker state is never "empty"
+        log.warning("broker_idle_check_failed", exc_info=True)
+        return False
+
+
 # ─────────────── datasource credential health, workspace-wide (#1697) ───────────────
 
 

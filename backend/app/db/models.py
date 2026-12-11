@@ -997,7 +997,8 @@ class Run(Base):
     # DSN/credential fragments).
     failure_reason: Mapped[str | None] = mapped_column(String(500))
     # Why a `queued` run is still queued (#1998) — `awaiting_worker_memory` when admission
-    # control is holding it back. NULL means the ordinary case: waiting on the broker.
+    # control is holding it back, `starting` once a worker has it (#2638). NULL means waiting
+    # on the broker; the lost-run reaper fails only those.
     queued_reason: Mapped[str | None] = mapped_column(String(64))
     # The outcome as it stood when the run finished (#2348): `results.check_id` is CASCADE, so
     # one derived from the remaining rows shrinks when a check is deleted. `recorded_results_total`

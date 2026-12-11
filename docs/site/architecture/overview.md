@@ -657,7 +657,7 @@ sequenceDiagram
     API->>PG: store celery_task_id (for cancel)
 
     BR->>W: deliver task
-    W->>PG: cancelled? stop. Reserve worker memory,<br/>or re-queue (queued_reason = awaiting_worker_memory)
+    W->>PG: not queued any more? stop. Mark starting, reserve worker memory,<br/>or re-queue (queued_reason = awaiting_worker_memory)
     W->>PG: load suite, connection, checks, target
     W->>KV: get connection credential (secret_ref)
     W->>W: CheckRunner for connection.type (ADR 0011)
@@ -752,6 +752,11 @@ stateDiagram-v2
   task where it can; the worker also checks the status before it starts.
 - **The reaper** fails runs stuck in `queued` or `running` past
   `STUCK_RUN_THRESHOLD_MINUTES` (default 60): a task never published, or a worker that died.
+  A `queued` run no worker has picked up fails sooner, past
+  `STUCK_QUEUED_RUN_THRESHOLD_MINUTES` (default 30), when the broker holds no message at all:
+  its task was lost with the broker. A worker marks a run `queued_reason = starting` when it
+  picks it up and moves it to `running` only if it is still `queued`, so a late delivery of
+  a failed run does nothing.
 
 ### Result status derivation
 
