@@ -2444,6 +2444,12 @@
   (ACA deploy this image runs on). Amends — does <strong>not</strong> fully revoke — the Week-1 "conda only" tooling
   lock (CLAUDE.md §6/§11): conda stays for local dev; only the container image changes.</li>
 </ul>
+<blockquote>
+<p><strong>Amendment (2026-12-11, ADR-0054):</strong> the builder installs through uv from a hashed lock
+(<code>uv sync --locked</code> into <code>/opt/venv</code>; uv stays out of the runtime image), and uv replaces conda
+for local development. Both take effect as <a href="../0054-uv-project-and-lock-manager/">ADR 0054</a>'s
+rollout lands; until then this ADR describes the build as it is.</p>
+</blockquote>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">¶</a></h2>
 <p>The backend image was built on <code>continuumio/miniconda3</code> and created the <code>dataq</code> conda env at build
 time. But <code>environment.yml</code> installs <strong>nothing from conda channels</strong> except the Python interpreter +

@@ -134,6 +134,7 @@ lists which).
 - [ADR 0051 — Suite-on-suite triggers: a suite's own success as a trigger provider](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0051-suite-on-suite-triggers/index.md): A suite runs today on a schedule, by hand, or when a bound **orchestration** pipeline or DAG
 - [ADR 0052 — Consumer-side data contracts: a `contracts` entity with ODCS v3 import and export](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0052-data-contracts-odcs/index.md): A DataQ suite is a bag of checks a person authored against one target. Nothing records *why*
 - [ADR 0053 — Governance catalogs: push quality results, pull column classifications](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0053-governance-catalog-seam/index.md): Data consumers look for data in a governance catalog — DataHub, OpenMetadata, Collibra — not in
+- [ADR 0054 — uv as the Python project and lock manager](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0054-uv-project-and-lock-manager/index.md): The backend's Python dependencies are pinned **directly** in `backend/requirements.txt` and
 
 ## Optional
 
