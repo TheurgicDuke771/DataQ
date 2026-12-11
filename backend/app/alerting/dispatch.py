@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,7 @@ from backend.app.alerting.builder import build_connection_health_report, build_r
 from backend.app.alerting.routing import ALWAYS
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Connection, Run
-from backend.app.services import notification_service
+from backend.app.services import delivery_service, notification_service
 
 log = get_logger(__name__)
 
@@ -37,11 +38,25 @@ def publish_run_outcome(session: Session, *, run_id: uuid.UUID) -> bool:
         # the passing path).
         config = notification_service.get_config(session, run.suite_id)
         policy = config.alert_on if (config is not None and config.enabled) else None
-        if policy != ALWAYS and dedup.is_duplicate_alert(session, run):
-            log.info("alert_deduped", run_id=str(run_id), suite_id=str(run.suite_id))
-            return False
-        report = build_run_report(session, run)
-        registry.get_result_publisher().publish(session, report)
+        # A delivery that failed does not count as alerted (#2639, the rule in `dedup`).
+        redeliver_only = None if policy == ALWAYS else dedup.redelivery_destinations(session, run)
+        if redeliver_only is not None:
+            if config is None or config.enabled:
+                delivery_service.mark_repeat_skipped(session, suite_id=run.suite_id, run_id=run.id)
+            if not redeliver_only:
+                log.info("alert_deduped", run_id=str(run_id), suite_id=str(run.suite_id))
+                return False
+            log.info(
+                "alert_redelivering",
+                run_id=str(run_id),
+                suite_id=str(run.suite_id),
+                destinations=len(redeliver_only),
+            )
+        report = replace(build_run_report(session, run), redeliver_only=redeliver_only)
+        outcomes = registry.get_result_publisher().publish(session, report)
+        delivery_service.record_outcomes(
+            session, suite_id=run.suite_id, run_id=run.id, outcomes=outcomes or ()
+        )
         return True
     except Exception:
         log.exception("result_publish_failed", run_id=str(run_id))

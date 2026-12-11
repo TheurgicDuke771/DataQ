@@ -7,16 +7,18 @@ from urllib.parse import urlparse
 import httpx
 from sqlalchemy.orm import Session
 
+from backend.app.alerting import delivery
 from backend.app.alerting.base import ConnectionHealthReport, RunReport, WorkspaceSignalReport
 from backend.app.alerting.card import (
     render_teams_health_message,
     render_teams_message,
     render_teams_signal_message,
 )
+from backend.app.alerting.delivery import DeliveryOutcome, DeliveryReason
 from backend.app.alerting.routing import route_for
 from backend.app.core import usage_telemetry
 from backend.app.core.logging import get_logger
-from backend.app.core.secrets import SecretStore
+from backend.app.core.secrets import SecretStore, SecretStoreUnavailableError
 from backend.app.services import channel_service, notification_service
 
 log = get_logger(__name__)
@@ -38,43 +40,45 @@ class TeamsPublisher:
         self._workspace_secret_name = workspace_secret_name
         self._timeout = timeout
 
-    def publish(self, session: Session, report: RunReport) -> None:
-        """Deliver the run's card per its suite's notification config."""
+    def publish(self, session: Session, report: RunReport) -> list[DeliveryOutcome]:
+        """Deliver the run's card per its suite's notification config; one outcome per
+        destination it was due to reach (#2639).
+        """
         config = notification_service.get_config(session, report.suite_id)
         if config is not None and not config.enabled:
-            return
+            return []
         policy = config.alert_on if config is not None else notification_service.DEFAULT_ALERT_ON
         route = route_for(report, policy)
         if not route.should_send:
-            return
-        primary = notification_service.resolve_webhook(
-            config,
-            secret_store=self._secret_store,
-            workspace_secret_name=self._workspace_secret_name,
+            return []
+        primary: str | DeliveryReason | None
+        try:
+            primary = notification_service.resolve_webhook(
+                config,
+                secret_store=self._secret_store,
+                workspace_secret_name=self._workspace_secret_name,
+            )
+        except SecretStoreUnavailableError:
+            primary = DeliveryReason.SECRET_STORE_UNAVAILABLE
+        targets, outcomes = delivery.split_targets(
+            "teams",
+            primary,
+            channel_service.resolve_channel_webhook_targets(
+                session, report.suite_id, channel_type="teams", secret_store=self._secret_store
+            ),
+            redeliver_only=report.redeliver_only,
         )
-        channel_webhooks = channel_service.resolve_channel_webhooks(
-            session, report.suite_id, channel_type="teams", secret_store=self._secret_store
-        )
-        webhooks = [w for w in [primary, *channel_webhooks] if w]
-        # Same URL twice (a channel happens to point at what the legacy field already
-        # resolves to) sends once, not twice.
-        webhooks = list(dict.fromkeys(webhooks))
-        if not webhooks:
-            return
         payload = render_teams_message(report, route)
-        delivered = 0
-        for webhook in webhooks:
-            if not _webhook_allowed(webhook):
-                log.warning("teams_webhook_host_not_allowed", run_id=str(report.run_id))
-                continue
-            try:
-                response = httpx.post(webhook, json=payload, timeout=self._timeout)
-                response.raise_for_status()
-            except Exception:
-                # One bad destination must not block delivery to the others.
-                log.exception("teams_destination_send_failed", run_id=str(report.run_id))
-                continue
-            delivered += 1
+
+        def allowed(webhook: str) -> bool:
+            if _webhook_allowed(webhook):
+                return True
+            log.warning("teams_webhook_host_not_allowed", run_id=str(report.run_id))
+            return False
+
+        def send(webhook: str) -> None:
+            response = httpx.post(webhook, json=payload, timeout=self._timeout)
+            response.raise_for_status()
             usage_telemetry.emit(
                 usage_telemetry.UsageEvent.ALERT_DELIVERED, session=session, channel="teams"
             )
@@ -86,7 +90,17 @@ class TeamsPublisher:
                 urgency=route.urgency,
                 failed_checks=report.failed_checks,
             )
-        if delivered == 0:
+
+        def on_error(_exc: BaseException) -> None:
+            # One bad destination must not block delivery to the others.
+            log.exception("teams_destination_send_failed", run_id=str(report.run_id))
+
+        # The same URL twice (a channel points at what the suite's own field resolves to)
+        # sends once.
+        outcomes += delivery.send_to_each(
+            targets, send, url_of=str, allowed=allowed, on_error=on_error
+        )
+        if outcomes and not any(o.status == delivery.DELIVERED for o in outcomes):
             # Every destination failed/was blocked — the aggregate signal
             # CompositePublisher's own try/except used to see when this method
             # simply raised (pre-#1514); restored here since fan-out means a
@@ -95,6 +109,7 @@ class TeamsPublisher:
             log.warning(
                 "channel_publish_failed", channel="TeamsPublisher", run_id=str(report.run_id)
             )
+        return outcomes
 
     def publish_health(self, session: Session, report: ConnectionHealthReport) -> bool:
         """Post a connection poll-health edge to the **workspace** webhook (#837)."""

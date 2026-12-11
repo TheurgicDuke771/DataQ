@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from backend.app.services import notification_feed_service
+from backend.app.services import delivery_service, notification_feed_service
 from backend.app.worker import tasks
 
 
@@ -28,7 +28,10 @@ def test_purge_task_passes_configured_retention_and_closes_session(monkeypatch: 
         return 7
 
     monkeypatch.setattr(notification_feed_service, "purge_expired", _capture)
+    monkeypatch.setattr(
+        delivery_service, "purge_unlinked", lambda s: captured.setdefault("deliveries", s)
+    )
 
     assert tasks.purge_notifications() == 7
-    assert captured == {"session": session, "older_than_days": 45}
+    assert captured == {"session": session, "older_than_days": 45, "deliveries": session}
     assert session.closed is True
