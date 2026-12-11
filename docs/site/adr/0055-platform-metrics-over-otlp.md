@@ -34,17 +34,21 @@ Two ways to export metrics fit:
 The API is internal and the frontend proxies `/api`, `/mcp` and `/healthz` to it (ADR 0028
 §5). A `/metrics` route on the API would either be reachable through that proxy, publishing
 platform state, or need its own listener, port, Helm Service and network rules in each
-reference stack. Prometheus itself ingests OTLP: its OTLP receiver
-(`--web.enable-otlp-receiver`, path `/api/v1/otlp/v1/metrics`, since 2.47) accepts pushed
-metrics, and an OpenTelemetry Collector can expose any OTLP stream for scraping.
+reference stack. Prometheus itself ingests OTLP: its OTLP receiver (`--web.enable-otlp-receiver`
+in Prometheus 3, path `/api/v1/otlp/v1/metrics`) accepts pushed metrics, and an OpenTelemetry
+Collector can expose any OTLP stream for scraping.
 
 ## Decision
 
 1. **OTLP only; no scrape endpoint.** Platform metrics leave DataQ through
    `otel.build_metric_exporters`, to the OTLP endpoint and/or Application Insights. DataQ adds
-   no route, port or listener. An operator on Prometheus points `OTEL_EXPORTER_OTLP_ENDPOINT`
-   at Prometheus's OTLP receiver or at a Collector. The volume is small (about a dozen series
-   per process), which is the use the Prometheus receiver documents.
+   no route, port or listener. An operator on Prometheus sends `OTEL_EXPORTER_OTLP_ENDPOINT`
+   to an OpenTelemetry Collector that forwards metrics to Prometheus (and traces and logs
+   wherever they go). Pointing it straight at Prometheus (`http://<prometheus>:9090/api/v1/otlp`)
+   works only with traces and logs sent nowhere else, because DataQ derives all three signal
+   paths from that one base; a separate metrics endpoint setting is not part of this decision.
+   The volume is small (about a dozen series per process), which is the use the Prometheus
+   receiver documents.
 
 2. **Off by default, one operator setting.** `PLATFORM_METRICS_ENABLED` (default `false`) and
    `PLATFORM_METRICS_INTERVAL_S` (default 60, the export interval). Enabled without an OTLP
@@ -53,10 +57,12 @@ metrics, and an OpenTelemetry Collector can expose any OTLP stream for scraping.
    the product, so the operator alone decides.
 
 3. **A `MeterProvider` of their own**, separate from ADR 0050's, so turning usage telemetry
-   on or off never touches them. **Cumulative temporality** (OTel's default, and what
-   Prometheus's receiver expects). The resource carries `service.name` (`dataq-api` or
-   `dataq-worker`) **and `service.instance.id`**, a random id per process: replicas and
-   worker child processes would otherwise write the same series.
+   on or off never touches them. The OTLP exporter is built with **cumulative temporality**
+   set explicitly, so `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` cannot turn it to
+   delta, which Prometheus's receiver does not take by default; the Azure Monitor exporter
+   keeps its own. The resource carries `service.name` (`dataq-api` or `dataq-worker`) **and
+   `service.instance.id`**, a random id per process: replicas and worker child processes
+   would otherwise write the same series (Prometheus maps it to `instance`).
 
 4. **The metric set is a stable contract**, documented on the observability page. Names follow
    OTel conventions; the Prometheus names below are what the receiver's default translation
@@ -65,12 +71,25 @@ metrics, and an OpenTelemetry Collector can expose any OTLP stream for scraping.
     | OTel name | Type | Unit | Attributes | Emitted by |
     |---|---|---|---|---|
     | `dataq.runs.active` | gauge | `{run}` | `status`: `queued` · `running` | API |
-    | `dataq.runs.queued.oldest_age` | gauge | `s` | none; `0` when nothing is queued | API |
+    | `dataq.runs.queued.oldest_age` | gauge | `s` | none | API |
     | `dataq.broker.queue.depth` | gauge | `{message}` | `queue`: the Celery queue names | API |
     | `dataq.broker.reachable` | gauge | none | none; `1` or `0` | API |
     | `dataq.beat.heartbeat.age` | gauge | `s` | none | API |
     | `dataq.runs.platform_failures` | counter | `{run}` | `reason`: `dispatch_failed` · `stuck` · `lost_queued` · `never_picked_up` · `worker_lost` | API, worker |
     | `dataq.alerts.delivery_failures` | counter | `{delivery}` | `channel_type`: `teams` · `slack` · `email` · `webhook` | worker |
+
+    - `dataq.runs.active{status=queued}` counts every queued run, those admission holds back
+      included. `dataq.runs.queued.oldest_age` is the age of the oldest queued run that nothing
+      holds back (`queued_reason` empty), the runs the stuck-run reaper treats as unclaimed, so
+      a deliberately throttled queue does not look stranded; it is `0` when there is none.
+    - `dataq.broker.reachable` is the state of the API's existing broker probe (the one behind
+      `/readyz`), not a second probe.
+    - `dataq.runs.platform_failures` reasons map to the fixed failure reasons: `dispatch_failed`
+      (the broker refused the task), `stuck` (the reaper, a `running` run or a queued one held
+      back), `lost_queued`, `never_picked_up` and `worker_lost`.
+    - `dataq.alerts.delivery_failures` counts **run-alert** destinations whose delivery
+      outcome is `failed`. Connection-health and workspace-signal alerts record no per-
+      destination outcome and are not counted.
 
     In Prometheus these become `dataq_runs_active`, `dataq_runs_queued_oldest_age_seconds`,
     `dataq_broker_queue_depth`, `dataq_broker_reachable`, `dataq_beat_heartbeat_age_seconds`,
@@ -80,24 +99,36 @@ metrics, and an OpenTelemetry Collector can expose any OTLP stream for scraping.
    email, URL or exception text is ever an attribute. A value outside its set is dropped, not
    recorded as `other`, so cardinality is fixed by the code.
 
-6. **Unknown is absent, never zero.** A gauge whose source cannot be read in a cycle
-   (database or broker unreachable, beat never seen, broker state unknown) records **no
-   point** for that cycle. A monitoring rule then sees a gap ("absent") rather than a healthy
-   `0`. `dataq.runs.queued.oldest_age` is `0` only when the database answered and no run is
-   queued.
+6. **Unknown is absent, never zero; known zero is zero.** A gauge whose source cannot be read
+   in a cycle (database or broker unreachable, beat never seen, broker state unknown) records
+   **no point** for that cycle. A monitoring rule then sees a gap ("absent") rather than a
+   healthy `0`. When the source did answer, every value is recorded, zeros included:
+   `dataq.runs.active` records both statuses, so an idle, healthy deployment is never absent.
+   A failed `LLEN` leaves `dataq.broker.queue.depth` absent; it does not change
+   `dataq.broker.reachable`, which follows the probe.
 
 7. **No query on the request path.** The gauges come from a snapshot the API refreshes on a
-   timer (the export interval), off the event loop, with bounded indexed queries:
-   non-terminal runs by status and the oldest queued run (`ix_runs_status`), the beat
+   timer (the export interval), off the event loop: runs with `status IN ('queued',
+   'running')` counted by status and the oldest unclaimed queued run (through `ix_runs_status`,
+   so the cost grows with the number of queued and running runs, not the history), the beat
    heartbeat row, and `LLEN` per queue with the existing two-second broker timeout. Each
    observable callback reads only that snapshot. The snapshot holds a timestamp; one older than
-   three intervals counts as unknown (point 6). Every API replica reports the same gauges; a
-   rule aggregates them with `max`.
+   three intervals counts as unknown (point 6). The broker state keeps the probe's own
+   staleness bound. Every API replica reports the same gauges; a rule aggregates them with
+   `max`.
 
-8. **Counters count where the event commits.** The platform-failure counter increments after
-   the commit that fails the run, in whichever process does it (the API's run-now path; the
-   worker's reaper, worker-lost handler and scheduled dispatch). The delivery-failure counter
-   increments where a failed delivery outcome is recorded. A rolled-back write counts nothing.
+8. **Counters count where the event commits, by the rows actually changed.** Marking a run
+   failed does not commit, so the platform-failure counter increments after each commit that
+   does, in whichever process runs it:
+    - `dispatch_or_fail`, for every API path that starts a run (run now, the MCP run tool,
+      probes, gate requests, orchestration triggers) and the worker's suite-on-suite triggers;
+    - the schedule tick's bulk update of the runs it could not dispatch, by its row count;
+    - the reaper, per reason, for the runs its locked re-read still found non-terminal;
+    - the worker-lost handler, which runs in the worker's parent process.
+
+    The delivery-failure counter increments after `record_outcomes` commits, inside the guard
+    that already keeps a recording failure from reaching the alert path. A rolled-back write
+    counts nothing.
 
 9. **Collection never breaks work.** Building the provider, refreshing the snapshot,
    observing and incrementing each catch every exception, log a warning (rate-limited per
@@ -123,6 +154,11 @@ metrics, and an OpenTelemetry Collector can expose any OTLP stream for scraping.
 - A worker child process runs its own provider and exporter thread, as it already does for
   traces. Children are long-lived; series from a recycled child go stale and Prometheus drops
   them.
+- Counters can undercount when a process dies: a child killed outright loses what it counted
+  since its last export (one interval at most). The worker-lost count is not affected; the
+  parent records it.
+- Prometheus without a Collector receives metrics only if traces and logs are not exported
+  to the same endpoint (decision 1).
 
 ## Alternatives considered
 
