@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "cc05527da3dd",
+  "strategy": "manual-commit",
+  "branch": "feat/2644-broker-readiness-signal",
+  "checkpoints_count": 6,
+  "files_touched": [
+    "backend/app/services/broker_reachability.py",
+    "backend/tests/services/test_broker_reachability.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/cc/05527da3dd/0/metadata.json",
+      "transcript": "/cc/05527da3dd/0/full.jsonl",
+      "compact_transcript": "/cc/05527da3dd/0/transcript.jsonl",
+      "content_hash": "/cc/05527da3dd/0/content_hash.txt",
+      "prompt": "/cc/05527da3dd/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 68,
+    "cache_creation_tokens": 37961,
+    "cache_read_tokens": 4519453,
+    "output_tokens": 17869,
+    "api_call_count": 34,
+    "subagent_tokens": {
+      "input_tokens": 4,
+      "cache_creation_tokens": 66138,
+      "cache_read_tokens": 54654,
+      "output_tokens": 374,
+      "api_call_count": 2
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 93,
+    "layers": {
+      "betterleaks": 26,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 40,
+      "credentialed_uri": 20,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
