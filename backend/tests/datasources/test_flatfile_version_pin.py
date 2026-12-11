@@ -59,7 +59,7 @@ class _Object:
 def _s3_412() -> Exception:
     from botocore.exceptions import ClientError
 
-    return ClientError(
+    error: Exception = ClientError(
         {
             "Error": {
                 "Code": "PreconditionFailed",
@@ -69,6 +69,7 @@ def _s3_412() -> Exception:
         },
         "GetObject",
     )
+    return error
 
 
 class _S3Client:
@@ -104,9 +105,10 @@ def _adls_412() -> Exception:
     raw.status_code = 412
     raw.reason = "The condition specified using HTTP conditional header(s) is not met."
     raw.headers["x-ms-error-code"] = "ConditionNotMet"
-    return ResourceModifiedError(
+    error: Exception = ResourceModifiedError(
         response=RequestsTransportResponse(HttpRequest("GET", "https://acct/raw/x"), raw)
     )
+    return error
 
 
 class _AdlsService:
@@ -287,7 +289,7 @@ def test_every_range_get_carries_the_version_the_size_came_with(
 
     assert frame["amount"].tolist() == [i * 3 for i in range(_ROWS)]
     assert len(obj.gets) >= 2
-    expected = {
+    expected: dict[str, dict[str, Any]] = {
         "s3": {"IfMatch": '"etag-1"'},
         "gcs": {"if_generation_match": 1},
     }
@@ -377,7 +379,9 @@ def test_a_short_read_is_refused_even_when_the_version_matched(
     obj = _Object(b"z" * 4096)
     _store(monkeypatch, "s3", obj)
     real_serve = obj.serve
-    obj.serve = lambda start, end, condition: real_serve(start, end, condition)[:-1]  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        obj, "serve", lambda start, end, condition: real_serve(start, end, condition)[:-1]
+    )
 
     reader = flatfile.RangeReader(conn_type="s3", config=_S3_CONFIG, path="raw/o.bin", secret="s")
     with reader, pytest.raises(flatfile.ObjectChangedError):
@@ -417,7 +421,7 @@ def test_a_non_412_error_on_a_pinned_get_is_not_reported_as_a_change(
     def _deny(*_a: Any) -> bytes:
         raise denied
 
-    obj.serve = _deny  # type: ignore[method-assign]
+    monkeypatch.setattr(obj, "serve", _deny)
     reader = flatfile.RangeReader(conn_type="s3", config=_S3_CONFIG, path="raw/o.bin", secret="s")
     with reader, pytest.raises(ClientError) as raised:
         reader.read()
@@ -432,7 +436,7 @@ def test_an_unpinned_412_is_not_reported_as_a_change(monkeypatch: pytest.MonkeyP
     def _refuse(*_a: Any) -> bytes:
         raise _s3_412()
 
-    obj.serve = _refuse  # type: ignore[method-assign]
+    monkeypatch.setattr(obj, "serve", _refuse)
     from botocore.exceptions import ClientError
 
     with pytest.raises(ClientError):
