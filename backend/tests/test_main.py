@@ -324,6 +324,55 @@ def test_the_api_probes_the_broker_without_anyone_polling_readyz(
         assert br.state() == "reachable"
 
 
+def test_platform_metrics_start_with_the_api_and_stop_with_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Enabled, the lifespan builds the API's provider with gauges and refreshes the snapshot."""
+    import time
+
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+
+    from backend.app.core import platform_metrics
+    from backend.app.services import platform_snapshot
+
+    reader = InMemoryMetricReader()
+    real_configure = platform_metrics.configure
+    calls: list[dict[str, object]] = []
+
+    def _configure(service_name: str, settings: object = None, **kwargs: object) -> bool:
+        calls.append({"service": service_name, **kwargs})
+        kwargs["metric_readers"] = [reader]
+        return real_configure(service_name, **kwargs)  # type: ignore[arg-type]
+
+    refreshed: list[object] = []
+    monkeypatch.setattr(platform_metrics, "configure", _configure)
+    monkeypatch.setattr(platform_snapshot, "refresh_snapshot", refreshed.append)
+    platform_metrics.reset()
+    try:
+        with TestClient(app):
+            deadline = time.monotonic() + 5
+            while not refreshed and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert refreshed, "the snapshot loop ran"
+            assert calls and calls[0]["service"] == "dataq-api" and calls[0]["gauges"] is True
+            assert platform_metrics.configured()
+        assert not platform_metrics.configured(), "shut down with the app"
+    finally:
+        platform_metrics.reset()
+
+
+def test_platform_metrics_off_starts_no_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.app.core import platform_metrics
+    from backend.app.services import platform_snapshot
+
+    refreshed: list[object] = []
+    monkeypatch.setattr(platform_snapshot, "refresh_snapshot", refreshed.append)
+    platform_metrics.reset()
+    with TestClient(app):
+        pass
+    assert refreshed == [] and not platform_metrics.configured()
+
+
 # ───────────── poll-staleness watchdog: no duplicate traceback (#1226/#1261) ────────
 #
 # When every alert channel fails, `CompositePublisher._fan_out_delivered_first`
