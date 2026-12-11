@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "04c2d5f2086b",
+  "strategy": "manual-commit",
+  "branch": "fix/2964-dbt-connection-orphans-bindings",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "backend/app/mcp/server.py",
+    "backend/app/services/connection_service.py",
+    "backend/app/services/trigger_binding_service.py",
+    "backend/tests/api/test_connections.py",
+    "backend/tests/services/test_dbt_connection_race.py",
+    "changelog.d/2964.fixed.md",
+    "docs/site/adr/0029-dbt-orchestration-provider.md",
+    "docs/site/guides/orchestration.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/04/c2d5f2086b/0/metadata.json",
+      "transcript": "/04/c2d5f2086b/0/full.jsonl",
+      "compact_transcript": "/04/c2d5f2086b/0/transcript.jsonl",
+      "content_hash": "/04/c2d5f2086b/0/content_hash.txt",
+      "prompt": "/04/c2d5f2086b/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 90,
+    "cache_creation_tokens": 231102,
+    "cache_read_tokens": 5808128,
+    "output_tokens": 26459,
+    "api_call_count": 45,
+    "subagent_tokens": {
+      "input_tokens": 4,
+      "cache_creation_tokens": 65603,
+      "cache_read_tokens": 54130,
+      "output_tokens": 102,
+      "api_call_count": 2
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 55,
+    "layers": {
+      "betterleaks": 15,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 27,
+      "credentialed_uri": 2,
+      "entropy": 5,
+      "key_context": 7,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
