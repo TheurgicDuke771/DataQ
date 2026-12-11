@@ -33,8 +33,17 @@ jobs:
             exit 1
           fi
 
+      # ruff and mypy from the backend's lock (its `tooling` group), hash-checked; no venv is
+      # activated, so pip installs them beside the client's own tools.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+
       - name: Install tooling
-        run: pip install -r packages/dataq-client/requirements-dev.txt
+        run: |
+          uv export --locked --only-group tooling --no-emit-project --format requirements.txt -o "$RUNNER_TEMP/tooling.txt"
+          pip install -r "$RUNNER_TEMP/tooling.txt"
+          pip install -r packages/dataq-client/requirements-dev.txt
 
       - name: The committed client matches the spec
         run: python scripts/generate-dataq-client.py --check
