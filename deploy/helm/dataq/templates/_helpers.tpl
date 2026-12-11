@@ -118,13 +118,16 @@ depends on it, so `helm template` fails as well as `helm install`.
 {{- if and (ne $tel.sink "off") (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" $tag) (semverCompare "<1.3.0-0" $tag) -}}
 {{- fail (printf "config.telemetry.sink=%s needs a backend image from v1.3.0 on; %s ignores the setting and records nothing" $tel.sink $tag) -}}
 {{- end -}}
+{{- if and (dig "platformMetrics" "enabled" false .Values.config) (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" $tag) (semverCompare "<1.5.0-0" $tag) -}}
+{{- fail (printf "config.platformMetrics.enabled needs a backend image from v1.5.0 on; %s ignores the setting and exports nothing" $tag) -}}
+{{- end -}}
 {{- $managed := include "dataq.chartEnv" . | fromYaml -}}
 {{- range $name, $_ := .Values.config.extraEnv -}}
 {{- $upper := upper $name -}}
 {{- if and (regexMatch "PASSWORD|TOKEN|(^|_)SECRET(_ID)?$|^KV_SECRET_|_KEY$|CONNECTION_STRING|^DATABASE_URL$|^REDIS_URL$" $upper) (not (hasSuffix "_NAME" $upper)) -}}
 {{- fail (printf "config.extraEnv.%s looks like a credential; put it in the existingSecret instead" $name) -}}
 {{- end -}}
-{{- if or (hasKey $managed $upper) (has $upper (list "ENVIRONMENT" "AUTH_DEV_BYPASS" "SECRET_STORE" "TELEMETRY_SINK" "TELEMETRY_FILE_PATH")) (regexMatch "^(AUTH_EMAIL_|AUTH_OTP_|AUTH_OIDC_|OIDC_|OPENBAO_)" $upper) -}}
+{{- if or (hasKey $managed $upper) (has $upper (list "ENVIRONMENT" "AUTH_DEV_BYPASS" "SECRET_STORE" "TELEMETRY_SINK" "TELEMETRY_FILE_PATH" "PLATFORM_METRICS_ENABLED" "PLATFORM_METRICS_INTERVAL_S")) (regexMatch "^(AUTH_EMAIL_|AUTH_OTP_|AUTH_OIDC_|OIDC_|OPENBAO_)" $upper) -}}
 {{- fail (printf "config.extraEnv.%s is set by the chart from its own values; use those instead" $name) -}}
 {{- end -}}
 {{- end -}}
@@ -149,6 +152,10 @@ depends on it, so `helm template` fails as well as `helm install`.
 {{- with $v.config.otlpEndpoint }}{{ $_ := set $env "OTEL_EXPORTER_OTLP_ENDPOINT" . }}{{ end -}}
 {{- if ne $v.config.telemetry.sink "off" }}{{ $_ := set $env "TELEMETRY_SINK" $v.config.telemetry.sink }}{{ end -}}
 {{- if eq $v.config.telemetry.sink "file" }}{{ $_ := set $env "TELEMETRY_FILE_PATH" "/var/lib/dataq/usage-events.jsonl" }}{{ end -}}
+{{- if dig "platformMetrics" "enabled" false $v.config -}}
+{{- $_ := set $env "PLATFORM_METRICS_ENABLED" "true" -}}
+{{- $_ := set $env "PLATFORM_METRICS_INTERVAL_S" (toString (dig "platformMetrics" "intervalSeconds" 60 $v.config)) -}}
+{{- end -}}
 {{- if eq $v.secretStore.backend "openbao" -}}
 {{- $_ := set $env "OPENBAO_ADDR" $v.secretStore.openbao.addr -}}
 {{- $_ := set $env "OPENBAO_MOUNT" $v.secretStore.openbao.mount -}}

@@ -159,6 +159,14 @@
             "existingClaim": {"type": "string"}
           }
         },
+        "platformMetrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "intervalSeconds": {"type": "integer", "minimum": 5, "maximum": 3600}
+          }
+        },
         "extraEnv": {
           "type": "object",
           "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$"},

@@ -56,6 +56,11 @@ MUST_FAIL: tuple[tuple[str, list[str], str], ...] = (
         "is set by the chart",
     ),
     (
+        "config.extraEnv switching platform metrics on",
+        ["--set", "config.extraEnv.PLATFORM_METRICS_ENABLED=true"],
+        "is set by the chart",
+    ),
+    (
         "a number in config.extraEnv",
         ["--set", "config.extraEnv.RUN_MAX_SCAN_ROWS=3000000"],
         "/config/extraEnv/RUN_MAX_SCAN_ROWS",
@@ -79,6 +84,11 @@ MUST_FAIL: tuple[tuple[str, list[str], str], ...] = (
         "a telemetry file with nowhere to write it",
         ["--set", "config.telemetry.sink=file,image.backend.tag=v1.3.0"],
         "needs config.telemetry.existingClaim",
+    ),
+    (
+        "platform metrics on a backend image without them",
+        ["--set", "config.platformMetrics.enabled=true,image.backend.tag=v1.4.0"],
+        "needs a backend image from v1.5.0",
     ),
     ("an unknown top-level key", ["--set", "apii.replicas=2"], "apii"),
 )

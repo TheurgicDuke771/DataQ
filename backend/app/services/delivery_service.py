@@ -7,6 +7,7 @@ Every write here is fail-soft: losing the record must never lose the alert.
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -26,6 +27,7 @@ from backend.app.alerting.delivery import (
     Destination,
     reason_text,
 )
+from backend.app.core import platform_metrics
 from backend.app.core.logging import get_logger
 from backend.app.db.models import (
     ChannelDelivery,
@@ -100,6 +102,9 @@ def record_outcomes(
     except Exception:
         log.exception("delivery_outcome_record_failed", suite_id=str(suite_id))
         return
+    platform_metrics.record_delivery_failures(
+        Counter(row["channel_type"] for row in rows.values() if row["outcome"] == FAILED)
+    )
     failed = sum(1 for row in rows.values() if row["outcome"] == FAILED)
     if failed:
         log.warning(
