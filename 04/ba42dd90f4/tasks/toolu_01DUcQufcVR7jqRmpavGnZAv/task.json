@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01DUcQufcVR7jqRmpavGnZAv",
+  "agent_id": "af72a9adea905d81c",
+  "subagent_type": "pr-review-toolkit:silent-failure-hunter",
+  "task_description": "Silent-failure review of #2993",
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 87621,
+    "cache_read_tokens": 1300862,
+    "output_tokens": 12589,
+    "api_call_count": 18
+  },
+  "started_at": "2026-12-11T23:41:10.823108+05:30",
+  "completed_at": "2026-12-11T23:43:22.857292+05:30"
+}
