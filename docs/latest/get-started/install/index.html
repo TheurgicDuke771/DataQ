@@ -2771,6 +2771,10 @@ curl --cacert dataq-local-ca.pem https://localhost:3000/healthz
   vault's root token and the data sit together, so anyone who can read the directory can
   read every stored credential. Treat it like a password file; a production deployment
   uses a managed secret store instead.
+- <strong>Back it up on a schedule.</strong> Nothing backs this stack up for you:
+  <a href="../../operate/backup-restore-upgrade/#scheduled-backups-of-the-prebuilt-image-stack">Scheduled backups</a>
+  has a script that dumps the database, copies the vault and the CA, rotates the sets and
+  checks that a dump restores, and one that rebuilds the stack from a set.
 - <strong>Reset:</strong> <code>docker compose -f docker-compose.ghcr.yml --profile demo down -v</code>, then
   delete the data directory (<code>rm -rf dataq-data</code>). <code>down -v</code> alone removes only the
   certificates. On Linux the files belong to the containers' users, so deleting,

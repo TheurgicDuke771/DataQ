@@ -717,6 +717,10 @@ code in the bundled inbox at **`http://localhost:8025`**.
   vault's root token and the data sit together, so anyone who can read the directory can
   read every stored credential. Treat it like a password file; a production deployment
   uses a managed secret store instead.
+- **Back it up on a schedule.** Nothing backs this stack up for you:
+  [Scheduled backups](../operate/backup-restore-upgrade.md#scheduled-backups-of-the-prebuilt-image-stack)
+  has a script that dumps the database, copies the vault and the CA, rotates the sets and
+  checks that a dump restores, and one that rebuilds the stack from a set.
 - **Reset:** `docker compose -f docker-compose.ghcr.yml --profile demo down -v`, then
   delete the data directory (`rm -rf dataq-data`). `down -v` alone removes only the
   certificates. On Linux the files belong to the containers' users, so deleting,
@@ -5043,6 +5047,7 @@ section below.
   only while no environment holds more than one dbt connection.
 - **Iceberg suites can be sampled.** An Iceberg suite's run target takes the same `sampling` block as flat files and Unity Catalog, in the API and in the suite editor: `head` reads the first rows in scan order and stops, and `random` draws a uniform sample (reproducible with a seed) in one pass. The sample is read one data file at a time, so a table over the Iceberg row cap can still be checked; the sample is bounded by `RUN_MAX_SCAN_ROWS` and priced against `RUN_MAX_FRAME_BYTES` as its rows plus the largest data file's. Every result records the sample, table row-count expectations are refused on a sampled suite, and monitors still read the whole table. A random sample of a table written in very large files costs close to a full read.
 - **`/readyz` reports whether the broker answers.** The response now carries `broker`: `reachable`, `unreachable`, or `unknown` before the first check and when the last answer is more than 30 seconds old. The status code still depends on the database alone, because most of DataQ works without the broker and a shared broker's blip would otherwise take every instance out of rotation at once. Each API instance sends the broker a `PING` with 2-second timeouts every 10 seconds on its own, so the probe never waits on the broker and the signal works where nothing polls `/readyz`. A change logs `broker_unreachable` (with a category and error type, never the address) or `broker_reachable_again`.
+- **Scheduled backups for the prebuilt-image stack.** `scripts/backup-local.sh` writes one set per run: a `pg_dump` of the database (read through to the end before it counts), the vault directory with its seal key (OpenBao is stopped while it is copied so the two are consistent), and the generated CA, and checks that both archives hold what a restore needs. It keeps the newest seven sets, makes every file `0600`, and fails loudly when the stack is down, `docker compose` fails or any step fails. `--verify` restores the new dump into a scratch database before any older set is removed, and a backup of an empty workspace never rotates real backups away. `scripts/restore-local.sh` rebuilds a lost stack from a set and refuses, before writing anything, a running stack or a database, vault or CA that already exists. See *Scheduled backups of the prebuilt-image stack* in the backup guide.
 - **Each notification channel shows whether its last alert got through.** The channel list has a
   **Last delivery** column (failed, delivered, or never attempted, with the reason in words), a
   suite's notifications panel names the linked channels whose last delivery for it failed, and
@@ -12192,6 +12197,71 @@ does not contain:
   come back; the next due slot fires;
 - **rate-limit and admission counters** (Redis) — they reset, harmlessly;
 - **stored credentials** — see the table.
+
+### Scheduled backups of the prebuilt-image stack
+
+The prebuilt-image stack has no managed database to take backups for it, so you are the backup
+system. `scripts/backup-local.sh` is an example to schedule. Take it, and `restore-local.sh`,
+from the same release as the compose file:
+
+```bash
+curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/backup-local.sh
+curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/restore-local.sh
+chmod +x backup-local.sh restore-local.sh
+```
+
+Run it beside `docker-compose.ghcr.yml`, with the stack up and the environment it starts with.
+Each run writes one set, `dataq-backups/<UTC time>/`, and keeps the newest seven
+(`--keep N`, `--dest DIR`, or `DATAQ_BACKUP_KEEP` and `DATAQ_BACKUP_DIR`):
+
+| File | What |
+|---|---|
+| `dataq.dump` | `pg_dump --format=custom` of the database, read through to the end before the set counts |
+| `openbao.tgz` | the vault directory: its raft data and seal key together. OpenBao is stopped while it is copied, so the two are consistent, and the script waits until the vault is unsealed again: seconds for a small vault, longer as it grows. A run that needs a stored credential in that window fails and can be re-run |
+| `ca.tgz` | the generated CA and its key, both volumes |
+
+A set counts only when both archives hold what a restore needs (the seal key, the vault's
+root file and raft data; the CA certificate and key). The script exits non-zero with a
+message when the stack is down, `docker compose` fails, or any step fails, and leaves no
+partial set behind. If the vault is not healthy to begin with, that night's run fails rather
+than leave it worse.
+
+`--verify` restores the new dump into a scratch database (`dataq_restore_check`, or
+`--scratch-db NAME`; the live and system databases are refused), reads its schema revision
+and row counts, and drops it, all before any older set is removed. A backup of a workspace
+with no suites passes but rotates nothing away, so a stack started by mistake on an empty data
+directory cannot replace the real backups with empty ones. `--verify-only` checks the newest
+set without taking a new one.
+
+Schedule it with cron or a systemd timer, for example nightly at 02:30:
+
+```cron
+MAILTO=you@example.com
+30 2 * * * cd /srv/dataq && ./backup-local.sh --verify
+```
+
+- **Give the job the stack's environment.** `docker compose` reads every variable the compose
+  file requires, `OPENBAO_TOKEN` and `DATAQ_SIGNIN_EMAIL` included, on every command; cron
+  starts with none of them. Keep them in the `.env` beside the compose file, which compose
+  reads, or export them in the job.
+- **Make a failure reach you.** cron mails a job's output when `MAILTO` is set; if you
+  redirect the output to a log instead, alert on the exit status (systemd `OnFailure=`, or a
+  check-in service).
+- **Do not hard-kill the job.** A run killed while the vault is stopped leaves OpenBao
+  stopped until someone starts it; give a timer a generous timeout or none.
+- **Copy each set off the host.** A backup on the same disk as the stack is lost with it.
+- **Encrypt it first.** Every file is `0600` because the set holds members' emails, failed-row
+  samples, every stored credential and the key that unseals them.
+- **Test a restore** now and then, on another machine.
+
+To rebuild a lost host, put the compose file and its `.env` back, set the same `DATAQ_DATA_DIR`,
+image tags and environment, and run `./restore-local.sh dataq-backups/<set>`. Before writing
+anything it refuses a running stack, and a database directory, vault directory or CA that is
+not empty, so it cannot overwrite a stack. It restores the CA and the vault, then the database
+into a fresh Postgres, and starts the stack. The `migrate` service brings the schema up to the
+images' release; sign-in sessions from before the backup still work, and connections keep
+their stored credentials. If a step fails part-way, the script says how to clear the
+half-restored stack and retry.
 
 ## Upgrade
 

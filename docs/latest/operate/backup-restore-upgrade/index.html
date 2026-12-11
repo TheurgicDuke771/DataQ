@@ -2336,6 +2336,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#scheduled-backups-of-the-prebuilt-image-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scheduled backups of the prebuilt-image stack
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2562,6 +2573,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#scheduled-backups-of-the-prebuilt-image-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scheduled backups of the prebuilt-image stack
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2782,6 +2804,77 @@ does not contain:</p>
 <li><strong>rate-limit and admission counters</strong> (Redis) — they reset, harmlessly;</li>
 <li><strong>stored credentials</strong> — see the table.</li>
 </ul>
+<h3 id="scheduled-backups-of-the-prebuilt-image-stack">Scheduled backups of the prebuilt-image stack<a class="headerlink" href="#scheduled-backups-of-the-prebuilt-image-stack" title="Permanent link">¶</a></h3>
+<p>The prebuilt-image stack has no managed database to take backups for it, so you are the backup
+system. <code>scripts/backup-local.sh</code> is an example to schedule. Take it, and <code>restore-local.sh</code>,
+from the same release as the compose file:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-O<span class="w"> </span>https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/backup-local.sh
+curl<span class="w"> </span>-O<span class="w"> </span>https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/restore-local.sh
+chmod<span class="w"> </span>+x<span class="w"> </span>backup-local.sh<span class="w"> </span>restore-local.sh
+</code></pre></div>
+<p>Run it beside <code>docker-compose.ghcr.yml</code>, with the stack up and the environment it starts with.
+Each run writes one set, <code>dataq-backups/&lt;UTC time&gt;/</code>, and keeps the newest seven
+(<code>--keep N</code>, <code>--dest DIR</code>, or <code>DATAQ_BACKUP_KEEP</code> and <code>DATAQ_BACKUP_DIR</code>):</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dataq.dump</code></td>
+<td><code>pg_dump --format=custom</code> of the database, read through to the end before the set counts</td>
+</tr>
+<tr>
+<td><code>openbao.tgz</code></td>
+<td>the vault directory: its raft data and seal key together. OpenBao is stopped while it is copied, so the two are consistent, and the script waits until the vault is unsealed again: seconds for a small vault, longer as it grows. A run that needs a stored credential in that window fails and can be re-run</td>
+</tr>
+<tr>
+<td><code>ca.tgz</code></td>
+<td>the generated CA and its key, both volumes</td>
+</tr>
+</tbody>
+</table>
+<p>A set counts only when both archives hold what a restore needs (the seal key, the vault's
+root file and raft data; the CA certificate and key). The script exits non-zero with a
+message when the stack is down, <code>docker compose</code> fails, or any step fails, and leaves no
+partial set behind. If the vault is not healthy to begin with, that night's run fails rather
+than leave it worse.</p>
+<p><code>--verify</code> restores the new dump into a scratch database (<code>dataq_restore_check</code>, or
+<code>--scratch-db NAME</code>; the live and system databases are refused), reads its schema revision
+and row counts, and drops it, all before any older set is removed. A backup of a workspace
+with no suites passes but rotates nothing away, so a stack started by mistake on an empty data
+directory cannot replace the real backups with empty ones. <code>--verify-only</code> checks the newest
+set without taking a new one.</p>
+<p>Schedule it with cron or a systemd timer, for example nightly at 02:30:</p>
+<div class="highlight"><pre><span></span><code>MAILTO=you@example.com
+30 2 * * * cd /srv/dataq &amp;&amp; ./backup-local.sh --verify
+</code></pre></div>
+<ul>
+<li><strong>Give the job the stack's environment.</strong> <code>docker compose</code> reads every variable the compose
+  file requires, <code>OPENBAO_TOKEN</code> and <code>DATAQ_SIGNIN_EMAIL</code> included, on every command; cron
+  starts with none of them. Keep them in the <code>.env</code> beside the compose file, which compose
+  reads, or export them in the job.</li>
+<li><strong>Make a failure reach you.</strong> cron mails a job's output when <code>MAILTO</code> is set; if you
+  redirect the output to a log instead, alert on the exit status (systemd <code>OnFailure=</code>, or a
+  check-in service).</li>
+<li><strong>Do not hard-kill the job.</strong> A run killed while the vault is stopped leaves OpenBao
+  stopped until someone starts it; give a timer a generous timeout or none.</li>
+<li><strong>Copy each set off the host.</strong> A backup on the same disk as the stack is lost with it.</li>
+<li><strong>Encrypt it first.</strong> Every file is <code>0600</code> because the set holds members' emails, failed-row
+  samples, every stored credential and the key that unseals them.</li>
+<li><strong>Test a restore</strong> now and then, on another machine.</li>
+</ul>
+<p>To rebuild a lost host, put the compose file and its <code>.env</code> back, set the same <code>DATAQ_DATA_DIR</code>,
+image tags and environment, and run <code>./restore-local.sh dataq-backups/&lt;set&gt;</code>. Before writing
+anything it refuses a running stack, and a database directory, vault directory or CA that is
+not empty, so it cannot overwrite a stack. It restores the CA and the vault, then the database
+into a fresh Postgres, and starts the stack. The <code>migrate</code> service brings the schema up to the
+images' release; sign-in sessions from before the backup still work, and connections keep
+their stored credentials. If a step fails part-way, the script says how to clear the
+half-restored stack and retry.</p>
 <h2 id="upgrade">Upgrade<a class="headerlink" href="#upgrade" title="Permanent link">¶</a></h2>
 <ol>
 <li><strong>Back up.</strong> It is also the rollback of last resort.</li>
