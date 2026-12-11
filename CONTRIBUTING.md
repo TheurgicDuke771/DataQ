@@ -55,8 +55,8 @@ rule conflict, the rule wins. Rules are cited by number across the repo (`rule 4
      at a time; the parallel run gives each worker its own.
    - **Mutation spikes** on critical pure modules find covered-but-unasserted logic. Manual,
      not a CI gate. Backend: `mutmut` 3.x, pinned in its own
-     `backend/requirements-mutation.txt` (not `-r`'d by anything, so it stays off CI and
-     `pip-audit`); configure `[tool.mutmut]` in `pyproject.toml` for the one module, then
+     `mutation` dependency group (`uv sync --group mutation`; `uv sync` leaves it out, so it
+     stays off CI's installs, though the audit covers it); configure `[tool.mutmut]` in `pyproject.toml` for the one module, then
      `mutmut run`, `mutmut results`, `mutmut show <name>` from the repo root. A mutated type
      annotation or an unasserted string is an equivalent mutant, not a gap. Frontend: Stryker
      via `frontend/mutation/run.sh [--mutate '<glob>']`, installed ad hoc and kept out of
@@ -89,10 +89,10 @@ rule conflict, the rule wins. Rules are cited by number across the repo (`rule 4
    case drives the real code path in a fresh subprocess.
    ```bash
    export PERF_DATABASE_URL=postgresql+psycopg2://<user>:<pw>@localhost:5432/dataq_perf  # scratch DB only
-   conda run -n dataq python -m backend.scripts.perf_baseline create-db   # then: cd backend && alembic upgrade head
-   conda run -n dataq python -m backend.scripts.perf_baseline list        # the case matrix
-   conda run -n dataq python -m backend.scripts.perf_baseline run --tag full --repeat 5 --out /tmp/perf.json
-   conda run -n dataq python -m backend.scripts.perf_baseline check       # the budget CI runs
+   uv run python -m backend.scripts.perf_baseline create-db   # then: cd backend && alembic upgrade head
+   uv run python -m backend.scripts.perf_baseline list        # the case matrix
+   uv run python -m backend.scripts.perf_baseline run --tag full --repeat 5 --out /tmp/perf.json
+   uv run python -m backend.scripts.perf_baseline check       # the budget CI runs
    ```
    - **Only deterministic numbers gate.** `exact` for the work a case does (rows read, checks
      evaluated; doing less fails too) and `strict` for its cost (statements per read — the N+1
@@ -171,8 +171,8 @@ Every check runs on every PR and blocks merge.
     Judge a suppression by the gate's exit code — `bandit -c pyproject.toml -r backend/app/`
     must exit 0 — not by its "no failed test" warnings, which bandit prints for every line of a
     multi-line node.
-17. **Dependency CVEs:** `pip-audit` over `backend/requirements-dev.txt` and
-    `packages/dataq-client/requirements-dev.txt`, and `node scripts/audit_bulk.cjs
+17. **Dependency CVEs:** `pip-audit` over every version `uv.lock` pins (all groups, via
+    `uv export`) and `packages/dataq-client/requirements-dev.txt`, and `node scripts/audit_bulk.cjs
     --audit-level=high` in `frontend/` (npm's bulk advisory endpoint; the legacy one behind
     `pnpm audit` is retired), plus Dependabot version and security updates. An advisory
     with no fixed release is accepted only by the owner. It is ignored by ID in the CI step,
@@ -183,18 +183,19 @@ Every check runs on every PR and blocks merge.
 
 ## D. Tooling
 
-18. **Python environment: conda** (`conda create -n dataq python=3.13`, or `scripts/setup.sh`).
-    CI and the images use plain pip on the same requirement files.
+18. **Python environment: uv** (ADR 0054). `uv sync` builds the worktree's `.venv` from `uv.lock`
+    (`scripts/setup.sh` runs it); CI and the image run `uv sync --locked` on the same lock. Not
+    conda, poetry or pip-tools.
 19. **Black** formats Python (`pyproject.toml`).
 20. **Ruff** lints Python, including import order (`pyproject.toml`).
 21. **mypy, strict** (`pyproject.toml`). Python dependencies have one source of truth:
-    `backend/requirements.txt`, which `requirements-dev.txt` includes with the test tools,
-    `requirements-typecheck.txt` (typed deps mypy needs) and `requirements-tooling.txt`
-    (Black, Ruff, mypy, Bandit, pre-commit). A new typed runtime import is pinned in
-    `requirements.txt` and `requirements-typecheck.txt`. The pre-commit ruff/black/mypy hooks
+    `pyproject.toml`, whose `[project]` dependencies are the runtime and whose dependency groups
+    are `typecheck` (typed deps mypy needs), `tooling` (Black, Ruff, mypy, Bandit, pre-commit),
+    `test`, `dev` (those three), `docs` and `mutation`. A new typed runtime import is pinned in
+    the dependencies and in `typecheck`. Change a pin there and run `uv lock`; commit both
+    files (`--locked` fails a PR that changes only one). The pre-commit ruff/black/mypy hooks
     are `language: system` and carry no versions; `scripts/run-pinned-tool.py` refuses to run
-    one whose installed version differs from the pins. Bump a version in the requirement files
-    only.
+    one whose installed version differs from the lock.
 22. **pnpm** for the frontend.
 23. **Prettier** formats the frontend (`frontend/.prettierrc`).
 24. **ESLint** with TypeScript rules (`frontend/eslint.config.cjs`).
@@ -375,8 +376,8 @@ Components `PascalCase.tsx`, hooks `useXxx.ts`, utilities `camelCase.ts`.
 ## Local development
 
 ```bash
-./scripts/setup.sh             # once: conda env, pre-commit hooks, .env files, images, migrations, seed data
-conda activate dataq
+./scripts/setup.sh             # once: .venv (uv sync), pre-commit hooks, .env files, images, migrations, seed data
+source .venv/bin/activate      # or prefix commands with `uv run`
 docker compose up              # Postgres, Redis, OpenBao, Mailpit, api, worker, beat, frontend, Marquez, Jaeger, demo warehouse
 
 uvicorn backend.app.main:app --reload    # backend alone, from the repo root

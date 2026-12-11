@@ -21,7 +21,7 @@ wheels/
 *.egg
 MANIFEST
 
-# Virtual envs (we use conda, but contributors may stray)
+# Virtual envs (uv's is .venv, one per worktree)
 .venv/
 venv/
 env/

@@ -17,7 +17,7 @@ on first boot:
 Every step get-or-creates, so running this repeatedly is a no-op. Run as a module
 (so `backend.*` imports resolve from the repo root):
 
-    conda run -n dataq python -m backend.scripts.seed_dev
+    uv run python -m backend.scripts.seed_dev
 """
 
 from __future__ import annotations

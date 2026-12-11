@@ -269,15 +269,15 @@ to real SSO with **no rebuild** (ADR 0028):
 
 ## Develop from source
 
-**Prerequisites:** **conda** (the backend uses a conda env — not venv/poetry),
+**Prerequisites:** **[uv](https://docs.astral.sh/uv/)** (it builds the backend's environment from the lock file),
 **Docker** + Docker Compose, and **Node 24+ / pnpm 9+** for the frontend.
 
 ```bash
 git clone https://github.com/TheurgicDuke771/DataQ.git
 cd DataQ
-./scripts/setup.sh     # creates the `dataq` conda env, installs pre-commit, pulls
+./scripts/setup.sh     # builds .venv from uv.lock, installs pre-commit, pulls
                        # images, runs DB migrations, seeds dev data, writes a local .env
-conda activate dataq
+source .venv/bin/activate
 docker-compose up      # Postgres + Redis + FastAPI (:8000) + React (:3000) + Celery
                        #   + Mailpit (:8025), the local inbox for sign-in codes
 ```
@@ -389,10 +389,10 @@ scripts/test-backend.sh -k notifications   # extra pytest args pass through
 #    so the DB tests run — no env vars, no wrapper. The one real-broker E2E test
 #    still skips here (see the note below):
 docker compose up -d postgres redis
-conda run -n dataq python -m pytest backend/tests           # → all pass, 1 skipped
+uv run python -m pytest backend/tests           # → all pass, 1 skipped
 
 # 3. No services at all — the DB-backed tests skip, the pure-unit suite still runs green:
-conda run -n dataq python -m pytest backend/tests           # → passes with the DB tests skipped
+uv run python -m pytest backend/tests           # → passes with the DB tests skipped
 
 # Frontend:
 cd frontend && pnpm test

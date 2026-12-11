@@ -4,8 +4,8 @@
 # Mirrors the backend mutmut spike (CONTRIBUTING.md rule 4a): a hostile pass over
 # a pure module to find covered-but-unasserted logic. Stryker + its vitest runner
 # are deliberately NOT in frontend/package.json, so they stay off the `pnpm audit`
-# merge gate (the backend keeps mutmut off `pip-audit` the same way via a
-# standalone requirements-mutation.txt). This script installs them ad-hoc, runs
+# merge gate (the backend keeps mutmut out of every default install the same way, in a
+# `mutation` dependency group). This script installs them ad-hoc, runs
 # Stryker from the project root (Stryker sandboxes the cwd, so it must run there),
 # and restores the manifest on exit — even if Stryker fails — so the mutation deps
 # never land in the committed package.json / lockfile.

@@ -19,8 +19,8 @@ Markdown under `docs/site/` and open a PR — the **Edit** pencil on any page li
 the source. Preview locally:
 
 ```bash
-pip install -r requirements-docs.txt
-mkdocs serve         # live-reload preview at http://127.0.0.1:8000
+uv sync --group docs
+uv run mkdocs serve         # live-reload preview at http://127.0.0.1:8000
 ```
 
 Keep modules **short and plain-language**; link to the in-repo source of truth (ADRs,

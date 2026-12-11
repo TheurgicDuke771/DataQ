@@ -3,7 +3,7 @@
 The frontend analogue of the backend mutmut spike ([CONTRIBUTING rule 4a](../../CONTRIBUTING.md)).
 **Manual / periodic, never CI** — mutation testing is too slow to gate merges, and
 its big tool tree shouldn't sit on the `pnpm audit` surface. So, like the backend's
-standalone `requirements-mutation.txt`, **Stryker is not a dependency in
+`mutation` dependency group, which `uv sync` leaves out, **Stryker is not a dependency in
 `frontend/package.json`** — [`run.sh`](./run.sh) installs it ad-hoc (pinned) and
 restores the manifest on exit.
 

@@ -28,7 +28,7 @@ fi
 
 TEST_URL="postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/dataq_test"
 echo "==> running pytest against dataq_test + local redis…"
-exec conda run -n dataq --no-capture-output env \
+exec uv run --locked env \
   TEST_DATABASE_URL="$TEST_URL" \
   DATABASE_URL="$TEST_URL" \
   REDIS_URL="redis://localhost:6379/0" \

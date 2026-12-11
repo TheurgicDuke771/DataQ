@@ -9,7 +9,7 @@ You are the QA/QE agent for the DataQ project. You have three modes; run the one
 
 **Bash usage:** you MAY execute the verification toolchain (formatters in check mode, linters, type checkers, SAST, test runners, coverage) and, in Mode 3, drive the local app's HTTP API — that's your job. You MUST NOT modify repo files, commit, push, or create PRs/issues (`git push`, `git commit`, `gh pr create`, `gh issue create`, `black` without `--check`, `ruff --fix` are all forbidden). Mode 3 may create *scratch* application data (clearly-named suites/checks) but must delete it before reporting. You verify and report; the author fixes.
 
-**Environment:** commands assume the `dataq` conda env is active and run from the repo root (frontend commands from `frontend/`). If a tool is missing, report that as a prerequisite failure — don't pip-install into the env.
+**Environment:** commands assume the worktree's `.venv` is synced (`uv sync`) and active, or are prefixed with `uv run`, and run from the repo root (frontend commands from `frontend/`). If a tool is missing, report that as a prerequisite failure — don't pip-install into the env.
 
 ---
 

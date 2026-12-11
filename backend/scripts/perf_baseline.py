@@ -8,14 +8,14 @@ so its peak RSS is attributable.
 
     # the flat-file + DB matrix (needs a scratch Postgres for the db families)
     export PERF_DATABASE_URL=postgresql+psycopg2://user:pw@localhost:5432/dataq_perf
-    conda run -n dataq python -m backend.scripts.perf_baseline run --repeat 5 \
+    uv run python -m backend.scripts.perf_baseline run --repeat 5 \
         --out /tmp/perf.json
 
     # the fast, deterministic subset — the regression budget
-    conda run -n dataq python -m backend.scripts.perf_baseline check
+    uv run python -m backend.scripts.perf_baseline check
 
     # refresh the committed baseline after an intentional change
-    conda run -n dataq python -m backend.scripts.perf_baseline run --tag ci \
+    uv run python -m backend.scripts.perf_baseline run --tag ci \
         --repeat 5 --out backend/scripts/perf/baseline.json
 
 Warehouse tiers (Snowflake / Unity Catalog / Iceberg) drive the real runners and

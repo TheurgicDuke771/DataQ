@@ -66,7 +66,7 @@ currently rendered value (see `notifications.spec.ts`).
    ```bash
    # dev-bypass is a contributor opt-in — see CONTRIBUTING.md "Developer bypass"
    docker compose up -d            # postgres + redis + openbao + api + worker + beat + frontend
-   conda run -n dataq python -m backend.scripts.seed_dev
+   uv run python -m backend.scripts.seed_dev
    ```
 
 2. Install browsers once, then run:
