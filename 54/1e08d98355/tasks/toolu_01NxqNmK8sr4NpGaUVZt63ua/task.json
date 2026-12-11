@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01NxqNmK8sr4NpGaUVZt63ua",
+  "agent_id": "a4da91ab179127e05",
+  "subagent_type": "docs-consistency-guard",
+  "task_description": "Docs consistency on PR 3020",
+  "token_usage": {
+    "input_tokens": 42,
+    "cache_creation_tokens": 82666,
+    "cache_read_tokens": 1176405,
+    "output_tokens": 10149,
+    "api_call_count": 21
+  },
+  "started_at": "2026-12-12T01:23:09.814024+05:30",
+  "completed_at": "2026-12-12T01:24:38.964087+05:30"
+}
