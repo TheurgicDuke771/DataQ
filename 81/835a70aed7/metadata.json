@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "81835a70aed7",
+  "strategy": "manual-commit",
+  "branch": "docs/2637-disaster-recovery",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "docs/site/operate/disaster-recovery.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/81/835a70aed7/0/metadata.json",
+      "transcript": "/81/835a70aed7/0/full.jsonl",
+      "compact_transcript": "/81/835a70aed7/0/transcript.jsonl",
+      "content_hash": "/81/835a70aed7/0/content_hash.txt",
+      "prompt": "/81/835a70aed7/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 56,
+    "cache_creation_tokens": 120625,
+    "cache_read_tokens": 8770990,
+    "output_tokens": 18063,
+    "api_call_count": 28
+  },
+  "redaction": {
+    "replacements": 120,
+    "layers": {
+      "betterleaks": 36,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 49,
+      "credentialed_uri": 35,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
