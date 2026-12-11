@@ -459,8 +459,10 @@ def test_deleting_the_dbt_connection_that_lists_a_bound_job_returns_409(
     assert db_session.get(Connection, uuid.UUID(fin["id"])) is not None
 
     # With one connection left it takes every run, so the binding still fires.
-    assert api.delete(f"/api/v1/connections/{ops['id']}").status_code == 204
-    assert api.delete(f"/api/v1/connections/{fin['id']}").status_code == 204
+    ops_deleted = api.delete(f"/api/v1/connections/{ops['id']}")
+    assert ops_deleted.status_code == 204
+    fin_deleted = api.delete(f"/api/v1/connections/{fin['id']}")
+    assert fin_deleted.status_code == 204
 
 
 def test_list_filters_by_adf_type(client: tuple[TestClient, FakeSecretStore]) -> None:
