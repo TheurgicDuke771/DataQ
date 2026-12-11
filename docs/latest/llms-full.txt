@@ -20421,6 +20421,13 @@ A stack of PRs, each one green on its own:
 > file, and the stack is five PRs. CI audits every group, `mutation` included (`uv export
 > --all-groups`), which supersedes "never audited by CI" in the groups table above; `uv sync`
 > still leaves the `mutation` group out.
+>
+> The Dependabot trial ran against a separate branch. Fourteen `uv` PRs each moved a pin in
+> `[project]` and in every group that repeats it, kept `==`, and updated `uv.lock` to a lock that
+> `uv lock --check` accepts. No update the ignore list excludes appeared. The OpenTelemetry group
+> came as one PR, and it held back the SDK minor that the pinned Azure exporter cannot take,
+> where the `pip` entry proposed it. The same config change made the `pip` entry open PRs on
+> `main` that edit `pyproject.toml` alone, so the replacement followed the trial at once.
 
 ## Alternatives considered
 

@@ -2664,6 +2664,12 @@ licence allowlist and what the gate rejects, the frontend's pnpm, and Black, Ruf
 file, and the stack is five PRs. CI audits every group, <code>mutation</code> included (<code>uv export
 --all-groups</code>), which supersedes "never audited by CI" in the groups table above; <code>uv sync</code>
 still leaves the <code>mutation</code> group out.</p>
+<p>The Dependabot trial ran against a separate branch. Fourteen <code>uv</code> PRs each moved a pin in
+<code>[project]</code> and in every group that repeats it, kept <code>==</code>, and updated <code>uv.lock</code> to a lock that
+<code>uv lock --check</code> accepts. No update the ignore list excludes appeared. The OpenTelemetry group
+came as one PR, and it held back the SDK minor that the pinned Azure exporter cannot take,
+where the <code>pip</code> entry proposed it. The same config change made the <code>pip</code> entry open PRs on
+<code>main</code> that edit <code>pyproject.toml</code> alone, so the replacement followed the trial at once.</p>
 </blockquote>
 <h2 id="alternatives-considered">Alternatives considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">¶</a></h2>
 <ul>
