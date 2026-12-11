@@ -1,0 +1,64 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "542c0ca0a059",
+  "strategy": "manual-commit",
+  "branch": "feat/2985-suite-own-delivery",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/api/v1/notifications.py",
+    "backend/app/mcp/server.py",
+    "backend/app/services/notification_service.py",
+    "backend/tests/api/test_delivery_surfaces.py",
+    "backend/tests/api/test_notifications.py",
+    "changelog.d/2985.added.md",
+    "docs/site/guides/notifications.md",
+    "docs/site/reference/openapi.json",
+    "frontend/src/api/notifications.ts",
+    "frontend/src/components/suites/NotificationsPanel.tsx",
+    "frontend/tests/a11y/components.a11y.test.tsx",
+    "frontend/tests/components/NotificationsPanel.test.tsx",
+    "packages/dataq-client/src/dataq_client/generated/models/__init__.py",
+    "packages/dataq-client/src/dataq_client/generated/models/suite_notification_read.py",
+    "packages/dataq-client/src/dataq_client/generated/models/suite_own_delivery_read.py",
+    "packages/dataq-client/src/dataq_client/generated/models/suite_own_delivery_read_channel_type.py",
+    "packages/dataq-client/src/dataq_client/generated/models/suite_own_delivery_read_source.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/54/2c0ca0a059/0/metadata.json",
+      "transcript": "/54/2c0ca0a059/0/full.jsonl",
+      "compact_transcript": "/54/2c0ca0a059/0/transcript.jsonl",
+      "content_hash": "/54/2c0ca0a059/0/content_hash.txt",
+      "prompt": "/54/2c0ca0a059/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 100,
+    "cache_creation_tokens": 59260,
+    "cache_read_tokens": 12111028,
+    "output_tokens": 28709,
+    "api_call_count": 50,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 140580,
+      "cache_read_tokens": 393766,
+      "output_tokens": 2333,
+      "api_call_count": 8
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 136,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 59,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
