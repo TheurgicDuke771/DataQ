@@ -184,7 +184,9 @@ password shows up before someone asks why nobody was told:
   work, which is not the same as working. **No delivery yet** means DataQ has a record but nothing
   has got through: a failed alert was closed because the destination was removed first.
 - **A suite's Notifications panel** names each linked channel whose last delivery for *that
-  suite* failed.
+  suite* failed, and each of the suite's own Teams, Slack or email destinations whose last
+  delivery failed, marked *this suite* (its own older value) or *workspace default*. Anyone
+  who can view the suite sees it; Admin → Overview is not needed.
 - **Admin → Overview** raises an **Alert delivery failed** row in *Needs attention* for each
   failing channel, and one for suites' own Teams, Slack or email destinations (overrides and
   the workspace default together).
@@ -192,8 +194,9 @@ password shows up before someone asks why nobody was told:
 The state is that of the last *attempt*, read from DataQ's own record: DataQ does not probe
 the receiver to show it. A failure clears on the next delivery that gets through, which is
 the next run of the same failure, or the next new failure. The same fields are in the REST
-API (`delivery` on each notification channel, `failed_deliveries` on the admin workspace
-health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
+API (`delivery` on each notification channel, `deliveries` on a suite's notification config
+for its own destinations, `never_attempted` included, and `failed_deliveries` on the admin
+workspace health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
 `get_notification_config` (which also covers the suite's own destinations).
 
 ## Snooze / suppression

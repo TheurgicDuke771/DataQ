@@ -54,6 +54,7 @@ const CONFIG: SuiteNotification = {
   has_webhook: false,
   has_slack_webhook: false,
   email_recipients: null,
+  deliveries: [],
 };
 
 function channel(overrides: Partial<NotificationChannel> = {}): NotificationChannel {
@@ -427,5 +428,40 @@ describe('NotificationsPanel channel picker', () => {
 
     expect(await screen.findByText('on-call')).toBeInTheDocument();
     expect(mockListChannels).not.toHaveBeenCalled();
+  });
+
+  it('names a failed suite-own destination in text, for a viewer too', async () => {
+    const own = (
+      channel_type: 'teams' | 'slack' | 'email',
+      source: 'suite' | 'workspace',
+      state: 'failed' | 'delivered',
+    ) => ({
+      channel_type,
+      source,
+      delivery: {
+        ...channel().delivery,
+        state,
+        last_failed_at: state === 'failed' ? '2026-12-01T10:00:00Z' : null,
+        last_failure_reason: state === 'failed' ? 'rejected' : null,
+        last_failure_reason_text: state === 'failed' ? 'The receiver refused it.' : null,
+        last_failure_http_status: state === 'failed' ? 404 : null,
+      },
+    });
+    mockGet.mockResolvedValue({
+      ...CONFIG,
+      deliveries: [
+        own('teams', 'suite', 'failed'),
+        own('slack', 'workspace', 'delivered'),
+        own('email', 'workspace', 'failed'),
+      ],
+    });
+    mockListSuiteChannels.mockResolvedValue([]);
+    renderPanel({ canManage: false });
+
+    expect(await screen.findByText('Teams webhook (this suite)')).toBeInTheDocument();
+    expect(screen.getByText('Email recipients (workspace default)')).toBeInTheDocument();
+    expect(screen.queryByText(/Slack webhook/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Last delivery failed')).toHaveLength(2);
+    expect(screen.getAllByText(/HTTP 404/)).toHaveLength(2);
   });
 });

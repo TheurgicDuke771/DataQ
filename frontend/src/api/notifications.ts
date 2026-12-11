@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { ChannelDelivery } from './notificationChannels';
 import { apiPath } from './path';
 
 /** Per-suite alert notification config (W6; Slack + email per-suite added in #633). */
@@ -14,6 +15,16 @@ export interface SuiteNotification {
   has_webhook: boolean;
   has_slack_webhook: boolean;
   email_recipients: string | null;
+  /** Every own (non-channel) destination the suite has now, `never_attempted` included. */
+  deliveries: SuiteOwnDelivery[];
+}
+
+/** Mirrors `SuiteOwnDeliveryRead`: the suite's own Teams/Slack/email destination, from its own
+ *  legacy value (`suite`) or the workspace default (`workspace`). */
+export interface SuiteOwnDelivery {
+  channel_type: 'teams' | 'slack' | 'email';
+  source: 'suite' | 'workspace';
+  delivery: ChannelDelivery;
 }
 
 /** Mirrors `SuiteNotificationUpdate`. */
