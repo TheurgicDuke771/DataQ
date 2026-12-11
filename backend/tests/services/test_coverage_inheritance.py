@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -13,7 +13,13 @@ from sqlalchemy import select
 from backend.app.datasources.base import CheckOutcome
 from backend.app.datasources.monitors import anomaly_params
 from backend.app.db.models import Asset, Check, Connection, Suite, User
-from backend.app.services import anomaly, check_service, run_service, suggestion_service
+from backend.app.services import (
+    anomaly,
+    check_service,
+    run_service,
+    seasonal_detection_service,
+    suggestion_service,
+)
 from backend.app.services import coverage_service as cov
 from backend.app.services import coverage_settings_service as svc
 from backend.app.services.asset_identity import resolve_asset_identity
@@ -799,3 +805,94 @@ def test_an_untouched_edit_adds_no_yearly_key_while_it_is_off() -> None:
 
 
 _YEARLY_LEGACY = {"window": 8, "min_points": 4, "seasonality": True, "yearly": True}
+
+
+def test_detection_reads_an_inheriting_check_with_the_yearly_the_setting_gives_it(
+    db_session: Any, conn: Connection, admin: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its stored config says nothing of yearly; the run, and so detection, use the setting."""
+    asset, suite = _covered(db_session, conn)
+    volume = _named(db_session, suite, cov.VOLUME_CHECK)
+    svc.set_workspace(db_session, {"baseline": _YEARLY_SHAPE}, actor=admin)
+    db_session.commit()
+    _executor(db_session, conn, suite, 100, monkeypatch)(volume)
+    db_session.commit()
+    tomorrow = datetime.now(UTC) + timedelta(days=1)
+
+    on = seasonal_detection_service.detected_periods(db_session, volume, now=tomorrow)
+    asset.auto_coverage_config = {"baseline": _NOT_YEARLY}
+    db_session.commit()
+    off = seasonal_detection_service.detected_periods(db_session, volume, now=tomorrow)
+
+    assert volume.config.get("yearly") is not True
+    assert (on.reason, on.unit, on.points) == ("insufficient_history", "day", 1)
+    assert off.reason == "yearly_off"
+
+
+def _daily_with_a_sale(db_session: Any, check: Check, sale: tuple[date, date]) -> None:
+    """A year of the check's one-a-day series, about 1000 a day and 2.5 times that in ``sale``."""
+    row = get_baseline(db_session, check.id)
+    assert row is not None
+    first = sale[0] - timedelta(days=60)
+    days = [first + timedelta(days=n) for n in range(120)]
+    row.baseline = {
+        **row.baseline,
+        "daily": {
+            "timezone": "UTC",
+            "points": [
+                {
+                    "day": d.isoformat(),
+                    "value": (2500.0 if sale[0] <= d <= sale[1] else 1000.0) + (d.day % 5),
+                    "runs": 3,
+                }
+                for d in days
+            ],
+        },
+    }
+    db_session.commit()
+
+
+@pytest.mark.parametrize("flagged", [True, False])
+@pytest.mark.parametrize("stored_yearly", [False, None])
+def test_promoting_with_attach_keeps_an_inheriting_check_inheriting(
+    db_session: Any,
+    conn: Connection,
+    admin: User,
+    monkeypatch: pytest.MonkeyPatch,
+    stored_yearly: bool | None,
+    flagged: bool,
+) -> None:
+    """Yearly comes from the setting, not the stored snapshot (which says off, or nothing),
+    and a check made before the inherit flag existed inherits by its untouched values:
+    attaching the promoted entry must neither be refused for want of yearly nor pin the
+    check to its old snapshot."""
+    _, suite = _covered(db_session, conn)
+    volume = _named(db_session, suite, cov.VOLUME_CHECK)
+    stored = {k: v for k, v in volume.config.items() if k not in ("yearly", KEY)}
+    if stored_yearly is not None:
+        stored["yearly"] = stored_yearly
+    volume.config = {**stored, KEY: True} if flagged else stored
+    svc.set_workspace(db_session, {"baseline": _YEARLY_SHAPE}, actor=admin)
+    db_session.commit()
+    assert svc.inherits(volume)
+    _executor(db_session, conn, suite, 100, monkeypatch)(volume)
+    db_session.commit()
+    sale = (date(2026, 6, 10), date(2026, 6, 13))
+    _daily_with_a_sale(db_session, volume, sale)
+    found = seasonal_detection_service.detected_periods(db_session, volume)
+    assert [(p.start, p.end) for p in found.periods] == [sale]
+
+    entry = seasonal_detection_service.promote(
+        db_session,
+        suite_id=suite.id,
+        check_id=volume.id,
+        start=sale[0],
+        fields={"name": "June sale", "series": None, "note": None},
+        attach=True,
+        actor_id=admin.id,
+    )
+
+    db_session.refresh(volume)
+    assert volume.config["seasonal_periods"] == [str(entry.id)]
+    assert svc.inherits(volume)
+    assert volume.config.get(KEY) is not False

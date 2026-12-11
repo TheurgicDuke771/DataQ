@@ -562,6 +562,8 @@ _RANGE_KEYS = ("start_month", "start_day", "end_month", "end_day")
 
 # Why a detection had nothing to look at (``Detection.reason``).
 NOT_PER_PERIOD = "not_a_per_period_metric"
+#: A whole-table metric keeps its one-a-day series only with ``yearly`` on.
+YEARLY_OFF = "yearly_off"
 NO_HISTORY = "no_history"
 INVALID_CONFIG = "invalid_config"
 
@@ -753,23 +755,24 @@ def detect(
     *,
     backfilled: frozenset[date] = frozenset(),
 ) -> Detection:
-    """The periods in a per-period check's history that ran at or above ``DETECT_RATIO``
-    times their level. The level is taken over the priors scoring uses (``History.walk``:
-    the ``window`` periods before, by weekday with ``seasonality``, attached declared periods
-    left out) and the way scoring centres them: their median with ``yearly`` on
-    (``History.level_of``), their mean without. A period is judged only with ``min_points``
-    periods before it, the bar scoring sets. Runs of consecutive qualifying periods are
-    occurrences; occurrences at the same time in different years are one detected period,
-    ``recurring`` from two years and ``seen_once`` from one. A description: nothing here
-    reaches a score."""
-    if params.period is None:
+    """The periods in a check's history that ran at or above ``DETECT_RATIO`` times their
+    level: a per-period check's stored periods, or a whole-table check's one-a-day series
+    (``yearly`` on, no ``period``: each point a calendar day). The level is taken over the
+    priors scoring uses (``History.walk``: the ``window`` periods before, by weekday with
+    ``seasonality``, attached declared periods left out) and the way scoring centres them:
+    their median with ``yearly`` on (``History.level_of``), their mean without. A period is
+    judged only with ``min_points`` periods before it, the bar scoring sets. Runs of
+    consecutive qualifying periods are occurrences; occurrences at the same time in different
+    years are one detected period, ``recurring`` from two years and ``seen_once`` from one. A
+    description: nothing here reaches a score."""
+    if params.period is None and not params.yearly:
         return Detection(reason=NOT_PER_PERIOD)
-    unit = params.period.unit
+    unit = params.period.unit if params.period is not None else "day"
     if not points:
         return Detection(reason=NO_HISTORY, unit=unit)
     declared = declared or Calendar()
     history = History(points, params, declared)
-    step = params.period.length
+    step = params.period.length if params.period is not None else timedelta(days=1)
     minimum = DETECT_MIN_WEEKS if unit == "week" else DETECT_MIN_DAYS
     occurrences: list[DetectedOccurrence] = []
     run: list[tuple[date, float]] = []

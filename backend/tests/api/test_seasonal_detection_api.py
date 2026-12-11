@@ -26,7 +26,7 @@ from backend.app.db.models import (
 )
 from backend.app.db.session import get_db
 from backend.app.main import app
-from backend.app.services import anomaly
+from backend.app.services import anomaly, seasonal_detection_service
 from backend.app.services.monitor_baseline import insert_baseline_if_absent
 
 Role = Callable[..., tuple[Any, dict[str, str]]]
@@ -183,12 +183,131 @@ def test_a_check_of_another_suite_is_a_404(client: TestClient, db_session: Any) 
     assert client.get(_detected(suite_id, other_check)).status_code == 404
 
 
-def test_a_whole_table_metric_says_why_it_has_nothing(client: TestClient, db_session: Any) -> None:
+_WHOLE_TABLE: dict[str, Any] = {
+    "target_metric": "row_count",
+    "window": 14,
+    "min_points": 7,
+    "yearly": True,
+    "timezone": "Europe/Berlin",
+}
+
+
+def _daily_check(
+    client: TestClient,
+    db_session: Any,
+    config: dict[str, Any] | None = None,
+    extra: dict[date, float] | None = None,
+) -> tuple[str, str]:
+    """A ``row_count`` check with ``yearly``: a few run-by-run points and three years of its
+    one-a-day series, the history detection reads for it."""
+    config = config or _WHOLE_TABLE
+    suite_id, check_id = _seeded_check(client, db_session, config)
+    params = monitors.anomaly_params(config)
+    by_day = {o.ts.date(): o.value for o in _history()} | (extra or {})
+    daily = anomaly.Daily(
+        timezone=params.timezone,
+        points=tuple(anomaly.DailyPoint(day, value, 3) for day, value in sorted(by_day.items())),
+    )
+    row = db_session.scalar(
+        select(MonitorBaseline).where(MonitorBaseline.check_id == uuid.UUID(check_id))
+    )
+    row.baseline = anomaly.dump_baseline(_history()[-20:], params, daily=daily)
+    db_session.commit()
+    return suite_id, check_id
+
+
+def test_a_whole_table_yearly_check_is_read_from_its_daily_series(
+    client: TestClient, db_session: Any
+) -> None:
+    suite_id, check_id = _daily_check(client, db_session)
+
+    body = client.get(_detected(suite_id, check_id)).json()
+
+    assert body["reason"] is None
+    assert [(p["kind"], p["start"], p["years_seen"]) for p in body["periods"]] == [
+        ("seen_once", "2025-04-10", 1),
+        ("recurring", "2025-11-28", 3),
+    ]
+    # A day of the series is only ever what runs saw: nothing is seeded.
+    assert [o["backfilled_periods"] for o in body["periods"][1]["occurrences"]] == [0, 0, 0]
+    assert body["history"]["backfilled"] == 0
+    assert (body["history"]["unit"], body["history"]["points"]) == ("day", len(_history()))
+    assert body["thresholds"]["level"] == "median"
+
+
+def test_the_day_in_progress_is_not_read(db_session: Any, client: TestClient) -> None:
+    """Today, in the check's zone, is still collecting runs: a rise in it is no period yet."""
+    last = _history()[-1].ts.date()
+    rise = {last + timedelta(days=n): 2500.0 for n in (1, 2)}
+    _, check_id = _daily_check(client, db_session, extra=rise)
+    check = db_session.get(Check, uuid.UUID(check_id))
+    # 23:30 UTC on the second day is already the third day in Berlin.
+    second_day = datetime.combine(last + timedelta(days=2), time(12), tzinfo=UTC)
+    late = second_day.replace(hour=23, minute=30)
+
+    during = seasonal_detection_service.detected_periods(db_session, check, now=second_day)
+    after = seasonal_detection_service.detected_periods(db_session, check, now=late)
+
+    assert all(p.start != last + timedelta(days=1) for p in during.periods)
+    assert during.last == last + timedelta(days=1)
+    assert after.periods[-1].start == last + timedelta(days=1)
+    assert after.last == last + timedelta(days=2)
+
+
+def test_a_whole_table_check_without_yearly_says_so(client: TestClient, db_session: Any) -> None:
     suite_id, check_id = _seeded_check(client, db_session, {"target_metric": "row_count"})
 
     body = client.get(_detected(suite_id, check_id)).json()
 
+    assert (body["reason"], body["periods"]) == ("yearly_off", [])
+
+
+def test_a_whole_table_yearly_check_with_no_closed_day_has_no_history(
+    client: TestClient, db_session: Any
+) -> None:
+    suite_id, check_id = _seeded_check(client, db_session, _WHOLE_TABLE)
+
+    body = client.get(_detected(suite_id, check_id)).json()
+
+    assert (body["reason"], body["history"]["unit"]) == ("no_history", "day")
+
+
+def test_a_column_profile_is_not_a_per_period_metric(client: TestClient, db_session: Any) -> None:
+    suite_id, check_id = _seeded_check(client, db_session, {"target_metric": "column_profile"})
+
+    body = client.get(_detected(suite_id, check_id)).json()
+
     assert (body["reason"], body["periods"]) == ("not_a_per_period_metric", [])
+
+
+def test_a_whole_table_period_is_promoted_by_its_day_and_attached(
+    client: TestClient, db_session: Any
+) -> None:
+    suite_id, check_id = _daily_check(client, db_session)
+
+    recurring = client.post(
+        _PROMOTE,
+        json={
+            "suite_id": suite_id,
+            "check_id": check_id,
+            "start": "2025-11-28",
+            "name": "Black Friday",
+            "attach": True,
+        },
+    )
+    once = client.post(
+        _PROMOTE,
+        json={"suite_id": suite_id, "check_id": check_id, "start": "2025-04-10", "name": "Spring"},
+    )
+
+    assert recurring.status_code == 201, recurring.text
+    entry = recurring.json()
+    assert (entry["kind"], entry["start_month"], entry["start_day"]) == ("recurring", 11, 24)
+    assert (entry["end_month"], entry["end_day"], entry["attached_checks"]) == (12, 5, 1)
+    db_session.expire_all()
+    assert db_session.get(Check, uuid.UUID(check_id)).config["seasonal_periods"] == [entry["id"]]
+    assert once.status_code == 201, once.text
+    assert (once.json()["start_date"], once.json()["end_date"]) == ("2025-04-10", "2025-04-13")
 
 
 def test_reading_the_detected_periods_stores_nothing(client: TestClient, db_session: Any) -> None:
@@ -416,3 +535,18 @@ def test_mcp_reads_the_calendar_and_the_detected_periods(
     assert [p["kind"] for p in detected["periods"]] == ["seen_once", "recurring"]
     assert detected["periods"][1]["declared"][0]["name"] == "Black Friday"
     assert detected["history"]["years"] > 3
+
+
+def test_mcp_reads_a_whole_table_check_s_daily_series(
+    client: TestClient, db_session: Any, as_role: Role, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    suite_id, check_id = _daily_check(client, db_session)
+    viewer, _ = as_role("viewer")
+    db_session.add(Share(suite_id=uuid.UUID(suite_id), user_id=viewer.id, permission="view"))
+    db_session.commit()
+
+    with _mcp_as(monkeypatch, db_session, viewer) as server:
+        detected = server.get_detected_seasonal_periods(suite_id, check_id)
+
+    assert (detected["reason"], detected["history"]["unit"]) == (None, "day")
+    assert [p["kind"] for p in detected["periods"]] == ["seen_once", "recurring"]

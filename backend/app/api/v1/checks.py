@@ -861,9 +861,16 @@ class DetectedSeasonalPeriodsRead(ApiModel):
     the level of the periods its scoring uses (`thresholds.level`). Computed on request and
     stored nowhere: a detected period changes no verdict until an admin promotes it to the
     calendar and it is attached.
+    The history is a per-period check's stored periods or, for a `row_count` /
+    `freshness_age_hours` check with `yearly` on, its one-a-day series (`history.unit` `day`,
+    each day the median of its runs, dated in the check's `timezone`; the day in progress is
+    not read, and `backfilled` is always 0 because those days cannot be seeded).
     `reason` is set when there was nothing to look at (`not_a_per_period_metric`,
-    `invalid_config`, `no_history`, `insufficient_history`); an empty `periods` with no
-    reason means the history was read and nothing qualified."""
+    `yearly_off` for a whole-table check without `yearly` (its daily series is not read while
+    `yearly` is off, though days from an earlier spell may be stored), `invalid_config`,
+    `no_history` (no stored point could be read),
+    `insufficient_history`); an empty `periods` with no reason means the history was read and
+    nothing qualified."""
 
     reason: str | None
     periods: list[DetectedPeriodRead]
@@ -874,7 +881,7 @@ class DetectedSeasonalPeriodsRead(ApiModel):
 @router.get(
     "/suites/{suite_id}/checks/{check_id}/seasonal-periods/detected",
     response_model=DetectedSeasonalPeriodsRead,
-    summary="Seasonal periods detected in an anomaly check's per-period history",
+    summary="Seasonal periods detected in an anomaly check's per-period or daily history",
 )
 def get_detected_seasonal_periods(
     suite_id: uuid.UUID,
