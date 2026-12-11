@@ -4,7 +4,8 @@
 - **Date:** 2026-12-12
 - **Deciders:** @TheurgicDuke771
 - **Related:** ADR [0033](0033-workspace-roles-rbac.md) (workspace roles and per-suite grants),
-  [0034](0034-asset-entity-openlineage-identity-lineage-pull.md) (assets, lineage, incidents),
+  [0034](0034-asset-entity-openlineage-identity-lineage-pull.md) (assets, lineage, incidents; its
+  "routed to the asset owner later" is delivered here),
   [0037](0037-workspace-visible-asset-identity.md) (asset identity and lineage are visible to
   every member; results are not). CONTRIBUTING rules 30–31 (migrations), 44 (standards in force).
 
@@ -19,7 +20,8 @@ lineage blast radius.
 
 What exists:
 
-- `assets.owner_user_id`, set only by a workspace admin, and `suites.owner_user_id`.
+- `assets.owner_user_id`, set only by a workspace admin, and `suites.created_by`, the suite's
+  owner, which an admin transfer or offboarding rewrites.
 - The in-app feed (`notifications`), one row per user per run, fanned out to everyone who can see
   the suite (`notification_feed_service.recipients_for_suite`). It has an `incident_id` column.
 - `lineage.edges.downstream_assets`, a bounded breadth-first walk, and the lineage caveats
@@ -38,34 +40,40 @@ what a recipient who cannot see the failing suite may be told.
      plus `assigned_at` and `assigned_by`.
    - **Who may assign.** Setting, changing or clearing it needs `edit` on the incident's suite,
      the same gate as acknowledge and resolve.
-   - **Who may be assigned.** The assignee must hold `view` on that suite at the time; any
-     other user is refused with a named error.
+   - **Who may be assigned.** The assignee must hold `edit` on that suite at the time, so they
+     can acknowledge and resolve what they are given (a Viewer cannot be assigned). Any other
+     user is refused with a named error.
    - **Self-assignment.** Allowed, for "I'm on it". Every change is audited.
    - **Lifecycle.** The assignee stays through acknowledge and resolve, so a resolved incident
      still says who handled it. A failure after a resolve opens a new incident (ADR 0034,
      linked to the resolved one), which starts unassigned.
 
 2. **Losing access does not silently keep an assignment.**
-   - **Offboarding.** When `offboarding_service` offboards a user, it reassigns that user's
-     active incidents to whoever inherits their suites, or clears them when none do. The count
-     goes on the receipt.
-   - **Lost grant.** When a grant is withdrawn some other way, the assignment stays, and every
-     read reports `assignee_has_access: false`. The UI then shows the incident as effectively
-     unassigned; it is never shown as owned by someone who cannot open it.
+   - **Offboarding.** Inside the existing offboarding transaction, the user's active incidents
+     on suites that transfer to the heir are reassigned to the heir; every other active
+     assignment of theirs (on suites they only held a grant on) is cleared. The receipt reports
+     both counts.
+   - **Lost grant.** When the assignee's `edit` is withdrawn some other way, the assignment
+     stays, and every read reports `assignee_has_access: false`. The UI then shows the incident
+     as effectively unassigned; it is never shown as owned by someone who cannot act on it.
 
 3. **Asset owners: an explicit owner, else derived, never written.**
    - An asset's **effective owners** are its `owner_user_id` when one is set. Otherwise they
-     are the owners of the suites anchored to that asset.
+     are the owners (`created_by`) of the suites anchored to that asset.
    - **Derived at read time.** The derived set is not copied into the column, so a suite's
      ownership transfer moves it at once.
    - **Reads say where owners come from.** Every read carries `owner_source`: `asset`, `suite`
      or `none`. `none` means nobody is recorded; it is never a default person.
-   - **Who sets the explicit owner.** It stays admin-only, as today. The derived owners must
-     still hold `view` on their suite, which suite ownership implies.
+   - **Who sets the explicit owner.** It stays admin-only, as today.
+   - **Derived owners respect suite grants (ADR 0037).** The explicit owner is asset metadata
+     and workspace-visible. A derived owner comes from a suite, so an asset read names the
+     owners only of suites the caller can `view` and counts the rest
+     (`restricted_owner_suite_count`), as ADR 0037 does for composing suites.
 
 4. **Whom DataQ notifies when an incident opens.** Only the open, not each occurrence, and only
-   for an incident the alerting policy would have alerted on (the suite's `alert_on` and enabled
-   flag). Recipients:
+   for an incident the suite's alerting policy would have alerted on: `suite_notifications`'
+   `enabled` and `alert_on`, or the default (alert on warn and worse) when the suite has no row.
+   Recipients:
    - **The asset's effective owners.** They are told the incident is on their asset.
    - **The effective owners of downstream assets.** The walk is `downstream_assets` with a
      depth of **3**. They are told that an asset upstream of theirs has an open incident.
@@ -79,7 +87,9 @@ what a recipient who cannot see the failing suite may be told.
      records how many were not notified (`owner_notifications_capped`), and its evidence says so.
    - **Per upstream asset.** A downstream owner gets at most one notification per upstream asset
      per **6 hours**. Further incidents on that asset in the window fold into the existing entry:
-     its count and latest time are updated, and it stays unread.
+     under a row lock on the user's latest `incident_downstream` row for that asset, its
+     `occurrences` and `last_occurred_at` are updated and `read_at` is cleared, so it is unread
+     again; with no such row inside the window, a new one is inserted.
    - **Lineage caveats.** The notification carries the lineage caveats the evidence already
      states. An incomplete graph is never presented as the full set of affected assets.
 
@@ -97,15 +107,16 @@ what a recipient who cannot see the failing suite may be told.
    - **Without it** (common for a downstream owner), the entry names only the upstream asset
      (workspace-visible under ADR 0037), the dimension, the severity tier and the time, and links
      to the asset page.
-   - **No leak through the feed.** The feed read never returns the suite's id or name for such
-     a row. The row still stores `suite_id` for cascade and dedup.
+   - **No leak through the feed.** The feed read never returns the suite's id or name, nor the
+     `incident_id`, for such a row (incidents are grant-scoped under ADR 0037). The row still
+     stores both for cascade and dedup.
 
 8. **Surfaces.**
    - **REST.** `PATCH /incidents/{id}/assignee` takes `{"user_id": …}` or `null`. Incident
      reads carry `assignee` (`null` means unassigned) and `assignee_has_access`, and the list
      takes `assignee=me|none|<user id>`. Asset reads carry `owners` and `owner_source`.
    - **UI.** The incident page and list show and filter the assignee, in text. The picker lists
-     only users with `view` on the suite.
+     only users with `edit` on the suite.
    - **MCP.** `list_incidents` and `get_incident` gain the same fields and filter. Their
      docstrings state that `null` means nobody is assigned, never "unknown". A new
      state-changing tool, `assign_incident`, is gated like `ack_incident`.
@@ -117,9 +128,13 @@ what a recipient who cannot see the failing suite may be told.
    - The downstream walk reuses the lineage cache. It is never a live call to a lineage
      provider.
 
-10. **Migrations are additive and two-step** (rules 30–31). New nullable columns go on
-    `incidents`; `notifications` gains `kind` with a server default of `run` and a counter. A
-    partial index on active incidents by assignee serves the filter. Nothing is dropped.
+10. **Migrations are additive and two-step** (rules 30–31). Nothing is dropped.
+    - `incidents` gains `assignee_user_id`, `assigned_at` and `assigned_by` (nullable), with a
+      partial index on active incidents by assignee for the filter.
+    - `notifications` gains `kind` (server default `run`), `asset_id` (the upstream asset of a
+      downstream entry; nullable FK to `assets`, `ON DELETE CASCADE`), `occurrences` (default 1)
+      and `last_occurred_at`, with an index on `(user_id, kind, asset_id, last_occurred_at)` for
+      the fold.
 
 ## Consequences
 
@@ -127,6 +142,8 @@ what a recipient who cannot see the failing suite may be told.
   offboarding no longer leaves orphaned assignments.
 - **Downstream owners learn of an upstream break from DataQ**, inside the visibility they already
   have, without being granted the upstream suite.
+- **Only an editor can be assigned.** Picking a Viewer is refused rather than creating an
+  assignment the assignee cannot act on; an admin grants `edit` first.
 - **Owners must sign in to see it.** Owner routing is in-app only, so an owner who never signs in
   is not reached, and the shared channels remain the paging path. This is stated in the guide.
 - **Counts can understate the blast radius.** The depth (3) and the caps (25 assets, 20
