@@ -558,6 +558,38 @@ def test_a_copy_of_a_row_under_its_hash_is_a_break_whichever_the_table_returns_f
     assert result.verified_count == 2
 
 
+def test_a_copy_is_a_break_even_past_the_duplicates_the_walk_holds(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """More duplicated hashes than the walk holds: the copy it reaches is still checked."""
+    monkeypatch.setattr(audit_chain, "_DUPLICATES_HELD", 0)
+    events = [_record(scratch_session) for _ in range(5)]
+    scratch_session.commit()
+    original = events[2]
+    # Sorted after the original, so a walk that only fetched one row per hash gets the original.
+    copy_id = uuid.UUID(int=0)
+    scratch_session.add(
+        AuditEvent(
+            id=copy_id,
+            occurred_at=original.occurred_at,
+            action_class=original.action_class,
+            action=original.action,
+            entity_type=original.entity_type,
+            entity_id=original.entity_id,
+            actor_kind=original.actor_kind,
+            after={"forged": True},
+            prev_hash=original.prev_hash,
+            row_hash=original.row_hash,
+        )
+    )
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.first_break is not None and result.first_break.event_id == copy_id
+    assert result.verified_count == 2
+
+
 def test_a_chain_out_of_time_order_beyond_the_window_still_verifies(
     scratch_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

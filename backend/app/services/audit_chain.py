@@ -242,6 +242,8 @@ _WALK_BATCH = 500
 #: Rows the walk may hold that it read before their turn in the chain. Past this it looks the row
 #: it wants up by hash instead, so the walk's memory does not grow with the history.
 _WALK_WINDOW = 5_000
+# The duplicated hashes held for the walk; past this many, every hash it reaches is checked.
+_DUPLICATES_HELD = _WALK_WINDOW
 
 
 @dataclass(frozen=True, slots=True)
@@ -410,15 +412,17 @@ def _verify_chain_once(
             func.count().filter(AuditEvent.row_hash.isnot(None)),
         ).select_from(AuditEvent)
     ).one()
-    duplicated = set(
+    found_duplicates = list(
         session.scalars(
             select(AuditEvent.row_hash)
             .where(AuditEvent.row_hash.isnot(None))
             .group_by(AuditEvent.row_hash)
             .having(func.count() > 1)
-            .limit(_WALK_WINDOW)
+            .limit(_DUPLICATES_HELD + 1)
         )
     )
+    duplicates_overflow = len(found_duplicates) > _DUPLICATES_HELD
+    duplicated = set(found_duplicates[:_DUPLICATES_HELD])
     by_hash = _ChainRows(session)
     boundary: dict[uuid.UUID, str] = {
         cp.first_surviving_event_id: cp.last_deleted_row_hash
@@ -439,7 +443,7 @@ def _verify_chain_once(
     blame_id = state.head_event_id if state else None
     current_hash = head_hash
     while current_hash is not None:
-        if current_hash in duplicated:
+        if duplicates_overflow or current_hash in duplicated:
             candidates = by_hash.every(current_hash)
             if len(candidates) > 1:
                 copy = next(
