@@ -284,9 +284,13 @@ Task-level status is in [docs/progress.md](docs/progress.md); this section holds
 **v1.4 closed 2026-12-09: `v1.4.0` released** (clearance, planned to 12-16, closed a week
 early). Every issue open at the plan was fixed, closed with a reason, rolled to v1.5 by name,
 or parked in `Parked — blocked on cloud infrastructure` (label `blocked/infra`).
-**Next cycle: v1.5, from 2027-01-04** ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)):
-weeks are planned there; one milestone so far, its per-week milestones come at kickoff.
-- **Active blockers:** none.
+**Current cycle: v1.5, 2027-01-04 → 02-27** ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)).
+Week 5's no-cloud build items were pulled forward (milestone 41) and all ten merged by
+2026-12-11; the umbrella milestone holds the rest until the per-week milestones are cut at kickoff.
+- **Active blockers:** the Databricks Free Edition workspace refuses to start its warehouse
+  (`INACTIVE`) until the owner signs in, so live Unity Catalog runs wait.
+- **Accepted advisories:** four `orjson` 3.13.0 advisories with no fixed release are ignored by
+  ID in the pip-audit step (#2970); remove the ignores and pin the fix when it ships.
 
 **Environment.** The project's own cloud test estate was retired 2026-10-03. Users are still
 supported on Azure and AWS at the same level, and cloud hosting is the recommended production
