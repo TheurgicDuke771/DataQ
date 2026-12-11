@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_016XZGCCCt5zNTWX8XK5YRdu",
+  "agent_id": "a6fe8025f327f8e9c",
+  "subagent_type": "pr-review-toolkit:silent-failure-hunter",
+  "task_description": "Silent-failure review of PR 3023",
+  "token_usage": {
+    "input_tokens": 68,
+    "cache_creation_tokens": 150034,
+    "cache_read_tokens": 3767518,
+    "output_tokens": 39609,
+    "api_call_count": 34
+  },
+  "started_at": "2026-12-12T01:47:57.627448+05:30",
+  "completed_at": "2026-12-12T01:54:36.133862+05:30"
+}

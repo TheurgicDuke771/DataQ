@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "7752cc6490ce",
+  "strategy": "manual-commit",
+  "branch": "feat/2984-delivery-retry",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/tests/alerting/test_delivery_retry.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/77/52cc6490ce/0/metadata.json",
+      "transcript": "/77/52cc6490ce/0/full.jsonl",
+      "compact_transcript": "/77/52cc6490ce/0/transcript.jsonl",
+      "content_hash": "/77/52cc6490ce/0/content_hash.txt",
+      "prompt": "/77/52cc6490ce/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 44,
+    "cache_creation_tokens": 43325,
+    "cache_read_tokens": 7209458,
+    "output_tokens": 19770,
+    "api_call_count": 22,
+    "subagent_tokens": {
+      "input_tokens": 78,
+      "cache_creation_tokens": 231296,
+      "cache_read_tokens": 4037997,
+      "output_tokens": 40788,
+      "api_call_count": 39
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 133,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 58,
+      "credentialed_uri": 35,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
