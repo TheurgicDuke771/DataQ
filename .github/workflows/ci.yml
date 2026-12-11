@@ -8,6 +8,8 @@ on:
     # labeled/unlabeled: the `no-changelog` label is read by the changelog check, so adding
     # it must re-run CI rather than wait for a push.
     types: [opened, synchronize, reopened, labeled, unlabeled]
+    # The Dependabot uv trial's PRs are read locally, not run here (ADR 0054).
+    branches-ignore: [dependabot-uv-trial]
   # The weekly cross-browser lane (#2662): the whole CI on main, plus the E2E specs on Firefox and
   # WebKit. A run by hand does the same on any branch.
   schedule:
