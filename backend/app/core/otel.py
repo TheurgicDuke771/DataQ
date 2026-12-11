@@ -19,11 +19,15 @@ def _otlp_base(settings: Settings) -> str | None:
     return endpoint.rstrip("/") if endpoint else None
 
 
-def build_resource(service_name: str) -> Resource:
-    """The OTel Resource carrying ``service.name`` (App Insights cloud role name)."""
+def build_resource(service_name: str, *, instance_id: str | None = None) -> Resource:
+    """The OTel Resource carrying ``service.name`` (App Insights cloud role name), and
+    ``service.instance.id`` when given."""
     from opentelemetry.sdk.resources import Resource
 
-    return Resource.create({"service.name": service_name})
+    attributes = {"service.name": service_name}
+    if instance_id:
+        attributes["service.instance.id"] = instance_id
+    return Resource.create(attributes)
 
 
 def build_span_exporters(settings: Settings | None = None) -> list[SpanExporter]:
@@ -46,8 +50,11 @@ def build_span_exporters(settings: Settings | None = None) -> list[SpanExporter]
     return exporters
 
 
-def build_metric_exporters(settings: Settings | None = None) -> list[MetricExporter]:
-    """The configured metric exporters (ADR 0050 usage counters) — Azure Monitor and/or OTLP."""
+def build_metric_exporters(
+    settings: Settings | None = None, *, cumulative: bool = False
+) -> list[MetricExporter]:
+    """The configured metric exporters — Azure Monitor and/or OTLP. ``cumulative`` pins the
+    OTLP exporter to cumulative temporality whatever the environment prefers (ADR 0055)."""
     settings = settings or get_settings()
     exporters: list[MetricExporter] = []
 
@@ -61,7 +68,33 @@ def build_metric_exporters(settings: Settings | None = None) -> list[MetricExpor
     if base:
         from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 
-        exporters.append(OTLPMetricExporter(endpoint=f"{base}/v1/metrics"))
+        if cumulative:
+            from opentelemetry.sdk.metrics import (
+                Counter,
+                Histogram,
+                ObservableCounter,
+                ObservableGauge,
+                ObservableUpDownCounter,
+                UpDownCounter,
+            )
+            from opentelemetry.sdk.metrics.export import AggregationTemporality
+
+            temporality = dict.fromkeys(
+                (
+                    Counter,
+                    UpDownCounter,
+                    Histogram,
+                    ObservableCounter,
+                    ObservableUpDownCounter,
+                    ObservableGauge,
+                ),
+                AggregationTemporality.CUMULATIVE,
+            )
+            exporters.append(
+                OTLPMetricExporter(endpoint=f"{base}/v1/metrics", preferred_temporality=temporality)
+            )
+        else:
+            exporters.append(OTLPMetricExporter(endpoint=f"{base}/v1/metrics"))
 
     return exporters
 

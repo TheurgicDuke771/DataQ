@@ -13,6 +13,7 @@ _OTEL_SEAM = {
     "core/tracing.py",
     "core/logging.py",
     "core/usage_telemetry.py",
+    "core/platform_metrics.py",
 }
 _EXPORTER_SEAM = {"core/otel.py"}
 _EXPORTER_PACKAGES = ("opentelemetry.exporter", "azure.monitor")

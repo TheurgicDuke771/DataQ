@@ -455,7 +455,7 @@ _BROKER_TIMEOUT_S = 2.0
 
 
 def broker_queue_depths(
-    redis_url: str, queue_names: Sequence[str]
+    redis_url: str, queue_names: Sequence[str], *, log_failure: bool = True
 ) -> tuple[list[QueueDepthRow] | None, str | None]:
     """`LLEN` per queue — `None` + a classified reason on ANY broker failure, never a fake `0`."""
     try:
@@ -471,7 +471,8 @@ def broker_queue_depths(
             depths = [QueueDepthRow(name=q, depth=int(client.llen(q))) for q in queue_names]
         return depths, None
     except Exception as exc:  # broad: any broker/library failure must read as "unavailable"
-        log.warning("admin_health_queue_depth_failed", exc_info=True)
+        if log_failure:  # a caller that rate-limits its own report passes False
+            log.warning("admin_health_queue_depth_failed", exc_info=True)
         return None, classify_broker_reason(exc)
 
 

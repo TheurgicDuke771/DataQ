@@ -50,7 +50,7 @@ from backend.app.api.v1 import telemetry as telemetry_router
 from backend.app.api.v1 import trigger_bindings as trigger_bindings_router
 from backend.app.api.v1 import users as users_router
 from backend.app.api.v1._base import NEXT_CURSOR_HEADER, TOTAL_COUNT_HEADER
-from backend.app.core import usage_telemetry
+from backend.app.core import platform_metrics, usage_telemetry
 from backend.app.core.auth import init_auth
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.errors import error_envelope, register_exception_handlers
@@ -63,9 +63,10 @@ from backend.app.core.tracing import (
     instrument_fastapi,
     tag_request_id,
 )
-from backend.app.db.session import get_db
+from backend.app.db.session import SessionLocal, get_db
 from backend.app.mcp import build_mcp_app
 from backend.app.mcp.server import register_usage_tool_names
+from backend.app.services import platform_snapshot
 from backend.app.services.broker_reachability import BrokerReachability, ping_broker, probe_loop
 
 REQUEST_ID_HEADER: Final = "X-Request-ID"
@@ -130,16 +131,29 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         staleness_task = asyncio.create_task(_poll_staleness_loop(staleness_stop, interval))
     broker_stop = asyncio.Event()
     broker_task = asyncio.create_task(probe_loop(_broker_reachability, broker_stop))
+    metrics_task: asyncio.Task[None] | None = None
+    if platform_metrics.configure(
+        "dataq-api", settings, gauges=True, broker_state=_broker_reachability.state
+    ):
+        metrics_task = asyncio.create_task(
+            platform_snapshot.snapshot_loop(
+                SessionLocal, broker_stop, settings.platform_metrics_interval_s
+            )
+        )
     yield
     # Cancel rather than wait: a probe stuck in DNS must not hold up shutdown.
     broker_stop.set()
-    broker_task.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await broker_task
+    for task in (broker_task, metrics_task):
+        if task is None:
+            continue
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
     if staleness_task is not None:
         staleness_stop.set()
         await staleness_task
     usage_telemetry.reset()
+    platform_metrics.reset()
     logger.info("app_shutdown")
 
 
