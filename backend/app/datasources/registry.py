@@ -276,11 +276,18 @@ def _unity_catalog_runner(
 
 
 def _iceberg_runner(
-    *, config: dict[str, Any], secret_ref: str | None, secret_store: SecretStore, **_: Any
+    *,
+    config: dict[str, Any],
+    secret_ref: str | None,
+    secret_store: SecretStore,
+    sampling: SampleSpec | None = None,
+    **_: Any,
 ) -> CheckRunner:
     # Iceberg reads natively by ``namespace.table`` identifier (folded into the
     # runner's ``table`` arg upstream), so it needs no ``catalog`` param.
-    return build_iceberg_runner(config=config, secret_ref=secret_ref, secret_store=secret_store)
+    return build_iceberg_runner(
+        config=config, secret_ref=secret_ref, secret_store=secret_store, sampling=sampling
+    )
 
 
 def _generic_sql_runner(spec: SqlEngineSpec) -> _RunnerBuilder:
@@ -538,7 +545,7 @@ _TARGET_RESOLVERS: dict[str, Callable[[dict[str, Any], str], ResolvedTarget]] = 
 
 #: Datasources whose runner materialises rows in the worker, and which therefore accept a
 #: ``sampling`` block on their run target (#595).
-SAMPLING_CAPABLE_TYPES: frozenset[str] = frozenset({*FLAT_FILE_TYPES, "unity_catalog"})
+SAMPLING_CAPABLE_TYPES: frozenset[str] = frozenset({*FLAT_FILE_TYPES, "unity_catalog", "iceberg"})
 
 
 def _target_sampling(target: dict[str, Any], conn_type: str) -> SampleSpec | None:
