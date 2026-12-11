@@ -64,6 +64,71 @@ does not contain:
 - **rate-limit and admission counters** (Redis) — they reset, harmlessly;
 - **stored credentials** — see the table.
 
+### Scheduled backups of the prebuilt-image stack
+
+The prebuilt-image stack has no managed database to take backups for it, so you are the backup
+system. `scripts/backup-local.sh` is an example to schedule. Take it, and `restore-local.sh`,
+from the same release as the compose file:
+
+```bash
+curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/backup-local.sh
+curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/restore-local.sh
+chmod +x backup-local.sh restore-local.sh
+```
+
+Run it beside `docker-compose.ghcr.yml`, with the stack up and the environment it starts with.
+Each run writes one set, `dataq-backups/<UTC time>/`, and keeps the newest seven
+(`--keep N`, `--dest DIR`, or `DATAQ_BACKUP_KEEP` and `DATAQ_BACKUP_DIR`):
+
+| File | What |
+|---|---|
+| `dataq.dump` | `pg_dump --format=custom` of the database, read through to the end before the set counts |
+| `openbao.tgz` | the vault directory: its raft data and seal key together. OpenBao is stopped while it is copied, so the two are consistent, and the script waits until the vault is unsealed again: seconds for a small vault, longer as it grows. A run that needs a stored credential in that window fails and can be re-run |
+| `ca.tgz` | the generated CA and its key, both volumes |
+
+A set counts only when both archives hold what a restore needs (the seal key, the vault's
+root file and raft data; the CA certificate and key). The script exits non-zero with a
+message when the stack is down, `docker compose` fails, or any step fails, and leaves no
+partial set behind. If the vault is not healthy to begin with, that night's run fails rather
+than leave it worse.
+
+`--verify` restores the new dump into a scratch database (`dataq_restore_check`, or
+`--scratch-db NAME`; the live and system databases are refused), reads its schema revision
+and row counts, and drops it, all before any older set is removed. A backup of a workspace
+with no suites passes but rotates nothing away, so a stack started by mistake on an empty data
+directory cannot replace the real backups with empty ones. `--verify-only` checks the newest
+set without taking a new one.
+
+Schedule it with cron or a systemd timer, for example nightly at 02:30:
+
+```cron
+MAILTO=you@example.com
+30 2 * * * cd /srv/dataq && ./backup-local.sh --verify
+```
+
+- **Give the job the stack's environment.** `docker compose` reads every variable the compose
+  file requires, `OPENBAO_TOKEN` and `DATAQ_SIGNIN_EMAIL` included, on every command; cron
+  starts with none of them. Keep them in the `.env` beside the compose file, which compose
+  reads, or export them in the job.
+- **Make a failure reach you.** cron mails a job's output when `MAILTO` is set; if you
+  redirect the output to a log instead, alert on the exit status (systemd `OnFailure=`, or a
+  check-in service).
+- **Do not hard-kill the job.** A run killed while the vault is stopped leaves OpenBao
+  stopped until someone starts it; give a timer a generous timeout or none.
+- **Copy each set off the host.** A backup on the same disk as the stack is lost with it.
+- **Encrypt it first.** Every file is `0600` because the set holds members' emails, failed-row
+  samples, every stored credential and the key that unseals them.
+- **Test a restore** now and then, on another machine.
+
+To rebuild a lost host, put the compose file and its `.env` back, set the same `DATAQ_DATA_DIR`,
+image tags and environment, and run `./restore-local.sh dataq-backups/<set>`. Before writing
+anything it refuses a running stack, and a database directory, vault directory or CA that is
+not empty, so it cannot overwrite a stack. It restores the CA and the vault, then the database
+into a fresh Postgres, and starts the stack. The `migrate` service brings the schema up to the
+images' release; sign-in sessions from before the backup still work, and connections keep
+their stored credentials. If a step fails part-way, the script says how to clear the
+half-restored stack and retry.
+
 ## Upgrade
 
 1. **Back up.** It is also the rollback of last resort.
