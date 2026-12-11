@@ -384,6 +384,28 @@ def list_runs(
             ),
         ),
     ] = None,
+    trigger: Annotated[
+        str | None,
+        Query(
+            pattern=r"^[a-z][a-z0-9_]*$",
+            description=(
+                "Filter by what started the run: the kind prefix of `triggered_by` "
+                "(`manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`)."
+            ),
+        ),
+    ] = None,
+    created_from: Annotated[
+        datetime | None,
+        Query(description="Runs created at or after this instant (inclusive)."),
+    ] = None,
+    created_until: Annotated[
+        datetime | None,
+        Query(description="Runs created before this instant (exclusive)."),
+    ] = None,
+    exclude_run_id: Annotated[
+        uuid.UUID | None,
+        Query(description="Leave this run out of the page and of the total."),
+    ] = None,
     limit: int = Query(default=_LIST_LIMIT_DEFAULT, ge=1, le=_LIST_LIMIT_MAX),
     offset: int = Query(default=0, ge=0),
     cursor: str | None = Query(default=None, description=_CURSOR_DESCRIPTION),
@@ -410,6 +432,10 @@ def list_runs(
                 suite_id=suite_id,
                 status=run_status,
                 include_all=include_all,
+                trigger=trigger,
+                created_from=created_from,
+                created_until=created_until,
+                exclude_run_id=exclude_run_id,
             )
         )
     # One row over the page: if it exists there is a next page, and its cursor is set.
@@ -423,6 +449,10 @@ def list_runs(
             limit=limit + 1,
             offset=offset,
             include_all=include_all,
+            trigger=trigger,
+            created_from=created_from,
+            created_until=created_until,
+            exclude_run_id=exclude_run_id,
             after=after,
         ),
         limit=limit,

@@ -224,7 +224,7 @@ URL); linking/unlinking a suite follows that suite's own `view`/`edit` grant.
 | Method | Path | What |
 |---|---|---|
 | POST | `/suites/{id}/run` | Trigger a run (returns a run id to poll). |
-| GET | `/runs` · `/runs/{id}` | List runs / get a run with its results (reads are access-audited — ADR 0041). |
+| GET | `/runs` · `/runs/{id}` | List runs / get a run with its results (reads are access-audited — ADR 0041). The list filters on `suite_id`, `status`, `trigger` (the kind that started the run: `manual`, `schedule`, `mcp`, `probe`, `suite`, or a provider such as `adf`), `created_from` (inclusive) and `created_until` (exclusive), and `exclude_run_id` leaves one run out of the page and the total. |
 | GET | `/runs/{id}/progress` | Live per-check progress. |
 | POST | `/runs/{id}/cancel` | Cancel a queued/running run. |
 | GET | `/runs/{id}/results/{rid}/comparison_report` | CSV/XLSX diff report of a comparison result (derived on demand, never stored). |

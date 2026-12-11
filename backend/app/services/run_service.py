@@ -667,6 +667,10 @@ def _run_filters(
     include_all: bool,
     since_hours: float | None = None,
     until_hours: float | None = None,
+    trigger: str | None = None,
+    created_from: datetime | None = None,
+    created_until: datetime | None = None,
+    exclude_run_id: uuid.UUID | None = None,
 ) -> list[Any]:
     """The ONE `WHERE` chain shared by :func:`list_runs` and :func:`count_runs`."""
     conditions: list[Any] = [
@@ -680,6 +684,14 @@ def _run_filters(
         conditions.append(Run.created_at >= _now() - timedelta(hours=since_hours))
     if until_hours is not None:
         conditions.append(Run.created_at <= _now() - timedelta(hours=until_hours))
+    if trigger is not None:
+        conditions.append(Run.triggered_by.startswith(f"{trigger}:", autoescape=True))
+    if created_from is not None:
+        conditions.append(Run.created_at >= created_from)
+    if created_until is not None:
+        conditions.append(Run.created_at < created_until)
+    if exclude_run_id is not None:
+        conditions.append(Run.id != exclude_run_id)
     return conditions
 
 
@@ -694,6 +706,10 @@ def list_runs(
     include_all: bool = False,
     since_hours: float | None = None,
     until_hours: float | None = None,
+    trigger: str | None = None,
+    created_from: datetime | None = None,
+    created_until: datetime | None = None,
+    exclude_run_id: uuid.UUID | None = None,
     after: paging.Position | None = None,
 ) -> list[Run]:
     """Runs for suites the user can access, newest first (`created_at` desc,
@@ -717,6 +733,10 @@ def list_runs(
                 include_all=include_all,
                 since_hours=since_hours,
                 until_hours=until_hours,
+                trigger=trigger,
+                created_from=created_from,
+                created_until=created_until,
+                exclude_run_id=exclude_run_id,
             )
         )
         .order_by(Run.created_at.desc(), Run.id.desc())
@@ -737,6 +757,10 @@ def count_runs(
     include_all: bool = False,
     since_hours: float | None = None,
     until_hours: float | None = None,
+    trigger: str | None = None,
+    created_from: datetime | None = None,
+    created_until: datetime | None = None,
+    exclude_run_id: uuid.UUID | None = None,
 ) -> int:
     """Total runs matching the SAME visibility + filters as :func:`list_runs`,
     unaffected by its `limit`/`offset` (#1108 — the `/assets` `X-Total-Count`
@@ -754,6 +778,10 @@ def count_runs(
                 include_all=include_all,
                 since_hours=since_hours,
                 until_hours=until_hours,
+                trigger=trigger,
+                created_from=created_from,
+                created_until=created_until,
+                exclude_run_id=exclude_run_id,
             )
         )
     )
