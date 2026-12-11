@@ -31,10 +31,24 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-          cache: pip
+
+      - &setup-uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        # ADR 0054: every job installs from uv.lock into .venv, which is put on PATH.
+        with:
+          version: "0.13.13"
+          activate-environment: true
 
       - name: Install lint tools
-        run: pip install -r backend/requirements-tooling.txt
+        run: uv sync --locked --only-group tooling
+
+      # uv.lock is resolved from pyproject.toml, which must also match the requirement files
+      # the image still installs from.
+      - name: uv.lock is current with pyproject.toml
+        run: uv lock --check
+
+      - name: Requirement files and pyproject.toml declare the same pins
+        run: python scripts/check-uv-project.py
 
       # ADR 0054: uv.lock is resolved from pyproject.toml, which must also match the
       # requirement files CI and the image still install from.
@@ -87,13 +101,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-          cache: pip
+
+      - *setup-uv
 
       - name: Install type-check deps
-        # mypy from the tooling file; the typed subset it checks against.
-        run: |
-          pip install -r backend/requirements-tooling.txt
-          pip install -r backend/requirements-typecheck.txt
+        # mypy from the tooling group; the typed subset it checks against.
+        run: uv sync --locked --only-group tooling --only-group typecheck
 
       - name: mypy
         run: mypy backend/app/
@@ -108,10 +121,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-          cache: pip
+
+      - *setup-uv
 
       - name: Install Bandit
-        run: pip install -r backend/requirements-tooling.txt
+        run: uv sync --locked --only-group tooling
 
       - name: Bandit
         run: bandit -c pyproject.toml -r backend/app/
@@ -171,12 +185,15 @@ jobs:
           python-version: "3.13"
           cache: pip
 
+      - *setup-uv
+
       - name: Install pip-audit
         run: pip install pip-audit==2.10.0
 
       - name: pip-audit (full runtime + test surface)
-        # Synchronous CVE gate over the entire runtime + test dependency tree (single source:
-        # requirements-dev.txt) + transitive deps, against the PyPI/OSV advisory DB.
+        # Synchronous CVE gate against the PyPI/OSV advisory DB over every version uv.lock pins,
+        # every group included (what CI installs), and over requirements-dev.txt's resolution
+        # (what the image installs until it moves to the lock, ADR 0054).
         #
         # Accepted advisories, each with no fixed release, ignored by ID only. Remove an
         # ignore when its fix ships and pin the fixed version as a direct floor.
@@ -189,8 +206,10 @@ jobs:
             --ignore-vuln PYSEC-2026-4405
             --ignore-vuln PYSEC-2026-4406
           )
+          uv export --locked --all-groups --no-emit-project --format requirements.txt -o "$RUNNER_TEMP/lock.txt"
           audit() {
-            pip-audit "${ignores[@]}" -r backend/requirements-dev.txt \
+            pip-audit "${ignores[@]}" --disable-pip -r "$RUNNER_TEMP/lock.txt" \
+              && pip-audit "${ignores[@]}" -r backend/requirements-dev.txt \
               && pip-audit "${ignores[@]}" -r packages/dataq-client/requirements-dev.txt
           }
           for attempt in 1 2 3 4; do
@@ -272,18 +291,15 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-          cache: pip
+
+      - *setup-uv
 
       - name: Install test deps
-        # Single source of truth: runtime + typed subset + test toolchain, all
-        # from backend/requirements-dev.txt. pip upgraded for PYSEC-2026-196.
-        run: |
-          python -m pip install -U pip
-          pip install -r backend/requirements-dev.txt
+        # The runtime dependencies and the dev group (typed subset, tooling, test), from uv.lock.
+        run: uv sync --locked
 
       - name: Dependency licences (rule 40 allowlist over the installed set)
-        # Folded in here rather than a new job: this is the one job with requirements-dev.txt
-        # installed, and a new job name would need the main ruleset's required-check list edited.
+        # Folded in here rather than a new job: this is the one job with the dev set installed, and a new job name would need the main ruleset's required-check list edited.
         run: python scripts/check-licenses.py backend
 
       - name: mypy (tests)
@@ -542,13 +558,12 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-          cache: pip
+
+      - *setup-uv
 
       - &e2e-install-backend
         name: Install backend
-        run: |
-          python -m pip install -U pip
-          pip install -r backend/requirements-dev.txt
+        run: uv sync --locked
 
       - &e2e-openbao
         name: Start OpenBao (secret store)
@@ -733,6 +748,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - *e2e-setup-python
+      - *setup-uv
       - *e2e-install-backend
       - *e2e-openbao
       - *e2e-seed
