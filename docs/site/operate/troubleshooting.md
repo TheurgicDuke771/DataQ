@@ -1,6 +1,8 @@
 # Troubleshooting
 
-Symptom first. For where logs and traces land, see [Observability](observability.md).
+Symptom first. For where logs and traces land, see [Observability](observability.md); for
+what each component's failure costs and how to recover, see
+[Disaster recovery](disaster-recovery.md).
 
 ## Connections
 

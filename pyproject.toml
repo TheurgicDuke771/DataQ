@@ -93,12 +93,12 @@ typecheck = [
     "sqlalchemy==2.0.57",
     "structlog==26.1.0",
     "types-jsonschema==4.26.0.20261006",
-    "types-openpyxl==3.1.5.20261122",
+    "types-openpyxl==3.1.5.20261204",
     "types-PyYAML==6.0.12.20261122",
 ]
 tooling = [
     "black==26.10.1",
-    "ruff==0.17.4",
+    "ruff==0.17.6",
     "mypy==2.4.1",
     "bandit[toml]==1.9.4",
     "pre-commit==4.7.0",
