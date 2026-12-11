@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Dependency licence gate + THIRD-PARTY-NOTICES generator (CONTRIBUTING rule 40, ADR 0031).
 
-    check-licenses.py backend  [--requirements FILE] [--notices OUT.md]
+    check-licenses.py backend  [--no-dev | --group NAME ...] [--notices OUT.md]
+    check-licenses.py backend  --requirements FILE [--notices OUT.md]
     check-licenses.py frontend [--prod]
-    check-licenses.py all          # backend (requirements-dev.txt) + frontend (whole tree)
+    check-licenses.py all          # backend (the project + its dev group) + frontend (whole tree)
 
-backend: walks the installed closure of the requirements file (the interpreter running this
-script must be the one the file was installed into) and reads each distribution's licence
+backend: walks the installed closure of pyproject.toml's dependencies, plus the dev group unless
+--no-dev or the groups named with --group, or of a requirements file (the interpreter running
+this script must be the one they were installed into), and reads each distribution's licence
 metadata + bundled LICENSE / NOTICE files. frontend: `pnpm licenses list --json` over the
 lockfile. A dependency whose licence is not on the allowlist — or is unknown — fails, unless
 scripts/licenses/overrides.toml records a reviewed override with evidence. The backend image
@@ -270,6 +272,34 @@ def _homepage(dist: metadata.Distribution) -> str:
     return str(meta.get("Home-page") or "")
 
 
+def read_project(path: Path, groups: list[str]) -> list[Requirement]:
+    from packaging.requirements import InvalidRequirement, Requirement
+
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    declared = data.get("dependency-groups", {})
+    lines: list[str] = list(data.get("project", {}).get("dependencies", []))
+    seen: set[str] = set()
+
+    def add(group: str) -> None:
+        if group in seen:
+            return
+        seen.add(group)
+        if group not in declared:
+            raise SystemExit(f"{path}: no dependency group {group!r}")
+        for item in declared[group]:
+            if isinstance(item, dict):
+                add(item["include-group"])
+            else:
+                lines.append(item)
+
+    for group in groups:
+        add(group)
+    try:
+        return [Requirement(line) for line in lines]
+    except InvalidRequirement as exc:
+        raise SystemExit(f"{path}: {exc}") from exc
+
+
 def backend_closure(requirements: list[Requirement]) -> list[Package]:
     from packaging.requirements import Requirement
 
@@ -416,8 +446,12 @@ def main(argv: list[str]) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("side", choices=["backend", "frontend", "all"])
-    parser.add_argument(
-        "--requirements", type=Path, default=ROOT / "backend" / "requirements-dev.txt"
+    parser.add_argument("--project", type=Path, default=ROOT / "pyproject.toml")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--requirements", type=Path, help="backend: a requirements file instead")
+    source.add_argument("--no-dev", action="store_true", help="backend: runtime dependencies only")
+    source.add_argument(
+        "--group", action="append", help="backend: these dependency groups instead of dev"
     )
     parser.add_argument("--notices", type=Path, help="backend: write THIRD-PARTY-NOTICES.md here")
     parser.add_argument("--prod", action="store_true", help="frontend: runtime dependencies only")
@@ -425,7 +459,12 @@ def main(argv: list[str]) -> int:
     overrides = load_overrides()
     rc = 0
     if args.side in ("backend", "all"):
-        packages = backend_closure(read_requirements(args.requirements))
+        if args.requirements:
+            requirements = read_requirements(args.requirements)
+        else:
+            groups = [] if args.no_dev else (args.group or ["dev"])
+            requirements = read_project(args.project, groups)
+        packages = backend_closure(requirements)
         rc |= check("backend", packages, overrides)
         if args.notices and rc == 0:
             args.notices.write_text(render_notices("DataQ backend", packages), encoding="utf-8")

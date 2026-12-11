@@ -250,3 +250,63 @@ def test_table_cells_escape_backslash_before_pipe_and_collapse_whitespace() -> N
         line for line in cl.render_notices("t", [pkg]).splitlines() if line.startswith("| x ")
     )
     assert table_line == "| x | 1 | MIT | https://h\\|p |"
+
+
+_PROJECT = """
+[project]
+name = "x"
+dependencies = ["celery[redis]==5.7.0", "dataq-gone; sys_platform == 'nonesuch'"]
+
+[dependency-groups]
+lint = ["ruff==0.17.4"]
+test = ["pytest==9.2.0"]
+dev = [{ include-group = "lint" }, { include-group = "test" }, { include-group = "lint" }]
+"""
+
+
+def _names(reqs: list[Any]) -> list[str]:
+    return [r.name for r in reqs]
+
+
+def test_read_project_takes_the_dependencies_and_the_named_groups(tmp_path: Path) -> None:
+    project = tmp_path / "pyproject.toml"
+    project.write_text(_PROJECT, encoding="utf-8")
+    assert _names(cl.read_project(project, [])) == ["celery", "dataq-gone"]
+    assert _names(cl.read_project(project, ["test"])) == ["celery", "dataq-gone", "pytest"]
+    assert _names(cl.read_project(project, ["dev"])) == ["celery", "dataq-gone", "ruff", "pytest"]
+
+
+def test_read_project_refuses_an_unknown_group_and_a_bad_line(tmp_path: Path) -> None:
+    project = tmp_path / "pyproject.toml"
+    project.write_text(_PROJECT, encoding="utf-8")
+    with pytest.raises(SystemExit, match="no dependency group 'docs'"):
+        cl.read_project(project, ["docs"])
+    project.write_text('[project]\ndependencies = ["not a requirement!"]\n', encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"pyproject\.toml"):
+        cl.read_project(project, [])
+
+
+@pytest.mark.parametrize(
+    ("flags", "groups"),
+    [([], ["dev"]), (["--no-dev"], []), (["--group", "docs", "--group", "test"], ["docs", "test"])],
+)
+def test_the_backend_input_defaults_to_the_project_and_its_dev_group(
+    monkeypatch: pytest.MonkeyPatch, flags: list[str], groups: list[str]
+) -> None:
+    seen: list[list[str]] = []
+
+    def fake_read(path: Path, named: list[str]) -> list[object]:
+        assert path == cl.ROOT / "pyproject.toml"
+        seen.append(named)
+        return []
+
+    monkeypatch.setattr(cl, "read_project", fake_read)
+    monkeypatch.setattr(cl, "backend_closure", lambda reqs: [])
+    monkeypatch.setattr(cl, "load_overrides", dict)
+    assert cl.main(["x", "backend", *flags]) == 0
+    assert seen == [groups]
+
+
+def test_the_repository_project_matches_the_installed_dev_environment() -> None:
+    packages = cl.backend_closure(cl.read_project(cl.ROOT / "pyproject.toml", ["dev"]))
+    assert {"fastapi", "pytest", "mypy"} <= {p.name.lower() for p in packages}
