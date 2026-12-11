@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Back up the prebuilt-image stack (docker-compose.ghcr.yml): an example to schedule, not a
 # managed feature. Each run writes one set, <dest>/<UTC timestamp>/, holding
-#   dataq.dump    pg_dump --format=custom of the database, read back with pg_restore --list
+#   dataq.dump    pg_dump --format=custom of the database, read through to the end
 #   openbao.tgz   the vault directory: raft data and seal key together, copied with OpenBao
-#                 stopped for a few seconds so the two are consistent
+#                 stopped so the two are consistent
 #   ca.tgz        the generated CA and its key (both volumes)
-# then keeps the newest --keep sets. --verify restores the newest dump into a scratch database,
-# reads its schema revision and row counts, and drops it.
+# then keeps the newest --keep sets. --verify restores the new dump into a scratch database,
+# reads its schema revision and row counts, and drops it; a set that fails it removes nothing.
 #
 # Every file holds secrets or personal data: the set is 0600 and must be encrypted before it
 # leaves the host. A backup on the same disk as the stack is not a backup.
@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do
     --verify) verify=1; shift ;;
     --verify-only) verify=1; backup=0; shift ;;
     --scratch-db) need "$@"; scratch_db="$2"; shift 2 ;;
-    -h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
     *) usage_error "unknown argument: $1" ;;
   esac
 done
@@ -62,7 +62,10 @@ esac
 
 dc() { docker compose -f "${compose_file}" "$@"; }
 
-pg_ctr="$(dc ps -q --status running postgres 2>/dev/null || true)"
+# Compose reads every variable the file requires on every command, `ps` included: under cron,
+# without the stack's environment, it fails here rather than looking like a stopped stack.
+pg_ctr="$(dc ps -q --status running postgres)" ||
+  die "docker compose failed (above). Run with the environment the stack starts with: put OPENBAO_TOKEN and DATAQ_SIGNIN_EMAIL in the .env beside ${compose_file}, or export them first"
 [ -n "${pg_ctr}" ] || die "the stack is not running (no postgres container); start it with: docker compose -f ${compose_file} up -d"
 pg_image="$(docker inspect -f '{{.Config.Image}}' "${pg_ctr}")"
 
@@ -84,14 +87,34 @@ wait_unsealed() {
   die "OpenBao is not unsealed 60 s after the copy: check 'docker logs $1'"
 }
 
+# The archives must hold what a restore needs, not merely open.
+check_archives() {
+  local set="$1" listing member
+  listing="$(tar -tzf "${set}/openbao.tgz")" || die "FAIL: ${set}/openbao.tgz does not read"
+  for member in file/seal.key file/root.json file/raft/; do
+    grep -qxF -e "${member}" -e "./${member}" <<<"${listing}" ||
+      die "FAIL: ${set}/openbao.tgz has no ${member}"
+  done
+  listing="$(tar -tzf "${set}/ca.tgz")" || die "FAIL: ${set}/ca.tgz does not read"
+  for member in certs/ca.pem ca-key/ca.key; do
+    grep -qxF -e "${member}" -e "./${member}" <<<"${listing}" ||
+      die "FAIL: ${set}/ca.tgz has no ${member}"
+  done
+}
+
+new_set=""
+
 take_backup() {
-  local ts set_dir part vault_ctr ca_ctr
+  local ts part vault_ctr ca_ctr base
   ts="$(date -u +%Y%m%dT%H%M%SZ)"
   umask 077
   mkdir -p "${dest}"
-  set_dir="$(cd "${dest}" && pwd)/${ts}"
-  part="${set_dir}.partial"
-  [ ! -e "${set_dir}" ] || die "a set named ${ts} already exists"
+  base="$(cd "${dest}" && pwd)"
+  # A run killed mid-copy leaves its partial set; it never counts, so clear it.
+  find "${base}" -mindepth 1 -maxdepth 1 -type d -name '20*Z.partial' -exec rm -rf {} +
+  new_set="${base}/${ts}"
+  part="${new_set}.partial"
+  [ ! -e "${new_set}" ] || die "a set named ${ts} already exists"
   mkdir "${part}"
   # A failed run leaves no set behind that rotation could count as good.
   trap 'rm -rf "${part}"' EXIT
@@ -99,10 +122,11 @@ take_backup() {
   dc exec -T postgres pg_dump -U dataq --format=custom --no-owner --no-privileges "${live_db}" \
     >"${part}/dataq.dump" || die "pg_dump failed"
   [ -s "${part}/dataq.dump" ] || die "pg_dump wrote nothing"
-  dc exec -T postgres pg_restore --list <"${part}/dataq.dump" >/dev/null ||
-    die "the dump does not read back with pg_restore --list"
+  # Reads every entry, data included: --list would stop at the table of contents.
+  dc exec -T postgres pg_restore -f /dev/null <"${part}/dataq.dump" ||
+    die "the dump does not read through to the end"
 
-  vault_ctr="$(dc ps -a -q openbao 2>/dev/null || true)"
+  vault_ctr="$(dc ps -a -q openbao)" || die "docker compose failed (above)"
   [ -n "${vault_ctr}" ] || die "no openbao container: the vault cannot be backed up"
   # Stopped, so the raft data is not copied mid-write; the static seal unseals it on start.
   # docker, not compose: compose would also re-run the one-shot services it depends on.
@@ -115,34 +139,36 @@ take_backup() {
   trap 'rm -rf "${part}"' EXIT
   wait_unsealed "${vault_ctr}"
 
-  ca_ctr="$(dc ps -a -q local-ca 2>/dev/null || true)"
+  ca_ctr="$(dc ps -a -q local-ca)" || die "docker compose failed (above)"
   [ -n "${ca_ctr}" ] || die "no local-ca container: the CA volumes cannot be found"
   docker run --rm --user 0:0 --volumes-from "${ca_ctr}:ro" -v "${part}:/out" "${pg_image}" \
     sh -c "tar -czf /out/ca.tgz -C / certs ca-key && chown $(id -u):$(id -g) /out/ca.tgz" ||
     die "copying the CA volumes failed"
 
+  check_archives "${part}"
   chmod 600 "${part}"/*
-  mv "${part}" "${set_dir}"
+  mv "${part}" "${new_set}"
   trap - EXIT
-  echo "backup-local: wrote ${set_dir}"
-
-  local sets n
-  sets="$(find "$(dirname "${set_dir}")" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort)"
-  n="$(printf '%s\n' "${sets}" | grep -c . || true)"
-  if [ "${n}" -gt "${keep}" ]; then
-    printf '%s\n' "${sets}" | head -n "$((n - keep))" | while read -r old; do
-      rm -rf "${old}"
-      echo "backup-local: removed ${old}"
-    done
-  fi
+  echo "backup-local: wrote ${new_set}"
 }
 
-verify_newest() {
-  local newest dump rev live_rev counts
-  newest="$(find "${dest}" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort | tail -n 1)"
-  [ -n "${newest}" ] || die "no backup set in ${dest} to verify"
-  dump="${newest}/dataq.dump"
-  [ -s "${dump}" ] || die "${dump} is missing or empty"
+rotate() {
+  local sets n old
+  sets="$(find "${dest}" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort)"
+  n="$(printf '%s\n' "${sets}" | grep -c . || true)"
+  [ "${n}" -gt "${keep}" ] || return 0
+  while IFS= read -r old; do
+    rm -rf "${old}" || die "could not remove ${old}"
+    echo "backup-local: removed ${old}"
+  done < <(printf '%s\n' "${sets}" | head -n "$((n - keep))")
+}
+
+# Returns 1, after printing PASS, when the workspace is empty: see the caller.
+verify_set() {
+  local set="$1" dump rev live_rev counts n_suites n_checks n_runs
+  dump="${set}/dataq.dump"
+  [ -s "${dump}" ] || die "FAIL: ${dump} is missing or empty"
+  check_archives "${set}"
 
   psql_in -d postgres -c "DROP DATABASE IF EXISTS ${scratch_db}" -c "CREATE DATABASE ${scratch_db}" ||
     die "could not create the scratch database ${scratch_db}"
@@ -153,14 +179,32 @@ verify_newest() {
   rev="$(psql_in -d "${scratch_db}" -tAc 'SELECT version_num FROM alembic_version')" ||
     die "FAIL: the restored database has no schema revision"
   [ -n "${rev}" ] || die "FAIL: the restored database has no schema revision"
-  live_rev="$(psql_in -d "${live_db}" -tAc 'SELECT version_num FROM alembic_version' || echo '?')"
+  live_rev="$(psql_in -d "${live_db}" -tAc 'SELECT version_num FROM alembic_version')" ||
+    die "could not read the live database's schema revision"
   counts="$(psql_in -d "${scratch_db}" -tAc \
-    "SELECT (SELECT count(*) FROM suites) || ' suites, ' || (SELECT count(*) FROM checks) || ' checks, ' || (SELECT count(*) FROM runs) || ' runs'")"
+    "SELECT (SELECT count(*) FROM suites) || ' ' || (SELECT count(*) FROM checks) || ' ' || (SELECT count(*) FROM runs)")" ||
+    die "FAIL: the restored database cannot be counted"
+  read -r n_suites n_checks n_runs <<<"${counts}"
 
-  psql_in -d postgres -c "DROP DATABASE ${scratch_db}" >/dev/null
+  psql_in -d postgres -c "DROP DATABASE ${scratch_db}" >/dev/null ||
+    die "could not drop the scratch database ${scratch_db}"
   trap - EXIT
-  echo "backup-local: PASS ${dump} restores: schema ${rev} (live ${live_rev}), ${counts}"
+  echo "backup-local: PASS ${dump} restores: schema ${rev} (live ${live_rev}), ${n_suites} suites, ${n_checks} checks, ${n_runs} runs"
+  [ "${n_suites}" != "0" ]
 }
 
-if [ "${backup}" -eq 1 ]; then take_backup; fi
-if [ "${verify}" -eq 1 ]; then verify_newest; fi
+if [ "${backup}" -eq 1 ]; then
+  take_backup
+  # An empty workspace restores fine, but rotating on it could replace every real backup with
+  # empty ones (a stack started on a new data directory, say): keep the older sets.
+  if [ "${verify}" -eq 1 ] && ! verify_set "${new_set}"; then
+    echo "backup-local: WARNING the backed-up workspace has no suites; older sets are kept" >&2
+    exit 0
+  fi
+  rotate
+else
+  newest="$(find "${dest}" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort | tail -n 1)"
+  [ -n "${newest}" ] || die "no backup set in ${dest} to verify"
+  verify_set "${newest}" ||
+    echo "backup-local: WARNING the backed-up workspace has no suites" >&2
+fi

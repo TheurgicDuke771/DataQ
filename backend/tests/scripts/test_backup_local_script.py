@@ -25,15 +25,44 @@ pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash
 _FAKE_DOCKER = r"""#!/usr/bin/env bash
 echo "$*" >> "${FAKE_LOG}"
 args="$*"
+out=""
+prev=""
+for a in "$@"; do
+  if [ "${prev}" = "-v" ] && [ "${a%:/out}" != "${a}" ]; then out="${a%:/out}"; fi
+  prev="${a}"
+done
+# Writes an archive holding the members a restore needs, unless FAKE_THIN_ARCHIVE is set.
+archive() {
+  local w; w="$(mktemp -d)"
+  if [ -z "${FAKE_THIN_ARCHIVE:-}" ]; then
+    mkdir -p "${w}/file/raft" "${w}/certs" "${w}/ca-key"
+    for f in file/seal.key file/root.json certs/ca.pem ca-key/ca.key; do : >"${w}/${f}"; done
+  fi
+  tar -czf "${out}/$1" -C "${w}" .
+}
 case "${args}" in
-  *"ps -q --status running postgres"*) [ -n "${FAKE_PG_DOWN:-}" ] || echo pgctr ;;
+  "compose "*"ps -q --status running postgres"*)
+    if [ -n "${FAKE_COMPOSE_FAIL:-}" ]; then
+      echo "required variable OPENBAO_TOKEN is missing a value" >&2
+      exit 1
+    fi
+    [ -n "${FAKE_PG_DOWN:-}" ] || echo pgctr ;;
+  "compose "*"ps -q --status running") [ -z "${FAKE_RUNNING:-}" ] || echo somectr ;;
   *"ps -a -q openbao"*) echo vaultctr ;;
   *"ps -a -q local-ca"*) echo cactr ;;
   *"ps -a -q postgres"*) echo pgctr ;;
   "inspect "*) echo postgres:16-alpine ;;
   *"exec -T postgres pg_dump"*) [ -z "${FAKE_PGDUMP_FAIL:-}" ] || exit 1; echo PGDMP ;;
-  *"exec -T postgres pg_restore --list"*) cat >/dev/null ;;
-  *"--volumes-from vaultctr:ro"*) [ -z "${FAKE_VAULT_TAR_FAIL:-}" ] || exit 1 ;;
+  *"exec -T postgres pg_restore -f /dev/null"*) cat >/dev/null ;;
+  *"exec"*"psql"*"-tAc"*"count(*) FROM suites"*) echo "${FAKE_SUITES:-3} 5 7" ;;
+  *"exec"*"psql"*"-tAc"*"alembic_version"*) echo abc123 ;;
+  *"--volumes-from vaultctr:ro"*)
+    [ -z "${FAKE_VAULT_TAR_FAIL:-}" ] || exit 1
+    archive openbao.tgz ;;
+  *"--volumes-from cactr:ro"*) archive ca.tgz ;;
+  *"--volumes-from pgctr"*"ls -A"*) [ -z "${FAKE_PGDATA:-}" ] || echo PG_VERSION ;;
+  *"--volumes-from vaultctr"*"ls -A"*) [ -z "${FAKE_VAULTDATA:-}" ] || echo seal.key ;;
+  *"--volumes-from cactr"*"ls -A"*) ;;
   *) ;;
 esac
 exit 0
@@ -130,6 +159,58 @@ def test_a_backup_is_private_and_rotates_to_keep(tmp_path: Path) -> None:
     assert any("bao status" in c for c in calls), "waits for the vault to unseal"
 
 
+def test_a_compose_failure_is_not_reported_as_a_stopped_stack(tmp_path: Path) -> None:
+    """Under cron without the stack's variables, compose fails on `ps`; say that, not 'down'."""
+    result, _ = _run(_BACKUP, tmp_path, "-d", str(tmp_path / "b"), FAKE_COMPOSE_FAIL="1")
+    assert result.returncode == 1
+    assert "OPENBAO_TOKEN is missing" in result.stderr
+    assert "docker compose failed" in result.stderr
+    assert "not running" not in result.stderr
+
+
+def test_an_archive_missing_what_a_restore_needs_fails_the_set(tmp_path: Path) -> None:
+    dest = tmp_path / "b"
+    result, _ = _run(_BACKUP, tmp_path, "-d", str(dest), FAKE_THIN_ARCHIVE="1")
+    assert result.returncode == 1
+    assert "openbao.tgz has no file/seal.key" in result.stderr
+    assert _sets(dest) == []
+
+
+def test_verify_runs_before_rotation_and_an_empty_workspace_keeps_older_sets(
+    tmp_path: Path,
+) -> None:
+    dest = tmp_path / "b"
+    for old in ("20200101T000000Z", "20200102T000000Z"):
+        (dest / old).mkdir(parents=True)
+
+    result, calls = _run(_BACKUP, tmp_path, "-d", str(dest), "-k", "1", "--verify", FAKE_SUITES="0")
+
+    assert result.returncode == 0, result.stderr
+    assert "older sets are kept" in result.stderr
+    assert len(_sets(dest)) == 3, "nothing rotated away on an empty workspace"
+    restore = next(
+        i for i, c in enumerate(calls) if "pg_restore -U dataq -d dataq_restore_check" in c
+    )
+    assert restore > 0
+
+
+def test_verify_passes_then_rotates(tmp_path: Path) -> None:
+    dest = tmp_path / "b"
+    (dest / "20200101T000000Z").mkdir(parents=True)
+    result, _ = _run(_BACKUP, tmp_path, "-d", str(dest), "-k", "1", "--verify")
+    assert result.returncode == 0, result.stderr
+    assert "PASS" in result.stdout and "3 suites, 5 checks, 7 runs" in result.stdout
+    assert _sets(dest) != ["20200101T000000Z"] and len(_sets(dest)) == 1
+
+
+def test_a_killed_run_s_partial_set_is_cleared_next_time(tmp_path: Path) -> None:
+    dest = tmp_path / "b"
+    (dest / "20200101T000000Z.partial").mkdir(parents=True)
+    result, _ = _run(_BACKUP, tmp_path, "-d", str(dest))
+    assert result.returncode == 0, result.stderr
+    assert not (dest / "20200101T000000Z.partial").exists()
+
+
 def _complete_set(tmp_path: Path) -> Path:
     s = tmp_path / "set"
     s.mkdir()
@@ -147,12 +228,33 @@ def test_restore_refuses_an_incomplete_set(tmp_path: Path) -> None:
     assert calls == []
 
 
-def test_restore_refuses_to_overwrite_a_vault(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [
+        ({"FAKE_RUNNING": "1"}, "the stack is running"),
+        ({"FAKE_PGDATA": "1"}, "database directory is not empty"),
+        ({"FAKE_VAULTDATA": "1"}, "refusing to overwrite a vault"),
+    ],
+)
+def test_restore_refuses_before_writing_anything(
+    tmp_path: Path, env: dict[str, str], message: str
+) -> None:
+    """Checked inside the stack's own volumes: a host path misses DATAQ_DATA_DIR from .env."""
     s = _complete_set(tmp_path)
-    data = tmp_path / "data"
-    (data / "openbao").mkdir(parents=True)
-    (data / "openbao" / "seal.key").write_text("k")
-    result, calls = _run(_RESTORE, tmp_path, str(s), DATAQ_DATA_DIR=str(data))
+    result, calls = _run(_RESTORE, tmp_path, str(s), **env)
     assert result.returncode == 1
-    assert "refusing to overwrite a vault" in result.stderr
-    assert calls == []
+    assert message in result.stderr
+    assert not any("tar -xzpf" in c for c in calls), "nothing restored"
+    assert not any(c.startswith("compose") and " up " in f" {c} " for c in calls)
+
+
+def test_restore_writes_ca_vault_then_database(tmp_path: Path) -> None:
+    s = _complete_set(tmp_path)
+    result, calls = _run(_RESTORE, tmp_path, str(s))
+    assert result.returncode == 0, result.stderr
+    order = [
+        next(i for i, c in enumerate(calls) if "tar -xzpf /in/ca.tgz" in c),
+        next(i for i, c in enumerate(calls) if "tar -xzpf /in/openbao.tgz" in c),
+        next(i for i, c in enumerate(calls) if "pg_restore -U dataq -d dataq" in c),
+    ]
+    assert order == sorted(order)
