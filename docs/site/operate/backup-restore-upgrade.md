@@ -64,6 +64,53 @@ does not contain:
 - **rate-limit and admission counters** (Redis) — they reset, harmlessly;
 - **stored credentials** — see the table.
 
+### Scheduled backups of the prebuilt-image stack
+
+The prebuilt-image stack has no managed database to take backups for it, so you are the backup
+system. `scripts/backup-local.sh` is an example to schedule. Take it, and `restore-local.sh`,
+from the same release as the compose file:
+
+```bash
+curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/backup-local.sh
+curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/vX.Y.Z/scripts/restore-local.sh
+chmod +x backup-local.sh restore-local.sh
+```
+
+Run it beside `docker-compose.ghcr.yml`, with the stack up. Each run writes one set,
+`dataq-backups/<UTC time>/`, and keeps the newest seven (`--keep N`, `--dest DIR`, or
+`DATAQ_BACKUP_KEEP` and `DATAQ_BACKUP_DIR`):
+
+| File | What |
+|---|---|
+| `dataq.dump` | `pg_dump --format=custom` of the database, read back with `pg_restore --list` before the set counts |
+| `openbao.tgz` | the vault directory: its raft data and seal key together. OpenBao is stopped for the copy, a second or two, so the two are consistent; a run that needs a stored credential in that moment fails and can be re-run. The script waits until the vault is unsealed again |
+| `ca.tgz` | the generated CA and its key, both volumes |
+
+It exits non-zero with a message when the stack is down or any step fails, and leaves no
+partial set behind. `--verify` then restores the newest dump into a scratch database
+(`dataq_restore_check`, or `--scratch-db NAME`; the live and system databases are refused),
+reads its schema revision and row counts, and drops it. `--verify-only` checks the newest set
+without taking a new one.
+
+Schedule it with cron or a systemd timer, for example nightly at 02:30:
+
+```cron
+30 2 * * * cd /srv/dataq && ./backup-local.sh --verify >> backup.log 2>&1
+```
+
+- **Copy each set off the host.** A backup on the same disk as the stack is lost with it.
+- **Encrypt it first.** Every file is `0600` because the set holds members' emails, failed-row
+  samples, every stored credential and the key that unseals them.
+- **Test a restore** now and then, on another machine.
+
+To rebuild a lost host, put the compose file and its `.env` back, set the same `DATAQ_DATA_DIR`,
+image tags and environment, and run `./restore-local.sh dataq-backups/<set>`. It refuses a
+database that already holds DataQ's schema, a vault directory that is not empty and a CA that
+already exists, so it cannot overwrite a running stack. It restores the CA and the vault, then
+the database into a fresh Postgres, and starts the stack. The `migrate` service brings the
+schema up to the images' release; sign-in sessions from before the backup still work, and
+connections keep their stored credentials.
+
 ## Upgrade
 
 1. **Back up.** It is also the rollback of last resort.

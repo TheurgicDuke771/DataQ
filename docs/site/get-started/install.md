@@ -130,6 +130,10 @@ code in the bundled inbox at **`http://localhost:8025`**.
   vault's root token and the data sit together, so anyone who can read the directory can
   read every stored credential. Treat it like a password file; a production deployment
   uses a managed secret store instead.
+- **Back it up on a schedule.** Nothing backs this stack up for you:
+  [Scheduled backups](../operate/backup-restore-upgrade.md#scheduled-backups-of-the-prebuilt-image-stack)
+  has a script that dumps the database, copies the vault and the CA, rotates the sets and
+  checks that a dump restores, and one that rebuilds the stack from a set.
 - **Reset:** `docker compose -f docker-compose.ghcr.yml --profile demo down -v`, then
   delete the data directory (`rm -rf dataq-data`). `down -v` alone removes only the
   certificates. On Linux the files belong to the containers' users, so deleting,
