@@ -196,6 +196,7 @@ nav:
       - Deployment: operate/deployment.md
       - Install on Kubernetes (Helm): operate/kubernetes.md
       - Upgrade, back up & roll back: operate/backup-restore-upgrade.md
+      - Disaster recovery: operate/disaster-recovery.md
       - Observability: operate/observability.md
       - Troubleshooting: operate/troubleshooting.md
 
