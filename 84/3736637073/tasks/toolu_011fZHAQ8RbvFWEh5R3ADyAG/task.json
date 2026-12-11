@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_011fZHAQ8RbvFWEh5R3ADyAG",
+  "agent_id": "a0091b43f05cef3e3",
+  "subagent_type": "docs-consistency-guard",
+  "task_description": "Docs review of ADR 0056 PR",
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 66202,
+    "cache_read_tokens": 394111,
+    "output_tokens": 7612,
+    "api_call_count": 9
+  },
+  "started_at": "2026-12-12T02:27:55.210529+05:30",
+  "completed_at": "2026-12-12T02:29:02.032569+05:30"
+}
