@@ -1515,6 +1515,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#added" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1576,7 +1587,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -1637,7 +1648,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#security_1" class="md-nav__link">
+  <a href="#security_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -1742,7 +1753,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_2" class="md-nav__link">
+  <a href="#security_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -2690,6 +2701,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#added" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2751,7 +2773,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -2812,7 +2834,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#security_1" class="md-nav__link">
+  <a href="#security_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -2917,7 +2939,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_2" class="md-nav__link">
+  <a href="#security_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -3010,6 +3032,10 @@ section below.</p>
 <!-- changelog.d:unreleased -->
 
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
+<h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
+<ul>
+<li>Four advisories against <code>orjson</code> 3.13.0, which the Trino client installs, have no fixed release yet: PYSEC-2026-4403, 4404, 4405 and 4406. The dependency audit accepts them until a fix ships. DataQ reaches <code>orjson</code> only through the Trino client, which parses the Trino server's responses with <code>loads()</code>. The two <code>dumps()</code> overflows and the <code>memoryview</code> use-after-free are not reachable. The key-collision advisory needs crafted keys in a Trino server's response. The fixed version will be pinned as soon as it is released.</li>
+</ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>Several dbt projects can share an environment.</strong> Register one dbt connection per project;
@@ -3040,7 +3066,7 @@ section below.</p>
 <ul>
 <li><strong>A cron step that starts at a field's maximum now means that one value.</strong> The cron library moved to a new major version, under which <code>59/15 * * * *</code> fires at minute 59 only (it fired every 15 minutes) and <code>* * * * 6/1</code> on Saturdays only (it fired every day); some expressions stop matching at all, and their schedules are turned off with a notification to everyone who can see the suite. Before starting the new beat, run <code>python -m backend.scripts.audit_cron_croniter7</code> from the new image against the database: it lists, read-only, every stored schedule whose meaning changes, so each can be rewritten with <code>*</code> or <code>*/N</code> first. A schedule already waiting for its next time under the old reading fires at that time once, then follows the new one.</li>
 </ul>
-<h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
+<h3 id="security_1">Security<a class="headerlink" href="#security_1" title="Permanent link">¶</a></h3>
 <ul>
 <li>Upgraded the frontend's development-only <code>minimatch</code> dependency to 11.0.11 for a high-severity advisory (quadratic compile time for long wildcard patterns) and three lesser ones. The built frontend and the container images never included it.</li>
 <li>Upgraded the frontend's development-only <code>cross-spawn</code> dependency to 7.1.2 for a critical advisory (command injection on Windows when spawning batch files). The built frontend and the container images never included it.</li>
@@ -3093,7 +3119,7 @@ section below.</p>
 <h2 id="v130-2026-11-28">v1.3.0 — 2026-11-28<a class="headerlink" href="#v130-2026-11-28" title="Permanent link">¶</a></h2>
 <p>Rollback: previous images on this schema — yes · DB restore needed — no · downgrade target
 <code>49bd96efd9fc</code></p>
-<h3 id="security_1">Security<a class="headerlink" href="#security_1" title="Permanent link">¶</a></h3>
+<h3 id="security_2">Security<a class="headerlink" href="#security_2" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>A failed check's expected values no longer leak a sensitive column's patterns when an extra option sits beside them.</strong> Each value is now judged on its own, so an option such as how patterns combine can no longer dilute the check for personal data.</li>
 <li>Alerts (webhook, Slack, email and Teams) no longer include the values of a sensitive column in a failed check's expected values. Run results and check reads now also withhold a DQX rule's allowed values and limits, and an aggregate monitor's warning and critical bounds, on such a column. Incident evidence stored earlier is cleaned up as well.</li>
@@ -3886,7 +3912,7 @@ section below.</p>
   <a href="../../guides/datasources-checks/#sql-server-azure-sql-fabric-t-sql">Datasources &amp; checks</a>.</p>
 </li>
 </ul>
-<h3 id="security_2">Security<a class="headerlink" href="#security_2" title="Permanent link">¶</a></h3>
+<h3 id="security_3">Security<a class="headerlink" href="#security_3" title="Permanent link">¶</a></h3>
 <ul>
 <li>
 <p><strong>The custom-SQL guard now lexes each engine's own quoting.</strong> A T-SQL <code>[bracket]</code> or a
