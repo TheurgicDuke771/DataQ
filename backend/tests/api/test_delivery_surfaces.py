@@ -166,3 +166,53 @@ def test_admin_health_drops_a_destination_once_it_delivers(
     rows = client.get("/api/v1/admin/health", headers=headers).json()["failed_deliveries"]
 
     assert [r for r in rows if r["suite_id"] == str(orders.id)] == []
+
+
+def _own_deliveries(client: TestClient, suite: Suite, headers: dict[str, str]) -> list[Any]:
+    body = client.get(f"/api/v1/suites/{suite.id}/notifications", headers=headers).json()
+    return [
+        (row["channel_type"], row["source"], row["delivery"]["scope"], row["delivery"]["state"])
+        for row in body["deliveries"]
+    ]
+
+
+def test_the_suite_notification_read_reports_each_own_destination(
+    client: TestClient, db_session: Any, as_role: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A non-admin editor sees the suite's own Teams/Slack/email delivery, not only Admin."""
+    from backend.app.core.config import get_settings
+    from backend.app.db.models import SuiteNotification
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "teams_webhook_secret_name", None)
+    monkeypatch.setattr(settings, "slack_webhook_secret_name", "ws-slack")
+    monkeypatch.setattr(settings, "email_to", "ops@example.com")
+    member, headers = as_role("member")
+    suite = _suite(db_session, member, "orders")
+    db_session.add(SuiteNotification(suite_id=suite.id, webhook_secret_ref="suite-teams"))
+    db_session.commit()
+    _record(db_session, suite, _rejected(Destination("teams")))
+    _record(db_session, suite, delivery.delivered(Destination("email")))
+
+    assert _own_deliveries(client, suite, headers) == [
+        ("teams", "suite", "suite", "failed"),
+        ("slack", "workspace", "suite", "never_attempted"),
+        ("email", "workspace", "suite", "delivered"),
+    ]
+
+
+def test_a_suite_with_no_own_destination_lists_none(
+    client: TestClient, db_session: Any, as_role: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.app.core.config import get_settings
+
+    settings = get_settings()
+    for name in ("teams_webhook_secret_name", "slack_webhook_secret_name", "email_to"):
+        monkeypatch.setattr(settings, name, None)
+    member, headers = as_role("member")
+    suite = _suite(db_session, member, "orders")
+    # A linked channel's failure belongs to the channel list, never to the suite's own.
+    channel = _channel(db_session, suite)
+    _record(db_session, suite, _rejected(Destination("slack", channel.id)))
+
+    assert _own_deliveries(client, suite, headers) == []

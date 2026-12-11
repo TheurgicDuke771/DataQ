@@ -369,6 +369,9 @@ from .suite_import_request import SuiteImportRequest
 from .suite_notification_read import SuiteNotificationRead
 from .suite_notification_update import SuiteNotificationUpdate
 from .suite_notification_update_alert_on import SuiteNotificationUpdateAlertOn
+from .suite_own_delivery_read import SuiteOwnDeliveryRead
+from .suite_own_delivery_read_channel_type import SuiteOwnDeliveryReadChannelType
+from .suite_own_delivery_read_source import SuiteOwnDeliveryReadSource
 from .suite_performance_read import SuitePerformanceRead
 from .suite_read import SuiteRead
 from .suite_read_column_policy_type_0 import SuiteReadColumnPolicyType0
@@ -763,6 +766,9 @@ __all__ = (
     "SuiteNotificationRead",
     "SuiteNotificationUpdate",
     "SuiteNotificationUpdateAlertOn",
+    "SuiteOwnDeliveryRead",
+    "SuiteOwnDeliveryReadChannelType",
+    "SuiteOwnDeliveryReadSource",
     "SuitePerformanceRead",
     "SuiteRead",
     "SuiteReadColumnPolicyType0",
