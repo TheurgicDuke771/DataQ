@@ -3068,6 +3068,7 @@ section below.</p>
 </ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">¶</a></h3>
 <ul>
+<li><strong>A run alert whose delivery provably reached nothing is retried once in the same run.</strong> When a Teams, Slack or webhook receiver could not be reached or answered 408, 429 or 503, or an SMTP server failed before taking the message or refused it for now (4xx), DataQ tries that destination again two seconds later and records the second attempt's outcome. A gateway error (500, 502, 504) or a timeout after the request went out is not retried, so a receiver that already posted the alert never posts it twice; nor are refusals, certificate failures, blocked hosts or missing secrets. No retry starts more than 20 seconds after the alert began sending, across all its channels. A destination that still fails is retried on the next run of the same failure, as before.</li>
 <li><strong>Several dbt projects can share an environment.</strong> Register one dbt connection per project;
   an environment now holds one dbt connection per <code>project_name</code> instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per

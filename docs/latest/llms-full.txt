@@ -4074,6 +4074,26 @@ until one delivery gets through. A failed destination the suite no longer has (i
 and the workspace default removed, or the channel unlinked) is closed as `skipped` instead of
 retried. The in-app feed is written once per alert and is not retried.
 
+**A failure that delivered nothing is retried once, in the same run.** DataQ sends a run
+alert to a destination a second time only when the receiver provably did not take the first:
+
+- Teams, Slack and webhooks: the connection could not be made, or the receiver answered 408,
+  429 or 503.
+- Email: the connection, TLS negotiation or sign-in failed before the message was handed
+  over, or the server answered with a temporary (4xx) refusal.
+
+A gateway error (500, 502, 504) or a timeout after the request went out is not retried: the
+receiver may already have posted the alert, and a retry would post it twice. Neither is a
+refusal (other 4xx, a rejected SMTP login or message), a certificate the receiver's host
+fails, a blocked host or a missing secret: trying again would get the same answer.
+
+Within a channel, every destination's first attempt goes out before any retry, and the
+retries share one two-second wait. A retry checks the destination's host again before it
+sends. No retry starts more than 20 seconds after the alert began sending, across all its
+channels; a destination left without its retry keeps its first attempt's outcome. Otherwise
+the recorded outcome is the second attempt's. Connection-health and workspace alerts are sent
+once.
+
 A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
 reached, the SMTP server refuses the login or the message, or DataQ cannot use the
 destination at all: its secret is missing from the secret store, the secret store is down,
@@ -5036,6 +5056,7 @@ section below.
 
 ### Added
 
+- **A run alert whose delivery provably reached nothing is retried once in the same run.** When a Teams, Slack or webhook receiver could not be reached or answered 408, 429 or 503, or an SMTP server failed before taking the message or refused it for now (4xx), DataQ tries that destination again two seconds later and records the second attempt's outcome. A gateway error (500, 502, 504) or a timeout after the request went out is not retried, so a receiver that already posted the alert never posts it twice; nor are refusals, certificate failures, blocked hosts or missing secrets. No retry starts more than 20 seconds after the alert began sending, across all its channels. A destination that still fails is retried on the next run of the same failure, as before.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
@@ -12614,7 +12635,7 @@ depend on your database size, your provider and whether someone is on hand to ac
 | **API** | Liveness (`/healthz`) restarts a dead process; readiness (`/readyz`) takes an instance that cannot read the database out of rotation | Requests in flight | Run two or more replicas behind the frontend |
 | **Secret store** | A run that needs a stored credential fails with a reason naming the secret store (unreachable, sealed or on a standby node) | Nothing, while the store is intact | Restore or reconnect the store. It is the system of record for credentials: a database restored without it brings connections back without credentials ([What to back up](backup-restore-upgrade.md#what-to-back-up)) |
 | **Datasource** | A check that cannot reach its datasource, or exceeds the per-query time limit, fails its run with a redacted reason; that run's partial results are discarded | That run's results | Fix the datasource and run again |
-| **Alert channel** (Teams, Slack, email, webhook) | Each destination is delivered to independently; one failing never blocks another. The outcome is recorded, and a failed destination is retried the next time the same alert fires | That notification, until the alert repeats | Watch each channel's last delivery on the channels page and in admin health |
+| **Alert channel** (Teams, Slack, email, webhook) | Each destination is delivered to independently; one failing never blocks another. A destination whose receiver provably did not take the alert (no connection, a 408, 429 or 503, or a temporary SMTP refusal) is tried once more in the same run, two seconds later at the earliest; the outcome is recorded, and a destination that still failed is retried the next time the same alert fires | That notification, until the alert repeats | Watch each channel's last delivery on the channels page and in admin health |
 | **Orchestrator** (ADF, Airflow, dbt) | Missed events are recovered by polling every 10 minutes and a gap sweep every 30 minutes; triggers and gate answers are idempotent per pipeline run | Nothing; bound suites start late, never twice | Fix the event channel; polling covers the gap meanwhile |
 
 The signals for each are on [Observability](observability.md#signals-worth-alerting-on); the
