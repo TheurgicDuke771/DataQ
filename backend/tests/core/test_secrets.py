@@ -218,7 +218,7 @@ def test_akv_store_set_reaches_sdk_through_lazy_branch(
 def _client_error(code: str) -> Exception:
     from botocore.exceptions import ClientError
 
-    # botocore is mypy-ignored (untyped, per requirements-typecheck.txt), so the
+    # botocore is mypy-ignored (untyped, per the typecheck dependency group), so the
     # constructor's return type is Any — cast to satisfy the tests-gate (#418).
     return cast(
         Exception, ClientError({"Error": {"Code": code, "Message": "boom"}}, "GetSecretValue")

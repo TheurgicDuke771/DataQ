@@ -154,7 +154,7 @@ services:
       postgres:
         condition: service_healthy
 
-  # FastAPI + Celery share one image (backend/Dockerfile, conda env `dataq`).
+  # FastAPI + Celery share one image (backend/Dockerfile, its /opt/venv).
   api:
     build:
       context: .
@@ -180,7 +180,7 @@ services:
       # local Playwright run lands in the per-IP unauthenticated class (120/min) and 429s mid-suite.
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
     volumes:
-      # Bind-mount source for hot reload; the conda env in the image is untouched.
+      # Bind-mount source for hot reload; the image's /opt/venv is untouched.
       - ./backend:/workspace/backend
     depends_on:
       postgres:

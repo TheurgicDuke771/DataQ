@@ -101,8 +101,8 @@ See [Getting started](https://theurgicduke771.github.io/DataQ/docs/latest/get-st
 
 ```bash
 git clone https://github.com/TheurgicDuke771/DataQ.git && cd DataQ
-./scripts/setup.sh    # conda env, pre-commit, images, migrations, seed data
-conda activate dataq
+./scripts/setup.sh    # .venv from uv.lock, pre-commit, images, migrations, seed data
+source .venv/bin/activate
 docker-compose up     # backend :8000 · frontend :3000 · mail :8025
 ```
 

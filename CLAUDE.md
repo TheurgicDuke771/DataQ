@@ -158,7 +158,7 @@ batch is the exception (no GX SQL provider, dtype semantics, sampling) and needs
 reason. Custom SQL (`UnexpectedRowsExpectation`) is SQL-only on every engine: GX has no
 pandas provider for its metrics.
 
-**GX, pandas and numpy are pinned** in `backend/requirements.txt`. GX's v1 API drifts between
+**GX, pandas and numpy are pinned** in `pyproject.toml` (and so in `uv.lock`). GX's v1 API drifts between
 point releases; never track latest.
 
 ---
@@ -174,8 +174,8 @@ The 45 rules are in [CONTRIBUTING.md](CONTRIBUTING.md). The ones that shape ever
   squash-merge; conventional commits.
 - CI blocks on lint, format, types, tests with an 80 % coverage gate, secret and identifier
   scans, SAST, dependency CVEs and licences (13–17, 40).
-- Python dependencies have one source: `backend/requirements.txt` (rule 21). Conda for the
-  local env.
+- Python dependencies have one source: `pyproject.toml`, locked in `uv.lock` (rule 21, ADR 0054).
+  uv for every env: `uv sync` locally, `uv sync --locked` in CI and the image (rule 18).
 - Migrations are backward-compatible and two-step (30–31).
 - Changelog entries are `changelog.d/` fragments (43). Published docs never cite tickets or
   link internal files (41).
@@ -197,7 +197,7 @@ The 45 rules are in [CONTRIBUTING.md](CONTRIBUTING.md). The ones that shape ever
 ```bash
 ./scripts/setup.sh      # asks for your sign-in email (OTP via the bundled Mailpit, http://localhost:8025);
                         # writes the gitignored .env/.env.app, installs hooks, migrates, seeds
-conda activate dataq
+source .venv/bin/activate   # the worktree's env from uv.lock (or prefix commands with `uv run`)
 docker compose up       # contributor stack: UI http://localhost:3000, Swagger http://localhost:8000/docs
 ```
 
@@ -256,7 +256,8 @@ with status). Open the ADR whenever a decision bears on your change.
 - ❌ Batch unrelated changes into one commit.
 - ❌ Unpin GX, pandas or numpy.
 - ❌ Add a GPL, AGPL, SSPL, BUSL/Elastic or Commons-Clause dependency (rule 40).
-- ❌ Use venv or poetry for the local backend env.
+- ❌ Use conda, poetry, pip-tools or a hand-made venv for the backend env, or edit `uv.lock` by
+  hand: change `pyproject.toml` and run `uv lock` (ADR 0054).
 
 ---
 
@@ -288,8 +289,8 @@ or parked in `Parked — blocked on cloud infrastructure` (label `blocked/infra`
 ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)). Week 5's no-cloud items all merged by
 2026-12-11. Weeks 1–2 decisions are made ([context/research-v1.5.md](context/research-v1.5.md)):
 features incident ownership (#2978) and dbt test-results import (#2979), each ADR-first; no
-OpenLineage receiver (#2980, enrich emission); a **full move to uv** (ADR 0054, #2523; conda
-stays the rule until its rollout lands). Weeks 3–4 (resilience epic #2636) are under way.
+OpenLineage receiver (#2980, enrich emission); a **full move to uv** (ADR 0054, #2523:
+CI, the image and the local env use uv; the Dependabot trial is the last step). Weeks 3–4 (resilience epic #2636) are under way.
 - **Active blockers:** none. The Databricks Free Edition warehouse starts again (owner signed in
   2026-12-11); it stays stopped by default.
 - **Accepted advisories:** four `orjson` 3.13.0 advisories with no fixed release are ignored by

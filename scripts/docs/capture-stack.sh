@@ -62,9 +62,9 @@ start() {
   _bao GET "sys/mounts/${KV_MOUNT}" >/dev/null 2>&1 \
     || _bao POST "sys/mounts/${KV_MOUNT}" -H 'Content-Type: application/json' \
          -d '{"type":"kv","options":{"version":"2"}}' >/dev/null
-  (cd "$ROOT/backend" && conda run -n dataq --no-capture-output alembic upgrade head >"$RUN/alembic.log" 2>&1)
-  (cd "$ROOT" && conda run -n dataq --no-capture-output python -m backend.scripts.seed_dev >"$RUN/seed.log" 2>&1)
-  (cd "$ROOT" && nohup conda run -n dataq --no-capture-output \
+  (cd "$ROOT/backend" && uv run --locked alembic upgrade head >"$RUN/alembic.log" 2>&1)
+  (cd "$ROOT" && uv run --locked python -m backend.scripts.seed_dev >"$RUN/seed.log" 2>&1)
+  (cd "$ROOT" && nohup uv run --locked \
       uvicorn backend.app.main:app --host 127.0.0.1 --port "$API_PORT" >"$RUN/api.log" 2>&1 </dev/null & echo $! >"$RUN/api.pid")
   for _ in $(seq 1 40); do
     curl -sf "http://127.0.0.1:${API_PORT}/api/v1/me" >/dev/null && break; sleep 1
@@ -72,7 +72,7 @@ start() {
   curl -sf "http://127.0.0.1:${API_PORT}/api/v1/me" >/dev/null || _abort "api did not come up" "$RUN/api.log"
   # A worker on the stack's own queue (Redis db 3): the LLM captures (SQL generation, check
   # suggestions) dispatch to it and poll until it finishes. The compose worker listens elsewhere.
-  (cd "$ROOT" && nohup conda run -n dataq --no-capture-output \
+  (cd "$ROOT" && nohup uv run --locked \
       celery -A backend.app.worker.celery_app worker -Q celery,llm --concurrency 2 --loglevel=INFO \
       >"$RUN/worker.log" 2>&1 </dev/null & echo $! >"$RUN/worker.pid")
   # The seed carries no llm_settings row; the LLM captures need a saved, enabled
@@ -97,7 +97,7 @@ start() {
   docker exec "$WH_CONTAINER" pg_isready -U demo -d shop >/dev/null 2>&1 \
     || _abort "the docs warehouse did not come up"
   (cd "$ROOT" && DEMO_WAREHOUSE_HOST=127.0.0.1 DEMO_WAREHOUSE_PORT="$WH_PORT" \
-      conda run -n dataq --no-capture-output python -m backend.scripts.seed_demo >"$RUN/seed_demo.log" 2>&1) \
+      uv run --locked python -m backend.scripts.seed_demo >"$RUN/seed_demo.log" 2>&1) \
     || _abort "could not seed the docs warehouse" "$RUN/seed_demo.log"
   (cd "$ROOT/frontend" && VITE_API_PROXY_TARGET="http://127.0.0.1:${API_PORT}" VITE_AUTH_DEV_BYPASS=true \
       nohup pnpm dev --host 127.0.0.1 --port "$WEB_PORT" --strictPort --bypass-lock >"$RUN/web.log" 2>&1 </dev/null & echo $! >"$RUN/web.pid")

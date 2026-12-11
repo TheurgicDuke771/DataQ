@@ -40,11 +40,11 @@ docker compose exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
 ok "Schema reset"
 
 step "Running Alembic migrations"
-conda run -n dataq sh -c "cd backend && alembic upgrade head"
+(cd backend && uv run --locked alembic upgrade head)
 ok "Migrations applied"
 
 step "Seeding dev data"
-conda run -n dataq python -m backend.scripts.seed_dev
+uv run --locked python -m backend.scripts.seed_dev
 ok "Dev data seeded"
 
 echo ""

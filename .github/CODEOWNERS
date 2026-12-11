@@ -21,9 +21,8 @@
 # Infra / CI / repo governance
 /.github/                        @TheurgicDuke771
 /docker-compose.yml              @TheurgicDuke771
-/environment.yml                 @TheurgicDuke771
-/backend/requirements.txt        @TheurgicDuke771
 /pyproject.toml                  @TheurgicDuke771
+/uv.lock                         @TheurgicDuke771
 /.pre-commit-config.yaml         @TheurgicDuke771
 /scripts/                        @TheurgicDuke771
 
@@ -31,7 +30,6 @@
 /docs/                           @TheurgicDuke771
 /docs/site/adr/                  @TheurgicDuke771
 /mkdocs.yml                      @TheurgicDuke771
-/requirements-docs.txt           @TheurgicDuke771
 /CLAUDE.md                       @TheurgicDuke771
 /CONTRIBUTING.md                 @TheurgicDuke771
 /README.md                       @TheurgicDuke771

@@ -35,7 +35,7 @@ set_env_kv() {
 
 # ── Prerequisites ─────────────────────────────────────────────────────────────
 step "Checking prerequisites"
-command -v conda  >/dev/null || die "conda not found — install miniconda or miniforge first"
+command -v uv     >/dev/null || die "uv not found — install it with your package manager (brew install uv) or the release binary: https://docs.astral.sh/uv/getting-started/installation/"
 command -v docker >/dev/null || die "docker not found"
 command -v pnpm   >/dev/null || die "pnpm not found — run: npm install -g pnpm"
 command -v git    >/dev/null || die "git not found"
@@ -143,20 +143,16 @@ set -a
 . ./.env.app
 set +a
 
-# ── Conda environment ─────────────────────────────────────────────────────────
-step "Creating / updating conda environment 'dataq'"
-if conda env list | grep -q "^dataq "; then
-  conda env update -n dataq -f environment.yml --prune
-  ok "Conda env updated"
-else
-  conda env create -f environment.yml
-  ok "Conda env created"
-fi
+# ── Python environment ────────────────────────────────────────────────────────
+# ADR 0054: .venv in this worktree, exactly as uv.lock pins it (runtime + the dev group).
+step "Syncing the Python environment (.venv) from uv.lock"
+uv sync --locked
+ok "Python environment ready"
 
 # ── Pre-commit hooks ────────────────────────────────────────────────────────── First run compiles
 # the betterleaks secret-scanning hook (language: golang).
 step "Installing pre-commit hooks"
-conda run -n dataq pre-commit install --install-hooks
+uv run --locked pre-commit install --install-hooks
 ok "Pre-commit hooks installed"
 
 # ── Frontend dependencies ─────────────────────────────────────────────────────
@@ -196,13 +192,13 @@ for i in $(seq 1 30); do
 done
 
 step "Running Alembic migrations"
-conda run -n dataq sh -c "cd backend && alembic upgrade head"
+(cd backend && uv run --locked alembic upgrade head)
 ok "Migrations applied"
 
 # ── Seed data ───────────────────────────────────────────────────────────────── Run as a module
 # (-m) so the repo root is on sys.path and `backend.*` imports resolve.
 step "Seeding dev data"
-conda run -n dataq python -m backend.scripts.seed_dev
+uv run --locked python -m backend.scripts.seed_dev
 ok "Dev data seeded"
 
 # ── Local HTTPS certificate ─────────────────────────────────────────────────── The
@@ -223,7 +219,7 @@ echo -e "${GREEN}  DataQ dev environment ready!${NC}"
 echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
 echo "  Next steps:"
-echo "    conda activate dataq"
+echo "    source .venv/bin/activate  # or prefix commands with: uv run"
 echo "    docker compose up          # start all services"
 echo "    # API: http://localhost:8000/docs"
 echo "    # UI:  http://localhost:3000"

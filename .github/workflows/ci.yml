@@ -42,26 +42,8 @@ jobs:
       - name: Install lint tools
         run: uv sync --locked --only-group tooling
 
-      # uv.lock is resolved from pyproject.toml, which must also match the requirement files
-      # the image still installs from.
       - name: uv.lock is current with pyproject.toml
         run: uv lock --check
-
-      - name: Requirement files and pyproject.toml declare the same pins
-        run: python scripts/check-uv-project.py
-
-      # ADR 0054: uv.lock is resolved from pyproject.toml, which must also match the
-      # requirement files CI and the image still install from.
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.13"
-          enable-cache: false
-
-      - name: uv.lock is current with pyproject.toml
-        run: uv lock --check
-
-      - name: Requirement files and pyproject.toml declare the same pins
-        run: python scripts/check-uv-project.py
 
       - name: Black (format check)
         run: black --check backend/
@@ -142,8 +124,16 @@ jobs:
           python-version: "3.13"
           cache: pip
 
+      # ruff and mypy from the backend's lock (its `tooling` group), hash-checked; no venv is
+      # activated, so pip installs them beside the client's own tools.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+
       - name: Install the package and its tooling
         run: |
+          uv export --locked --only-group tooling --no-emit-project --format requirements.txt -o "$RUNNER_TEMP/tooling.txt"
+          pip install -r "$RUNNER_TEMP/tooling.txt"
           pip install -r packages/dataq-client/requirements-dev.txt
           pip install -e packages/dataq-client
 
@@ -192,8 +182,7 @@ jobs:
 
       - name: pip-audit (full runtime + test surface)
         # Synchronous CVE gate against the PyPI/OSV advisory DB over every version uv.lock pins,
-        # every group included (what CI installs), and over requirements-dev.txt's resolution
-        # (what the image installs until it moves to the lock, ADR 0054).
+        # every group included: what CI, contributors and the image install (ADR 0054).
         #
         # Accepted advisories, each with no fixed release, ignored by ID only. Remove an
         # ignore when its fix ships and pin the fixed version as a direct floor.
@@ -209,7 +198,6 @@ jobs:
           uv export --locked --all-groups --no-emit-project --format requirements.txt -o "$RUNNER_TEMP/lock.txt"
           audit() {
             pip-audit "${ignores[@]}" --disable-pip -r "$RUNNER_TEMP/lock.txt" \
-              && pip-audit "${ignores[@]}" -r backend/requirements-dev.txt \
               && pip-audit "${ignores[@]}" -r packages/dataq-client/requirements-dev.txt
           }
           for attempt in 1 2 3 4; do
