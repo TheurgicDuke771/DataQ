@@ -1,7 +1,7 @@
 """Synthetic fixtures + a local-file stand-in for the object-store seams.
 
 The flat-file runner reaches the store through four module-level seams
-(`file_stat` / `object_size` / `download_bytes` / `read_range`). Pointing those
+(`file_stat` / `object_pin` / `download_bytes` / `read_range`). Pointing those
 at a local file leaves the runner, the guardrail, the sampling readers and the
 profiler executing for real and stands in only for the network — the same
 substitution the v1.1 scale-aware-execution campaign used.
@@ -238,9 +238,11 @@ def _local_file_stat(*, path: str, **_: Any) -> Any:
     return FileStat(last_modified=datetime.fromtimestamp(stat.st_mtime, UTC), size=stat.st_size)
 
 
-def _local_object_size(*, path: str, **_: Any) -> int:
+def _local_object_pin(*, path: str, **_: Any) -> Any:
+    from backend.app.datasources.flatfile import ObjectPin
+
     _COUNTERS.calls += 1
-    return os.stat(path).st_size
+    return ObjectPin(os.stat(path).st_size)
 
 
 def _local_download_bytes(*, path: str, **_: Any) -> bytes:
@@ -266,7 +268,7 @@ _COUNTERS = StoreCounters()
 
 _SEAMS: dict[str, Any] = {
     "file_stat": _local_file_stat,
-    "object_size": _local_object_size,
+    "object_pin": _local_object_pin,
     "download_bytes": _local_download_bytes,
     "read_range": _local_read_range,
 }

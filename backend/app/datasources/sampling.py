@@ -175,21 +175,40 @@ def enforce_byte_cap(size: int, *, cap: int, target: str) -> None:
     )
 
 
-def enforce_frame_cap(rows: int, *, row_bytes: int, cap: int, target: str) -> None:
+#: The frame cap's way out, for a datasource that CAN be sampled.
+FRAME_CAP_REMEDY = (
+    "set a sampling strategy on the suite's run target, narrow the target, or raise "
+    "RUN_MAX_FRAME_BYTES deliberately"
+)
+
+
+def enforce_frame_cap(
+    rows: int,
+    *,
+    row_bytes: int,
+    cap: int,
+    target: str,
+    overhead: int = 0,
+    remedy: str = FRAME_CAP_REMEDY,
+) -> None:
     """Refuse a frame whose estimated worker memory exceeds ``cap`` (``cap <= 0`` disables).
 
     Rows alone are width-blind (#2087): a 9-column table costs ~1.4 KB/row and a 16-column
-    one over 2 KB, so a row count under the row cap can still OOM the worker.
+    one over 2 KB, so a row count under the row cap can still OOM the worker. ``overhead`` is
+    what the read costs beyond its cells (Iceberg's fitted intercept); ``remedy`` as in
+    `enforce_row_cap`.
     """
+    need = overhead + rows * row_bytes
+    basis = f"{rows:,} rows x ~{row_bytes:,} bytes/row at its column widths"
+    if overhead:
+        basis += f", plus ~{overhead:,} bytes for the read itself"
     _enforce_cap(
-        rows * row_bytes,
+        need,
         cap=cap,
         message=(
-            f"{target} would need about {rows * row_bytes:,} bytes of worker memory as a "
-            f"DataFrame ({rows:,} rows x ~{row_bytes:,} bytes/row at its column widths), over "
-            f"the frame cap of {cap:,}. DataQ refuses to load it rather than risk an "
-            "out-of-memory worker: set a sampling strategy on the suite's run target, narrow "
-            "the target, or raise RUN_MAX_FRAME_BYTES deliberately."
+            f"{target} would need about {need:,} bytes of worker memory as a DataFrame "
+            f"({basis}), over the frame cap of {cap:,}. DataQ refuses to load it rather than "
+            f"risk an out-of-memory worker: {remedy}."
         ),
     )
 
@@ -334,6 +353,7 @@ def reservoir_sample(
 
         if local:
             held = _write_slots(held, batch, local, slots)
+        del batch
 
     if held is None:
         return [], walked

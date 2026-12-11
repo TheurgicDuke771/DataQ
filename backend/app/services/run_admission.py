@@ -25,7 +25,7 @@ from backend.app.core.logging import get_logger
 from backend.app.core.memory_budget import Admission, MemoryBudget, get_memory_budget
 from backend.app.core.secrets import get_secret_store
 from backend.app.datasources import flatfile
-from backend.app.datasources.base import FLAT_FILE_TYPES, ResolvedTarget
+from backend.app.datasources.base import FLAT_FILE_TYPES, ResolvedTarget, SampleSpec
 from backend.app.datasources.registry import missing_credential, resolve_flatfile_secret
 from backend.app.datasources.sql_engines import GENERIC_SQL_TYPES
 from backend.app.db.models import COMPARISON_KIND, Check, Connection, Run, Suite
@@ -192,16 +192,15 @@ def _iceberg_estimate(
     manifest plan the row-cap probe uses, priced per row by Arrow type (#2146).
 
     Fixed-width columns cost nothing to price. Variable-width ones are sampled from the first
-    rows of up to three data files (#2221), because rows alone are width-blind and file bytes
+    rows of a few data files (#2221, #2820), because rows alone are width-blind and file bytes
     are blind to dictionary-encoded strings, which are small on disk and full-width in memory.
     """
     from backend.app.datasources.iceberg import (
-        ICEBERG_RUN_OVERHEAD_BYTES,
         IcebergConfig,
         iceberg_credentials,
         load_iceberg_table,
         planned_row_count,
-        snapshot_row_bytes,
+        snapshot_frame_bytes,
         summary_scan_fallback_reason,
     )
     from backend.app.datasources.monitors import (
@@ -219,6 +218,11 @@ def _iceberg_estimate(
     config = IcebergConfig.model_validate(connection.config)
     secret, catalog_secret = iceberg_credentials(config, connection.secret_ref, get_secret_store())
     table = load_iceberg_table(config, secret, target.table, catalog_secret)
+    if target.sampling is not None and "expectation" in kinds:
+        monitors_scan = AGGREGATE in kinds or bool(
+            monitors and summary_scan_fallback_reason(table) is not None
+        )
+        return _iceberg_sample_estimate(table, target.sampling, monitors_scan=monitors_scan)
     if scans:
         basis_prefix = "iceberg"
     else:
@@ -242,10 +246,44 @@ def _iceberg_estimate(
     if rows == 0:
         # A snapshot-less table reads nothing, so it is not charged the read's overhead.
         return MemoryEstimate(bytes=0, basis=f"{basis_prefix}_empty")
-    return MemoryEstimate(
-        bytes=ICEBERG_RUN_OVERHEAD_BYTES + rows * snapshot_row_bytes(table),
-        basis=f"{basis_prefix}_schema_width",
+    need = snapshot_frame_bytes(table, rows)
+    frame_cap = get_settings().run_max_frame_bytes
+    if 0 < frame_cap < need and "expectation" in kinds:
+        # The frame cap refuses the expectations' read before it starts (#2949). Expectations run
+        # first and their refusal fails the run, so its monitors never scan either.
+        return MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+    return MemoryEstimate(bytes=need, basis=f"{basis_prefix}_schema_width")
+
+
+def _iceberg_sample_estimate(
+    table: Any, sample: SampleSpec, *, monitors_scan: bool
+) -> MemoryEstimate:
+    """A sampled read holds the sample plus the largest data file it streams through (#2817),
+    priced per row like a full read. Monitors still read the whole snapshot after it, so a suite
+    whose monitors may scan reserves the larger of the two.
+    """
+    from backend.app.datasources.iceberg import (
+        planned_row_count,
+        sampled_frame_bytes,
+        snapshot_frame_bytes,
     )
+
+    settings = get_settings()
+    if 0 < settings.run_max_scan_rows < sample.rows:
+        # Refused by the sample cap before any read.
+        return MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+    need = sampled_frame_bytes(table, sample)
+    if 0 < settings.run_max_frame_bytes < need:
+        # Refused by the frame cap before any read, which fails the run before its monitors.
+        return MemoryEstimate(bytes=0, basis="iceberg_over_cap")
+    if monitors_scan:
+        rows = planned_row_count(table)
+        cap = settings.iceberg_scan_row_cap
+        if rows and not 0 < cap < rows:
+            need = max(need, snapshot_frame_bytes(table, rows))
+    if need == 0:
+        return MemoryEstimate(bytes=0, basis="iceberg_sample_empty")
+    return MemoryEstimate(bytes=need, basis="iceberg_sample_width")
 
 
 def _comparison_bytes(checks: list[Check]) -> int:

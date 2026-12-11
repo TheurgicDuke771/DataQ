@@ -126,6 +126,23 @@ function defineScans(mode: Theme): void {
       );
     });
 
+    // A drawer on an existing route: not a `<Route>`, so it carries its own surface key.
+    test('run detail: compare picker', async ({ page }) => {
+      await page.goto('/results');
+      await page.locator('tr.ant-table-row').first().click();
+      await expect(page.getByTestId('rd-screen')).toBeVisible();
+      await page.getByRole('button', { name: 'Compare with another run of this suite' }).click();
+      await page.getByRole('menuitem', { name: 'More runs…' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Compare with another run' });
+      await expect(drawer).toBeVisible();
+      await checkRoute(
+        mode,
+        page,
+        'drawer:/results/:id/compare-picker',
+        drawer.getByRole('button', { name: /^Compare with the run started/ }),
+      );
+    });
+
     test('assets', async ({ page }) => {
       await page.goto('/assets');
       await expect(page.getByRole('heading', { name: 'Assets', level: 3 })).toBeVisible();

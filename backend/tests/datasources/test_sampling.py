@@ -430,6 +430,26 @@ def test_a_reservoir_of_an_empty_stream_is_empty() -> None:
     assert taken == [] and walked == 0
 
 
+def test_a_reservoir_lets_go_of_a_batch_before_pulling_the_next() -> None:
+    """A batch keeps its file's decoded buffers alive; holding it while the next file decodes
+    keeps two files resident."""
+    import weakref
+
+    released: list[bool] = []
+
+    def stream() -> Any:
+        first = pa.record_batch({"id": pa.array(range(10), type=pa.int64())})
+        ref = weakref.ref(first)
+        yield first
+        del first
+        released.append(ref() is None)
+        yield pa.record_batch({"id": pa.array(range(10, 20), type=pa.int64())})
+
+    reservoir_sample(stream(), rows=5, seed=1)
+
+    assert released == [True]
+
+
 def test_a_reservoir_skips_empty_batches_without_shifting_positions() -> None:
     """An empty batch is a real thing a CSV reader emits; counting it as a row
     would slide every later position by one and draw the wrong rows.

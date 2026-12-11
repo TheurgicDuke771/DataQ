@@ -234,6 +234,103 @@ def test_adf_second_env_returns_201(client: tuple[TestClient, FakeSecretStore]) 
     assert resp.status_code == 201
 
 
+# ───────────────────────── dbt: one connection per project ─────────
+
+
+def _dbt_payload(name: str, project: str, jobs: list[str], env: str = "dev") -> dict[str, Any]:
+    return {
+        "name": name,
+        "type": "dbt",
+        "env": env,
+        "config": {"project_name": project, "artifacts_uri": "file:///dbt", "jobs": jobs},
+        "secret": None,
+    }
+
+
+def test_two_dbt_projects_share_an_env(client: tuple[TestClient, FakeSecretStore]) -> None:
+    api, _ = client
+    first = api.post("/api/v1/connections", json=_dbt_payload("dbt-shop", "shop", ["shop_daily"]))
+    second = api.post("/api/v1/connections", json=_dbt_payload("dbt-fin", "fin", ["fin_daily"]))
+    assert (first.status_code, second.status_code) == (201, 201)
+
+
+def test_second_dbt_connection_for_one_project_in_an_env_returns_409(
+    client: tuple[TestClient, FakeSecretStore],
+) -> None:
+    api, _ = client
+    first = api.post("/api/v1/connections", json=_dbt_payload("dbt-a", "shop", ["a"]))
+    assert first.status_code == 201
+    resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-b", "shop", ["b"]))
+    assert resp.status_code == 409
+    error = resp.json()["error"]
+    assert error["code"] == "connection_conflict"
+    assert error["detail"] == {
+        "type": "dbt",
+        "env": "dev",
+        "field": "project_name",
+        "value": "shop",
+    }
+
+
+def test_one_dbt_project_in_two_envs_is_allowed(
+    client: tuple[TestClient, FakeSecretStore],
+) -> None:
+    api, _ = client
+    first = api.post("/api/v1/connections", json=_dbt_payload("dbt-dev", "shop", ["d"]))
+    assert first.status_code == 201
+    resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-qa", "shop", ["d"], env="qa"))
+    assert resp.status_code == 201
+
+
+def test_dbt_job_listed_on_another_project_in_the_env_returns_409(
+    client: tuple[TestClient, FakeSecretStore],
+) -> None:
+    api, _ = client
+    api.post("/api/v1/connections", json=_dbt_payload("dbt-shop", "shop", ["nightly", "hourly"]))
+    resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-fin", "fin", ["nightly", "x"]))
+    assert resp.status_code == 409
+    error = resp.json()["error"]
+    assert error["code"] == "connection_conflict"
+    assert error["detail"]["values"] == ["nightly"]
+    assert error["detail"]["connection"] == "dbt-shop"
+
+
+def test_dbt_update_that_takes_a_sibling_job_or_project_returns_409(
+    client: tuple[TestClient, FakeSecretStore],
+) -> None:
+    api, _ = client
+    api.post("/api/v1/connections", json=_dbt_payload("dbt-shop", "shop", ["nightly"]))
+    fin = api.post("/api/v1/connections", json=_dbt_payload("dbt-fin", "fin", ["fin_daily"]))
+    fin_id = fin.json()["id"]
+    config = dict(fin.json()["config"])
+
+    taken_job = api.patch(
+        f"/api/v1/connections/{fin_id}",
+        json={"config": {**config, "jobs": ["fin_daily", "nightly"]}, "skip_test": True},
+    )
+    assert taken_job.status_code == 409
+    assert taken_job.json()["error"]["detail"]["values"] == ["nightly"]
+
+    taken_project = api.patch(
+        f"/api/v1/connections/{fin_id}",
+        json={"config": {**config, "project_name": "shop"}, "skip_test": True},
+    )
+    assert taken_project.status_code == 409
+    assert taken_project.json()["error"]["detail"]["field"] == "project_name"
+
+    own_jobs = api.patch(
+        f"/api/v1/connections/{fin_id}",
+        json={"config": {**config, "jobs": ["fin_daily", "fin_hourly"]}, "skip_test": True},
+    )
+    assert own_jobs.status_code == 200
+
+
+def test_dbt_blank_project_name_returns_422(client: tuple[TestClient, FakeSecretStore]) -> None:
+    api, _ = client
+    resp = api.post("/api/v1/connections", json=_dbt_payload("dbt-blank", "  ", ["a"]))
+    assert resp.status_code == 422
+
+
 def test_list_filters_by_adf_type(client: tuple[TestClient, FakeSecretStore]) -> None:
     api, _ = client
     api.post("/api/v1/connections", json=_create_payload(name="sf"))

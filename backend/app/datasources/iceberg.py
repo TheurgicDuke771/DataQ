@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterator
+import math
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
@@ -18,7 +19,14 @@ from backend.app.core.credential_expiry import azure_sas_expiry
 from backend.app.core.logging import get_logger
 from backend.app.core.secrets import SecretStore
 from backend.app.core.uri_credentials import inject_uri_password, uri_password
-from backend.app.datasources.base import CheckOutcome, CheckSpec, MonitorSpec, SuiteOutcome
+from backend.app.datasources.base import (
+    SAMPLE_HEAD,
+    CheckOutcome,
+    CheckSpec,
+    MonitorSpec,
+    SampleSpec,
+    SuiteOutcome,
+)
 from backend.app.datasources.gx_runner import ephemeral_gx_context, run_expectations
 from backend.app.datasources.monitors import (
     AGGREGATE,
@@ -30,7 +38,17 @@ from backend.app.datasources.monitors import (
     run_monitor_specs,
     validate_monitor_config,
 )
-from backend.app.datasources.sampling import enforce_row_cap
+from backend.app.datasources.sampling import (
+    enforce_frame_cap,
+    enforce_row_cap,
+    enforce_sample_cap,
+    merge_by_position,
+    reservoir_sample,
+    sampling_record,
+    split_row_count_checks,
+    stamp_sampling,
+    take_head,
+)
 
 log = get_logger(__name__)
 
@@ -203,11 +221,23 @@ def load_iceberg_table(
     return load_iceberg_catalog(config, secret, catalog_secret).load_table(identifier)
 
 
-#: Iceberg is outside `SAMPLING_CAPABLE_TYPES`, so the shared remedy's "set a sampling strategy"
-#: would send the reader at a spec the save-time gate refuses.
+#: The shared remedies name `RUN_MAX_SCAN_ROWS`/`RUN_MAX_FRAME_BYTES` alone; Iceberg's row cap
+#: is its own setting.
 ICEBERG_ROW_CAP_REMEDY = (
-    "narrow the target to a smaller table (Iceberg targets cannot be sampled), or raise "
+    "set a sampling strategy on the suite's run target, narrow the target to a smaller table, "
+    "or raise RUN_MAX_SCAN_ROWS_ICEBERG deliberately"
+)
+ICEBERG_FRAME_CAP_REMEDY = (
+    "set a sampling strategy on the suite's run target, narrow the target to a smaller table, "
+    "or raise RUN_MAX_FRAME_BYTES deliberately"
+)
+#: A monitor's fallback scan reads the whole column whatever the suite's sampling says.
+ICEBERG_MONITOR_ROW_CAP_REMEDY = (
+    "narrow the target to a smaller table (a monitor's scan is never sampled), or raise "
     "RUN_MAX_SCAN_ROWS_ICEBERG deliberately"
+)
+ICEBERG_SAMPLE_FRAME_REMEDY = (
+    "lower the sample size, narrow the target, or raise RUN_MAX_FRAME_BYTES deliberately"
 )
 
 
@@ -236,6 +266,10 @@ _DECIMAL_CELL_BYTES = 34
 _VARIABLE_CELL_BYTES = 8
 _VARIABLE_BYTES_FACTOR = 3.0
 _WIDTH_SAMPLE_ROWS = 1000
+#: Extra files the manifests' column bounds may add to the sample (#2820).
+_MAX_BOUND_PICKS = 3
+#: How much more compressed per value a file must be than the picks already at its bound length.
+_COMPRESSION_SKEW = 2.0
 _WIDTH_SAMPLE_BUFFER_BYTES = 1 << 20
 #: The Arrow size a variable-width cell is priced at when the sample cannot see its column:
 #: a 100-character string with its 8-byte offset, rounded up.
@@ -264,18 +298,73 @@ def _on_disk_row_bytes(task: Any) -> float:
     return int(task.file.file_size_in_bytes) / max(int(task.file.record_count), 1)
 
 
-def _sample_files(tasks: list[Any]) -> list[Any]:
+def _bound_length(task: Any, field_id: int) -> int:
+    """Bytes in the file's lower/upper bound for the column: its text length up to the
+    metrics truncation (16 by default), and 0 when the file records no bound."""
+    file = task.file
+    return max(
+        len((getattr(file, "lower_bounds", None) or {}).get(field_id) or b""),
+        len((getattr(file, "upper_bounds", None) or {}).get(field_id) or b""),
+    )
+
+
+def _on_disk_value_bytes(task: Any, field_id: int) -> float:
+    """On-disk bytes per value of the column, or infinity when the manifest omits either count."""
+    file = task.file
+    size = (getattr(file, "column_sizes", None) or {}).get(field_id)
+    count = (getattr(file, "value_counts", None) or {}).get(field_id)
+    if size is None or not count:
+        return math.inf
+    return int(size) / int(count)
+
+
+def _bound_picks(tasks: list[Any], picks: list[Any], field_ids: list[int]) -> list[Any]:
+    """Files the size- and head-based picks cannot stand for, chosen from manifest metrics (#2820).
+
+    Per variable-width column, the files with its longest bound hold its longest text as far as
+    the manifests can tell, and among them the one with the fewest on-disk bytes per value is
+    the most compressed: dictionary-encoded long text, small on disk and full width in memory.
+    That file is added unless a pick already reaches the longest bound at a comparable
+    compression. At most `_MAX_BOUND_PICKS` files, whatever the column count.
+    """
+    extra: list[Any] = []
+    for field_id in field_ids:
+        if len(extra) >= _MAX_BOUND_PICKS:
+            break
+        longest = max(_bound_length(t, field_id) for t in tasks)
+        if longest == 0:
+            continue
+        best = min(
+            (t for t in tasks if _bound_length(t, field_id) == longest),
+            key=lambda t: _on_disk_value_bytes(t, field_id),
+        )
+        covering = [p for p in picks + extra if _bound_length(p, field_id) == longest]
+        if covering and min(
+            _on_disk_value_bytes(p, field_id) for p in covering
+        ) <= _COMPRESSION_SKEW * _on_disk_value_bytes(best, field_id):
+            continue
+        extra.append(best)
+    return extra
+
+
+def _sample_files(tasks: list[Any], field_ids: list[int]) -> list[Any]:
     """The data files the width sample reads: the first planned (the head, as before #2221), the
-    largest, and the one with the most on-disk bytes per row — the file most likely to hold
-    the long text a head sample misses. At most three reads, whatever the file count.
+    largest, the one with the most on-disk bytes per row (long incompressible text), and up to
+    `_MAX_BOUND_PICKS` more that the manifests' column bounds point at (`_bound_picks`).
     """
     if not tasks:
         return []
-    picks = [
-        tasks[0],
-        max(tasks, key=lambda t: int(t.file.file_size_in_bytes)),
-        max(tasks, key=_on_disk_row_bytes),
-    ]
+    picks = list(
+        {
+            t.file.file_path: t
+            for t in (
+                tasks[0],
+                max(tasks, key=lambda t: int(t.file.file_size_in_bytes)),
+                max(tasks, key=_on_disk_row_bytes),
+            )
+        }.values()
+    )
+    picks += _bound_picks(tasks, picks, field_ids)
     return list({t.file.file_path: t for t in picks}.values())
 
 
@@ -294,7 +383,8 @@ def _sampled_cell_sizes(table: Any, variable: list[tuple[int, Any]]) -> dict[int
     """
     fallback = {field_id: float(_UNSAMPLED_CELL_ARROW_BYTES) for field_id, _ in variable}
     sizes: dict[int, float] = {}
-    for task in _sample_files(list(table.scan().plan_files())):
+    field_ids = [field_id for field_id, _ in variable]
+    for task in _sample_files(list(table.scan().plan_files()), field_ids):
         fmt = task.file.file_format
         if str(getattr(fmt, "value", fmt)).lower() != "parquet":
             file_sizes = fallback
@@ -353,10 +443,11 @@ def snapshot_row_bytes(table: Any) -> int:
     """Estimated peak worker bytes per row of a full snapshot read, priced by Arrow type.
 
     Fixed-width columns are priced from the schema alone. Variable-width ones (strings, binary,
-    nested) are priced from the Arrow size of the first rows of up to three data files, the
-    widest file's mean winning, since neither the manifests nor the Parquet footers record a
-    decoded size. A column no sampled file holds (or a file that cannot be sampled) is priced
-    at a conservative size, not as empty: the other files may hold plenty of it.
+    nested) are priced from the Arrow size of the first rows of a few data files
+    (`_sample_files`), the widest file's mean winning, since neither the manifests nor the
+    Parquet footers record a decoded size. A column no sampled file holds (or a file that
+    cannot be sampled) is priced at a conservative size, not as empty: the other files may
+    hold plenty of it.
     """
     schema = table.schema()
     total = 0
@@ -399,8 +490,148 @@ def enforce_iceberg_row_cap(table: Any, *, target: str) -> None:
         planned_row_count(table),
         cap=cap,
         target=f"the current snapshot of table {target!r}",
-        remedy=ICEBERG_ROW_CAP_REMEDY,
+        remedy=ICEBERG_MONITOR_ROW_CAP_REMEDY,
     )
+
+
+def snapshot_frame_bytes(table: Any, rows: int) -> int:
+    """Estimated peak worker bytes of reading ``rows`` rows of ``table``: what admission
+    reserves and what the frame cap is checked against."""
+    return ICEBERG_RUN_OVERHEAD_BYTES + rows * snapshot_row_bytes(table)
+
+
+def enforce_iceberg_read_caps(table: Any, *, target: str) -> None:
+    """Refuse a full snapshot read over the row cap or, by width, over the frame cap (#2949).
+
+    The row cap was set from narrow tables, so a wide-text table under it can still exhaust
+    the worker; the frame cap prices the read the way admission does. Both off = no probe.
+    """
+    settings = get_settings()
+    row_cap = settings.iceberg_scan_row_cap
+    frame_cap = settings.run_max_frame_bytes
+    if row_cap <= 0 and frame_cap <= 0:
+        return
+    rows = planned_row_count(table)
+    described = f"the current snapshot of table {target!r}"
+    enforce_row_cap(rows, cap=row_cap, target=described, remedy=ICEBERG_ROW_CAP_REMEDY)
+    if frame_cap <= 0 or rows == 0:
+        return
+    enforce_frame_cap(
+        rows,
+        row_bytes=snapshot_row_bytes(table),
+        cap=frame_cap,
+        target=described,
+        overhead=ICEBERG_RUN_OVERHEAD_BYTES,
+        remedy=ICEBERG_FRAME_CAP_REMEDY,
+    )
+
+
+def sample_peak_rows(tasks: list[Any], sample: SampleSpec) -> int:
+    """Rows a sampled read holds at its peak: the sample plus the largest data file, which
+    `_file_by_file_batches` decodes whole while streaming through it (#2817)."""
+    return sample.rows + max((int(task.file.record_count) for task in tasks), default=0)
+
+
+def sampled_frame_bytes(table: Any, sample: SampleSpec) -> int:
+    """Estimated peak worker bytes of sampling ``table``: what admission reserves for a sampled
+    suite and what the frame cap is checked against."""
+    tasks = list(table.scan().plan_files())
+    if not tasks:
+        return 0
+    return snapshot_frame_bytes(table, sample_peak_rows(tasks, sample))
+
+
+def enforce_iceberg_sample_caps(table: Any, sample: SampleSpec, *, target: str) -> None:
+    """Refuse a sample over the sample cap, or one whose read would exceed the frame cap.
+
+    The row cap does not apply: a sample is bounded by its size and the largest data file.
+    """
+    settings = get_settings()
+    enforce_sample_cap(sample, cap=settings.run_max_scan_rows)
+    frame_cap = settings.run_max_frame_bytes
+    if frame_cap <= 0:
+        return
+    tasks = list(table.scan().plan_files())
+    if not tasks:
+        return
+    largest = max(int(task.file.record_count) for task in tasks)
+    enforce_frame_cap(
+        sample_peak_rows(tasks, sample),
+        row_bytes=snapshot_row_bytes(table),
+        cap=frame_cap,
+        target=(
+            f"a {sample.rows:,}-row sample of table {target!r}, read one data file at a time "
+            f"(the largest holds {largest:,} rows),"
+        ),
+        overhead=ICEBERG_RUN_OVERHEAD_BYTES,
+        remedy=ICEBERG_SAMPLE_FRAME_REMEDY,
+    )
+
+
+def _file_by_file_batches(table: Any, scan: Any, tasks: list[Any]) -> Generator[Any]:
+    """The scan's record batches, one data file at a time and in plan order, every batch in the
+    first batch's schema (#2817).
+
+    Not `DataScan.to_arrow_batch_reader()`: it hands every file to pyiceberg's executor at once,
+    so a consumer slower than the reads ends up holding the whole snapshot (measured at the full
+    read's peak). One task per `ArrowScan.to_record_batches` call holds one file. Files can decode
+    to different string widths (`ArrowScan.to_table` concatenates them permissively), and the
+    sampling helpers concatenate strictly, so later batches are cast to the first's schema.
+    """
+    from pyiceberg.io.pyarrow import ArrowScan
+
+    arrow_scan = ArrowScan(
+        table.metadata, table.io, scan.projection(), scan.row_filter, scan.case_sensitive
+    )
+    schema = None
+    for task in tasks:
+        for batch in arrow_scan.to_record_batches([task]):
+            if schema is None:
+                schema = batch.schema
+            elif not batch.schema.equals(schema):
+                batch = batch.cast(schema)
+            yield batch
+        batch = None
+
+
+def read_iceberg_sample(table: Any, sample: SampleSpec) -> tuple[Any, dict[str, Any]]:
+    """A ``head`` or seeded-``random`` sample of the current snapshot as Arrow-backed pandas, plus
+    the record of what was sampled (#2817).
+
+    ``head`` stops after the first ``rows + 1`` rows in plan order (the extra row tells a
+    truncated read from a complete one, which then knows the table's size). ``random`` draws a
+    reservoir over every live row in one pass, so ``total_rows`` is the population that pass
+    walked, row-level deletes applied.
+    """
+    import pyarrow as pa
+    from pyiceberg.io.pyarrow import schema_to_pyarrow
+
+    scan = table.scan()
+    tasks = list(scan.plan_files())
+    batches = _file_by_file_batches(table, scan, tasks)
+    total: int | None = None
+    try:
+        if sample.strategy == SAMPLE_HEAD:
+            taken = take_head(batches, limit=sample.rows + 1)
+        else:
+            taken, total = reservoir_sample(batches, rows=sample.rows, seed=sample.seed)
+    finally:
+        batches.close()
+    read_rows = sum(batch.num_rows for batch in taken)
+    if sample.strategy == SAMPLE_HEAD:
+        sampled = read_rows > sample.rows
+        if sampled:
+            taken = take_head(taken, limit=sample.rows)
+        else:
+            total = read_rows
+    else:
+        sampled = read_rows < (total or 0)
+    if taken:
+        arrow = pa.Table.from_batches(taken)
+    else:
+        arrow = schema_to_pyarrow(scan.projection(), include_field_ids=False).empty_table()
+    frame = _to_arrow_backed_pandas(arrow)
+    return frame, sampling_record(sample, rows=len(frame), total_rows=total, sampled=sampled)
 
 
 def _to_arrow_backed_pandas(arrow: Any) -> Any:
@@ -511,21 +742,30 @@ class IcebergCheckRunner:
     supported_monitor_kinds: ClassVar[frozenset[str]] = frozenset({FRESHNESS, VOLUME, AGGREGATE})
 
     def __init__(
-        self, *, config: IcebergConfig, secret: str | None, catalog_secret: str | None = None
+        self,
+        *,
+        config: IcebergConfig,
+        secret: str | None,
+        catalog_secret: str | None = None,
+        sampling: SampleSpec | None = None,
     ) -> None:
         self._config = config
         self._secret = secret
         self._catalog_secret = catalog_secret
+        self._sampling = sampling
 
     def _load_table(self, identifier: str) -> Any:
         """Load the Iceberg table by ``namespace.table`` identifier (live seam)."""
         return load_iceberg_table(self._config, self._secret, identifier, self._catalog_secret)
 
-    def _read_dataframe(self, identifier: str) -> Any:
-        """Materialise the whole current snapshot as Arrow-backed pandas, over-cap refused."""
+    def _load_frame(self, identifier: str) -> tuple[Any, dict[str, Any] | None]:
+        """The frame the checks run against, over-cap refused, plus its sampling record."""
         table = self._load_table(identifier)
-        enforce_iceberg_row_cap(table, target=identifier)
-        return _to_arrow_backed_pandas(table.scan().to_arrow())
+        if self._sampling is not None:
+            enforce_iceberg_sample_caps(table, self._sampling, target=identifier)
+            return read_iceberg_sample(table, self._sampling)
+        enforce_iceberg_read_caps(table, target=identifier)
+        return _to_arrow_backed_pandas(table.scan().to_arrow()), None
 
     def run_checks(
         self,
@@ -535,20 +775,33 @@ class IcebergCheckRunner:
         checks: list[CheckSpec],
         index_columns: list[str] | None = None,
     ) -> SuiteOutcome:
-        df = self._read_dataframe(table)
+        # A row-count expectation on a sample would report the sample as the table's size.
+        refused: dict[int, CheckOutcome] = {}
+        runnable = list(range(len(checks)))
+        if self._sampling is not None:
+            runnable, refused = split_row_count_checks(checks)
+        df, sampling = self._load_frame(table)
         with ephemeral_gx_context() as context:
             asset = context.data_sources.add_pandas(name="iceberg").add_dataframe_asset(
                 name="table"
             )
             batch_definition = asset.add_batch_definition_whole_dataframe(name="whole_dataframe")
-            return run_expectations(
+            outcome = run_expectations(
                 context,
                 batch_definition=batch_definition,
-                checks=checks,
+                checks=[checks[i] for i in runnable],
                 name="suite-iceberg",
                 batch_parameters={"dataframe": df},
                 index_columns=index_columns,
             )
+        # Refusals stay unstamped: the record describes a read, and a refused check made none.
+        stamped = stamp_sampling(outcome, sampling)
+        if not refused:
+            return stamped
+        merged = merge_by_position(
+            len(checks), (runnable, stamped.checks), (list(refused), list(refused.values()))
+        )
+        return SuiteOutcome(success=False, checks=merged)
 
     def run_monitors(
         self, *, table: str, schema: str | None, monitors: list[MonitorSpec]
@@ -789,9 +1042,16 @@ def iceberg_credentials(
 
 
 def build_iceberg_runner(
-    *, config: dict[str, Any], secret_ref: str | None, secret_store: SecretStore, **_: Any
+    *,
+    config: dict[str, Any],
+    secret_ref: str | None,
+    secret_store: SecretStore,
+    sampling: SampleSpec | None = None,
+    **_: Any,
 ) -> IcebergCheckRunner:
     """Build a runner from an ``iceberg`` `Connection`'s primitives."""
     iceberg_config = IcebergConfig.model_validate(config)
     secret, catalog_secret = iceberg_credentials(iceberg_config, secret_ref, secret_store)
-    return IcebergCheckRunner(config=iceberg_config, secret=secret, catalog_secret=catalog_secret)
+    return IcebergCheckRunner(
+        config=iceberg_config, secret=secret, catalog_secret=catalog_secret, sampling=sampling
+    )

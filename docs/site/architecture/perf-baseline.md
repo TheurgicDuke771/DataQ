@@ -42,7 +42,7 @@ force today.
 | **Flat file, Parquet** | full read into pandas | on the 2 GiB rig, 5M rows (131 MB) passed and 10M rows (263 MB) killed the container | `RUN_MAX_SCAN_BYTES` (about 5–6M rows of the standard shape) | refused before the download |
 | **Flat file, JSON** (JSON Lines, top-level arrays) | full read into pandas | no ramp; the memory expansion is measured | `RUN_MAX_SCAN_BYTES` | refused before the download |
 | **Flat file, sampled** (any format) | the sample only | 5M-row objects at 405–611 MiB | the sample size, which must be under `RUN_MAX_SCAN_ROWS` | refused before the read |
-| **Apache Iceberg** (native) | whole current snapshot via `pyiceberg`, then Arrow | 5M rows survived the 2 GiB rig at 1,065 MiB; on the deployed worker a wider table passed 2M and was killed at 5M | `RUN_MAX_SCAN_ROWS_ICEBERG` (3M rows, from manifest counts) | refused before the read |
+| **Apache Iceberg** (native) | whole current snapshot via `pyiceberg`, then Arrow | 5M rows survived the 2 GiB rig at 1,065 MiB; on the deployed worker a wider table passed 2M and was killed at 5M | `RUN_MAX_SCAN_ROWS_ICEBERG` (3M rows, from manifest counts) and `RUN_MAX_FRAME_BYTES` (1.25 GiB, the admission estimate) | refused before the read |
 
 Notes:
 
@@ -51,8 +51,8 @@ Notes:
   rows into the worker has a ceiling between 1M and 10M rows, depending on format and width.
 - **A cap counts what it can count cheaply.** The flat-file cap is on object bytes and the
   Unity Catalog row cap is on rows, so a wide table reaches memory limits sooner than the cap
-  suggests. The Unity Catalog frame cap and the Iceberg admission estimate price width by
-  column type for that reason.
+  suggests. The Unity Catalog and Iceberg frame caps, and both lanes' admission estimates, price
+  width by column type for that reason.
 - **If a run still runs out of memory**, the worker loss marks the run `failed` at once, with a
   reason that says the dataset probably did not fit in worker memory. It does not wait for the
   stuck-run reaper.
@@ -71,7 +71,7 @@ worker's memory limit in hand.
 | `RUN_MAX_SCAN_BYTES` | 128 MiB | one flat file's object size for a full read; also the CSV head-read window | 128 MiB admits every rung measured to pass and refuses every rung measured to die; a 256 MiB first draft admitted a 249 MB CSV that peaks at 2.2 GiB ([caps](#the-caps-and-why-they-are-where-they-are)) |
 | `RUN_MAX_SCAN_ROWS` | 1,500,000 | rows of a Unity Catalog frame read, and the size of any sample | on the original Unity Catalog read, 1M rows passed at 1,681 MiB and 2M was killed ([caps](#the-caps-and-why-they-are-where-they-are)) |
 | `RUN_MAX_SCAN_ROWS_ICEBERG` | unset: 2 × `RUN_MAX_SCAN_ROWS` = 3,000,000 | rows of an Iceberg snapshot read | the Iceberg memory curve; 3M projects to ~1,600 MiB on a deployed worker ([Iceberg](#the-row-cap)) |
-| `RUN_MAX_FRAME_BYTES` | 1.25 GiB | estimated resident bytes of a Unity Catalog frame | per-type costs on the 2 GiB rig; leaves ~400 MiB over the ~360 MiB process baseline ([Unity Catalog](#width-and-the-frame-cap)) |
+| `RUN_MAX_FRAME_BYTES` | 1.25 GiB | estimated resident bytes of a Unity Catalog frame, and of an Iceberg snapshot read | per-type costs on the 2 GiB rig; leaves ~400 MiB over the ~360 MiB process baseline ([Unity Catalog](#width-and-the-frame-cap), [Iceberg](#the-frame-cap)) |
 | `RUN_ADMISSION_BUDGET_BYTES` | 1 GiB | the sum of estimates across one container's children | `RUN_MAX_SCAN_BYTES` × the CSV expansion: one at-the-cap CSV read at a time ([admission](#run-admission)) |
 | `RUN_ADMISSION_EXPANSION_CSV` | 8.0 | object bytes → worker bytes, CSV | 5M-row CSV: +1,881 MiB over the floor for a 249 MB object ([expansion](#store-bytes-to-worker-memory)) |
 | `RUN_ADMISSION_EXPANSION_PARQUET` | 9.0 | the same, Parquet | 5M-row Parquet: +961 MiB over the floor for a 114 MB object |
@@ -317,8 +317,7 @@ frame). The 25-check suite has 8 checks that fail widely:
 
 Pushdown remains strictly better where it exists, so Snowflake and the engine-generic SQL
 datasources do not accept a `sampling` block at all: a sampled verdict there would be a worse
-answer for no saving. Iceberg targets cannot be sampled either; a large Iceberg table must be
-narrowed to a smaller target. Comparison sources cannot be sampled, by decision: two independent
+answer for no saving. Comparison sources cannot be sampled, by decision: two independent
 draws from two large sides share almost no keys and would report everything as a mismatch (see
 [ADR 0015's amendment](../adr/0015-two-connection-comparison-check-model.md#amendment-2026-09-16-comparison-sources-do-not-support-sampling)).
 `COMPARISON_MAX_ROWS` and a query filter on the source are the alternatives.
@@ -569,6 +568,59 @@ connection), a 1M-row table of the standard shape, development machine, medians 
 Memory matches the local curve (541 MiB at 1M): reading the data files from ADLS adds wall clock,
 not memory. The three statements are the catalog's metadata lookups.
 
+### The frame cap
+
+The row cap was set from the narrow curve and does not weigh width. A table of 2 `int64` keys and
+8 × 100-character labels peaks at 862 MiB over the process baseline at 500k rows and 1,428 MiB at
+1M, about 1.1 KB a row, so it outgrows a 2 GiB worker near 1.5M rows, half the row cap.
+
+So before the read, the runner also prices the snapshot with the
+[admission estimate](#admission-estimate) and refuses it when the estimate exceeds
+`RUN_MAX_FRAME_BYTES` (1.25 GiB), the cap the Unity Catalog frame lane uses. Both lanes bound
+the same quantity, a read's peak over the process baseline, so one setting serves both. The
+probe reads the same width sample admission reads, and none at all for a table whose columns are
+all fixed-width. The row cap answers first, so a table over both reads no sample. `0` disables
+the frame cap; with both caps at `0` there is no probe. Admission reserves nothing for a suite
+whose expectations the frame cap refuses: they run first, and the refusal fails the run.
+
+Only the full read is capped by width. A freshness or aggregate fallback reads one column and a
+volume fallback counts rows, so pricing them at the whole table's width would refuse scans that
+fit; the row cap still guards them.
+
+The estimate reads 1.07–2.14× the measured peak, highest on dictionary-encoded text, so the cap
+refuses some tables measured to pass on the rig. Of the measured tables below, it refuses the
+8 × 100-character labels at 500k rows (estimated 1,431 MiB, measured 862) and at 1M (2,723 and
+1,428), and the 20 × 10-character labels at 1M (1,372 and 733). The 1M-row label table peaked
+about 200 MiB under the rig's limit and would not fit a deployed worker that idles near 1 GiB.
+The standard shape is estimated at 586 MiB at the 3M-row cap, so for narrow tables the row cap
+still binds first.
+
+### Sampled reads
+
+A sampled Iceberg suite reads its sample one data file at a time, in plan order: `head` stops
+once it has its rows, and `random` keeps a uniform reservoir over one pass of every file. The
+table's own batch reader (`to_arrow_batch_reader()`) is not used, because it hands every file to
+pyiceberg's thread pool at once: a consumer slower than the reads holds the snapshot, and a
+`random` draw through it peaked at the full read's memory. Each file still decodes whole before
+its first batch is yielded, so the read holds the sample plus one file. The sample cap
+(`RUN_MAX_SCAN_ROWS`) bounds the sample, and the frame cap prices it as the sample's rows plus
+the largest data file's rows, at the snapshot's bytes per row. The row cap does not apply:
+sampling is what its refusal advises. Monitors are never sampled.
+
+Development machine, local `file://` warehouse, 2M rows of an integer and four 80-character
+strings; peak RSS over a baseline with Great Expectations already imported, 100k-row sample:
+
+| Data files | Full `to_arrow()` | `random` via the batch reader | `head` | `random` | Frame-cap estimate |
+|---|---|---|---|---|---|
+| 20 × 100k rows | 1,104 MiB | 1,101 MiB | 161 MiB | 235 MiB | 352 MiB |
+| 2 × 1M rows | 1,865 MiB | n/a | 884–936 MiB | 1,159–1,172 MiB | 1,308 MiB |
+
+A `random` sample over files of a million rows each costs most of a full read, since the largest
+file dominates; table maintenance that writes smaller files makes sampling cheap. An early build
+held the previous file's last batch while the next file decoded, which kept two files resident
+(1,503–1,645 MiB on the 2 × 1M table, over the estimate); the reader and the reservoir now drop
+it first.
+
 ### Admission estimate
 
 An Iceberg run reserves:
@@ -580,13 +632,19 @@ from the schema alone: 8 B per boolean cell, 14 B per integer, float or temporal
 or fewer, 26 B at 64 bits, 34 B per decimal. Strings, binary and nested columns cost
 8 B + 3 × their mean Arrow size per cell.
 
+A sampled suite reserves the same per-row cost for the sample's rows plus the largest data
+file's rows ([sampled reads](#sampled-reads)), or the whole read when an aggregate monitor, or a monitor
+whose metadata answer needs a scan, will read the snapshot after it. A sample the sample cap or
+the frame cap refuses reserves nothing.
+
 That size has to be sampled, because no metadata records it. The manifests carry on-disk sizes and
 bounds truncated to 16 characters, and the Parquet footer's "uncompressed" size is still the
 dictionary-encoded size: a dictionary-encoded column of 20 distinct 100-character labels is about
-160 KB per 250k rows on disk and 26 MiB decoded. So the estimate reads the first 1,000 rows of up
-to three data files straight from Parquet, one column at a time: the first planned file, the
-largest, and the one with the most on-disk bytes per row. Each column is priced at the widest
-file's mean. Columns match by field id, or by name in a file written without ids.
+160 KB per 250k rows on disk and 26 MiB decoded. So the estimate reads the first 1,000 rows of a
+few data files straight from Parquet, one column at a time: the first planned file, the largest,
+the one with the most on-disk bytes per row, and up to three more that the manifests' column
+bounds point at (below). Each column is priced at the widest file's mean. Columns match by field
+id, or by name in a file written without ids.
 
 - A `pyiceberg` scan with a row limit was rejected: it applies the limit after reading whole
   files, and sampling a long-text table that way peaked at 0.9 GiB before the run had reserved
@@ -596,7 +654,7 @@ file's mean. Columns match by field id, or by name in a file written without ids
   per cell (a 100-character string). A failed read logs `iceberg_width_sample_failed` and still
   reserves. A table whose columns are all fixed-width reads no data.
 - A table over the row cap reserves nothing, because the cap refuses it before any read; so does a
-  table with no snapshot.
+  table with no snapshot, and an expectation suite over the [frame cap](#the-frame-cap).
 - A suite of freshness and volume monitors reserves nothing (`run_admission_iceberg_metadata_only`),
   unless the snapshot cannot prove there are no row-level deletes. Then the volume monitor falls
   back to a materialising count, which is reserved like a full read and logged as
@@ -607,14 +665,36 @@ reading only the head file priced the table at 0.61× its decoded size; the thre
 prices it at 17.1×, in 19.7 ms. Equal files resolve to one file and cost nothing extra. The skewed
 case over-reserves, which defers a run but never refuses one.
 
-The remaining blind spot is a file of long dictionary-encoded text that is neither the largest nor
-the widest on disk, because it is small there. At its worst, the three sampled files hold short
-text in a column that every other file fills with long labels. For 8 such columns (4 random
-characters in the sampled files, 100-character labels from 20 values elsewhere) and 2 integer
-keys, a 1M-row table would be estimated at 525 MiB, against the 1,428 MiB measured for the same
-table with long labels in every file (0.37×). That needs text columns that change shape from file
-to file. Such a table also outgrows a 2 GiB worker near 1.5M rows, well under the 3M-row cap,
-because the row cap was set from narrow tables and does not weigh width.
+**Files the size picks cannot see.** A file of long dictionary-encoded text is small on disk, so
+it is neither the largest nor the widest. At its worst, the three files picked by size and order
+hold short text in a column that every other file fills with long labels. For 8 such columns
+(4 random characters in the picked files, 100-character labels from 20 values elsewhere) and 2
+integer keys, a 1M-row table was estimated at 525 MiB, against the 1,428 MiB measured for the
+same table with long labels in every file (0.37×).
+
+The manifests do carry a signal: each file's lower and upper bound per column, truncated to 16
+bytes, and its on-disk bytes per column. For each text column the sample also considers the files
+whose bound is that column's longest, and among them the most compressed per value, which is
+where dictionary-encoded long text sits. It reads that file unless an already-picked file has a
+bound as long and is no more than twice as large per value. Equal files add nothing, and the
+extra files are capped at three, however many columns point elsewhere. On the worst case above
+(20 files, 50k rows each):
+
+| Picked files hold | Files read, before → after | Estimate at 1M rows, before → after | Sample time, before → after |
+|---|---|---|---|
+| 4 random characters (bounds shorter than the labels') | 2 → 3 | 525 → 2,723 MiB (0.37× → 1.91×) | 17 → 19 ms |
+| 20 random characters (bounds as long; told apart by compression) | 2 → 3 | 891 → 2,723 MiB (0.62× → 1.91×) | 27 → 28 ms |
+
+Development machine, local `file://` warehouse, medians of three fresh processes; the sample's
+peak stayed under 10 MiB. Each extra file costs one more set of 1,000-row column reads, so the
+worst case is twice the three-file sample.
+
+What remains blind: a table written with column metrics off (`write.metadata.metrics.default`
+`none` or `counts`) records no bounds, so only the size picks apply; text whose length differs
+only beyond 16 characters, at similar compression, looks the same in the bounds; nested columns
+keep their bounds on the leaves, not the column; and past three columns pointing at three
+different files, the rest rely on the size picks. The [frame cap](#the-frame-cap) reads the same
+sample, so it shares these limits.
 
 **How the per-cell costs were measured.** On the 2 GiB rig, against a local SQLite catalog over a
 `file://` warehouse, the real runner with five expectations (unique on one `int64` key, not-null
@@ -942,18 +1022,34 @@ run.
 
 ### Verifying the audit chain
 
-`GET /admin/audit-events/verify` and the daily `verify_audit_chain` task walk the hash chain back
-from its head. The walk keeps only each row's hash, id and previous hash, and loads full rows 500
-at a time in walk order. A real chain of 100,000 rows with ~1 KB payloads:
+`GET /admin/audit-events/verify`, the daily `verify_audit_chain` and `anchor_audit_chain_head`
+tasks and an audit-event scrub all walk the hash chain back from its head. The walk reads rows
+newest first, 500 at a time for each action class, by keyset on the existing
+`(action_class, occurred_at)` index, and merges the two streams. It hashes each row as it reads
+it and keeps only the row's id, hashes and any scrub claim.
 
-| 100,000 rows | Loading every row first | Batched walk |
-|---|---|---|
-| Peak Python memory | 460 MiB | 61 MiB |
-| Wall time | 32 s | 37 s |
+Chain order is `occurred_at` order except where transactions overlapped: `occurred_at` is when a
+transaction began, and the chain is in commit order. A row read before the walk wants it is held
+until the walk reaches it, up to 5,000 rows. Past that, the walk looks the row it wants up by
+hash, which is a full scan, since there is no index on `row_hash`. That costs time, never
+memory. It happens only when one transaction writes more than 5,000 events, or when a
+transaction stays open while more than 5,000 events commit around it. The anchor check reads
+the published heads before the walk, so the walk records chain positions for those heads only.
 
-The wall time is the hashing; the extra 5 s is the 200 batched reads. Memory is still linear in
-the number of rows, at about 0.6 KB per row. A recursive walk was not used because it would need an
-index on `row_hash` that every audit write would maintain.
+The `audit_verify` cases seed a real chain with ~1 KB payloads, one config event in five, and
+measure the walk. Peak Python memory (`tracemalloc`) and peak RSS of the verifying process:
+
+| Rows | Python, a map of every link | Python, paged walk | RSS, map | RSS, paged walk | Wall time, paged walk |
+|---|---|---|---|---|---|
+| 10,000 | 10.5 MiB | 8.2 MiB | 202 MiB | 196 MiB | 1.5 s |
+| 100,000 | 63 MiB | 8.3 MiB | 323 MiB | 206 MiB | 15 s |
+| 1,000,000 | 571 MiB | 8.5 MiB | 1,371 MiB | 208 MiB | 153 s |
+
+Memory no longer grows with the history; the ~196 MiB RSS floor is the interpreter and its
+imports. The wall time is the hashing, about 6,500 rows a second, and is about 10% below the map's.
+Statements grow with the rows, one page read per 500 (2,005 at a million), each an index range
+scan of about 140 buffers. `audit_verify.10k` is in the CI budget (rows verified and
+statements); the larger tiers run with `--tag full`.
 
 ## Scheduler dispatch and concurrent publish
 

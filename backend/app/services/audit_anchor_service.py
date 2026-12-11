@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
 from backend.app.core.tamper_anchor import (
+    AnchorReadResult,
     AnchorRecord,
     ObjectLockAnchor,
     ScrubReceiptReadResult,
@@ -26,12 +27,8 @@ from backend.app.core.tamper_anchor import (
     get_tamper_anchor,
 )
 from backend.app.db.models import AuditChainCheckpoint, AuditEvent
-from backend.app.services.audit_chain import (
-    SCRUB_ACTION,
-    ChainVerification,
-    VerifiedScrub,
-    verify_chain,
-)
+from backend.app.services import audit_chain
+from backend.app.services.audit_chain import SCRUB_ACTION, ChainVerification, VerifiedScrub
 
 AnchorMatch = Literal["present", "purged", "missing", "malformed"]
 AnchorStatus = Literal["ok", "mismatch", "empty", "unavailable"]
@@ -113,23 +110,44 @@ def _legitimate_purge_cutoff(session: Session) -> datetime | None:
 
 
 def verify_anchors(
-    session: Session,
-    anchor: TamperAnchor | None = None,
-    chain: ChainVerification | None = None,
+    session: Session, anchor: TamperAnchor | None = None
 ) -> AnchorVerification | None:
-    """``None`` when the configured anchor cannot be read back (none / webhook). ``chain`` is the
-    caller's `verify_chain` result, when it already has one.
+    """``None`` when the configured anchor cannot be read back (none / webhook)."""
+    return verify_chain_and_anchors(session, anchor)[1]
+
+
+def verify_chain_and_anchors(
+    session: Session, anchor: TamperAnchor | None = None
+) -> tuple[ChainVerification, AnchorVerification | None]:
+    """The chain walk and the anchor read-back, in one walk.
+
+    The anchors are read first so the walk records the chain position of the anchored heads
+    only, rather than of every row. The second item is ``None`` when the configured anchor
+    cannot be read back (none / webhook).
     """
     anchor = anchor if anchor is not None else get_tamper_anchor()
     if not isinstance(anchor, ObjectLockAnchor):
-        return None
+        return audit_chain.verify_chain(session), None
     try:
         read = anchor.read_anchors()
         receipts = anchor.read_scrub_receipts(limit=MAX_RECEIPTS_READ)
     except TamperAnchorUnavailableError as exc:
-        return AnchorVerification(status="unavailable", error=str(exc))
+        return audit_chain.verify_chain(session), AnchorVerification(
+            status="unavailable", error=str(exc)
+        )
+    chain = audit_chain.verify_chain(
+        session, track={r.head_hash for r in read.records if r.head_hash is not None}
+    )
+    return chain, _verify_read_back(session, chain, read, receipts)
+
+
+def _verify_read_back(
+    session: Session,
+    chain: ChainVerification,
+    read: AnchorReadResult,
+    receipts: ScrubReceiptReadResult,
+) -> AnchorVerification:
     purge_cutoff = _legitimate_purge_cutoff(session)
-    chain = chain if chain is not None else verify_chain(session)
     scrubs = _check_scrubs(session, chain, read.records, receipts, purge_cutoff)
     if not read.records and not scrubs.unanchored:
         return _with_scrubs(AnchorVerification(status="empty", truncated=read.truncated), scrubs)

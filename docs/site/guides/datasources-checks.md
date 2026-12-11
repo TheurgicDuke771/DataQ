@@ -23,7 +23,9 @@ for every expectation type and its parameters, see the [Check types reference](.
 | [Google BigQuery](#google-bigquery) | project, optional dataset and location, bytes-billed cap | service-account key file |
 
 Orchestration providers (ADF, Airflow, dbt) are connections too, but not datasources: see
-[Orchestration](orchestration.md).
+[Orchestration](orchestration.md). An environment holds one ADF and one Airflow connection,
+and one dbt connection per dbt project
+([several dbt projects in one environment](orchestration.md#several-dbt-projects-in-one-environment)).
 
 ## Add a connection
 
@@ -612,6 +614,22 @@ Sampling, column listing, the profiler and schema drift type a JSON file from it
 appears later, a column that is null early); turn sampling off or make the first rows
 representative.
 
+### Flat files: a file overwritten while it is read
+
+Many flat-file reads fetch the object in several byte-range requests: a Parquet read takes the
+footer, then the column chunks it needs; row counts, sampling, column listing and the profiler
+walk a CSV or JSON file in windows. Each of those requests is conditional on the version the
+read started on, the ETag on S3 and ADLS and the generation on Google Cloud Storage. If a
+pipeline overwrites the file part-way through, the store refuses the next request and the run
+or monitor fails with *"… changed while it was being read … re-run once the file has settled"*,
+rather than reporting a result computed from two versions of the file. A read that downloads the
+whole file does so in one request and is not affected.
+
+A store that reports no ETag or generation cannot be pinned, and only the length is left to
+check: most reads fail the same way when a range comes back shorter than the size the read
+started with, and an overwrite that keeps the size goes unnoticed. MinIO and Azurite report ETags
+and honour the condition.
+
 ### Very large targets: sampling and the scan cap
 
 Snowflake and the generic SQL engines never load rows into the worker. Unity Catalog pushes the
@@ -626,8 +644,15 @@ to do. Defaults: 128 MiB and 1.5 million rows, and 3 million rows for Iceberg, s
 worker. Operators change them with `RUN_MAX_SCAN_BYTES`, `RUN_MAX_SCAN_ROWS` and
 `RUN_MAX_SCAN_ROWS_ICEBERG` on the worker.
 
-**Sampling, per suite.** Add a `sampling` block to the run target of a flat-file or Unity
-Catalog suite and checks run on a bounded sample:
+Rows alone do not say how much memory a table needs: a table of long text columns can exhaust
+the worker at half the row cap. So Unity Catalog and Iceberg also estimate the frame's memory
+from the column types, sampling the text columns' widths, and refuse a frame estimated over
+1.25 GiB (`RUN_MAX_FRAME_BYTES`). The message gives the estimate, the rows, the bytes per row
+and the cap. On Iceberg this applies to the expectations' read; monitors that fall back to a
+scan read one column and keep the row cap alone.
+
+**Sampling, per suite.** Add a `sampling` block to the run target of a flat-file, Unity
+Catalog or Iceberg suite and checks run on a bounded sample:
 
 ```json
 { "path": "landing/orders.csv",
@@ -638,6 +663,12 @@ Catalog suite and checks run on a bounded sample:
   time). Good for a smoke check, not for a uniqueness claim.
 - `random`: N rows drawn uniformly. Add `"seed": <int>` to make runs reproducible. On Unity
   Catalog a seeded sample is pushed down as `TABLESAMPLE (p PERCENT) REPEATABLE (seed)`.
+
+On Iceberg the sample is read one data file at a time, in the order the scan plans them: `head`
+stops once it has N rows, and `random` reads every file once and keeps a uniform draw. The worker
+holds the sample plus one data file, so the frame cap prices exactly that: N rows plus the
+largest file's rows, at the table's bytes per row. Monitors are never sampled; a freshness,
+volume or aggregate monitor that has to scan still reads the whole snapshot under the row cap.
 
 Sampling replaces the scan cap for that suite. Every result says whether it was sampled, per
 check, and a sample larger than the data is reported as a complete read.
