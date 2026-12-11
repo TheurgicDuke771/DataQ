@@ -6,13 +6,14 @@ import ipaddress
 import re
 import socket
 import uuid
+from typing import Literal
 from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.core.config import get_settings
+from backend.app.core.config import Settings, get_settings
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.core.secrets import SecretNotFoundError, SecretStore
@@ -194,6 +195,32 @@ def assert_valid_recipients(raw: str) -> None:
         local, sep, domain = addr.partition("@")
         if _UNSAFE_IN_RECIPIENT.search(addr) or not sep or not local or "." not in domain:
             raise InvalidRecipientsError(f"invalid email recipient: {addr!r}")
+
+
+OwnChannelType = Literal["teams", "slack", "email"]
+OwnDestinationSource = Literal["suite", "workspace"]
+
+
+def suite_own_destinations(
+    config: SuiteNotification | None, settings: Settings | None = None
+) -> list[tuple[OwnChannelType, OwnDestinationSource]]:
+    """The suite's own Teams, Slack and email destinations (a run alert's `Destination` with no
+    channel), each with where it comes from: the suite's own legacy value or the workspace
+    default. Linked channels are not included. Email is listed whenever recipients exist,
+    SMTP or not: a send with no SMTP is a recorded failure."""
+    settings = settings or get_settings()
+    candidates: tuple[tuple[OwnChannelType, object, object], ...] = (
+        ("teams", config and config.webhook_secret_ref, settings.teams_webhook_secret_name),
+        ("slack", config and config.slack_webhook_secret_ref, settings.slack_webhook_secret_name),
+        ("email", config and config.email_recipients, settings.email_to),
+    )
+    own: list[tuple[OwnChannelType, OwnDestinationSource]] = []
+    for channel_type, suite_value, workspace_value in candidates:
+        if suite_value:
+            own.append((channel_type, "suite"))
+        elif workspace_value:
+            own.append((channel_type, "workspace"))
+    return own
 
 
 def get_config(

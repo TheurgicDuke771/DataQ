@@ -9,14 +9,27 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from backend.app.api.v1._base import ApiModel, ApiRequestModel
+from backend.app.api.v1.notification_channels import ChannelDeliveryRead
 from backend.app.core.auth import get_current_user
 from backend.app.core.secrets import SecretStore, get_secret_store
 from backend.app.db.models import SuiteNotification, User
 from backend.app.db.session import get_db
+from backend.app.services import delivery_service
 from backend.app.services import notification_service as svc
 from backend.app.services.suite_authz import require_permission
 
 router = APIRouter(tags=["notifications"])
+
+
+class SuiteOwnDeliveryRead(ApiModel):
+    """The last alert delivery to one of the suite's own destinations: its Teams, Slack or
+    email destination outside any linked channel. `source`: `suite` = the suite's own legacy
+    value, `workspace` = the workspace default it falls back to. Linked channels carry their
+    own state on the suite's channel list."""
+
+    channel_type: svc.OwnChannelType
+    source: svc.OwnDestinationSource
+    delivery: ChannelDeliveryRead
 
 
 class SuiteNotificationRead(ApiModel):
@@ -24,6 +37,8 @@ class SuiteNotificationRead(ApiModel):
     saved row from the defaults a suite falls back to. The Teams/Slack webhook URLs
     are secrets and never returned — only whether each is set (``has_*_webhook``).
     ``email_recipients`` is not a secret (addresses), so it's returned for prefill.
+    ``deliveries`` lists every own destination the suite has now, ``never_attempted``
+    included; an empty list means it has none (it alerts only through linked channels).
     """
 
     configured: bool
@@ -32,6 +47,7 @@ class SuiteNotificationRead(ApiModel):
     has_webhook: bool
     has_slack_webhook: bool
     email_recipients: str | None
+    deliveries: list[SuiteOwnDeliveryRead]
 
 
 class SuiteNotificationUpdate(ApiRequestModel):
@@ -50,7 +66,24 @@ class SuiteNotificationUpdate(ApiRequestModel):
     email_recipients: str | None = None  # per-suite email recipients, comma-separated (#633)
 
 
-def _read(config: SuiteNotification | None) -> SuiteNotificationRead:
+def _deliveries(
+    db: Session, suite_id: uuid.UUID, config: SuiteNotification | None
+) -> list[SuiteOwnDeliveryRead]:
+    states = delivery_service.suite_destination_states(db, suite_id)
+    return [
+        SuiteOwnDeliveryRead(
+            channel_type=channel_type,
+            source=source,
+            delivery=ChannelDeliveryRead.for_suite(states.get((channel_type, None))),
+        )
+        for channel_type, source in svc.suite_own_destinations(config)
+    ]
+
+
+def _read(
+    db: Session, suite_id: uuid.UUID, config: SuiteNotification | None
+) -> SuiteNotificationRead:
+    deliveries = _deliveries(db, suite_id, config)
     if config is None:
         return SuiteNotificationRead(
             configured=False,
@@ -59,6 +92,7 @@ def _read(config: SuiteNotification | None) -> SuiteNotificationRead:
             has_webhook=False,
             has_slack_webhook=False,
             email_recipients=None,
+            deliveries=deliveries,
         )
     return SuiteNotificationRead(
         configured=True,
@@ -67,6 +101,7 @@ def _read(config: SuiteNotification | None) -> SuiteNotificationRead:
         has_webhook=config.webhook_secret_ref is not None,
         has_slack_webhook=config.slack_webhook_secret_ref is not None,
         email_recipients=config.email_recipients,
+        deliveries=deliveries,
     )
 
 
@@ -81,7 +116,7 @@ def get_notifications(
     db: Annotated[Session, Depends(get_db)],
 ) -> SuiteNotificationRead:
     require_permission(db, suite_id, current_user.id, minimum="view")
-    return _read(svc.get_config(db, suite_id))
+    return _read(db, suite_id, svc.get_config(db, suite_id))
 
 
 @router.put(
@@ -126,7 +161,7 @@ def put_notifications(
         secret_store=secret_store,
         actor_id=current_user.id,
     )
-    return _read(config)
+    return _read(db, suite_id, config)
 
 
 @router.delete(

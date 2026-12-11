@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 from typing_extensions import Self
+
+if TYPE_CHECKING:
+    from ..models.suite_own_delivery_read import SuiteOwnDeliveryRead
+
 
 T = TypeVar("T", bound="SuiteNotificationRead")
 
@@ -16,10 +20,13 @@ class SuiteNotificationRead:
     saved row from the defaults a suite falls back to. The Teams/Slack webhook URLs
     are secrets and never returned — only whether each is set (``has_*_webhook``).
     ``email_recipients`` is not a secret (addresses), so it's returned for prefill.
+    ``deliveries`` lists every own destination the suite has now, ``never_attempted``
+    included; an empty list means it has none (it alerts only through linked channels).
 
         Attributes:
             alert_on (str):
             configured (bool):
+            deliveries (list[SuiteOwnDeliveryRead]):
             email_recipients (None | str):
             enabled (bool):
             has_slack_webhook (bool):
@@ -28,6 +35,7 @@ class SuiteNotificationRead:
 
     alert_on: str
     configured: bool
+    deliveries: list[SuiteOwnDeliveryRead]
     email_recipients: None | str
     enabled: bool
     has_slack_webhook: bool
@@ -38,6 +46,11 @@ class SuiteNotificationRead:
         alert_on = self.alert_on
 
         configured = self.configured
+
+        deliveries = []
+        for deliveries_item_data in self.deliveries:
+            deliveries_item = deliveries_item_data.to_dict()
+            deliveries.append(deliveries_item)
 
         email_recipients: None | str
         email_recipients = self.email_recipients
@@ -54,6 +67,7 @@ class SuiteNotificationRead:
             {
                 "alert_on": alert_on,
                 "configured": configured,
+                "deliveries": deliveries,
                 "email_recipients": email_recipients,
                 "enabled": enabled,
                 "has_slack_webhook": has_slack_webhook,
@@ -65,10 +79,19 @@ class SuiteNotificationRead:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.suite_own_delivery_read import SuiteOwnDeliveryRead
+
         d = dict(src_dict)
         alert_on = d.pop("alert_on")
 
         configured = d.pop("configured")
+
+        deliveries = []
+        _deliveries = d.pop("deliveries")
+        for deliveries_item_data in _deliveries:
+            deliveries_item = SuiteOwnDeliveryRead.from_dict(deliveries_item_data)
+
+            deliveries.append(deliveries_item)
 
         def _parse_email_recipients(data: object) -> None | str:
             if data is None:
@@ -86,6 +109,7 @@ class SuiteNotificationRead:
         suite_notification_read = cls(
             alert_on=alert_on,
             configured=configured,
+            deliveries=deliveries,
             email_recipients=email_recipients,
             enabled=enabled,
             has_slack_webhook=has_slack_webhook,
