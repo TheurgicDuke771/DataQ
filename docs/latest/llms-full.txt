@@ -4250,6 +4250,13 @@ unique across the projects of one environment:
   dbt connection, a run counts only for the connection whose `jobs` list it; a callback for an
   unlisted job is acknowledged and ignored. Binding a suite to a job that no connection in the
   environment lists returns a `pipeline_not_listed` warning.
+- **A connection change never silences a binding that fires.** Adding a dbt connection,
+  editing a connection's `jobs` or deleting a connection is refused with
+  `409 connection_conflict` (`reason: bindings_stranded`) when, afterwards, no dbt connection
+  in the environment would take the runs of a job an enabled binding names. The error names
+  the jobs: list each on one of the environment's dbt connections (on the new one, when adding
+  a project), or disable those bindings, and save again. Deleting the last dbt connection in an
+  environment is not refused.
 - **A callback whose `project_name` matches no dbt connection is ignored.** DataQ answers
   `200 {"status": "ignored"}`, records nothing and triggers nothing, so a typo in
   `DATAQ_DBT_PROJECT` never fails the build; the API log names the project
@@ -5001,6 +5008,7 @@ section below.
 
 ### Fixed
 
+- **A dbt connection change no longer silences a trigger binding.** Adding a second dbt connection to an environment, editing a dbt connection's `jobs` or deleting one is now refused with `409 connection_conflict` when afterwards no dbt connection there would take the runs of a job an enabled binding names; the error lists those jobs. Before, the binding simply stopped firing. Deleting the environment's last dbt connection is not refused.
 - **A wide Iceberg table is refused before the read instead of exhausting the worker.** The row cap was set from narrow tables, so a table of long text columns could run a worker out of memory at half of it. An Iceberg read is now also priced from its column types, with text widths sampled from the data files, and refused before the read when the estimate exceeds `RUN_MAX_FRAME_BYTES` (1.25 GiB by default), the cap Unity Catalog's frame lane already uses. The message gives the estimate, the rows, the bytes per row and the cap, and admission reserves nothing for a suite it refuses. Monitors that fall back to scanning one column keep the row cap alone. Some low-cardinality wide-text tables that ran before are now refused; raise `RUN_MAX_FRAME_BYTES` deliberately if your workers have the room.
 - **A flat file overwritten during a read fails the run instead of mixing two versions.** Parquet reads, row counts, sampling, column listing and the profiler fetch a file in several byte ranges, and none of them was tied to one version: a pipeline overwriting the file mid-read could combine one version's Parquet footer with the next version's data, which usually failed to decode and occasionally produced a plausible wrong value. Every range request is now conditional on the version the read started on (the ETag on S3 and ADLS, the generation on Google Cloud Storage), and a refused request fails the run or monitor with a message saying the file changed while it was being read. A range that comes back shorter than the size the read started with now fails the same way instead of quietly ending the read early, which is the only check left on a store that reports no ETag or generation.
 - **A schedule no longer stacks runs of a suite that is still running.** When a schedule comes due while the suite has a run queued or running, the tick is skipped and logged instead of queuing another run, so a short interval on a long suite, or a worker coming back after an outage, no longer drains a backlog of near-identical runs billed against the datasource. Two schedules of one suite due together fire one run. Runs started by hand, by a pipeline or by another suite are unchanged.
@@ -15987,6 +15995,13 @@ location), so a workspace with two dbt projects in production could observe only
    env with several dbt connections, none of which lists the job, returns the advisory warning
    `pipeline_not_listed`. The cross-env `ambiguous_orchestration_url` warning now checks every
    connection in the env, not the first one found.
+5. **A connection change cannot silence a binding that fires** (added 2026-12-11). A dbt connection create,
+   `jobs` edit or delete is refused with `409 connection_conflict`
+   (`reason: bindings_stranded`) when an enabled binding's job is taken by a connection in the
+   env before the change and by none after it, as when a second project joins an env whose
+   lone connection was taking an unlisted job. Removing the env's last connection is not
+   refused, as for ADF and Airflow. Creating or enabling a binding takes the same advisory lock,
+   so a binding and a connection saved at once cannot each miss the other.
 
 **Alternatives considered.**
 
