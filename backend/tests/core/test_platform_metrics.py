@@ -22,6 +22,7 @@ from backend.app.core.platform_metrics import PlatformFailure, Snapshot
 from backend.app.db.models import Run
 from backend.app.services import (
     delivery_service,
+    platform_snapshot,
     run_dispatch,
     run_service,
     schedule_dispatch,
@@ -251,7 +252,7 @@ def test_the_snapshot_reads_unclaimed_queued_runs_and_the_heartbeat(db_session: 
     workspace_health_service.record_beat_heartbeat(db_session)
     db_session.commit()
 
-    snap = platform_metrics.take_snapshot(
+    snap = platform_snapshot.take_snapshot(
         db_session, redis_url="redis://127.0.0.1:1/0", queue_names=("celery",), now=now
     )
 
@@ -271,7 +272,7 @@ def test_a_failing_database_leaves_its_gauges_unknown() -> None:
         def rollback(self) -> None:
             pass
 
-    snap = platform_metrics.take_snapshot(
+    snap = platform_snapshot.take_snapshot(
         _Down(),  # type: ignore[arg-type]
         redis_url="redis://127.0.0.1:1/0",
         queue_names=("celery",),
@@ -290,7 +291,7 @@ def test_a_failed_refresh_reports_every_gauge_unknown_at_once(reader: Any) -> No
     def _factory() -> Any:
         raise RuntimeError("pool exhausted")
 
-    platform_metrics.refresh_snapshot(_factory)
+    platform_snapshot.refresh_snapshot(_factory)
     points = _points(reader)
     assert not points.get("dataq.runs.active")
     assert not points.get("dataq.broker.queue.depth")
@@ -311,13 +312,13 @@ def test_a_refresh_that_outlasts_the_interval_is_reported_and_not_stacked(
         calls.append(1)
         release.wait(5)
 
-    monkeypatch.setattr(platform_metrics, "refresh_snapshot", _hung)
-    monkeypatch.setattr(platform_metrics, "_warn", lambda kind, **_k: warned.append(kind))
+    monkeypatch.setattr(platform_snapshot, "refresh_snapshot", _hung)
+    monkeypatch.setattr(platform_metrics, "warn_failure", lambda kind, **_k: warned.append(kind))
 
     async def _run() -> None:
         stop = asyncio.Event()
         no_session: Any = lambda: None  # noqa: E731 - the hung refresh never opens one
-        task = asyncio.create_task(platform_metrics.snapshot_loop(no_session, stop, 0.05))
+        task = asyncio.create_task(platform_snapshot.snapshot_loop(no_session, stop, 0.05))
         await asyncio.sleep(0.3)
         stop.set()
         release.set()
@@ -338,11 +339,11 @@ def test_a_failure_logs_at_once_then_at_most_once_per_interval(
     platform_metrics._warned.clear()
     with capture_logs() as logs:
         for _ in range(3):
-            platform_metrics._warn("runs", exc_info=False)
+            platform_metrics.warn_failure("runs", exc_info=False)
         clock[0] += platform_metrics._WARN_EVERY_S + 1
-        platform_metrics._warn("runs", exc_info=False)
-        platform_metrics._recovered("runs")
-        platform_metrics._warn("runs", exc_info=False)
+        platform_metrics.warn_failure("runs", exc_info=False)
+        platform_metrics.failure_recovered("runs")
+        platform_metrics.warn_failure("runs", exc_info=False)
 
     lines = [e for e in logs if e["event"] == "platform_metrics_failed"]
     assert [e["suppressed"] for e in lines] == [0, 2, 0]
@@ -391,12 +392,12 @@ def test_a_forked_child_never_exports_through_the_inherited_reader(
             warnings.simplefilter("ignore", DeprecationWarning)  # fork with threads
             pid = os.fork()
         if pid == 0:  # pragma: no cover - the child
-            code = 0
+            code = 1
             try:
                 platform_metrics._state.meter_provider.force_flush()  # type: ignore[union-attr]
-            except BaseException:
-                code = 1
-            os._exit(code)
+                code = 0
+            finally:
+                os._exit(code)  # never return into the parent's pytest
         _, status = os.waitpid(pid, 0)
         assert os.waitstatus_to_exitcode(status) == 0
         assert not out.exists(), "the child exported through the parent's reader"

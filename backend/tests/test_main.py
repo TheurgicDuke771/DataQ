@@ -333,6 +333,7 @@ def test_platform_metrics_start_with_the_api_and_stop_with_it(
     from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
     from backend.app.core import platform_metrics
+    from backend.app.services import platform_snapshot
 
     reader = InMemoryMetricReader()
     real_configure = platform_metrics.configure
@@ -345,7 +346,7 @@ def test_platform_metrics_start_with_the_api_and_stop_with_it(
 
     refreshed: list[object] = []
     monkeypatch.setattr(platform_metrics, "configure", _configure)
-    monkeypatch.setattr(platform_metrics, "refresh_snapshot", refreshed.append)
+    monkeypatch.setattr(platform_snapshot, "refresh_snapshot", refreshed.append)
     platform_metrics.reset()
     try:
         with TestClient(app):
@@ -362,9 +363,10 @@ def test_platform_metrics_start_with_the_api_and_stop_with_it(
 
 def test_platform_metrics_off_starts_no_loop(monkeypatch: pytest.MonkeyPatch) -> None:
     from backend.app.core import platform_metrics
+    from backend.app.services import platform_snapshot
 
     refreshed: list[object] = []
-    monkeypatch.setattr(platform_metrics, "refresh_snapshot", refreshed.append)
+    monkeypatch.setattr(platform_snapshot, "refresh_snapshot", refreshed.append)
     platform_metrics.reset()
     with TestClient(app):
         pass

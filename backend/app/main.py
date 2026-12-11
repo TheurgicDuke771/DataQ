@@ -66,6 +66,7 @@ from backend.app.core.tracing import (
 from backend.app.db.session import SessionLocal, get_db
 from backend.app.mcp import build_mcp_app
 from backend.app.mcp.server import register_usage_tool_names
+from backend.app.services import platform_snapshot
 from backend.app.services.broker_reachability import BrokerReachability, ping_broker, probe_loop
 
 REQUEST_ID_HEADER: Final = "X-Request-ID"
@@ -135,7 +136,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         "dataq-api", settings, gauges=True, broker_state=_broker_reachability.state
     ):
         metrics_task = asyncio.create_task(
-            platform_metrics.snapshot_loop(
+            platform_snapshot.snapshot_loop(
                 SessionLocal, broker_stop, settings.platform_metrics_interval_s
             )
         )

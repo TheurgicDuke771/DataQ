@@ -9,24 +9,18 @@ its gauge without a point rather than a false zero. Nothing here raises into a r
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import enum
 import os
 import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
 from backend.app.core import otel
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.logging import get_logger
 from backend.app.db.models import NOTIFICATION_CHANNEL_TYPES
-
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
 
 log = get_logger(__name__)
 
@@ -75,14 +69,9 @@ _broker_state: Callable[[], str] | None = None
 #: A failing kind logs at once, then at most once per interval with the count it held back.
 _WARN_EVERY_S: Final = 600.0
 _warned: dict[str, tuple[float, int]] = {}
-_warned_pid = os.getpid()
 
 
-def _warn(kind: str, *, exc_info: bool = True, **context: Any) -> None:
-    global _warned_pid
-    if _warned_pid != os.getpid():  # a forked child starts its own count
-        _warned.clear()
-        _warned_pid = os.getpid()
+def warn_failure(kind: str, *, exc_info: bool = True, **context: Any) -> None:
     now = time.monotonic()
     last = _warned.get(kind)
     if last is not None and now - last[0] < _WARN_EVERY_S:
@@ -98,7 +87,7 @@ def _warn(kind: str, *, exc_info: bool = True, **context: Any) -> None:
     )
 
 
-def _recovered(kind: str) -> None:
+def failure_recovered(kind: str) -> None:
     """The next failure of this kind logs at once."""
     _warned.pop(kind, None)
 
@@ -160,6 +149,7 @@ def configure(
     if not settings.platform_metrics_enabled and not injected:
         return False
     _state = None
+    _warned.clear()  # a forked child starts its own counts
     try:
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
@@ -245,10 +235,10 @@ def flush() -> None:
     try:
         flushed = _state.meter_provider.force_flush()  # type: ignore[union-attr]
     except Exception:
-        _warn("flush")
+        warn_failure("flush")
         return
     if flushed is False:
-        _warn("flush", exc_info=False, reason="timed out")
+        warn_failure("flush", exc_info=False, reason="timed out")
 
 
 def reset() -> None:
@@ -273,13 +263,13 @@ def record_platform_failures(reason: PlatformFailure | str, count: int = 1) -> N
     try:
         value = PlatformFailure(reason).value
     except ValueError:
-        _warn("platform_failure_reason", exc_info=False, value=str(reason)[:64])
+        warn_failure("platform_failure_reason", exc_info=False, value=str(reason)[:64])
         return
     try:
         _state.failures.add(count, attributes={"reason": value})  # type: ignore[union-attr]
-        _recovered("platform_failures")
+        failure_recovered("platform_failures")
     except Exception:
-        _warn("platform_failures")
+        warn_failure("platform_failures")
 
 
 def record_delivery_failures(counts: Mapping[str, int]) -> None:
@@ -290,15 +280,15 @@ def record_delivery_failures(counts: Mapping[str, int]) -> None:
         if count <= 0:
             continue
         if channel_type not in _CHANNEL_TYPES:
-            _warn("delivery_channel_type", exc_info=False, value=str(channel_type)[:64])
+            warn_failure("delivery_channel_type", exc_info=False, value=str(channel_type)[:64])
             continue
         try:
             _state.deliveries.add(  # type: ignore[union-attr]
                 count, attributes={"channel_type": channel_type}
             )
-            _recovered("delivery_failures")
+            failure_recovered("delivery_failures")
         except Exception:
-            _warn("delivery_failures")
+            warn_failure("delivery_failures")
 
 
 # ─────────────────────────────── gauges (API only) ───────────────────────────────
@@ -356,9 +346,9 @@ def _observe_broker(_options: Any) -> Iterable[Any]:
         return []
     try:
         state = probe()
-        _recovered("broker_state")
+        failure_recovered("broker_state")
     except Exception:
-        _warn("broker_state")
+        warn_failure("broker_state")
         return []
     if state == "reachable":
         return [_observation(1)]
@@ -367,12 +357,8 @@ def _observe_broker(_options: Any) -> Iterable[Any]:
     return []
 
 
-def _rollback(session: Session) -> None:
-    with contextlib.suppress(Exception):
-        session.rollback()
-
-
-def _unknown() -> Snapshot:
+def unknown_snapshot() -> Snapshot:
+    """Every source unread: the gauges report no point."""
     return Snapshot(
         taken_at=time.monotonic(),
         runs_active=None,
@@ -382,112 +368,7 @@ def _unknown() -> Snapshot:
     )
 
 
-def take_snapshot(
-    session: Session,
-    *,
-    redis_url: str,
-    queue_names: Sequence[str],
-    now: datetime | None = None,
-) -> Snapshot:
-    """Read every gauge's source; each one that fails is `None`, never a zero. Ages are
-    measured against the database's clock, which wrote the timestamps, not this host's."""
-    from sqlalchemy import func, select
-
-    from backend.app.db.models import Run
-    from backend.app.services import workspace_health_service
-
-    moment: datetime | None = now
-    runs_active: dict[str, int] | None = None
-    oldest: float | None = None
-    try:
-        if moment is None:
-            moment = session.scalar(select(func.now()))
-        rows = session.execute(
-            select(Run.status, func.count())
-            .where(Run.status.in_(EXPOSED_RUN_STATUSES))
-            .group_by(Run.status)
-        ).all()
-        runs_active = {str(status): int(n) for status, n in rows}
-        oldest_at = session.scalar(
-            select(func.min(Run.created_at)).where(
-                Run.status == "queued", Run.queued_reason.is_(None)
-            )
-        )
-        oldest = max(0.0, (moment - oldest_at).total_seconds()) if oldest_at and moment else 0.0
-        _recovered("runs")
-    except Exception:
-        _rollback(session)
-        runs_active, oldest = None, None
-        _warn("runs")
-
-    beat_age: float | None = None
-    if moment is not None:
-        try:
-            beat_at = workspace_health_service.read_beat_heartbeat(session)
-            beat_age = max(0.0, (moment - beat_at).total_seconds()) if beat_at else None
-            _recovered("beat")
-        except Exception:
-            _rollback(session)
-            _warn("beat")
-
-    depths, reason = workspace_health_service.broker_queue_depths(
-        redis_url, queue_names, log_failure=False
-    )
-    queue_depths: dict[str, int] | None = None
-    if depths is None:
-        _warn("queue_depth", exc_info=False, reason=reason)
-    else:
-        queue_depths = {row.name: row.depth for row in depths}
-        _recovered("queue_depth")
-
-    return Snapshot(
-        taken_at=time.monotonic(),
-        runs_active=runs_active,
-        oldest_queued_age_s=oldest,
-        queue_depths=queue_depths,
-        beat_heartbeat_age_s=beat_age,
-    )
-
-
-def refresh_snapshot(session_factory: Callable[[], Session]) -> None:
-    """One refresh, for the API's timer. Never raises; a refresh that fails reports every
-    gauge unknown at once rather than the last values."""
+def set_snapshot(snapshot: Snapshot | None) -> None:
+    """What the gauges report until the next refresh (`services.platform_snapshot`)."""
     global _snapshot
-    from backend.app.worker.celery_app import MONITORED_QUEUE_NAMES
-
-    try:
-        with session_factory() as session:
-            _snapshot = take_snapshot(
-                session,
-                redis_url=get_settings().redis_url,
-                queue_names=MONITORED_QUEUE_NAMES,
-            )
-        _recovered("snapshot")
-    except Exception:
-        _snapshot = _unknown()
-        _warn("snapshot")
-
-
-async def snapshot_loop(
-    session_factory: Callable[[], Session], stop: asyncio.Event, interval_s: float
-) -> None:
-    """Refresh the snapshot every `interval_s` until `stop` is set, on a thread of its own.
-    One refresh at a time: one that outlasts the interval is reported and not stacked."""
-    from concurrent.futures import ThreadPoolExecutor
-
-    loop = asyncio.get_running_loop()
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="platform-metrics")
-    pending: asyncio.Future[None] | None = None
-    try:
-        while not stop.is_set():
-            if pending is None or pending.done():
-                pending = loop.run_in_executor(executor, refresh_snapshot, session_factory)
-            done, _ = await asyncio.wait({pending}, timeout=interval_s)
-            if not done:
-                _warn("snapshot_timeout", exc_info=False, after_s=interval_s)
-                continue  # the slow refresh keeps its slot; the gauges age out meanwhile
-            _recovered("snapshot_timeout")
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), timeout=interval_s)
-    finally:
-        executor.shutdown(wait=False, cancel_futures=True)
+    _snapshot = snapshot
