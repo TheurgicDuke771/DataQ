@@ -4112,7 +4112,9 @@ password shows up before someone asks why nobody was told:
   work, which is not the same as working. **No delivery yet** means DataQ has a record but nothing
   has got through: a failed alert was closed because the destination was removed first.
 - **A suite's Notifications panel** names each linked channel whose last delivery for *that
-  suite* failed.
+  suite* failed, and each of the suite's own Teams, Slack or email destinations whose last
+  delivery failed, marked *this suite* (its own older value) or *workspace default*. Anyone
+  who can view the suite sees it; Admin → Overview is not needed.
 - **Admin → Overview** raises an **Alert delivery failed** row in *Needs attention* for each
   failing channel, and one for suites' own Teams, Slack or email destinations (overrides and
   the workspace default together).
@@ -4120,8 +4122,9 @@ password shows up before someone asks why nobody was told:
 The state is that of the last *attempt*, read from DataQ's own record: DataQ does not probe
 the receiver to show it. A failure clears on the next delivery that gets through, which is
 the next run of the same failure, or the next new failure. The same fields are in the REST
-API (`delivery` on each notification channel, `failed_deliveries` on the admin workspace
-health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
+API (`delivery` on each notification channel, `deliveries` on a suite's notification config
+for its own destinations, `never_attempted` included, and `failed_deliveries` on the admin
+workspace health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
 `get_notification_config` (which also covers the suite's own destinations).
 
 ## Snooze / suppression
@@ -5056,6 +5059,7 @@ section below.
 
 ### Added
 
+- **A suite's own failed alert destination shows on its Notifications panel.** When the last run alert to a suite's own Teams, Slack or email destination (its older per-suite value or the workspace default) failed, the panel names it with the reason, so anyone who can view the suite sees it without Admin → Overview. The suite's notification config in the REST API gains `deliveries`, the delivery state of each of those destinations, `never_attempted` included.
 - **A run alert whose delivery provably reached nothing is retried once in the same run.** When a Teams, Slack or webhook receiver could not be reached or answered 408, 429 or 503, or an SMTP server failed before taking the message or refused it for now (4xx), DataQ tries that destination again two seconds later and records the second attempt's outcome. A gateway error (500, 502, 504) or a timeout after the request went out is not retried, so a receiver that already posted the alert never posts it twice; nor are refusals, certificate failures, blocked hosts or missing secrets. No retry starts more than 20 seconds after the alert began sending, across all its channels. A destination that still fails is retried on the next run of the same failure, as before.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and

@@ -2900,7 +2900,9 @@ password shows up before someone asks why nobody was told:</p>
   work, which is not the same as working. <strong>No delivery yet</strong> means DataQ has a record but nothing
   has got through: a failed alert was closed because the destination was removed first.</li>
 <li><strong>A suite's Notifications panel</strong> names each linked channel whose last delivery for <em>that
-  suite</em> failed.</li>
+  suite</em> failed, and each of the suite's own Teams, Slack or email destinations whose last
+  delivery failed, marked <em>this suite</em> (its own older value) or <em>workspace default</em>. Anyone
+  who can view the suite sees it; Admin → Overview is not needed.</li>
 <li><strong>Admin → Overview</strong> raises an <strong>Alert delivery failed</strong> row in <em>Needs attention</em> for each
   failing channel, and one for suites' own Teams, Slack or email destinations (overrides and
   the workspace default together).</li>
@@ -2908,8 +2910,9 @@ password shows up before someone asks why nobody was told:</p>
 <p>The state is that of the last <em>attempt</em>, read from DataQ's own record: DataQ does not probe
 the receiver to show it. A failure clears on the next delivery that gets through, which is
 the next run of the same failure, or the next new failure. The same fields are in the REST
-API (<code>delivery</code> on each notification channel, <code>failed_deliveries</code> on the admin workspace
-health) and in the MCP tools <code>list_notification_channels</code>, <code>list_suite_channels</code> and
+API (<code>delivery</code> on each notification channel, <code>deliveries</code> on a suite's notification config
+for its own destinations, <code>never_attempted</code> included, and <code>failed_deliveries</code> on the admin
+workspace health) and in the MCP tools <code>list_notification_channels</code>, <code>list_suite_channels</code> and
 <code>get_notification_config</code> (which also covers the suite's own destinations).</p>
 <h2 id="snooze-suppression">Snooze / suppression<a class="headerlink" href="#snooze-suppression" title="Permanent link">¶</a></h2>
 <p>Snooze a specific check's alerts for N hours from the suite's check list (e.g. during a
