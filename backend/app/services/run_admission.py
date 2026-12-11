@@ -36,6 +36,9 @@ log = get_logger(__name__)
 #: `runs.queued_reason` while a run is waiting for worker memory. A queued run is otherwise
 #: waiting on the broker, which is a different thing to tell a user (or an LLM).
 AWAITING_MEMORY = "awaiting_worker_memory"
+#: `runs.queued_reason` from the moment a worker picks a run up until it starts evaluating:
+#: the worker is connecting and reading the data. The lost-run reaper never touches it.
+STARTING = "starting"
 
 #: Datasource types that push their work down and hold no dataset in the worker. A bypass
 #: here is a claim about the runner, not a gap — see `_dataset_estimate` for the unmetered case.
@@ -417,6 +420,21 @@ def release(run_id: uuid.UUID) -> None:
     budget = get_memory_budget()
     if budget is not None:
         budget.release(str(run_id))
+
+
+def claim_queued(session: Session, *, run: Run) -> bool:
+    """Mark a still-``queued`` run as picked up by a worker; ``False``, changing nothing, when
+    it is not queued any more (failed by the reaper, or finished), so the delivery must do
+    nothing. Re-read under a row lock: a reaper failing the run at the same moment either sees
+    the mark or has already won the row.
+    """
+    session.refresh(run, with_for_update=True)
+    if run.status != "queued":
+        session.commit()  # releases the row lock
+        return False
+    run.queued_reason = STARTING
+    session.commit()
+    return True
 
 
 def set_queued_reason(session: Session, *, run: Run, reason: str | None) -> None:

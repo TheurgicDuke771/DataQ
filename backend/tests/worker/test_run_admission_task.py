@@ -27,6 +27,9 @@ class RunOnlySession:
     def get(self, model: type, _pk: Any, with_for_update: bool = False) -> Any:
         return self.run if model is Run else None
 
+    def refresh(self, _obj: Any, with_for_update: bool = False) -> None:
+        return None
+
     def commit(self) -> None:
         self.commits += 1
 
@@ -94,7 +97,7 @@ def test_a_deferred_run_is_requeued_and_says_why_it_is_still_queued(
     assert run.queued_reason == run_admission.AWAITING_MEMORY
 
 
-def test_an_admitted_run_clears_the_waiting_reason_and_executes(
+def test_an_admitted_run_is_marked_starting_and_executes(
     monkeypatch: pytest.MonkeyPatch, stub_run_path: None
 ) -> None:
     run = _queued_run()
@@ -107,7 +110,37 @@ def test_an_admitted_run_clears_the_waiting_reason_and_executes(
     )
 
     assert tasks.run_suite(str(run.id)) == "succeeded"
+    # No longer waiting for memory; picked up, so the lost-run reaper leaves it alone (#2638).
+    assert run.queued_reason == run_admission.STARTING
+
+
+@pytest.mark.parametrize("status", ["failed", "succeeded", "running"])
+def test_a_delivery_of_a_run_no_longer_queued_does_nothing(
+    monkeypatch: pytest.MonkeyPatch, stub_run_path: None, status: str
+) -> None:
+    """A task delivered after the reaper failed its run must not execute it or take it out of
+    ``failed`` (#2638)."""
+    run = _queued_run()
+    run.status = status
+    executed: list[Any] = []
+
+    def _run_suite(*_a: Any, **_k: Any) -> str:
+        executed.append(1)
+        return "succeeded"
+
+    monkeypatch.setattr(tasks, "_run_suite", _run_suite)
+    _session, released = _install(
+        monkeypatch,
+        run=run,
+        estimate=run_admission.MemoryEstimate(bytes=10, basis="flat_file_size"),
+        decision=run_admission.AdmissionDecision(defer=False),
+    )
+
+    assert tasks.run_suite(str(run.id)) == "not_queued"
+    assert executed == []
+    assert run.status == status
     assert run.queued_reason is None
+    assert released == [run.id]
 
 
 def test_a_cancelled_run_stops_waiting_instead_of_requeueing_forever(

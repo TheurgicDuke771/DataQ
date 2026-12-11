@@ -270,6 +270,7 @@ def test_run_suite_missing_connection_marks_failed() -> None:
 
 def test_run_suite_runner_build_failure_marks_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     run, suite, connection, checks = _graph(1)
+    run.queued_reason = "starting"  # picked up by this worker (#2638)
     session = FakeSession(run=run, suite=suite, connection=connection, checks=checks)
 
     def _boom(**_kw: Any) -> Any:
@@ -280,6 +281,7 @@ def test_run_suite_runner_build_failure_marks_failed(monkeypatch: pytest.MonkeyP
     status = tasks._run_suite(_sess(session), run_id=run.id)
     assert status == "failed"
     assert run.status == "failed"
+    assert run.queued_reason is None  # a failed run is not one a worker is starting
     # Setup failures carry a redaction-safe reason too (#605) — the raw adapter
     # text (which may name secret_ref / credentials) never rides out on it.
     assert run.failure_reason

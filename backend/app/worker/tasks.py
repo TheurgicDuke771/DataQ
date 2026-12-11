@@ -73,6 +73,7 @@ from backend.app.services.otp_mailer import OtpMailer
 from backend.app.worker import beat_watchdog
 from backend.app.worker.celery_app import (
     LLM_INVOKE_TASK_NAME,
+    MONITORED_QUEUE_NAMES,
     OTP_SEND_TASK_NAME,
     SWEEP_ORPHAN_SECRETS_TASK_NAME,
     celery_app,
@@ -102,6 +103,7 @@ def _terminal_failed(
     run.started_at = run.started_at or datetime.now(UTC)
     run.finished_at = datetime.now(UTC)
     run.failure_reason = reason
+    run.queued_reason = None  # only meaningful while queued
     session.commit()
     log.exception(event, run_id=str(run_id))
     return "failed"
@@ -360,6 +362,10 @@ def _admit_run(
         run_admission.set_queued_reason(session, run=run, reason=None)
         log.info("run_suite_already_cancelled", run_id=str(run_id))
         return "cancelled"
+    if not run_admission.claim_queued(session, run=run):
+        # Failed by the reaper (or finished) before this delivery: it keeps that outcome (#2638).
+        log.warning("run_suite_not_queued", run_id=str(run_id), status=run.status)
+        return "not_queued"
 
     estimate = (
         run_admission.from_carry(admission)
@@ -387,7 +393,8 @@ def _admit_run(
                 "admission_deadline": deadline,
             },
         )
-    run_admission.set_queued_reason(session, run=run, reason=None)
+    # Admitted: it stays `starting` until `execute_run` / `skip_run` moves it to `running`.
+    run_admission.set_queued_reason(session, run=run, reason=run_admission.STARTING)
     return None
 
 
@@ -985,13 +992,23 @@ def send_otp_code(*, to: str, code: str, expires_in_minutes: int) -> bool:
 
 @celery_app.task(name="reap_stuck_runs")  # type: ignore[untyped-decorator]  # celery task decorator is unannotated
 def reap_stuck_runs() -> int:
-    """Fail runs orphaned non-terminal past ``stuck_run_threshold_minutes`` (#309).
+    """Fail runs orphaned non-terminal past ``stuck_run_threshold_minutes`` (#309), and
+    queued runs lost with the broker past ``stuck_queued_run_threshold_minutes`` (#2638).
     No alert — see ``run_service.reap_stuck_runs``. Returns the count reaped.
     """
     session = get_session()
+    settings = get_settings()
     try:
-        threshold = get_settings().stuck_run_threshold_minutes
-        return len(run_service.reap_stuck_runs(session, threshold_minutes=threshold))
+        return len(
+            run_service.reap_stuck_runs(
+                session,
+                threshold_minutes=settings.stuck_run_threshold_minutes,
+                queued_threshold_minutes=settings.stuck_queued_run_threshold_minutes,
+                broker_idle=lambda: workspace_health_service.broker_holds_no_messages(
+                    settings.redis_url, MONITORED_QUEUE_NAMES
+                ),
+            )
+        )
     finally:
         session.close()
 
