@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, null, select
 from sqlalchemy.exc import IntegrityError
@@ -40,6 +41,7 @@ from backend.app.datasources.monitors import (
     MONITOR_KINDS,
     PII_DRIFT,
     SCHEMA_DRIFT,
+    WHOLE_TABLE_YEARLY_METRICS,
     MonitorConfigError,
     anomaly_params,
     monitor_expectation_type,
@@ -1964,7 +1966,8 @@ class CheckResultPoint:
     status: str
     metric_value: float | None
     created_at: datetime
-    #: A per-period anomaly result's period and what it was scored against (ADR 0048).
+    #: A per-period or whole-table yearly anomaly result's period or day and what it was
+    #: scored against (ADR 0048).
     seasonal: dict[str, Any] | None = None
     #: Why `metric_value` was withheld (None when it is as recorded) — #2240.
     metric_value_redaction: str | None = None
@@ -1978,14 +1981,38 @@ def _mapping(value: Any) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-def seasonal_point(observed: Any) -> dict[str, Any] | None:
-    """The trend's read of a per-period anomaly result: the period it judged, the centre and
-    spread it was scored against, the yearly expected value and the declared entry it fell
-    in. Every other result has none."""
-    if not isinstance(observed, dict) or not isinstance(observed.get("period"), dict):
+def _judged_day(daily: dict[str, Any] | None, created_at: datetime | None) -> str | None:
+    """The local day a whole-table result was judged on: as the run recorded it, or, for a
+    result stored before it did, the result's time in the zone its daily history is kept."""
+    if daily is None:
         return None
-    start = observed["period"].get("start")
-    yearly = _mapping(observed.get("yearly")) or {}
+    day = daily.get("day")
+    if isinstance(day, str):
+        return day
+    if created_at is None:
+        return None
+    zone = daily.get("timezone")
+    try:
+        tz = ZoneInfo(zone) if isinstance(zone, str) and zone != "UTC" else UTC
+    except (ValueError, ZoneInfoNotFoundError):
+        tz = UTC
+    stamp = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+    return stamp.astimezone(tz).date().isoformat()
+
+
+def seasonal_point(observed: Any, created_at: datetime | None = None) -> dict[str, Any] | None:
+    """The trend's read of an anomaly result scored with a seasonal comparison: a per-period
+    result's period, or a whole-table yearly result's day (``day``, in the check's zone); the
+    value measured, the centre and spread it was scored against, the yearly expected value
+    and the declared entry it fell in. Every other result has none."""
+    if not isinstance(observed, dict):
+        return None
+    period = _mapping(observed.get("period"))
+    yearly = _mapping(observed.get("yearly"))
+    if period is None and yearly is None:
+        return None
+    start = period.get("start") if period else None
+    yearly = yearly or {}
     declared = _mapping(observed.get("declared"))
     inside = _mapping(declared.get("inside")) if declared else None
     applied = yearly.get("applied")
@@ -1994,6 +2021,10 @@ def seasonal_point(observed: Any) -> dict[str, Any] | None:
     name = inside.get("name") if inside else None
     return {
         "period_start": start if isinstance(start, str) else None,
+        "day": (
+            None if period is not None else _judged_day(_mapping(observed.get("daily")), created_at)
+        ),
+        "value": _number(observed.get("value")),
         "mean": _number(observed.get("mean")),
         "stddev": _number(observed.get("stddev")),
         "yearly_applied": applied if isinstance(applied, bool) else None,
@@ -2014,14 +2045,17 @@ def list_check_result_history(
     from backend.app.services import run_service
 
     check = get_check(session, suite_id, check_id)  # 404 / cross-suite guard
-    # Only a per-period anomaly result carries a seasonal point; any other check's payload
-    # (a comparison's buckets, a column profile) is not read at all.
-    per_period = check.kind == "anomaly" and isinstance(check.config.get("date_column"), str)
+    # Only a per-period or whole-table yearly anomaly result carries a seasonal point; any
+    # other check's payload (a comparison's buckets, a column profile) is not read at all.
+    seasonal = check.kind == ANOMALY and (
+        isinstance(check.config.get("date_column"), str)
+        or check.config.get("target_metric") in WHOLE_TABLE_YEARLY_METRICS
+    )
     stmt = (
         select(
             Result.status,
             Result.metric_value,
-            Result.observed_value if per_period else null(),
+            Result.observed_value if seasonal else null(),
             Result.created_at,
             Result.observed_value["aggregate"].astext,
             Result.expected_value["aggregate"].astext,
@@ -2041,7 +2075,7 @@ def list_check_result_history(
     suite = get_suite(session, suite_id)
     tags_by_asset: dict[uuid.UUID | None, dict[str, str] | None] = {}
     rows = []
-    for i, (status, metric_value, observed, _at, observed_agg, expected_agg, run) in enumerate(
+    for i, (status, metric_value, observed, at, observed_agg, expected_agg, run) in enumerate(
         fetched
     ):
         asset_id = run.asset_id or suite.asset_id
@@ -2061,7 +2095,7 @@ def list_check_result_history(
                 status=status,
                 metric_value=float(metric.value) if metric.value is not None else None,
                 created_at=run.created_at,
-                seasonal=seasonal_point(observed),
+                seasonal=seasonal_point(observed, at),
                 metric_value_redaction=metric.redaction,
             )
         )

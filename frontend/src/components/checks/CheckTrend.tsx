@@ -40,11 +40,18 @@ import { ChartTableSwitch } from '../charts/ChartTableSwitch';
 import { ResponsiveChart } from '../charts/ResponsiveChart';
 import { StatusMarker, StatusMarkerKey } from '../charts/StatusMarker';
 import { ResultStatusTag } from '../shared/StatusTag';
-import { DetectedPeriodsList, PeriodBaselineChart, type PeriodRow } from './SeasonalTrend';
+import {
+  DetectedPeriodsList,
+  PeriodBaselineChart,
+  type PeriodRow,
+  RunYearlyChart,
+  type RunRow,
+} from './SeasonalTrend';
 import {
   declaredAreasBetween,
   isoDay,
   resultsByPeriod,
+  runsJudged,
   yearlyReasonLabel,
   yearlySummary,
 } from './seasonalTrendData';
@@ -77,6 +84,17 @@ interface CheckTrendProps {
 /** A per-period anomaly check (`period_row_count` / `period_sum`) names its date column. */
 function isPerPeriod(check: CheckTrendCheck): boolean {
   return check.kind === 'anomaly' && typeof check.config?.date_column === 'string';
+}
+
+/** A whole-table anomaly check (`row_count` / `freshness_age_hours`) with yearly seasonality on:
+ *  its runs are scored run by run, and a separate daily history gives the yearly index. */
+function isWholeTableYearly(check: CheckTrendCheck): boolean {
+  const metric = check.config?.target_metric;
+  return (
+    check.kind === 'anomaly' &&
+    (metric === 'row_count' || metric === 'freshness_age_hours') &&
+    check.config?.yearly === true
+  );
 }
 
 function attachedIds(check: CheckTrendCheck): string[] {
@@ -252,6 +270,8 @@ export function CheckTrend({ suiteId, check, limit = 90, onAttached }: CheckTren
   const [promoted, setPromoted] = useState<string[]>([]);
   const isAnomaly = check.kind === 'anomaly';
   const perPeriod = isPerPeriod(check);
+  const wholeTableYearly = isWholeTableYearly(check);
+  const seasonalReads = perPeriod || wholeTableYearly;
 
   const { state, reload } = useAsyncData(async () => {
     const [history, baseline, detected, calendar] = await Promise.all([
@@ -262,10 +282,10 @@ export function CheckTrend({ suiteId, check, limit = 90, onAttached }: CheckTren
         ? getCheckBaseline(suiteId, check.id).catch(() => 'failed' as const)
         : Promise.resolve(null),
       // Likewise the seasonal overlays: without them the chart still shows the points.
-      perPeriod
+      seasonalReads
         ? getDetectedSeasonalPeriods(suiteId, check.id).catch(() => null)
         : Promise.resolve(null),
-      perPeriod ? listSeasonalPeriods().catch(() => null) : Promise.resolve(null),
+      seasonalReads ? listSeasonalPeriods().catch(() => null) : Promise.resolve(null),
     ]);
     return { history, baseline, detected, calendar };
   });
@@ -285,6 +305,10 @@ export function CheckTrend({ suiteId, check, limit = 90, onAttached }: CheckTren
   const bands = thresholdBands(check);
   const observations = parseObservations(baseline);
   const anomalyMeta = parseAnomalyMeta(baseline);
+  // A whole-table result scored with the yearly comparison carries its day, even after yearly
+  // was switched off; those runs are explained however the check is set now.
+  const runs = isAnomaly && !perPeriod ? runsJudged(history) : [];
+  const calendarMissing = calendar === null && attached.length > 0;
 
   return (
     <div>
@@ -347,20 +371,26 @@ export function CheckTrend({ suiteId, check, limit = 90, onAttached }: CheckTren
                       history,
                       declared,
                       detected,
-                      calendarMissing: calendar === null && attached.length > 0,
+                      calendarMissing,
                       historyCapped: history.length >= 180,
                     }
                   : null
               }
+              yearlyRuns={
+                wholeTableYearly || runs.length > 0
+                  ? { runs, declared, detected, calendarMissing, yearlyOn: wholeTableYearly }
+                  : null
+              }
             />
           )}
-          {perPeriod && detected && (
+          {seasonalReads && detected && (
             <div style={{ marginTop: 8 }}>
               <DetectedPeriodsList
                 detected={detected}
                 suiteId={suiteId}
                 checkId={check.id}
                 yearly={check.config?.yearly === true}
+                daily={wholeTableYearly}
                 onPromoted={(entryId, didAttach) => {
                   reload();
                   if (didAttach) {
@@ -377,6 +407,7 @@ export function CheckTrend({ suiteId, check, limit = 90, onAttached }: CheckTren
           points={history}
           observations={isAnomaly ? observations : null}
           judged={perPeriod ? resultsByPeriod(history) : null}
+          runsJudged={runs.length > 0}
         />
       )}
     </div>
@@ -450,6 +481,16 @@ function MetricChart({ points, bands }: { points: CheckResultPoint[]; bands: Thr
  */
 const DEFAULT_BAND_K = 2;
 
+/** A whole-table yearly check's judged runs and the calendar to draw beside them. */
+interface YearlyRunsOverlay {
+  runs: RunRow[];
+  declared: SeasonalPeriod[];
+  detected: DetectedSeasonalPeriods | null;
+  calendarMissing: boolean;
+  /** Yearly seasonality is on now (the runs may predate switching it off). */
+  yearlyOn: boolean;
+}
+
 interface SeasonalOverlay {
   history: CheckResultPoint[];
   declared: SeasonalPeriod[];
@@ -465,12 +506,15 @@ function AnomalyBaselinePanel({
   meta,
   check,
   seasonal,
+  yearlyRuns = null,
 }: {
   observations: Observation[];
   meta: AnomalyBaselineMeta;
   check: CheckTrendCheck;
   /** Set for a per-period check: the judged results and the calendar to draw beside the points. */
   seasonal: SeasonalOverlay | null;
+  /** Set for a whole-table yearly check: its judged runs, drawn instead of the plain band. */
+  yearlyRuns?: YearlyRunsOverlay | null;
 }) {
   // The moment the next run would be scored at (`eligible_values` in anomaly.py). A per-period
   // check is scored at its period, not at the run: the next one is the period after the last
@@ -507,6 +551,26 @@ function AnomalyBaselinePanel({
   const judged = rows.flatMap((r) => (r.judged ? [r.judged] : []));
   const formatDay = (day: string) =>
     spansYears ? dayWithYear(`${day}T00:00:00Z`) : shortDay(`${day}T00:00:00Z`);
+
+  if (yearlyRuns) {
+    return (
+      <div style={{ marginTop: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {observations.length === 0
+            ? 'Anomaly baseline — no run-by-run observations captured yet.'
+            : `Anomaly baseline — ${observations.length} run-by-run points stored; each run is scored against the most recent ${meta.window}${meta.seasonality ? ' on the same weekday' : ''}.`}
+        </Typography.Text>
+        <YearlyRunsCaption k={k} overlay={yearlyRuns} />
+        <RunYearlyChart
+          rows={yearlyRuns.runs}
+          k={k}
+          declared={yearlyRuns.declared}
+          detected={yearlyRuns.detected?.periods ?? []}
+          formatTime={(ms) => shortDay(new Date(ms).toISOString())}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={{ marginTop: 12 }}>
@@ -646,25 +710,109 @@ function SeasonalCaption({
       `${withheld} judged period${withheld === 1 ? ' fell' : 's fell'} inside a declared period with no earlier occurrence: a rise was expected and its size unknown, so no band is drawn there.`,
     );
   }
-  if (seasonal.declared.length > 0) {
-    const inView = new Set(
-      shown
-        ? declaredAreasBetween(seasonal.declared, shown.first, shown.last).map((a) => a.name)
-        : [],
-    );
-    const outOfView = seasonal.declared.filter((d) => !inView.has(d.name)).map((d) => d.name);
-    if (inView.size > 0) {
-      lines.push(`Highlighted: the attached calendar entries (${[...inView].join(', ')}).`);
-    }
-    if (outOfView.length > 0) {
-      lines.push(`Attached but with no occurrence in the periods shown: ${outOfView.join(', ')}.`);
-    }
-  } else if (seasonal.calendarMissing) {
-    lines.push('The calendar could not be loaded, so attached entries are not highlighted.');
-  }
+  lines.push(...calendarLines(seasonal.declared, seasonal.calendarMissing, shown, 'periods'));
   if (seeded) lines.push('Hollow points were seeded from the table; filled ones a run measured.');
   return (
     <Flex vertical gap={2} style={{ marginTop: 4 }} data-testid="seasonal-caption">
+      {lines.map((line) => (
+        <Typography.Text key={line} type="secondary" style={{ fontSize: 12 }}>
+          {line}
+        </Typography.Text>
+      ))}
+    </Flex>
+  );
+}
+
+/** Which attached calendar entries the chart highlights, which have no occurrence in view, or
+ *  that the calendar could not be read. */
+function calendarLines(
+  declared: SeasonalPeriod[],
+  calendarMissing: boolean,
+  shown: { first: string; last: string } | null,
+  what: 'periods' | 'days',
+): string[] {
+  if (declared.length === 0) {
+    return calendarMissing
+      ? ['The calendar could not be loaded, so attached entries are not highlighted.']
+      : [];
+  }
+  const inView = new Set(
+    shown ? declaredAreasBetween(declared, shown.first, shown.last).map((a) => a.name) : [],
+  );
+  const outOfView = declared.filter((d) => !inView.has(d.name)).map((d) => d.name);
+  const lines: string[] = [];
+  if (inView.size > 0) {
+    lines.push(`Highlighted: the attached calendar entries (${[...inView].join(', ')}).`);
+  }
+  if (outOfView.length > 0) {
+    lines.push(`Attached but with no occurrence in the ${what} shown: ${outOfView.join(', ')}.`);
+  }
+  return lines;
+}
+
+/** What a whole-table yearly check's chart draws, in words: that its points are runs scored
+ *  against recent runs, where the expected value comes from, and why the yearly comparison did
+ *  not apply where it did not. */
+function YearlyRunsCaption({ k, overlay }: { k: number; overlay: YearlyRunsOverlay }) {
+  const judged = overlay.runs.map((r) => r.judged);
+  const { applied, notApplied } = yearlySummary(judged);
+  const withheld = judged.filter((j) => !j.banded).length;
+  const history = overlay.detected?.history;
+  const lines: string[] = [];
+  if (judged.length === 0) {
+    lines.push(
+      'No run shown was scored with the yearly comparison yet, so no expected value or band is drawn.',
+    );
+  } else {
+    lines.push(
+      `Each point is one run (${judged.length} shown), scored against the check’s recent runs, not against other days. Where the yearly comparison applied (${applied} of ${judged.length}), each recent run was first divided by its own day’s index, and the dashed line is the expected value: their mean times what this day ran at in earlier years. Shaded band: the centre it was scored against ± ${k}× the spread.`,
+    );
+    if (notApplied.length > 0) {
+      const why = notApplied.map((n) => `${n.reason} (${n.count})`).join('; ');
+      lines.push(
+        `Not applied on ${judged.length - applied}, so those runs were scored against the recent runs as they stand and have no expected value: ${why}.`,
+      );
+    }
+  }
+  if (judged.some((j) => j.yearly_reason === 'no_earlier_year')) {
+    lines.push(
+      'The index comes from a separate daily history (one value a day, the median of that day’s runs), which cannot be seeded from the table: the first yearly comparison comes a year after yearly seasonality was switched on.',
+    );
+  } else {
+    lines.push(
+      'The index comes from a separate daily history: one value a day, the median of that day’s runs.',
+    );
+  }
+  if (history && history.points > 0 && history.first) {
+    lines.push(
+      `The daily history holds ${history.points} closed day${history.points === 1 ? '' : 's'} from ${history.first}, in the check’s time zone.`,
+    );
+  } else if (overlay.detected?.reason === 'no_history') {
+    lines.push(
+      'No closed day of the daily history could be read yet: for example, none has closed since yearly seasonality was switched on.',
+    );
+  }
+  if (!overlay.yearlyOn && judged.length > 0) {
+    lines.push(
+      'Yearly seasonality is off now: the runs shown were scored while it was on, and new runs are not.',
+    );
+  }
+  if (withheld > 0) {
+    lines.push(
+      `${withheld} run${withheld === 1 ? '' : 's'} fell inside a declared period with no earlier occurrence: a rise was expected and its size unknown, so no band is drawn there.`,
+    );
+  }
+  const days = judged.flatMap((j) => (j.day ? [j.day] : []));
+  lines.push(
+    ...calendarLines(
+      overlay.declared,
+      overlay.calendarMissing,
+      days.length > 0 ? { first: days[0], last: days[days.length - 1] } : null,
+      'days',
+    ),
+  );
+  return (
+    <Flex vertical gap={2} style={{ marginTop: 4 }} data-testid="yearly-runs-caption">
       {lines.map((line) => (
         <Typography.Text key={line} type="secondary" style={{ fontSize: 12 }}>
           {line}
@@ -693,11 +841,14 @@ function TrendTable({
   points,
   observations,
   judged,
+  runsJudged = false,
 }: {
   points: CheckResultPoint[];
   observations: Observation[] | null;
   /** A per-period check's judged results by period, for the scored-against columns. */
   judged: Map<string, SeasonalPoint> | null;
+  /** A whole-table check's runs carry the yearly comparison: per-run scored-against columns. */
+  runsJudged?: boolean;
 }) {
   if (points.length === 0 && (!observations || observations.length === 0)) {
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No metric history yet" />;
@@ -727,6 +878,37 @@ function TrendTable({
             dataIndex: 'status',
             render: (s: ResultStatus) => <ResultStatusTag status={s} />,
           },
+          ...(runsJudged
+            ? [
+                {
+                  title: 'Day',
+                  key: 'day',
+                  render: (_: unknown, p: CheckResultPoint) => p.seasonal?.day ?? '—',
+                },
+                {
+                  title: 'Value',
+                  key: 'value',
+                  render: (_: unknown, p: CheckResultPoint) =>
+                    typeof p.seasonal?.value === 'number' ? p.seasonal.value : '—',
+                },
+                {
+                  title: 'Scored against (centre ± spread)',
+                  key: 'band',
+                  render: (_: unknown, p: CheckResultPoint) => bandText(p.seasonal ?? undefined),
+                },
+                {
+                  title: 'Expected',
+                  key: 'expected',
+                  render: (_: unknown, p: CheckResultPoint) =>
+                    expectedText(p.seasonal ?? undefined),
+                },
+                {
+                  title: 'Declared period',
+                  key: 'declared',
+                  render: (_: unknown, p: CheckResultPoint) => p.seasonal?.declared_name ?? '—',
+                },
+              ]
+            : []),
         ]}
       />
       {observations && observations.length > 0 && (

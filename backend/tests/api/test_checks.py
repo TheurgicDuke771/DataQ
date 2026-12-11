@@ -1661,6 +1661,8 @@ def test_history_reads_a_per_period_result_as_its_seasonal_point(
     [point] = client.get(f"/api/v1/suites/{sid}/checks/{cid}/history").json()
     assert point["seasonal"] == {
         "period_start": "2026-11-27",
+        "day": None,
+        "value": None,
         "mean": 5050.0,
         "stddev": 125.0,
         "yearly_applied": True,
@@ -1695,6 +1697,92 @@ def test_history_seasonal_point_says_why_yearly_was_not_applied(
     assert seasonal["expected"] is None
     assert seasonal["verdict_changed"] is None
     assert seasonal["declared_name"] is None
+
+
+def _whole_table(db_session: Any, check_id: str, observed: dict[str, Any], **config: Any) -> None:
+    row = db_session.scalars(select(Result).where(Result.check_id == uuid.UUID(check_id))).one()
+    row.observed_value = observed
+    row.created_at = datetime(2026, 11, 27, 23, 30, tzinfo=UTC)
+    check = db_session.get(Check, uuid.UUID(check_id))
+    check.kind = "anomaly"
+    check.config = {"target_metric": "row_count", "yearly": True, **config}
+    db_session.commit()
+
+
+_WHOLE_TABLE_RESULT: dict[str, Any] = {
+    "target_metric": "row_count",
+    "value": 2400.0,
+    "z_score": 0.5,
+    "mean": 2350.0,
+    "stddev": 100.0,
+    "yearly": {"applied": True, "level": 980.0, "index": 2.4, "expected": 2350.0},
+    "declared": {"inside": {"name": "Black Friday", "banded": True}, "verdict_changed": False},
+}
+
+
+def test_history_reads_a_whole_table_yearly_result_by_its_day(
+    client: TestClient, db_session: Any
+) -> None:
+    sid = _suite_id(client, db_session)
+    cid = client.post(f"/api/v1/suites/{sid}/checks", json=_payload()).json()["id"]
+    _run_with_result(db_session, sid, cid, status="pass", metric_value=0.5, age_days=1)
+    daily = {"timezone": "Europe/Berlin", "day": "2026-11-28", "days": 400, "first": "2025-10-01"}
+    _whole_table(db_session, cid, {**_WHOLE_TABLE_RESULT, "daily": daily})
+
+    [point] = client.get(f"/api/v1/suites/{sid}/checks/{cid}/history").json()
+
+    assert point["seasonal"] == {
+        "period_start": None,
+        "day": "2026-11-28",
+        "value": 2400.0,
+        "mean": 2350.0,
+        "stddev": 100.0,
+        "yearly_applied": True,
+        "yearly_reason": None,
+        "expected": 2350.0,
+        "declared_name": "Black Friday",
+        "banded": True,
+        "verdict_changed": False,
+    }
+
+
+@pytest.mark.parametrize(
+    ("daily", "day"),
+    [
+        # 23:30 UTC is already the next day in Berlin.
+        ({"timezone": "Europe/Berlin", "days": 3}, "2026-11-28"),
+        ({"timezone": "UTC", "days": 3}, "2026-11-27"),
+        ({"timezone": "Not/AZone", "days": 3}, "2026-11-27"),
+    ],
+)
+def test_a_whole_table_result_stored_without_its_day_is_dated_in_its_zone(
+    client: TestClient, db_session: Any, daily: dict[str, Any], day: str
+) -> None:
+    sid = _suite_id(client, db_session)
+    cid = client.post(f"/api/v1/suites/{sid}/checks", json=_payload()).json()["id"]
+    _run_with_result(db_session, sid, cid, status="pass", metric_value=0.5, age_days=1)
+    observed = {**_WHOLE_TABLE_RESULT, "yearly": {"applied": False, "reason": "no_earlier_year"}}
+    _whole_table(db_session, cid, {**observed, "daily": daily})
+
+    [point] = client.get(f"/api/v1/suites/{sid}/checks/{cid}/history").json()
+
+    assert point["seasonal"]["day"] == day
+    assert point["seasonal"]["yearly_reason"] == "no_earlier_year"
+    assert point["seasonal"]["expected"] is None
+
+
+def test_a_whole_table_result_scored_without_yearly_has_no_seasonal_point(
+    client: TestClient, db_session: Any
+) -> None:
+    sid = _suite_id(client, db_session)
+    cid = client.post(f"/api/v1/suites/{sid}/checks", json=_payload()).json()["id"]
+    _run_with_result(db_session, sid, cid, status="pass", metric_value=0.5, age_days=1)
+    ordinary = {k: v for k, v in _WHOLE_TABLE_RESULT.items() if k not in ("yearly", "declared")}
+    _whole_table(db_session, cid, ordinary, yearly=False)
+
+    history = client.get(f"/api/v1/suites/{sid}/checks/{cid}/history").json()
+
+    assert history[0]["seasonal"] is None
 
 
 def test_history_has_no_seasonal_point_off_a_per_period_result(

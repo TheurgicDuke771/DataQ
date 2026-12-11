@@ -29,6 +29,12 @@ export function resultsByPeriod(points: CheckResultPoint[]): Map<string, Seasona
   return out;
 }
 
+/** A whole-table check's runs that were scored with the yearly comparison (their result carries
+ *  the day it was judged on), oldest first. */
+export function runsJudged(points: CheckResultPoint[]): { at: string; judged: SeasonalPoint }[] {
+  return points.flatMap((p) => (p.seasonal?.day ? [{ at: p.created_at, judged: p.seasonal }] : []));
+}
+
 /** How the judged periods shown were scored: how many had the yearly comparison, and why the
  *  rest did not, most common first. */
 export function yearlySummary(judged: SeasonalPoint[]): {
