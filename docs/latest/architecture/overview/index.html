@@ -3380,7 +3380,7 @@ every run takes the same path:</p>
     API-&gt;&gt;PG: store celery_task_id (for cancel)
 
     BR-&gt;&gt;W: deliver task
-    W-&gt;&gt;PG: cancelled? stop. Reserve worker memory,&lt;br/&gt;or re-queue (queued_reason = awaiting_worker_memory)
+    W-&gt;&gt;PG: not queued any more? stop. Mark starting, reserve worker memory,&lt;br/&gt;or re-queue (queued_reason = awaiting_worker_memory)
     W-&gt;&gt;PG: load suite, connection, checks, target
     W-&gt;&gt;KV: get connection credential (secret_ref)
     W-&gt;&gt;W: CheckRunner for connection.type (ADR 0011)
@@ -3458,7 +3458,12 @@ still <code>succeeded</code>.</p>
 <li><strong>Cancel works on any unfinished run.</strong> The API sets <code>cancelled</code> and revokes the Celery
   task where it can; the worker also checks the status before it starts.</li>
 <li><strong>The reaper</strong> fails runs stuck in <code>queued</code> or <code>running</code> past
-  <code>STUCK_RUN_THRESHOLD_MINUTES</code> (default 60): a task never published, or a worker that died.</li>
+  <code>STUCK_RUN_THRESHOLD_MINUTES</code> (default 60): a task never published, or a worker that died.
+  A <code>queued</code> run no worker has picked up fails sooner, past
+  <code>STUCK_QUEUED_RUN_THRESHOLD_MINUTES</code> (default 30), when the broker holds no message at all:
+  its task was lost with the broker. A worker marks a run <code>queued_reason = starting</code> when it
+  picks it up and moves it to <code>running</code> only if it is still <code>queued</code>, so a late delivery of
+  a failed run does nothing.</li>
 </ul>
 <h3 id="result-status-derivation">Result status derivation<a class="headerlink" href="#result-status-derivation" title="Permanent link">¶</a></h3>
 <p><code>results.status</code> has two families: four <strong>severity tiers</strong> (ADR <a href="../../adr/0005-severity-tier-weights/">0005</a>)

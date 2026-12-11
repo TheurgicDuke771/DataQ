@@ -2547,8 +2547,12 @@
 </thead>
 <tbody>
 <tr>
-<td>Runs failed by the stuck-run reaper</td>
-<td>a worker died or the queue lost a task; see <a href="../troubleshooting/#runs-and-checks">Troubleshooting</a></td>
+<td><code>stuck_runs_reaped</code> (warning)</td>
+<td>the stuck-run reaper failed runs: a worker died, or a run was still queued past the threshold. <code>lost_queued_run_ids</code> are runs the broker lost (no worker picked them up and the broker was empty), usually after a Redis restart; see <a href="../troubleshooting/#runs-and-checks">Troubleshooting</a></td>
+</tr>
+<tr>
+<td><code>run_suite_not_queued</code> (warning)</td>
+<td>a worker received the task of a run that was already failed or finished, and left it alone</td>
 </tr>
 <tr>
 <td><code>result_rollup_drift_repaired</code> (warning)</td>
