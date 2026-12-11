@@ -287,8 +287,8 @@ or parked in `Parked — blocked on cloud infrastructure` (label `blocked/infra`
 **Current cycle: v1.5, 2027-01-04 → 02-27** ([context/roadmap-v1.5.md](context/roadmap-v1.5.md)).
 Week 5's no-cloud build items were pulled forward (milestone 41) and all ten merged by
 2026-12-11; the umbrella milestone holds the rest until the per-week milestones are cut at kickoff.
-- **Active blockers:** the Databricks Free Edition workspace refuses to start its warehouse
-  (`INACTIVE`) until the owner signs in, so live Unity Catalog runs wait.
+- **Active blockers:** none. The Databricks Free Edition warehouse starts again (owner signed in
+  2026-12-11); it stays stopped by default.
 - **Accepted advisories:** four `orjson` 3.13.0 advisories with no fixed release are ignored by
   ID in the pip-audit step (#2970); remove the ignores and pin the fix when it ships.
 
