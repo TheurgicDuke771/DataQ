@@ -32,6 +32,7 @@ import {
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 import { AsyncBody } from '../AsyncBody';
+import { DeliveryState } from '../notifications/DeliveryState';
 import { errorMessage } from '../../utils/errors';
 import { Modal } from '../shared/Modal';
 
@@ -145,6 +146,11 @@ function ChannelTable({
       render: (t: ChannelType) => <Tag>{CHANNEL_TYPE_LABELS[t]}</Tag>,
     },
     { title: 'Destination', key: 'destination', render: (_, c) => destinationSummary(c) },
+    {
+      title: 'Last delivery',
+      key: 'delivery',
+      render: (_, c) => <DeliveryState delivery={c.delivery} />,
+    },
     {
       title: 'HMAC signing',
       key: 'hmac',

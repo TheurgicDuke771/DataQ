@@ -87,6 +87,7 @@ from backend.app.services import (
     coverage_settings_service,
     credential_health,
     dashboard_service,
+    delivery_service,
     dryrun_service,
     incident_service,
     live_probe,
@@ -2117,7 +2118,7 @@ def list_trigger_bindings(
         ]
 
 
-def _channel_summary(channel: NotificationChannel) -> dict[str, Any]:
+def _channel_summary(channel: NotificationChannel, *, delivery: dict[str, Any]) -> dict[str, Any]:
     """The presence-not-value shape shared by both channel tools — mirrors
     `ChannelRead` (REST) minus the two admin-only exceptions: `webhook_url` is a
     destination, not a credential, so it is safe to echo (`ChannelRead` does the
@@ -2128,6 +2129,8 @@ def _channel_summary(channel: NotificationChannel) -> dict[str, Any]:
     static routing/integration key as a literal JSON value (#1663), which
     functions as a credential even though its storage column doesn't, and MCP
     has no narrower "admin, but not into an LLM context" tier to gate it with.
+    ``delivery`` is the channel's last-delivery standing (#2639), scoped as its
+    ``scope`` field says.
     """
     return {
         "id": str(channel.id),
@@ -2149,6 +2152,36 @@ def _channel_summary(channel: NotificationChannel) -> dict[str, Any]:
         "has_payload_template": channel.payload_template is not None,
         "auth_header_name": channel.auth_header_name,
         "has_auth_header": channel.auth_header_secret_ref is not None,
+        "delivery": _json_view(delivery),
+    }
+
+
+def _json_view(view: dict[str, Any]) -> dict[str, Any]:
+    """A delivery view with its timestamps as ISO strings."""
+    return {k: v.isoformat() if isinstance(v, datetime) else v for k, v in view.items()}
+
+
+def _channel_configured(channel: NotificationChannel) -> bool:
+    """Whether a linked channel has a destination at all — the publishers' own gate."""
+    if channel.type == "webhook":
+        return bool(channel.webhook_url and channel.hmac_secret_ref)
+    return bool(channel.webhook_secret_ref or channel.email_recipients)
+
+
+def _destination_delivery(
+    channel_type: str,
+    channel_id: uuid.UUID | None,
+    channel_name: str | None,
+    states: dict[tuple[str, uuid.UUID | None], delivery_service.DestinationState],
+) -> dict[str, Any]:
+    """One of a suite's current destinations with its last delivery (#2639)."""
+    view = delivery_service.suite_delivery_view(states.get((channel_type, channel_id)))
+    return {
+        "channel_type": channel_type,
+        "destination": "channel" if channel_id is not None else "suite_own",
+        "channel_id": str(channel_id) if channel_id is not None else None,
+        "channel_name": channel_name,
+        **_json_view(view),
     }
 
 
@@ -2192,7 +2225,24 @@ def list_notification_channels() -> list[dict[str, Any]]:
     fires. An ``email`` channel supplying recipients still needs the workspace
     SMTP transport configured, exactly like the workspace default recipients —
     see ``get_notification_config``'s ``has_email_recipients`` gate for that
-    check; this tool cannot tell you whether SMTP is wired up.
+    check; this tool cannot tell you whether SMTP is wired up until an alert has
+    tried it (then ``delivery`` shows ``last_failure_reason: "not_configured"``).
+
+    **``delivery`` is what actually happened, across every suite the channel is
+    linked to** (``scope: "workspace"``; no suite is named — ``failed_suite_count``
+    counts them, and ``get_notification_config`` per suite names its own).
+    ``state``: ``"never_attempted"`` means no alert has been due at this channel
+    yet — not that it works; ``"failed"`` means its last delivery for at least
+    one suite failed with no later success, and the next repeat of that failure
+    retries it; ``"delivered"`` means its last real attempt went through (later
+    repeats it already had are ``skipped``, which does not hide the delivery);
+    ``"skipped"`` means only skips are recorded, never a delivery. It is the last
+    ATTEMPT, not a live probe: ``delivered`` does not promise the next send works.
+    ``last_failure_reason`` is a fixed code (``rejected``, ``receiver_error``,
+    ``timeout``, ``unreachable``, ``destination_not_allowed``, ``secret_missing``,
+    ``secret_store_unavailable``, ``not_configured``, ``smtp_auth``,
+    ``smtp_refused``, ``unknown``) with ``last_failure_reason_text`` its sentence —
+    never the error text, which can carry the webhook URL.
     """
     with _ctx() as (session, _user), _service_errors():
         # Workspace resource, not suite-scoped: every authenticated caller may
@@ -2200,7 +2250,12 @@ def list_notification_channels() -> list[dict[str, Any]]:
         # .list_channels` carries no suite-authz check) — mutations are
         # Admin-gated, but there are none of those here, and MCP exposes no
         # channel-mutation tool at all yet (issue #1775 scope: read-only).
-        return [_channel_summary(c) for c in channel_service.list_channels(session)]
+        channels = channel_service.list_channels(session)
+        standings = delivery_service.channel_standings(session, [c.id for c in channels])
+        return [
+            _channel_summary(c, delivery=delivery_service.workspace_delivery_view(standings[c.id]))
+            for c in channels
+        ]
 
 
 @_tool("suite:view", READ_ONLY)
@@ -2227,14 +2282,26 @@ def list_suite_channels(suite_id: str) -> list[dict[str, Any]]:
     every channel returned here delivers ALONGSIDE the suite/workspace
     destination of the same type, not instead of it. And a linked ``email``
     channel still needs the workspace SMTP transport configured to actually
-    send — this tool reports the link, not whether mail delivery is wired up.
+    send — this tool reports the link; ``delivery`` reports what happened.
+
+    ``delivery`` here is scoped to THIS suite (``scope: "suite"``): the last
+    delivery of this suite's alerts to the channel, with the same ``state`` values
+    as ``list_notification_channels`` (``"never_attempted"`` = no alert of this
+    suite has been due there since it was linked — not that it works). The same
+    channel can be ``failed`` for another suite and ``delivered`` here.
 
     Requires view access to the suite.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
     with _ctx() as (session, user), _service_errors():
         require_permission(session, sid, user.id, minimum="view")
-        return [_channel_summary(c) for c in channel_service.list_channels_for_suite(session, sid)]
+        states = delivery_service.suite_destination_states(session, sid)
+        return [
+            _channel_summary(
+                c, delivery=delivery_service.suite_delivery_view(states.get((c.type, c.id)))
+            )
+            for c in channel_service.list_channels_for_suite(session, sid)
+        ]
 
 
 @_tool("suite:view", READ_ONLY)
@@ -2284,12 +2351,28 @@ def get_notification_config(suite_id: str) -> dict[str, Any]:
     is stored as a secret reference and this tool reports its presence, not its
     value.
 
-    "Why did nobody get alerted?" is not fully answered here: this tool only
-    covers whether a channel is configured and enabled. A check can also be
-    **snoozed** (``list_checks``), the run's outcome can fall below the
-    ``alert_on`` threshold (``list_runs``), or an unchanged repeat failure can be
-    **deduplicated** rather than re-alerted (compare with the previous terminal
-    run via ``list_runs`` / ``get_check_history``).
+    ``deliveries`` says what happened at each destination this suite has NOW
+    (#2639): one entry per suite-own Teams/Slack/email destination (``destination:
+    "suite_own"``, its override or the workspace default; ``channel_id`` null) and
+    per configured linked channel (``destination: "channel"``), each with
+    ``state`` — ``"never_attempted"`` (no alert of this suite has been due there:
+    not proof it works), ``"failed"`` (its last delivery failed; the next run of
+    the same failure retries it), ``"delivered"`` (last real attempt went through),
+    ``"skipped"`` (only repeats it already had, or a retry for a destination since
+    removed) — plus ``last_attempted_at``, ``last_delivered_at`` and, when
+    failed, ``last_failure_reason`` (a fixed code) with ``last_failure_reason_text``.
+    The email entry is listed whenever recipients exist, even when
+    ``has_email_recipients`` is false for lack of SMTP: an alert then records a
+    ``not_configured`` failure. The in-app feed is never listed (not a tracked
+    delivery). It is the last ATTEMPT, not a live probe.
+
+    "Why did nobody get alerted?" is not fully answered here: ``deliveries``
+    covers whether a send went through, but a check can also be **snoozed**
+    (``list_checks``), the run's outcome can fall below the ``alert_on`` threshold
+    (``list_runs``), or an unchanged repeat failure can be **deduplicated** rather
+    than re-alerted — a repeat goes only to destinations whose last delivery
+    failed, so one every destination already received is suppressed (compare with
+    the previous terminal run via ``list_runs`` / ``get_check_history``).
 
     Requires view access to the suite.
     """
@@ -2380,8 +2463,27 @@ def get_notification_config(suite_id: str) -> dict[str, Any]:
             if smtp_ready
             else (False, None)
         )
+        # The last delivery at each destination this suite has now (#2639). Email is listed
+        # whenever recipients exist, SMTP or not: a send with no SMTP is a recorded failure.
+        states = delivery_service.suite_destination_states(session, sid)
+        own = {
+            "teams": (config and config.webhook_secret_ref) or settings.teams_webhook_secret_name,
+            "slack": (config and config.slack_webhook_secret_ref)
+            or settings.slack_webhook_secret_name,
+            "email": (config and config.email_recipients) or settings.email_to,
+        }
+        deliveries = [
+            _destination_delivery(channel_type, None, None, states)
+            for channel_type, value in own.items()
+            if value
+        ] + [
+            _destination_delivery(c.type, c.id, c.name, states)
+            for c in linked_channels
+            if _channel_configured(c)
+        ]
         return {
             "suite_id": suite_id,
+            "deliveries": deliveries,
             # False = "this suite has no override of its own", NOT "no alerting".
             "configured": config is not None,
             "enabled": config.enabled if config else True,

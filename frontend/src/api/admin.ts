@@ -555,6 +555,22 @@ export interface CredentialHealth {
   last_error: string | null;
 }
 
+/** An alert destination whose last delivery failed for at least one suite. `channel_id` null
+ *  groups the suites' own destinations of `channel_type` (their override or the workspace
+ *  default). The suite and failure fields are the most recent failure's. */
+export interface FailedDelivery {
+  channel_type: string;
+  channel_id: string | null;
+  channel_name: string | null;
+  failed_suite_count: number;
+  last_failed_at: string;
+  suite_id: string;
+  suite_name: string;
+  reason: string | null;
+  reason_text: string | null;
+  http_status: number | null;
+}
+
 export interface AdminHealth {
   polling: PollHealth[];
   beat: BeatHealth;
@@ -562,6 +578,8 @@ export interface AdminHealth {
   queues: QueueDepth[] | null;
   queues_error: string | null;
   credentials: CredentialHealth[];
+  /** Only the failing destinations; empty is not "every destination has been tried". */
+  failed_deliveries: FailedDelivery[];
   generated_at: string;
 }
 

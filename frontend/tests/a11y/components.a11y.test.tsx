@@ -42,7 +42,12 @@ import {
 import { NotificationsPanel } from '../../src/components/suites/NotificationsPanel';
 import { SuiteForm } from '../../src/components/suites/SuiteForm';
 import { getNotifications } from '../../src/api/notifications';
-import { listChannels, listSuiteChannels } from '../../src/api/notificationChannels';
+import {
+  listChannels,
+  listSuiteChannels,
+  type NotificationChannel,
+} from '../../src/api/notificationChannels';
+import { NotificationChannelsPanel } from '../../src/components/admin/NotificationChannelsPanel';
 import { createCheck, getSuite, type Suite } from '../../src/api/suites';
 import { CheckNew } from '../../src/pages/CheckNew';
 import { Results } from '../../src/pages/Results';
@@ -96,7 +101,8 @@ vi.mock('../../src/api/notifications', () => ({
   deleteNotifications: vi.fn(),
 }));
 
-vi.mock('../../src/api/notificationChannels', () => ({
+vi.mock('../../src/api/notificationChannels', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/api/notificationChannels')>()),
   listChannels: vi.fn(),
   listSuiteChannels: vi.fn(),
   linkSuiteChannel: vi.fn(),
@@ -201,6 +207,56 @@ describe('component a11y floor (#1670)', () => {
     );
     await screen.findByText('Send alerts for this suite');
     await checkA11y('component:NotificationsPanel', container);
+  });
+
+  it('the channel list states each last delivery in text', async () => {
+    const never: NotificationChannel['delivery'] = {
+      scope: 'workspace',
+      state: 'never_attempted',
+      last_attempted_at: null,
+      last_delivered_at: null,
+      failed_suite_count: 0,
+      last_failed_at: null,
+      last_failure_reason: null,
+      last_failure_reason_text: null,
+      last_failure_http_status: null,
+    };
+    const base: NotificationChannel = {
+      id: 'c1',
+      name: 'ops-teams',
+      type: 'teams',
+      has_webhook: true,
+      email_recipients: null,
+      webhook_url: null,
+      has_hmac_secret: false,
+      hmac_secret: null,
+      payload_template: null,
+      has_payload_template: false,
+      auth_header_name: null,
+      has_auth_header: false,
+      delivery: never,
+    };
+    vi.mocked(listChannels).mockResolvedValue([
+      {
+        ...base,
+        delivery: {
+          ...never,
+          state: 'failed',
+          failed_suite_count: 1,
+          last_failed_at: '2026-12-01T10:00:00Z',
+          last_failure_reason: 'timeout',
+          last_failure_reason_text: 'The receiver did not answer in time.',
+        },
+      },
+      { ...base, id: 'c2', name: 'audit-email', type: 'email', email_recipients: 'a@x.io' },
+    ]);
+    const { container } = render(
+      <AntApp>
+        <NotificationChannelsPanel />
+      </AntApp>,
+    );
+    await screen.findByText('Last delivery failed');
+    await checkA11y('component:NotificationChannelsPanel', container);
   });
 
   it('CheckNew (check editor) has no new serious/critical violations', async () => {

@@ -11,6 +11,7 @@ from typing_extensions import Self
 if TYPE_CHECKING:
     from ..models.admin_credential_health_read import AdminCredentialHealthRead
     from ..models.beat_health_read import BeatHealthRead
+    from ..models.failed_delivery_read import FailedDeliveryRead
     from ..models.poll_health_read import PollHealthRead
     from ..models.queue_depth_read import QueueDepthRead
 
@@ -29,10 +30,15 @@ class AdminHealthRead:
     `credentials` lists every DATASOURCE connection (orchestration providers are in
     `polling` instead), worst status first.
 
+    `failed_deliveries` lists only the alert destinations whose last delivery failed, most
+    recent first; an empty list means none has failed since it last delivered, not that every
+    destination has been tried (a destination no alert has reached yet is not listed).
+
         Attributes:
             beat (BeatHealthRead): The beat→broker→worker heartbeat. `status="not_monitored"` means the heartbeat
                 task has never recorded a tick — not the same as `alive`.
             credentials (list[AdminCredentialHealthRead]):
+            failed_deliveries (list[FailedDeliveryRead]):
             generated_at (datetime.datetime):
             polling (list[PollHealthRead]):
             queues (list[QueueDepthRead] | None):
@@ -41,6 +47,7 @@ class AdminHealthRead:
 
     beat: BeatHealthRead
     credentials: list[AdminCredentialHealthRead]
+    failed_deliveries: list[FailedDeliveryRead]
     generated_at: datetime.datetime
     polling: list[PollHealthRead]
     queues: list[QueueDepthRead] | None
@@ -54,6 +61,11 @@ class AdminHealthRead:
         for credentials_item_data in self.credentials:
             credentials_item = credentials_item_data.to_dict()
             credentials.append(credentials_item)
+
+        failed_deliveries = []
+        for failed_deliveries_item_data in self.failed_deliveries:
+            failed_deliveries_item = failed_deliveries_item_data.to_dict()
+            failed_deliveries.append(failed_deliveries_item)
 
         generated_at = self.generated_at.isoformat()
 
@@ -81,6 +93,7 @@ class AdminHealthRead:
             {
                 "beat": beat,
                 "credentials": credentials,
+                "failed_deliveries": failed_deliveries,
                 "generated_at": generated_at,
                 "polling": polling,
                 "queues": queues,
@@ -94,6 +107,7 @@ class AdminHealthRead:
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         from ..models.admin_credential_health_read import AdminCredentialHealthRead
         from ..models.beat_health_read import BeatHealthRead
+        from ..models.failed_delivery_read import FailedDeliveryRead
         from ..models.poll_health_read import PollHealthRead
         from ..models.queue_depth_read import QueueDepthRead
 
@@ -106,6 +120,13 @@ class AdminHealthRead:
             credentials_item = AdminCredentialHealthRead.from_dict(credentials_item_data)
 
             credentials.append(credentials_item)
+
+        failed_deliveries = []
+        _failed_deliveries = d.pop("failed_deliveries")
+        for failed_deliveries_item_data in _failed_deliveries:
+            failed_deliveries_item = FailedDeliveryRead.from_dict(failed_deliveries_item_data)
+
+            failed_deliveries.append(failed_deliveries_item)
 
         generated_at = datetime.datetime.fromisoformat(d.pop("generated_at"))
 
@@ -146,6 +167,7 @@ class AdminHealthRead:
         admin_health_read = cls(
             beat=beat,
             credentials=credentials,
+            failed_deliveries=failed_deliveries,
             generated_at=generated_at,
             polling=polling,
             queues=queues,

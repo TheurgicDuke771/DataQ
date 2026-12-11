@@ -1,4 +1,5 @@
 import type { AdminHealth, SecretSweepReport } from '../../api/admin';
+import { CHANNEL_TYPE_LABELS, type ChannelType } from '../../api/notificationChannels';
 import { PROVIDER_LABELS, type TriggerEnvNearMiss } from '../../api/triggerBindings';
 import { formatTimestamp } from '../../components/results/resultsFormat';
 
@@ -19,7 +20,8 @@ export interface OverviewSignal {
 
 const connectionLink = (id: string) => `/connections/${id}/edit`;
 
-/** Poll staleness, credential rejections, beat heartbeat and queue depth, in that order. */
+/** Poll staleness, credential rejections, failed alert deliveries, beat heartbeat and queue depth,
+ *  in that order. */
 export function healthSignals(health: AdminHealth): OverviewSignal[] {
   const signals: OverviewSignal[] = [];
 
@@ -84,6 +86,29 @@ export function healthSignals(health: AdminHealth): OverviewSignal[] {
         'Credential health only moves when a run, dry-run, profile or connection test actually uses the credential. A connection nothing uses stays unknown — it has not been shown to work.',
       verb: 'View connections',
       to: '/connections',
+    });
+  }
+
+  // `?? []`: an API from before alert deliveries were recorded has no such list.
+  for (const row of health.failed_deliveries ?? []) {
+    const type = CHANNEL_TYPE_LABELS[row.channel_type as ChannelType] ?? row.channel_type;
+    const where = row.channel_name
+      ? `${type} channel ${row.channel_name}`
+      : `${type} (suites' own destination or the workspace default)`;
+    const suites =
+      row.failed_suite_count > 1
+        ? `${row.failed_suite_count} suites, most recently ${row.suite_name}`
+        : row.suite_name;
+    const status = row.http_status ? ` (HTTP ${row.http_status})` : '';
+    signals.push({
+      key: `delivery-${row.channel_type}-${row.channel_id ?? 'suite'}`,
+      tone: 'attention',
+      title: `Alert delivery failed — ${where}`,
+      detail: `Last failed ${formatTimestamp(row.last_failed_at)} for ${suites}${status}: ${
+        row.reason_text ?? 'no reason was recorded.'
+      } The next run of the same failure retries it.`,
+      verb: row.channel_id ? 'View channels' : 'View suite',
+      to: row.channel_id ? '/admin/settings' : `/suites/${row.suite_id}`,
     });
   }
 

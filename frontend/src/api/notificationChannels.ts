@@ -15,6 +15,21 @@ export const CHANNEL_TYPE_LABELS: Record<ChannelType, string> = {
   webhook: 'Generic webhook',
 };
 
+/** Mirrors `ChannelDeliveryRead`: the channel's last-delivery standing. `scope` says whether it
+ *  covers every linked suite (`workspace`) or one suite (`suite`). `never_attempted` means no
+ *  alert has been due there yet, which is not the same as working. */
+export interface ChannelDelivery {
+  scope: 'workspace' | 'suite';
+  state: 'never_attempted' | 'delivered' | 'failed' | 'skipped';
+  last_attempted_at: string | null;
+  last_delivered_at: string | null;
+  failed_suite_count: number;
+  last_failed_at: string | null;
+  last_failure_reason: string | null;
+  last_failure_reason_text: string | null;
+  last_failure_http_status: number | null;
+}
+
 /** Mirrors the backend `ChannelRead`. `payload_template`/`hmac_secret` are populated
  *  only in the shapes the backend documents (admin-only / create-or-rotate-once). */
 export interface NotificationChannel {
@@ -30,6 +45,7 @@ export interface NotificationChannel {
   has_payload_template: boolean;
   auth_header_name: string | null;
   has_auth_header: boolean;
+  delivery: ChannelDelivery;
 }
 
 /** Mirrors `ChannelCreate`. */

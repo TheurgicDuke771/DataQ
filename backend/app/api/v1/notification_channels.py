@@ -7,6 +7,7 @@ from a list), mutations are `AdminUser`-only (a webhook URL is a credential).
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, status
@@ -20,9 +21,46 @@ from backend.app.core.secrets import SecretStore, get_secret_store
 from backend.app.db.models import NotificationChannel, User
 from backend.app.db.session import get_db
 from backend.app.services import channel_service as svc
+from backend.app.services import delivery_service
 from backend.app.services.suite_authz import require_permission
 
 router = APIRouter(tags=["notification-channels"])
+
+
+class ChannelDeliveryRead(ApiModel):
+    """The channel's alert delivery standing (#2639), from the last attempt recorded per
+    suite. `scope` says what it covers: `workspace` = every suite the channel is linked to
+    (`failed_suite_count` counts them, no suite is named), `suite` = only the suite in the
+    path. `state`: `never_attempted` = no alert has been due at this channel in scope, which
+    is not the same as working; `failed` = its last delivery for at least one suite failed
+    and no later one succeeded, and the next repeat of that failure will retry it;
+    `delivered` = its last real attempt went through; `skipped` = only repeats were held
+    back, never a delivery. A reason is a fixed code with its sentence, never error text.
+    """
+
+    scope: Literal["workspace", "suite"]
+    state: delivery_service.DeliveryState
+    last_attempted_at: datetime | None
+    last_delivered_at: datetime | None
+    failed_suite_count: int
+    last_failed_at: datetime | None
+    last_failure_reason: str | None
+    last_failure_reason_text: str | None
+    last_failure_http_status: int | None
+
+    @classmethod
+    def for_suite(cls, state: delivery_service.DestinationState | None) -> ChannelDeliveryRead:
+        return cls.model_validate(delivery_service.suite_delivery_view(state))
+
+
+def _workspace_delivery(
+    db: Session, channels: list[NotificationChannel]
+) -> dict[uuid.UUID, ChannelDeliveryRead]:
+    standings = delivery_service.channel_standings(db, [c.id for c in channels])
+    return {
+        cid: ChannelDeliveryRead.model_validate(delivery_service.workspace_delivery_view(s))
+        for cid, s in standings.items()
+    }
 
 
 class ChannelRead(ApiModel):
@@ -59,16 +97,19 @@ class ChannelRead(ApiModel):
     has_payload_template: bool = False
     auth_header_name: str | None = None
     has_auth_header: bool = False
+    delivery: ChannelDeliveryRead
 
     @classmethod
     def from_model(
         cls,
         channel: NotificationChannel,
         *,
+        delivery: ChannelDeliveryRead,
         hmac_secret: str | None = None,
         include_payload_template: bool = True,
     ) -> ChannelRead:
         return cls(
+            delivery=delivery,
             id=channel.id,
             name=channel.name,
             type=channel.type,
@@ -140,9 +181,13 @@ def list_channels(
     db: Annotated[Session, Depends(get_db)],
 ) -> list[ChannelRead]:
     include_template = is_workspace_admin(current_user)
+    channels = svc.list_channels(db)
+    delivery = _workspace_delivery(db, channels)
     return [
-        ChannelRead.from_model(c, include_payload_template=include_template)
-        for c in svc.list_channels(db)
+        ChannelRead.from_model(
+            c, delivery=delivery[c.id], include_payload_template=include_template
+        )
+        for c in channels
     ]
 
 
@@ -154,8 +199,10 @@ def get_channel(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ChannelRead:
+    channel = svc.get_channel(db, channel_id)
     return ChannelRead.from_model(
-        svc.get_channel(db, channel_id),
+        channel,
+        delivery=_workspace_delivery(db, [channel])[channel.id],
         include_payload_template=is_workspace_admin(current_user),
     )
 
@@ -185,7 +232,9 @@ def create_channel(
         secret_store=secret_store,
         actor_id=current_user.id,
     )
-    return ChannelRead.from_model(channel, hmac_secret=hmac_secret)
+    return ChannelRead.from_model(
+        channel, delivery=_workspace_delivery(db, [channel])[channel.id], hmac_secret=hmac_secret
+    )
 
 
 @router.patch(
@@ -213,7 +262,9 @@ def update_channel(
         secret_store=secret_store,
         actor_id=current_user.id,
     )
-    return ChannelRead.from_model(channel, hmac_secret=hmac_secret)
+    return ChannelRead.from_model(
+        channel, delivery=_workspace_delivery(db, [channel])[channel.id], hmac_secret=hmac_secret
+    )
 
 
 @router.delete(
@@ -242,8 +293,13 @@ def list_suite_channels(
 ) -> list[ChannelRead]:
     require_permission(db, suite_id, current_user.id, minimum="view")
     include_template = is_workspace_admin(current_user)
+    states = delivery_service.suite_destination_states(db, suite_id)
     return [
-        ChannelRead.from_model(c, include_payload_template=include_template)
+        ChannelRead.from_model(
+            c,
+            delivery=ChannelDeliveryRead.for_suite(states.get((c.type, c.id))),
+            include_payload_template=include_template,
+        )
         for c in svc.list_channels_for_suite(db, suite_id)
     ]
 
@@ -322,6 +378,8 @@ def promote_suite_destination(
         actor_id=current_user.id,
     )
     return PromotedChannelRead(
-        channel=ChannelRead.from_model(channel),
+        channel=ChannelRead.from_model(
+            channel, delivery=_workspace_delivery(db, [channel])[channel.id]
+        ),
         workspace_default_now_applies=svc.workspace_default_set(payload.destination),
     )

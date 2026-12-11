@@ -70,6 +70,17 @@ function channel(overrides: Partial<NotificationChannel> = {}): NotificationChan
     has_payload_template: false,
     auth_header_name: null,
     has_auth_header: false,
+    delivery: {
+      scope: 'suite',
+      state: 'never_attempted',
+      last_attempted_at: null,
+      last_delivered_at: null,
+      failed_suite_count: 0,
+      last_failed_at: null,
+      last_failure_reason: null,
+      last_failure_reason_text: null,
+      last_failure_http_status: null,
+    },
     ...overrides,
   };
 }
@@ -107,6 +118,20 @@ describe('NotificationsPanel', () => {
       'href',
       '/admin/settings',
     );
+  });
+
+  it('marks a linked channel whose last delivery for this suite failed, and only that one', async () => {
+    mockGet.mockResolvedValue(CONFIG);
+    const failing = channel({ id: 'c1', name: 'ops-teams' });
+    failing.delivery = { ...failing.delivery, state: 'failed' };
+    mockListSuiteChannels.mockResolvedValueOnce([
+      failing,
+      channel({ id: 'c2', name: 'audit-email', type: 'email' }),
+    ]);
+    renderPanel();
+
+    expect(await screen.findByText('ops-teams')).toBeInTheDocument();
+    expect(screen.getAllByText('Last delivery failed')).toHaveLength(1);
   });
 
   it('saves only the switch and the threshold', async () => {
