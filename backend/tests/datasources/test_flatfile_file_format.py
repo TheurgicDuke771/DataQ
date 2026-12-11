@@ -28,7 +28,7 @@ def _store(monkeypatch: pytest.MonkeyPatch, content: bytes = _CSV) -> None:
         ),
     )
     monkeypatch.setattr(flatfile, "download_bytes", lambda **k: content)
-    monkeypatch.setattr(flatfile, "object_size", lambda **k: len(content))
+    monkeypatch.setattr(flatfile, "object_pin", lambda **k: flatfile.ObjectPin(len(content)))
     monkeypatch.setattr(
         flatfile, "read_range", lambda *, start, length, **k: content[start : start + length]
     )
