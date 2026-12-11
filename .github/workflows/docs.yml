@@ -19,6 +19,8 @@ on:
       - marketing/**
       - mkdocs.yml
       - requirements-docs.txt
+      - pyproject.toml
+      - uv.lock
       - .github/workflows/docs.yml
   pull_request:
     paths:
@@ -30,6 +32,8 @@ on:
       - marketing/**
       - mkdocs.yml
       - requirements-docs.txt
+      - pyproject.toml
+      - uv.lock
       - .github/workflows/docs.yml
   workflow_dispatch:
     inputs:
@@ -68,7 +72,13 @@ jobs:
         with:
           python-version: "3.13"
 
-      - run: pip install -r requirements-docs.txt
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: ${{ !inputs.demo_only }}
+        with:
+          version: "0.13.13"
+          activate-environment: true
+
+      - run: uv sync --locked --only-group docs
         if: ${{ !inputs.demo_only }}
 
       # Every build (PRs included) must be strict-clean before anything is published.
