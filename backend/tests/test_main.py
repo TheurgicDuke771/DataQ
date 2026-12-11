@@ -307,6 +307,23 @@ def test_readyz_reports_a_reachable_broker(
     assert response.json() == {"status": "ok", "broker": "reachable"}
 
 
+def test_the_api_probes_the_broker_without_anyone_polling_readyz(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Some stacks never call /readyz, so the probe (and its log events) runs from the lifespan."""
+    import time
+
+    from backend.app.services.broker_reachability import BrokerReachability
+
+    br = BrokerReachability(lambda: None)
+    monkeypatch.setattr(main_module, "_broker_reachability", br)
+    with TestClient(app):
+        deadline = time.monotonic() + 5
+        while br.state() == "unknown" and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert br.state() == "reachable"
+
+
 # ───────────── poll-staleness watchdog: no duplicate traceback (#1226/#1261) ────────
 #
 # When every alert channel fails, `CompositePublisher._fan_out_delivered_first`

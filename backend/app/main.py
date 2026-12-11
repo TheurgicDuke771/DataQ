@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import re
 import time
 import uuid
@@ -65,7 +66,7 @@ from backend.app.core.tracing import (
 from backend.app.db.session import get_db
 from backend.app.mcp import build_mcp_app
 from backend.app.mcp.server import register_usage_tool_names
-from backend.app.services.broker_reachability import BrokerReachability, ping_broker
+from backend.app.services.broker_reachability import BrokerReachability, ping_broker, probe_loop
 
 REQUEST_ID_HEADER: Final = "X-Request-ID"
 # Validate caller-supplied X-Request-ID before echoing it (security audit 2026-05-28): cap length,
@@ -127,7 +128,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if settings.poll_staleness_alert_after_s > 0:
         interval = max(60.0, settings.poll_staleness_alert_after_s / 3)
         staleness_task = asyncio.create_task(_poll_staleness_loop(staleness_stop, interval))
+    broker_stop = asyncio.Event()
+    broker_task = asyncio.create_task(probe_loop(_broker_reachability, broker_stop))
     yield
+    # Cancel rather than wait: a probe stuck in DNS must not hold up shutdown.
+    broker_stop.set()
+    broker_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await broker_task
     if staleness_task is not None:
         staleness_stop.set()
         await staleness_task

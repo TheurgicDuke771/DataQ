@@ -34,8 +34,9 @@
   check after start-up. It never changes the status code. Most of DataQ works without the
   broker; only starting a run needs it, and a run that cannot be dispatched fails with that
   reason. A shared broker's blip would otherwise take every instance out of rotation at once.
-  The value comes from a `PING` with 2 s timeouts, refreshed in the background at most every
-  10 seconds, so a probe never waits on the broker.
+  Each API instance sends the broker a `PING` with 2 s timeouts every 10 seconds on its own,
+  whether or not anything calls `/readyz`, and the probe only reads the last answer. An answer
+  older than 30 seconds (a check stuck resolving the broker's name) reads `unknown`.
 
 ## Signals worth alerting on
 
@@ -45,7 +46,7 @@
 | `run_suite_not_queued` (warning) | a worker received the task of a run that was already failed or finished, and left it alone |
 | `result_rollup_drift_repaired` (warning) | the dashboard's pre-counted result histogram had drifted from the results and was repaired |
 | `auth_oidc_no_signup_allowlist` (warning, at start) | OIDC is on with no email or domain allowlist |
-| `broker_unreachable` (warning) | this API instance cannot reach the broker (Redis): runs started now fail to dispatch. `reason` says why; `broker_reachable_again` follows on recovery |
+| `broker_unreachable` (warning) | this API instance cannot reach the broker (Redis): runs started now fail to dispatch. `category` (`connectivity`, `permission`, `config` or `unknown`) and `error_type` say why; `broker_reachable_again` follows on recovery |
 | `query_limit_not_applied` | a Snowflake or Unity Catalog warehouse refused the per-query time limit |
 
 **`result_rollup_drift_repaired`.** Every write keeps the dashboard's histogram table equal to

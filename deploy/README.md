@@ -448,7 +448,8 @@ az postgres flexible-server restart -n <server> -g <rg>
   on a database problem gets containers killed, which turns degradation into an outage.
   `/readyz` also reports the broker as `reachable`, `unreachable` or `unknown` without letting
   it change the status: most of the API works without Redis, and a shared broker's blip would
-  otherwise pull every replica at once. Alert on the `broker_unreachable` log event instead.
+  otherwise pull every replica at once. Each API instance checks the broker every 10 s on its
+  own and logs `broker_unreachable` on a change, so alert on that event on every stack.
 - `transaction_per_migration`, so one revision can step out with
   `op.get_context().autocommit_block()` and run `CREATE INDEX CONCURRENTLY` instead of taking
   a write-blocking lock on a hot table.
