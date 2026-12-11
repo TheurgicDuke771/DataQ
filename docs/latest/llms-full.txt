@@ -4055,6 +4055,23 @@ only when something got **worse**: a check newly failing, or escalating severity
 (warn → fail → critical). A clean run resets the baseline, so the *next* regression
 re-fires. No configuration needed.
 
+**A delivery that failed does not count as alerted.** DataQ records the outcome of every
+alert at each destination of the suite: the suite's own Teams, Slack or email destination
+(its override, or the workspace default) and each linked channel. A run that repeats the
+previous run's failures goes again to every destination whose last delivery for the suite
+failed, and to no other; the others record it as `skipped` (a repeat they already have).
+When no destination's last delivery failed, the repeat is suppressed as before. So an alert
+lost to a Slack outage or a revoked webhook is retried on the next run of the same failure,
+until one delivery gets through. A failed destination the suite no longer has (its override
+and the workspace default removed, or the channel unlinked) is closed as `skipped` instead of
+retried. The in-app feed is written once per alert and is not retried.
+
+A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
+reached, the SMTP server refuses the login or the message, or DataQ cannot use the
+destination at all: its secret is missing from the secret store, the secret store is down,
+its host is not on the allowed list, or email has recipients but no SMTP settings. The
+recorded reason is one of those codes, never the error text, which can carry the webhook URL.
+
 ## Snooze / suppression
 
 Snooze a specific check's alerts for N hours from the suite's check list (e.g. during a
@@ -4137,7 +4154,7 @@ card shows the same comparison for the pipeline run that triggered a failing sui
 |---|---|
 | No alert on a failing run | Suite panel: enabled? threshold covers the severity? Dedup: did the *same* checks already fail in the previous run? All failing checks snoozed? |
 | Teams/Slack alert rejected | Webhook host must be on the allowed-hosts list; the URL secret must exist in the secret store. |
-| Alert on every run wanted | Set the suite's threshold to **Always (every run)** — dedup still applies to failures, but clean runs report too. |
+| Alert on every run wanted | Set the suite's threshold to **Always (every run)**: every run alerts, clean runs and repeated failures included; dedup does not apply. |
 
 
 ---
@@ -5005,6 +5022,7 @@ section below.
 - **Verifying the audit chain no longer needs memory in proportion to the audit history.** The verification endpoint, the daily check and an audit-event scrub now read the chain a page at a time, holding at most a fixed number of rows that arrive out of chain order, so their memory stays flat however many events a workspace has recorded. Verdicts are unchanged for every chain the old check could judge. Two tampering cases it could miss now read as a break: a copy of an event filed under the original's hash, and links that loop back on each other, which made the old check run forever.
 - **Iceberg memory estimates see long text that hides in small files.** The width sample read the first, largest and widest data files, so a column of long labels stored compactly in other files was priced from short text, and the run reserved (and the frame cap allowed) about a third of what it needed. The sample now also reads up to three files that the manifests' column bounds and per-column sizes point at, which prices that case correctly for a few milliseconds more on the measured tables. A table written without column metrics keeps the previous sample.
 - **"Column distinct values contain set" no longer reads the whole column on SQL datasources.** The check now asks the database only for the expected values it finds, so its cost is bounded by the size of the set, not by the column's number of distinct values. On a column with 2 million distinct values the worker's memory use fell from about 620 MiB to nothing measurable. Results are unchanged. The check is now safe on high-cardinality columns.
+- **A failed alert delivery no longer silences the next run of the same failure.** DataQ now records the outcome of every run alert at each of a suite's destinations (delivered, failed or skipped, with a reason code that never carries the webhook URL or error text). When a run repeats the previous run's failures, it is sent again to each destination whose last delivery failed, and to no other, so an alert lost to an outage or a revoked webhook is retried on the next run instead of being deduplicated against an alert nobody received. A linked channel whose secret is missing, and email with recipients but no SMTP settings, now count as failed deliveries rather than quiet skips. The **Always** threshold's description now matches its behaviour: every run alerts, repeats included.
 - **A run lost with the broker fails within about half an hour instead of an hour.** Redis keeps no queue on disk, so a restart between dispatch and pickup loses the task, and the run sat `queued` until the stuck-run reaper's 60 minutes. Now a `queued` run no worker has picked up is failed after `STUCK_QUEUED_RUN_THRESHOLD_MINUTES` (default 30) when the broker holds no message at all, with a reason that says the queue no longer holds it and to run the suite again; with a backlog it keeps the long threshold, since a lost run cannot then be told from a waiting one. A run a worker has picked up now reports `queued_reason: starting` until its checks begin, and is never failed this way. A task delivered after its run was failed now does nothing, where before it ran the suite and overwrote the failure. A run that waited out the long threshold without a worker now says so instead of blaming a worker that stopped mid-run. `<=0` disables the new threshold. The MCP run tools now return `failure_reason` with the run, and a cancelled or failed run no longer keeps a `queued_reason`.
 
 ### Fixed
@@ -8829,6 +8847,17 @@ erDiagram
         uuid suite_id PK,FK "CASCADE"
         uuid channel_id PK,FK "RESTRICT - unlink before deleting a live channel"
     }
+    channel_deliveries {
+        uuid id PK
+        uuid suite_id FK "CASCADE"
+        string channel_type "teams / slack / email / webhook"
+        uuid channel_id FK "CASCADE; NULL = the suite's own destination"
+        string destination_key "'suite' or the channel id; unique with suite_id + channel_type"
+        uuid run_id FK "SET NULL"
+        string outcome "delivered / failed / skipped (last attempt)"
+        string reason "closed code, never error text"
+        timestamptz delivered_at "last accepted alert"
+    }
     workspace_health {
         string key PK "signal name, e.g. orchestration_poll_staleness"
         timestamptz alerted_at "set only after a publish succeeded"
@@ -8958,6 +8987,8 @@ erDiagram
     suites ||--o| suite_notifications : "alert config (CASCADE)"
     suites ||--o{ suite_notification_channels : "linked channels (CASCADE)"
     notification_channels ||--o{ suite_notification_channels : "referenced by (RESTRICT)"
+    suites ||--o{ channel_deliveries : "last delivery per destination (CASCADE)"
+    notification_channels |o--o{ channel_deliveries : "delivery outcomes (CASCADE)"
     users |o--o{ notification_channels : "created_by (SET NULL)"
 
     checks ||--o| monitor_baselines : "diff reference (CASCADE)"

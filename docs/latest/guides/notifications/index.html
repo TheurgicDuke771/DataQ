@@ -2804,6 +2804,21 @@ compares each run's failing checks to the suite's <strong>previous terminal run<
 only when something got <strong>worse</strong>: a check newly failing, or escalating severity
 (warn → fail → critical). A clean run resets the baseline, so the <em>next</em> regression
 re-fires. No configuration needed.</p>
+<p><strong>A delivery that failed does not count as alerted.</strong> DataQ records the outcome of every
+alert at each destination of the suite: the suite's own Teams, Slack or email destination
+(its override, or the workspace default) and each linked channel. A run that repeats the
+previous run's failures goes again to every destination whose last delivery for the suite
+failed, and to no other; the others record it as <code>skipped</code> (a repeat they already have).
+When no destination's last delivery failed, the repeat is suppressed as before. So an alert
+lost to a Slack outage or a revoked webhook is retried on the next run of the same failure,
+until one delivery gets through. A failed destination the suite no longer has (its override
+and the workspace default removed, or the channel unlinked) is closed as <code>skipped</code> instead of
+retried. The in-app feed is written once per alert and is not retried.</p>
+<p>A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
+reached, the SMTP server refuses the login or the message, or DataQ cannot use the
+destination at all: its secret is missing from the secret store, the secret store is down,
+its host is not on the allowed list, or email has recipients but no SMTP settings. The
+recorded reason is one of those codes, never the error text, which can carry the webhook URL.</p>
 <h2 id="snooze-suppression">Snooze / suppression<a class="headerlink" href="#snooze-suppression" title="Permanent link">¶</a></h2>
 <p>Snooze a specific check's alerts for N hours from the suite's check list (e.g. during a
 known upstream incident). A run alerts only if at least one <strong>un-snoozed</strong> check is
@@ -2888,7 +2903,7 @@ card shows the same comparison for the pipeline run that triggered a failing sui
 </tr>
 <tr>
 <td>Alert on every run wanted</td>
-<td>Set the suite's threshold to <strong>Always (every run)</strong> — dedup still applies to failures, but clean runs report too.</td>
+<td>Set the suite's threshold to <strong>Always (every run)</strong>: every run alerts, clean runs and repeated failures included; dedup does not apply.</td>
 </tr>
 </tbody>
 </table>

@@ -135,6 +135,23 @@ only when something got **worse**: a check newly failing, or escalating severity
 (warn → fail → critical). A clean run resets the baseline, so the *next* regression
 re-fires. No configuration needed.
 
+**A delivery that failed does not count as alerted.** DataQ records the outcome of every
+alert at each destination of the suite: the suite's own Teams, Slack or email destination
+(its override, or the workspace default) and each linked channel. A run that repeats the
+previous run's failures goes again to every destination whose last delivery for the suite
+failed, and to no other; the others record it as `skipped` (a repeat they already have).
+When no destination's last delivery failed, the repeat is suppressed as before. So an alert
+lost to a Slack outage or a revoked webhook is retried on the next run of the same failure,
+until one delivery gets through. A failed destination the suite no longer has (its override
+and the workspace default removed, or the channel unlinked) is closed as `skipped` instead of
+retried. The in-app feed is written once per alert and is not retried.
+
+A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
+reached, the SMTP server refuses the login or the message, or DataQ cannot use the
+destination at all: its secret is missing from the secret store, the secret store is down,
+its host is not on the allowed list, or email has recipients but no SMTP settings. The
+recorded reason is one of those codes, never the error text, which can carry the webhook URL.
+
 ## Snooze / suppression
 
 Snooze a specific check's alerts for N hours from the suite's check list (e.g. during a
@@ -217,4 +234,4 @@ card shows the same comparison for the pipeline run that triggered a failing sui
 |---|---|
 | No alert on a failing run | Suite panel: enabled? threshold covers the severity? Dedup: did the *same* checks already fail in the previous run? All failing checks snoozed? |
 | Teams/Slack alert rejected | Webhook host must be on the allowed-hosts list; the URL secret must exist in the secret store. |
-| Alert on every run wanted | Set the suite's threshold to **Always (every run)** — dedup still applies to failures, but clean runs report too. |
+| Alert on every run wanted | Set the suite's threshold to **Always (every run)**: every run alerts, clean runs and repeated failures included; dedup does not apply. |
