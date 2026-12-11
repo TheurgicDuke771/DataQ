@@ -3,8 +3,15 @@
 # ── Builder: install deps into an isolated venv ──────────────────────────────
 FROM python:3.13-slim AS builder
 
-ENV PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+# uv (ADR 0054) only in this stage, pinned by digest; it never reaches the runtime image.
+COPY --from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af /uv /bin/uv
+
+# Install into /opt/venv with the base image's Python, compiled, as real files (no cache links).
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=0 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1
 
 # build-essential covers any sdist-only transitive dep; it lives ONLY in this
 # stage and never reaches the final image.
@@ -12,19 +19,18 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 
-# Copy just the requirements chain first so this layer caches on pin changes only.
-COPY backend/requirements*.txt ./backend/
-RUN pip install -r backend/requirements.txt
+# The runtime dependencies exactly as uv.lock pins them. Only the project files are copied
+# first, so this layer rebuilds when they change, not on every code change.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
 
 # Licence gate + THIRD-PARTY-NOTICES over the venv just built (ADR 0031, CONTRIBUTING rule 40):
 # a strong-copyleft, source-available or unknown licence fails the build here as well as in CI.
 COPY scripts/check-licenses.py ./scripts/
 COPY scripts/licenses ./scripts/licenses
-RUN python scripts/check-licenses.py backend --requirements backend/requirements.txt \
-      --notices /THIRD-PARTY-NOTICES.md
+RUN python scripts/check-licenses.py backend --no-dev --notices /THIRD-PARTY-NOTICES.md
 
 # ── Runtime: slim base + the venv + app code ─────────────────────────────────
 FROM python:3.13-slim AS runtime

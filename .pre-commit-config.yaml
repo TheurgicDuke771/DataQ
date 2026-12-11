@@ -85,7 +85,7 @@ repos:
         entry: python scripts/check-licenses.py all
         language: system
         pass_filenames: false
-        files: ^(backend/requirements.*\.txt|frontend/(package\.json|pnpm-lock\.yaml)|scripts/(check-licenses\.py|licenses/.*))$
+        files: ^(pyproject\.toml|uv\.lock|backend/requirements.*\.txt|frontend/(package\.json|pnpm-lock\.yaml)|scripts/(check-licenses\.py|licenses/.*))$
       - id: check-frontend-no-ticket-refs
         name: Frontend UI text doesn't cite ADR/issue/PR numbers
         entry: python scripts/check-frontend-no-ticket-refs.py

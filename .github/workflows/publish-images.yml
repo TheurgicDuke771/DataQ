@@ -22,8 +22,9 @@ on:
       # Anything that changes what the images CONTAIN…
       - "backend/**"
       - "frontend/**"
-      # backend/Dockerfile COPYs this into the image, so it is image content too.
+      # backend/Dockerfile installs from these and COPYs pyproject.toml, so they are image content too.
       - "pyproject.toml"
+      - "uv.lock"
       # backend/Dockerfile runs the licence gate + notices generator from these.
       - "scripts/check-licenses.py"
       - "scripts/licenses/**"
