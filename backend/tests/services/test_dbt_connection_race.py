@@ -16,8 +16,15 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from backend.app.db.models import AuditEvent, Connection, ConnectionVersion, User
-from backend.app.services import audit_service, connection_service
+from backend.app.db.models import (
+    AuditEvent,
+    Connection,
+    ConnectionVersion,
+    Suite,
+    TriggerBinding,
+    User,
+)
+from backend.app.services import audit_service, connection_service, trigger_binding_service
 from backend.app.services.connection_service import ConnectionConflictError
 from backend.tests.support.fake_secret_store import FakeSecretStore
 
@@ -138,3 +145,102 @@ def test_concurrent_saves_of_distinct_projects_and_jobs_both_land(
     )
     assert errors == []
     assert sorted(created) == ["dbt-first", "dbt-second"]
+
+
+@pytest.mark.commits_for_real
+def test_a_binding_saved_beside_a_second_connection_is_never_stranded_unseen(
+    _db_engine: Any, monkeypatch: pytest.MonkeyPatch, admin_id: Any
+) -> None:
+    """A binding on a job the lone connection does not list, saved while a second connection
+    is: without the shared lock each reads the other's absence, and the binding never fires.
+    """
+    with Session(_db_engine) as s:
+        connection_service.create_connection(
+            s,
+            name="dbt-shop",
+            conn_type="dbt",
+            env="dev",
+            config=_config("shop", ["nightly"]),
+            secret=None,
+            created_by=admin_id,
+            secret_store=FakeSecretStore(),
+            skip_test=True,
+        )
+        warehouse = Connection(
+            name=f"pg-{uuid.uuid4().hex[:8]}",
+            type="postgres",
+            env="dev",
+            config={},
+            created_by=admin_id,
+        )
+        s.add(warehouse)
+        s.flush()
+        suite = Suite(name="bound", connection_id=warehouse.id, created_by=admin_id)
+        s.add(suite)
+        s.commit()
+        suite_id = suite.id
+
+    binding_flushed = threading.Event()
+    release_binding = threading.Event()
+    real_record = audit_service.record_entity_change
+
+    def slow_record(session: Session, **kwargs: Any) -> Any:
+        result = real_record(session, **kwargs)
+        if threading.current_thread().name == "binding":
+            binding_flushed.set()
+            release_binding.wait(timeout=10)
+        return result
+
+    monkeypatch.setattr(audit_service, "record_entity_change", slow_record)
+    errors: list[Exception] = []
+    created: list[str] = []
+
+    def bind() -> None:
+        with Session(_db_engine) as s:
+            trigger_binding_service.create_binding(
+                s,
+                provider="dbt",
+                pipeline_or_dag_id="adhoc",
+                env="dev",
+                suite_id=suite_id,
+                user_id=admin_id,
+            )
+
+    def add_connection() -> None:
+        with Session(_db_engine) as s:
+            try:
+                conn = connection_service.create_connection(
+                    s,
+                    name="dbt-fin",
+                    conn_type="dbt",
+                    env="dev",
+                    config=_config("fin", ["fin_daily"]),
+                    secret=None,
+                    created_by=admin_id,
+                    secret_store=FakeSecretStore(),
+                    skip_test=True,
+                )
+                created.append(conn.name)
+            except Exception as exc:
+                errors.append(exc)
+
+    try:
+        binding = threading.Thread(target=bind, name="binding")
+        second = threading.Thread(target=add_connection, name="second")
+        binding.start()
+        assert binding_flushed.wait(timeout=10)
+        second.start()
+        second.join(timeout=1.0)
+        release_binding.set()
+        binding.join(timeout=10)
+        second.join(timeout=10)
+
+        assert created == []
+        assert len(errors) == 1 and isinstance(errors[0], ConnectionConflictError)
+        assert errors[0].detail["reason"] == "bindings_stranded"
+        assert errors[0].detail["values"] == ["adhoc"]
+    finally:
+        with Session(_db_engine) as s:
+            s.execute(delete(TriggerBinding).where(TriggerBinding.suite_id == suite_id))
+            s.execute(delete(Suite).where(Suite.id == suite_id))
+            s.commit()

@@ -3635,7 +3635,9 @@ def create_trigger_binding(
     ``get_pipeline_status`` row (it is dropped before it is recorded), so an empty
     ``get_near_misses`` does not clear it. The fix is for an admin to add the job
     to the right dbt connection's ``jobs`` in the app: no MCP tool edits a
-    connection, and ``list_connections`` does not show ``jobs``.
+    connection, and ``list_connections`` does not show ``jobs``. Once an enabled
+    binding's job has a connection, a later connection change that would leave it
+    with none (a second dbt connection, a ``jobs`` edit, a delete) is refused.
 
     **An "already exists" error does not mean the trigger works.** The uniqueness
     key is provider + pipeline + environment + suite and does **not** include
