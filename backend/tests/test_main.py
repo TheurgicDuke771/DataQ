@@ -2,10 +2,12 @@
 
 import asyncio
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
+import redis
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from structlog.testing import capture_logs
 from structlog.typing import EventDict
 
@@ -257,6 +259,69 @@ def test_readyz_never_echoes_the_database_error(client: TestClient) -> None:
 
     assert "hunter2" not in response.text
     assert "postgresql://" not in response.text
+
+
+class _OkSession:
+    def execute(self, *_a: object, **_k: object) -> None:
+        return None
+
+
+def _readyz_with_broker(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, probe: Callable[[], None]
+) -> Response:
+    from backend.app.db.session import get_db
+    from backend.app.services.broker_reachability import BrokerReachability
+
+    br = BrokerReachability(probe)
+    br.refresh()
+    monkeypatch.setattr(main_module, "_broker_reachability", br)
+    app.dependency_overrides[get_db] = lambda: _OkSession()
+    try:
+        return client.get("/readyz")
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_readyz_stays_ready_when_only_the_broker_is_down(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reported, never gating (#2644): a shared broker's blip must not pull every replica."""
+
+    def _down() -> None:
+        raise redis.ConnectionError("Error 111 connecting to redis-prod:6379 (redis://:hunter2@x)")
+
+    response = _readyz_with_broker(client, monkeypatch, _down)
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "broker": "unreachable"}
+    for leak in ("hunter2", "redis-prod", "6379", "redis://"):
+        assert leak not in response.text
+
+
+def test_readyz_reports_a_reachable_broker(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = _readyz_with_broker(client, monkeypatch, lambda: None)
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "broker": "reachable"}
+
+
+def test_the_api_probes_the_broker_without_anyone_polling_readyz(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Some stacks never call /readyz, so the probe (and its log events) runs from the lifespan."""
+    import time
+
+    from backend.app.services.broker_reachability import BrokerReachability
+
+    br = BrokerReachability(lambda: None)
+    monkeypatch.setattr(main_module, "_broker_reachability", br)
+    with TestClient(app):
+        deadline = time.monotonic() + 5
+        while br.state() == "unknown" and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert br.state() == "reachable"
 
 
 # ───────────── poll-staleness watchdog: no duplicate traceback (#1226/#1261) ────────

@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import re
 import time
 import uuid
@@ -65,6 +66,7 @@ from backend.app.core.tracing import (
 from backend.app.db.session import get_db
 from backend.app.mcp import build_mcp_app
 from backend.app.mcp.server import register_usage_tool_names
+from backend.app.services.broker_reachability import BrokerReachability, ping_broker, probe_loop
 
 REQUEST_ID_HEADER: Final = "X-Request-ID"
 # Validate caller-supplied X-Request-ID before echoing it (security audit 2026-05-28): cap length,
@@ -126,7 +128,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if settings.poll_staleness_alert_after_s > 0:
         interval = max(60.0, settings.poll_staleness_alert_after_s / 3)
         staleness_task = asyncio.create_task(_poll_staleness_loop(staleness_stop, interval))
+    broker_stop = asyncio.Event()
+    broker_task = asyncio.create_task(probe_loop(_broker_reachability, broker_stop))
     yield
+    # Cancel rather than wait: a probe stuck in DNS must not hold up shutdown.
+    broker_stop.set()
+    broker_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await broker_task
     if staleness_task is not None:
         staleness_stop.set()
         await staleness_task
@@ -283,6 +292,8 @@ app.include_router(llm_router.router, prefix="/api/v1")
 #: right now", and a slow answer is already a no.
 _READYZ_TIMEOUT_MS = 2_000
 
+_broker_reachability = BrokerReachability(lambda: ping_broker(get_settings().redis_url))
+
 
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
@@ -292,7 +303,11 @@ async def healthz() -> dict[str, str]:
 
 @app.get("/readyz")
 def readyz(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
-    """Readiness: can this instance actually serve — i.e. can it READ the database."""
+    """Readiness: can this instance actually serve — i.e. can it READ the database.
+
+    `broker` says whether the broker answers. It never changes the status: only starting a
+    run needs the broker.
+    """
     try:
         db.execute(text(f"SET LOCAL statement_timeout = {_READYZ_TIMEOUT_MS}"))
         db.execute(text("SELECT 1"))
@@ -304,7 +319,7 @@ def readyz(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="database unavailable",
         ) from None
-    return {"status": "ok"}
+    return {"status": "ok", "broker": _broker_reachability.state()}
 
 
 # Mount the FastMCP server last so its routes don't shadow the versioned API.
