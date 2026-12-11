@@ -19,8 +19,8 @@ save, run or connect to anything; the steps below give you a DataQ that can.
 
 ![After sign-in: the Connections page, where the first thing you add is a datasource](../assets/screenshots/connections-list.png){ .screenshot }
 
-**Prerequisite:** Docker (Compose v2). No source checkout, no conda, no Node, no Azure
-tenant.
+**Prerequisite:** Docker (Compose v2). No source checkout, no Python toolchain, no Node, no
+Azure tenant.
 
 ```bash
 curl -O https://raw.githubusercontent.com/TheurgicDuke771/DataQ/main/docker-compose.ghcr.yml

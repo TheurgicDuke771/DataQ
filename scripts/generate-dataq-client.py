@@ -25,7 +25,7 @@ SPEC = ROOT / "docs" / "site" / "reference" / "openapi.json"
 
 def _generate(into: Path) -> None:
     subprocess.run(  # noqa: S603  # nosec B603 B607 — fixed argv, no shell
-        [  # noqa: S607 — the pinned generator on PATH (requirements-dev.txt)
+        [  # noqa: S607 — the pinned generator on PATH (packages/dataq-client/requirements-dev.txt)
             "openapi-python-client",
             "generate",
             "--path",

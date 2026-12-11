@@ -3,9 +3,8 @@ requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.backends.legacy:build"
 
 # ── Project: the backend's dependencies (ADR 0054) ───────────────────────────
-# The one source of truth for Python dependencies once the uv rollout lands; `uv.lock` is
-# generated from this (`uv lock`), never edited. Until the requirement files are removed,
-# scripts/check-uv-project.py keeps them and this table in step.
+# The one source of truth for Python dependencies (CONTRIBUTING rule 21); `uv.lock` is
+# generated from this (`uv lock`), never edited.
 
 [project]
 name = "dataq-backend"

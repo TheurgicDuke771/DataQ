@@ -45,19 +45,6 @@ jobs:
       - name: uv.lock is current with pyproject.toml
         run: uv lock --check
 
-      # ADR 0054: uv.lock is resolved from pyproject.toml, which must also match the
-      # requirement files CI and the image still install from.
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.13"
-          enable-cache: false
-
-      - name: uv.lock is current with pyproject.toml
-        run: uv lock --check
-
-      - name: Requirement files and pyproject.toml declare the same pins
-        run: python scripts/check-uv-project.py
-
       - name: Black (format check)
         run: black --check backend/
 

@@ -138,6 +138,11 @@ A stack of PRs, each one green on its own:
 6. CONTRIBUTING rules 17, 18 and 21, CLAUDE.md §§6, 8 and 11, the local-dev docs and a changelog
    fragment.
 
+> **As shipped (2026-12-11):** steps 4 and 6 landed as one PR, so no document pointed at a removed
+> file, and the stack is five PRs. CI audits every group, `mutation` included (`uv export
+> --all-groups`), which supersedes "never audited by CI" in the groups table above; `uv sync`
+> still leaves the `mutation` group out.
+
 ## Alternatives considered
 
 - **Stay on conda with direct pins.** No cost, but the drift and the unreproducible production
