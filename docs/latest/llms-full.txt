@@ -4079,6 +4079,8 @@ alert to a destination a second time only when the receiver provably did not tak
 
 - Teams, Slack and webhooks: the connection could not be made, or the receiver answered 408,
   429 or 503.
+- Webhooks: the host did not resolve when DataQ checked it before sending. Nothing is sent to
+  a host that does not resolve; the outcome reads *unreachable*, not *blocked*.
 - Email: the connection, TLS negotiation or sign-in failed before the message was handed
   over, or the server answered with a temporary (4xx) refusal.
 
@@ -5095,6 +5097,8 @@ section below.
 
 ### Fixed
 
+- A generic webhook whose host briefly fails to resolve now reads *unreachable* instead of *blocked*, and is retried once in the same run; nothing is ever sent to a host that does not resolve.
+- Usage telemetry no longer counts a worker's events twice: a recycled worker child builds its own counters instead of re-sending its parent's, and each process's series carries its own `service.instance.id`.
 - **A dbt connection change no longer silences a trigger binding.** Adding a second dbt connection to an environment, editing a dbt connection's `jobs` or deleting one is now refused with `409 connection_conflict` when afterwards no dbt connection there would take the runs of a job an enabled binding names; the error lists those jobs. Before, the binding simply stopped firing. Deleting the environment's last dbt connection is not refused.
 - **A wide Iceberg table is refused before the read instead of exhausting the worker.** The row cap was set from narrow tables, so a table of long text columns could run a worker out of memory at half of it. An Iceberg read is now also priced from its column types, with text widths sampled from the data files, and refused before the read when the estimate exceeds `RUN_MAX_FRAME_BYTES` (1.25 GiB by default), the cap Unity Catalog's frame lane already uses. The message gives the estimate, the rows, the bytes per row and the cap, and admission reserves nothing for a suite it refuses. Monitors that fall back to scanning one column keep the row cap alone. Some low-cardinality wide-text tables that ran before are now refused; raise `RUN_MAX_FRAME_BYTES` deliberately if your workers have the room.
 - **A flat file overwritten during a read fails the run instead of mixing two versions.** Parquet reads, row counts, sampling, column listing and the profiler fetch a file in several byte ranges, and none of them was tied to one version: a pipeline overwriting the file mid-read could combine one version's Parquet footer with the next version's data, which usually failed to decode and occasionally produced a plausible wrong value. Every range request is now conditional on the version the read started on (the ETag on S3 and ADLS, the generation on Google Cloud Storage), and a refused request fails the run or monitor with a message saying the file changed while it was being read. A range that comes back shorter than the size the read started with now fails the same way instead of quietly ending the read early, which is the only check left on a store that reports no ETag or generation.
@@ -12639,7 +12643,7 @@ depend on your database size, your provider and whether someone is on hand to ac
 | **API** | Liveness (`/healthz`) restarts a dead process; readiness (`/readyz`) takes an instance that cannot read the database out of rotation | Requests in flight | Run two or more replicas behind the frontend |
 | **Secret store** | A run that needs a stored credential fails with a reason naming the secret store (unreachable, sealed or on a standby node) | Nothing, while the store is intact | Restore or reconnect the store. It is the system of record for credentials: a database restored without it brings connections back without credentials ([What to back up](backup-restore-upgrade.md#what-to-back-up)) |
 | **Datasource** | A check that cannot reach its datasource, or exceeds the per-query time limit, fails its run with a redacted reason; that run's partial results are discarded | That run's results | Fix the datasource and run again |
-| **Alert channel** (Teams, Slack, email, webhook) | Each destination is delivered to independently; one failing never blocks another. A destination whose receiver provably did not take the alert (no connection, a 408, 429 or 503, or a temporary SMTP refusal) is tried once more in the same run, two seconds later at the earliest; the outcome is recorded, and a destination that still failed is retried the next time the same alert fires | That notification, until the alert repeats | Watch each channel's last delivery on the channels page and in admin health |
+| **Alert channel** (Teams, Slack, email, webhook) | Each destination is delivered to independently; one failing never blocks another. A destination whose receiver provably did not take the alert (no connection, a webhook host that did not resolve, a 408, 429 or 503, or a temporary SMTP refusal) is tried once more in the same run, two seconds later at the earliest; the outcome is recorded, and a destination that still failed is retried the next time the same alert fires | That notification, until the alert repeats | Watch each channel's last delivery on the channels page and in admin health |
 | **Orchestrator** (ADF, Airflow, dbt) | Missed events are recovered by polling every 10 minutes and a gap sweep every 30 minutes; triggers and gate answers are idempotent per pipeline run | Nothing; bound suites start late, never twice | Fix the event channel; polling covers the gap meanwhile |
 
 The signals for each are on [Observability](observability.md#signals-worth-alerting-on); the
@@ -20017,7 +20021,11 @@ constraints are non-negotiable:
 
     DataQ had traces and logs and no metrics signal; this adds a `MeterProvider` of its own
     (and a `LoggerProvider` of its own, so usage events never mix into the application log).
-    Resource attribute `service.name` is `dataq-api` or `dataq-worker`. No analytics SDK is
+    Resource attribute `service.name` is `dataq-api` or `dataq-worker`, and
+    `service.instance.id` is a random id per process, so a worker child's series never merge
+    with its parent's (amended in v1.5; it identifies a process, not a deployment or a
+    person). Each process builds its own providers: a forked worker child never exports
+    through the ones it inherited. No analytics SDK is
     added: the OTLP metrics exporter ships in the `opentelemetry-exporter-otlp-proto-http`
     package DataQ already pins, and the Azure Monitor metric exporter in the
     `azure-monitor-opentelemetry-exporter` package it already pins.

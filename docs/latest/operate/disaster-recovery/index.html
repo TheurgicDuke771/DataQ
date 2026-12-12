@@ -2752,7 +2752,7 @@ depend on your database size, your provider and whether someone is on hand to ac
 </tr>
 <tr>
 <td><strong>Alert channel</strong> (Teams, Slack, email, webhook)</td>
-<td>Each destination is delivered to independently; one failing never blocks another. A destination whose receiver provably did not take the alert (no connection, a 408, 429 or 503, or a temporary SMTP refusal) is tried once more in the same run, two seconds later at the earliest; the outcome is recorded, and a destination that still failed is retried the next time the same alert fires</td>
+<td>Each destination is delivered to independently; one failing never blocks another. A destination whose receiver provably did not take the alert (no connection, a webhook host that did not resolve, a 408, 429 or 503, or a temporary SMTP refusal) is tried once more in the same run, two seconds later at the earliest; the outcome is recorded, and a destination that still failed is retried the next time the same alert fires</td>
 <td>That notification, until the alert repeats</td>
 <td>Watch each channel's last delivery on the channels page and in admin health</td>
 </tr>

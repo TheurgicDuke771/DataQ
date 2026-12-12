@@ -2871,6 +2871,8 @@ alert to a destination a second time only when the receiver provably did not tak
 <ul>
 <li>Teams, Slack and webhooks: the connection could not be made, or the receiver answered 408,
   429 or 503.</li>
+<li>Webhooks: the host did not resolve when DataQ checked it before sending. Nothing is sent to
+  a host that does not resolve; the outcome reads <em>unreachable</em>, not <em>blocked</em>.</li>
 <li>Email: the connection, TLS negotiation or sign-in failed before the message was handed
   over, or the server answered with a temporary (4xx) refusal.</li>
 </ul>

@@ -2519,7 +2519,11 @@ constraints are non-negotiable:</p>
 </ul>
 <p>DataQ had traces and logs and no metrics signal; this adds a <code>MeterProvider</code> of its own
 (and a <code>LoggerProvider</code> of its own, so usage events never mix into the application log).
-Resource attribute <code>service.name</code> is <code>dataq-api</code> or <code>dataq-worker</code>. No analytics SDK is
+Resource attribute <code>service.name</code> is <code>dataq-api</code> or <code>dataq-worker</code>, and
+<code>service.instance.id</code> is a random id per process, so a worker child's series never merge
+with its parent's (amended in v1.5; it identifies a process, not a deployment or a
+person). Each process builds its own providers: a forked worker child never exports
+through the ones it inherited. No analytics SDK is
 added: the OTLP metrics exporter ships in the <code>opentelemetry-exporter-otlp-proto-http</code>
 package DataQ already pins, and the Azure Monitor metric exporter in the
 <code>azure-monitor-opentelemetry-exporter</code> package it already pins.</p>
