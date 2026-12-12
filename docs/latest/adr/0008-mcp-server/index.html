@@ -2537,6 +2537,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#amendment-who-can-be-assigned-60-61" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment — who can be assigned, 60 → 61
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2868,6 +2879,13 @@ like <code>ack_incident</code>, and refuses an assignee without <code>edit</code
 <code>assigned_at</code>. <code>list_incidents</code> also gains an <code>assignee</code> filter (<code>me</code>, <code>none</code> or a user id),
 which names an unknown user id instead of returning an empty page. The split becomes
 <strong>60 tools: 35 read-only, 19 that change state, 6 live-probe</strong>.</p>
+<h2 id="amendment-who-can-be-assigned-60-61">Amendment — who can be assigned, 60 → 61<a class="headerlink" href="#amendment-who-can-be-assigned-60-61" title="Permanent link">¶</a></h2>
+<p>One read-only tool, so <code>assign_incident</code> can be used with a name. <code>list_assignable_users</code> takes
+an incident id and returns everyone <code>assign_incident</code> accepts: the suite's owner, users granted
+<code>edit</code> on it and workspace admins, never a workspace Viewer. It gates on <code>view</code> on the incident's
+suite, as its REST twin <code>GET /incidents/{id}/assignable</code> now does too, because a reader with
+<code>view</code> already sees the suite's shares. Without it no tool resolved a person to a user id. The
+split becomes <strong>61 tools: 36 read-only, 19 that change state, 6 live-probe</strong>.</p>
 
 
 

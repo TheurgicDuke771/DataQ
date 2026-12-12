@@ -181,10 +181,10 @@ deployment. See [AI features](ai-features.md).
 
 ## AI assistants (MCP)
 
-A **60-tool MCP server** at `/mcp` lets Claude, Copilot, Cursor and other MCP clients read
+A **61-tool MCP server** at `/mcp` lets Claude, Copilot, Cursor and other MCP clients read
 suites, checks, runs, results, assets, incidents, lineage, schedules, bindings and contracts,
 run and cancel suites, author and dry-run checks, and manage schedules and bindings, with the
-same per-suite access as the UI. The 60 split three ways: **35 read-only, 19 that change
+same per-suite access as the UI. The 61 split three ways: **36 read-only, 19 that change
 state**, and **6 that store nothing but open a live datasource connection** and so are gated
 like writes. See [AI assistants](mcp-setup.md) and the [tool reference](../reference/mcp-tools.md).
 

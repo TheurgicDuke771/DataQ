@@ -217,7 +217,7 @@ Try the four questions the tools were designed around:
 Every tool states what it **cannot** see — a mid-run suite is reported as *not final*, an
 expired snooze as *expired*, a truncated list as *truncated* — because an assistant has no
 "running" badge to glance at. That design is documented in
-[MCP tool design](../architecture/mcp-honesty.md), and the full list of the 60 tools with who
+[MCP tool design](../architecture/mcp-honesty.md), and the full list of the 61 tools with who
 can call them is the [MCP tools reference](../reference/mcp-tools.md).
 
 !!! tip "Ask about the docs, too"
@@ -3774,10 +3774,10 @@ deployment. See [AI features](ai-features.md).
 
 ## AI assistants (MCP)
 
-A **60-tool MCP server** at `/mcp` lets Claude, Copilot, Cursor and other MCP clients read
+A **61-tool MCP server** at `/mcp` lets Claude, Copilot, Cursor and other MCP clients read
 suites, checks, runs, results, assets, incidents, lineage, schedules, bindings and contracts,
 run and cancel suites, author and dry-run checks, and manage schedules and bindings, with the
-same per-suite access as the UI. The 60 split three ways: **35 read-only, 19 that change
+same per-suite access as the UI. The 61 split three ways: **36 read-only, 19 that change
 state**, and **6 that store nothing but open a live datasource connection** and so are gated
 like writes. See [AI assistants](mcp-setup.md) and the [tool reference](../reference/mcp-tools.md).
 
@@ -3823,7 +3823,7 @@ The endpoint accepts the **same credentials as the REST API** (ADR [0008](../adr
     [0032](../adr/0032-email-otp-signin.md)) has no identity provider to issue bearer
     tokens, so an **API key is the only `/mcp` credential** there — mint one as
     below and use it exactly the same way. Everything else is identical, including
-    all 60 tools and per-suite permissions. Two rejections are deliberate in that
+    all 61 tools and per-suite permissions. Two rejections are deliberate in that
     mode: a raw JWT is refused (there is nothing to validate it against), and your
     **sign-in session is never accepted** — it is a browser credential and does not
     authenticate `/mcp`, whether presented as a bearer or carried as a cookie.
@@ -3881,7 +3881,7 @@ Start it via the command palette (`Cmd/Ctrl+Shift+P`) → **MCP: List Servers** 
 
 **Cursor** (`~/.cursor/mcp.json`) uses the same `mcpServers` shape as Claude Desktop.
 
-## The 60 tools
+## The 61 tools
 
 Each tool is a thin wrapper over the same service layer as the REST API — per-suite
 authorization (`view` for a read, `edit` for a mutation) and failing-sample redaction apply
@@ -3891,7 +3891,7 @@ drift-checked in CI, so it cannot go stale the way an earlier hand-typed pass of
 
 The tools split three ways, not two:
 
-- **Read-only** (35) — reads gated on `view` where a suite is named; workspace-wide reads such as
+- **Read-only** (36) — reads gated on `view` where a suite is named; workspace-wide reads such as
   `list_suites` and `get_health_score` need only a signed-in user.
 - **Changes state** (19) — every one gates on `edit` access to the affected suite (schedule,
   binding and incident tools via the suite they target); `import_suite` additionally requires
@@ -5125,6 +5125,9 @@ section below.
   assignee from the people who can act on it. An incident whose assignee has lost edit reads as
   unowned. The evidence drawer names the assignee and how many asset owners were told.
   `GET /incidents/{id}/assignable` lists who an incident can be assigned to.
+- **Assistants can find who to assign.** A new read-only MCP tool, `list_assignable_users`,
+  lists everyone an incident can be assigned to, so an assistant can assign by name.
+  `GET /incidents/{id}/assignable` now needs only view on the incident's suite.
 - **The asset page names its owners, and the bell says why an incident reached you.** Every
   reader sees who owns an asset: the owner set on it, or the owners of the suites that check it,
   with a count of owned suites they cannot see. Incident entries in the notification bell say
@@ -7502,7 +7505,7 @@ least one stored-role Admin. See [Security](../security/overview.md).
 | Web UI | Dashboard · Assets · Connections · Suites · Contracts · Results · Profile · Admin |
 | REST API | Versioned `/api/v1` ([REST API](rest-api.md)) |
 | Python client + `dataq` CLI | Generated from the OpenAPI spec, attached to each GitHub Release ([Python client](../guides/python-client.md)) |
-| MCP | 60 curated tools at `/mcp` for AI assistants ([ADR 0008](../adr/0008-mcp-server.md)). Under email OTP sign-in the credential is a PAT ([MCP setup](../guides/mcp-setup.md)) |
+| MCP | 61 curated tools at `/mcp` for AI assistants ([ADR 0008](../adr/0008-mcp-server.md)). Under email OTP sign-in the credential is a PAT ([MCP setup](../guides/mcp-setup.md)) |
 
 
 ---
@@ -7531,7 +7534,7 @@ least one stored-role Admin. See [Security](../security/overview.md).
 | **Incident** | The stateful, deduped object failing results roll up into: `open → acknowledged → resolved`, ≤1 active per (asset, check), evidence card attached (ADR 0034). |
 | **`pipeline_runs` vs `runs`** | Orchestration runs vs DataQ check runs — linked, never conflated. |
 | **Secret store** | Where credentials live — Azure Key Vault / AWS Secrets Manager / OpenBao (prod) or env/OpenBao (dev), behind one seam. |
-| **MCP** | Model Context Protocol — DataQ exposes 60 curated tools at `/mcp` for AI assistants (35 read-only, 19 that change state, 6 live-probe tools gated like writes). |
+| **MCP** | Model Context Protocol — DataQ exposes 61 curated tools at `/mcp` for AI assistants (36 read-only, 19 that change state, 6 live-probe tools gated like writes). |
 | **ADR** | Architecture Decision Record — `docs/site/adr/`, one markdown per significant decision. |
 
 ## Contact / ownership
@@ -7552,8 +7555,8 @@ run against), and the description is the opening of what an AI assistant is show
 
 | | Count |
 |---|---|
-| Tools | 60 |
-| Read-only | 35 |
+| Tools | 61 |
+| Read-only | 36 |
 | Changes state | 19 |
 | Live probe | 6 |
 
@@ -7585,6 +7588,7 @@ connection mutation, and a credential must never transit an LLM.
 | `get_suite_performance` | any signed-in user | Rank the suites by data-quality health, worst first. |
 | `get_suite_results` | `view` on the suite | Get the latest data-quality run results for one suite. |
 | `list_assets` | any signed-in user | List the data assets (tables, views, files) DataQ knows about, with health. |
+| `list_assignable_users` | `view` on the incident's suite | List who an incident can be assigned to: everyone with edit on its suite. |
 | `list_check_versions` | `view` on the suite | Get one check's edit history — how its definition has changed over time. |
 | `list_checks` | `view` on the suite | List the checks (rules and monitors) configured on one suite. |
 | `list_connections` | any signed-in user | List the configured datasource and orchestration connections, with health. |
@@ -9447,7 +9451,7 @@ flowchart LR
 - **Worker memory is budgeted.** The worker runs two prefork children by default
   (`WORKER_CONCURRENCY`) and recycles a child past `WORKER_MAX_MEMORY_PER_CHILD_KB`. A run
   that would not fit waits as `awaiting_worker_memory` rather than failing.
-- **`/mcp` reuses the service layer.** Its 60 tools (35 read-only, 19 that change state, 6
+- **`/mcp` reuses the service layer.** Its 61 tools (36 read-only, 19 that change state, 6
   live-probe tools gated like writes) wrap the same services, role checks, suite
   authorization and redaction as REST. They add no logic of their own.
 - **Secrets come from the secret store** (Key Vault, Secrets Manager or OpenBao, ADR
@@ -12137,7 +12141,7 @@ a third-party endpoint.
 | 5 | **OIDC identity provider** — Azure AD, AWS Cognito, any standards-compliant issuer | Standard OIDC flows; DataQ receives (never sends) profile claims | User identity (email, name, subject id) held at the IdP | `oidc` auth mode |
 | 6 | **Secret store** — Azure Key Vault, AWS Secrets Manager, OpenBao/Vault | Warehouse credentials (write on connection create, read at run time) | No customer data — but the credentials unlock the systems that hold it | Always (one of the four backends) |
 | 7 | **Telemetry** — Azure Application Insights, AWS X-Ray/CloudWatch, any OTLP sink | Traces + structured logs, **PII-redacted at the logger** | Operational metadata; request ids, not warehouse values | When an exporter is configured |
-| 8 | **MCP AI clients** — whatever model provider stands behind a client holding a valid PAT | Run results, redacted failing samples, check configuration, via the 60 `/mcp` tools | Potentially, in redacted samples — the model provider and its jurisdiction are **chosen by the token holder** | When PATs are issued and `/mcp` is reachable |
+| 8 | **MCP AI clients** — whatever model provider stands behind a client holding a valid PAT | Run results, redacted failing samples, check configuration, via the 61 `/mcp` tools | Potentially, in redacted samples — the model provider and its jurisdiction are **chosen by the token holder** | When PATs are issued and `/mcp` is reachable |
 | 9 | **Outbound LLM intelligence** — DataQ calling a model on its own behalf | Schema + masked profiler statistics for SQL generation and check suggestions; RCA narratives additionally send the triggering check's own observed value, routed through that same column-policy/warehouse-tag masking floor, and its expected value (the check's configuration, with a sensitive column's values withheld by the same floor). Never raw sample rows | Potentially — profiler statistics or an observed value, both subject to the masking floor; model provider and jurisdiction are admin-chosen | **Live, off by default** — an admin must configure a provider + credential before any call leaves |
 | 10 | **Lineage provider** — Marquez / OpenLineage-compatible catalog | Pull of lineage graph metadata; and, separately, OpenLineage emission of a START + terminal RunEvent per suite run with DQ facets (never sample rows) | No — table/job names and check outcomes, not row data | Pull: when `LINEAGE_PROVIDER` is configured. Emission: when `OPENLINEAGE_URL` (or the library's own transport config) is set |
 | 11 | **Audit tamper anchor** — an HMAC-signed webhook, or an immutable object store (S3 Object Lock / S3-compatible, Azure immutable blob) | The audit hash-chain head: a SHA-256 hash, a label, the hashed-event count and a timestamp — daily and before every retention purge | No — never an audit event's actor, action or payload | `TAMPER_ANCHOR=webhook` or `object_lock` (off by default) |
@@ -13389,7 +13393,7 @@ Each ADR captures a single significant architecture decision: the context, the d
 | [0005](0005-severity-tier-weights.md) | Severity tier weights (warn / fail / critical → health score) | Accepted (amended 2026-09-06 — the weights are a workspace setting) |
 | [0006](0006-adf-webhook-authentication.md) | ADF webhook authentication (shared secret in URL + hard-cutover rotation) | Accepted |
 | [0007](0007-airflow-callback-model.md) | Airflow callback model (HMAC-signed webhook + polling fallback) | Accepted |
-| [0008](0008-mcp-server.md) | FastMCP server at `/mcp` — Azure AD token validated (same token as REST); everything exposed as tools rather than resources; thin wrappers reusing the service layer + per-suite authz; fail-closed without auth. **Amended:** 8 → 19 tools (Tier 1 reads), then 19 → 30 tools (Tier 2 edit-gated mutations + live-probe tools), then 30 → 33 → 38 (Tier 3A coherence), then 38 → 42 (Tier 3B batch 1 — assets + incidents reads) → 46 (Tier 3B batch 2 — incident lifecycle, `list_columns`, near-misses; Tier 3B complete) → 47 (`get_pipeline_status`, `get_adf_pipeline_status` kept as a deprecated alias) → 48 (`get_doc`, curated docs pages) → 51 (the reusable-notification-channel reads, `trace_column_lineage`) → 52 (`browse_connection`, run-target browsing) → 54 (`get_coverage`, `list_suggested_rules`) → 56 (`list_seasonal_periods`, `get_detected_seasonal_periods`) → 59 (`list_contracts`, `get_contract`, `export_contract`) → **60** (`assign_incident`; 35 read-only / 19 state-changing / 6 live-probe) | Accepted |
+| [0008](0008-mcp-server.md) | FastMCP server at `/mcp` — Azure AD token validated (same token as REST); everything exposed as tools rather than resources; thin wrappers reusing the service layer + per-suite authz; fail-closed without auth. **Amended:** 8 → 19 tools (Tier 1 reads), then 19 → 30 tools (Tier 2 edit-gated mutations + live-probe tools), then 30 → 33 → 38 (Tier 3A coherence), then 38 → 42 (Tier 3B batch 1 — assets + incidents reads) → 46 (Tier 3B batch 2 — incident lifecycle, `list_columns`, near-misses; Tier 3B complete) → 47 (`get_pipeline_status`, `get_adf_pipeline_status` kept as a deprecated alias) → 48 (`get_doc`, curated docs pages) → 51 (the reusable-notification-channel reads, `trace_column_lineage`) → 52 (`browse_connection`, run-target browsing) → 54 (`get_coverage`, `list_suggested_rules`) → 56 (`list_seasonal_periods`, `get_detected_seasonal_periods`) → 59 (`list_contracts`, `get_contract`, `export_contract`) → 60 (`assign_incident`) → **61** (`list_assignable_users`; 36 read-only / 19 state-changing / 6 live-probe) | Accepted |
 | [0009](0009-flat-monorepo-layout.md) | Repo layout — flat monorepo (`backend/` + `frontend/`) | Accepted |
 | [0010](0010-provider-agnostic-infrastructure-seams.md) | Provider-agnostic infrastructure seams (Azure is the default, not the architecture) | Accepted |
 | [0011](0011-extensibility-seams-for-deferred-integrations.md) | Extensibility seams for deferred connectors and integrations | Accepted |
@@ -14341,6 +14345,15 @@ like `ack_incident`, and refuses an assignee without `edit`. `list_incidents` an
 `assigned_at`. `list_incidents` also gains an `assignee` filter (`me`, `none` or a user id),
 which names an unknown user id instead of returning an empty page. The split becomes
 **60 tools: 35 read-only, 19 that change state, 6 live-probe**.
+
+## Amendment — who can be assigned, 60 → 61
+
+One read-only tool, so `assign_incident` can be used with a name. `list_assignable_users` takes
+an incident id and returns everyone `assign_incident` accepts: the suite's owner, users granted
+`edit` on it and workspace admins, never a workspace Viewer. It gates on `view` on the incident's
+suite, as its REST twin `GET /incidents/{id}/assignable` now does too, because a reader with
+`view` already sees the suite's shares. Without it no tool resolved a person to a user id. The
+split becomes **61 tools: 36 read-only, 19 that change state, 6 live-probe**.
 
 
 ---

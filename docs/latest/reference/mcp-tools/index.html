@@ -2557,11 +2557,11 @@ run against), and the description is the opening of what an AI assistant is show
 <tbody>
 <tr>
 <td>Tools</td>
-<td>60</td>
+<td>61</td>
 </tr>
 <tr>
 <td>Read-only</td>
-<td>35</td>
+<td>36</td>
 </tr>
 <tr>
 <td>Changes state</td>
@@ -2689,6 +2689,11 @@ connection mutation, and a credential must never transit an LLM.</p>
 <td><code>list_assets</code></td>
 <td>any signed-in user</td>
 <td>List the data assets (tables, views, files) DataQ knows about, with health.</td>
+</tr>
+<tr>
+<td><code>list_assignable_users</code></td>
+<td><code>view</code> on the incident's suite</td>
+<td>List who an incident can be assigned to: everyone with edit on its suite.</td>
 </tr>
 <tr>
 <td><code>list_check_versions</code></td>

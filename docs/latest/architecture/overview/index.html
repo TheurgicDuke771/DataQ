@@ -3625,7 +3625,7 @@ is on <a href="../../security/overview/">Security &amp; data handling</a>.</p>
 <li><strong>Worker memory is budgeted.</strong> The worker runs two prefork children by default
   (<code>WORKER_CONCURRENCY</code>) and recycles a child past <code>WORKER_MAX_MEMORY_PER_CHILD_KB</code>. A run
   that would not fit waits as <code>awaiting_worker_memory</code> rather than failing.</li>
-<li><strong><code>/mcp</code> reuses the service layer.</strong> Its 60 tools (35 read-only, 19 that change state, 6
+<li><strong><code>/mcp</code> reuses the service layer.</strong> Its 61 tools (36 read-only, 19 that change state, 6
   live-probe tools gated like writes) wrap the same services, role checks, suite
   authorization and redaction as REST. They add no logic of their own.</li>
 <li><strong>Secrets come from the secret store</strong> (Key Vault, Secrets Manager or OpenBao, ADR

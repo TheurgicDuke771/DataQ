@@ -48,6 +48,9 @@ section below.
   assignee from the people who can act on it. An incident whose assignee has lost edit reads as
   unowned. The evidence drawer names the assignee and how many asset owners were told.
   `GET /incidents/{id}/assignable` lists who an incident can be assigned to.
+- **Assistants can find who to assign.** A new read-only MCP tool, `list_assignable_users`,
+  lists everyone an incident can be assigned to, so an assistant can assign by name.
+  `GET /incidents/{id}/assignable` now needs only view on the incident's suite.
 - **The asset page names its owners, and the bell says why an incident reached you.** Every
   reader sees who owns an asset: the owner set on it, or the owners of the suites that check it,
   with a count of owned suites they cannot see. Incident entries in the notification bell say
