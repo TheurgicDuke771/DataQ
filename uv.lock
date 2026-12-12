@@ -933,7 +933,7 @@ requires-dist = [
     { name = "pandas", specifier = "==3.1.0" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "pyarrow", specifier = "==26.0.1" },
-    { name = "pyathena", extras = ["sqlalchemy"], specifier = "==4.2.1" },
+    { name = "pyathena", extras = ["sqlalchemy"], specifier = "==4.4.0" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.3" },
     { name = "pyiceberg", extras = ["pyarrow"], specifier = "==0.12.0" },
@@ -2742,7 +2742,7 @@ wheels = [
 
 [[package]]
 name = "pyathena"
-version = "4.2.1"
+version = "4.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -2751,9 +2751,9 @@ dependencies = [
     { name = "tenacity" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/39/16/6a3b9b94ccf12985885709b2fd832335c5e1c27cb61e32156fdc8f077f7f/pyathena-4.2.1.tar.gz", hash = "sha256:9f73e90b355a7ac5cc75b2d615609e52ccff27726be8eadb3c755ff39a92a549", size = 330992, upload-time = "2026-10-23T09:57:17.148Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/67/f5/77c44ef494a029b1fb23a52ae6d594a49e0824bc337d27a81570ce70f89a/pyathena-4.4.0.tar.gz", hash = "sha256:82468010c7ca6255776c03ab41a0cd422c25913be3eef27f1ca8aef077616f3b", size = 410754, upload-time = "2026-11-30T16:12:03.384Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/02/13/7b5fd9908a7e866d86e45e0f5ef25a076a5b712232a89cddf727bca7022e/pyathena-4.2.1-py3-none-any.whl", hash = "sha256:286839797fc6e830c6e080c15eccd4ed63ddefae238b1fb0156ad395c1422153", size = 405045, upload-time = "2026-10-23T09:57:15.201Z" },
+    { url = "https://files.pythonhosted.org/packages/59/b2/3964916ff18ea76ab548d3ac2cf9397d1ea0db439979e9d4659c2ffcd438/pyathena-4.4.0-py3-none-any.whl", hash = "sha256:16cd9b337cc3dd532e261302a10d62afb3fcc1528d08f814c9142b232055c783", size = 488922, upload-time = "2026-11-30T16:12:01.656Z" },
 ]
 
 [package.optional-dependencies]
