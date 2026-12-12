@@ -104,7 +104,7 @@ _GENERIC_PLANS = [
         True,
     ),
     (
-        "ix_incidents_active_assignee",
+        "ix_incidents_assignee",
         "SELECT id FROM incidents WHERE assignee_user_id = $1 "
         "ORDER BY last_seen_at DESC, id DESC LIMIT $2",
         True,
