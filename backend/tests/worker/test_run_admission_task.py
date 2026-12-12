@@ -50,7 +50,7 @@ def stub_run_path(monkeypatch: pytest.MonkeyPatch) -> Any:
 
     monkeypatch.setattr(lineage_dispatch, "emit_run_lineage_start", lambda *_a, **_k: None)
     monkeypatch.setattr(lineage_dispatch, "emit_run_lineage_terminal", lambda *_a, **_k: None)
-    monkeypatch.setattr(incident_service, "sync_incidents_for_run", lambda *_a, **_k: None)
+    monkeypatch.setattr(incident_service, "sync_incidents_for_run", lambda *_a, **_k: [])
     monkeypatch.setattr(alert_dispatch, "publish_run_outcome", lambda *_a, **_k: None)
     monkeypatch.setattr(tasks, "_alert_datasource_health_for_run", lambda *_a, **_k: None)
     monkeypatch.setattr(tasks, "_run_suite", lambda *_a, **_k: "succeeded")

@@ -27,7 +27,13 @@ from backend.app.db.models import (
     SuiteNotification,
     User,
 )
-from backend.app.services import audit_service, paging, run_service, suite_service
+from backend.app.services import (
+    audit_service,
+    owner_routing,
+    paging,
+    run_service,
+    suite_service,
+)
 from backend.app.services.column_tags import effective_column_tags
 from backend.app.services.incident_evidence import (
     RedactionContext,
@@ -105,24 +111,26 @@ class IncidentResolutionInvalidError(DataQError):
 # ── the fail-soft run hook ────────────────────────────────────────────────────
 
 
-def sync_incidents_for_run(session: Session, *, run_id: uuid.UUID) -> None:
-    """Reconcile incidents from a terminal run's results — **never raises**."""
+def sync_incidents_for_run(session: Session, *, run_id: uuid.UUID) -> list[uuid.UUID]:
+    """Reconcile incidents from a terminal run's results — **never raises**. Returns the ids
+    of the incidents this run opened (empty when the sync failed), for owner routing."""
     try:
-        _sync_incidents_for_run(session, run_id=run_id)
+        return _sync_incidents_for_run(session, run_id=run_id)
     except Exception:
         session.rollback()
         log.exception("incident_sync_failed", run_id=str(run_id))
+        return []
 
 
-def _sync_incidents_for_run(session: Session, *, run_id: uuid.UUID) -> None:
+def _sync_incidents_for_run(session: Session, *, run_id: uuid.UUID) -> list[uuid.UUID]:
     run = session.get(Run, run_id)
     # Only executed runs carry per-check results.
     if run is None or run.status not in ("succeeded", "failed") or run.asset_id is None:
-        return
+        return []
 
     results = list_results(session, run.id)
     if not results:
-        return
+        return []
     asset = session.get(Asset, run.asset_id)
     auto_resolve = auto_resolve_enabled(session, run.suite_id)
 
@@ -148,9 +156,10 @@ def _sync_incidents_for_run(session: Session, *, run_id: uuid.UUID) -> None:
             log.warning("incident_context_resolution_failed", run_id=str(run_id))
 
     opened = attached = resolved = 0
+    opened_ids: list[uuid.UUID] = []
     for result in results:
         if result.status in FAILING_TIERS:
-            _, action = open_or_attach_incident(
+            incident, action = open_or_attach_incident(
                 session,
                 run=run,
                 result=result,
@@ -160,6 +169,8 @@ def _sync_incidents_for_run(session: Session, *, run_id: uuid.UUID) -> None:
             )
             opened += action == "opened"
             attached += action == "attached"
+            if action == "opened":
+                opened_ids.append(incident.id)
         elif result.status == _PASSING_RESULT and auto_resolve:
             # skip/error are operational (not a pass) — they neither open nor
             # resolve; only a genuine pass clears the pair.
@@ -176,6 +187,7 @@ def _sync_incidents_for_run(session: Session, *, run_id: uuid.UUID) -> None:
             attached=attached,
             auto_resolved=resolved,
         )
+    return opened_ids
 
 
 def redact_stale_evidence(session: Session) -> int:
@@ -477,6 +489,7 @@ def assign_incident(
         session.rollback()
         session.refresh(incident)
         return incident
+    assignee: User | None = None
     if assignee_id is not None:
         suite = session.get(Suite, incident.suite_id)
         assignee = session.get(User, assignee_id)
@@ -499,6 +512,8 @@ def assign_incident(
     incident.assignee_user_id = assignee_id
     incident.assigned_at = _now() if assignee_id is not None else None
     incident.assigned_by = user_id if assignee_id is not None else None
+    if assignee is not None:
+        owner_routing.notify_assigned(session, incident, assignee=assignee, assigned_by=user_id)
     audit_service.record_entity_change(
         session,
         action="incident.assign",

@@ -1630,6 +1630,10 @@ class Incident(Base):
     )
     acknowledge_note: Mapped[str | None] = mapped_column(Text)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # How many people owner routing left out when the incident opened (ADR 0056 §5): the
+    # downstream-asset and recipient caps. NULL = not routed; 0 = nobody was left out.
+    owner_notifications_sent: Mapped[int | None] = mapped_column(Integer)
+    owner_notifications_capped: Mapped[int | None] = mapped_column(Integer)
     resolved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )

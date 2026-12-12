@@ -510,7 +510,11 @@ describe('component a11y floor — v1.3 surfaces (CONTRIBUTING rule 44)', () => 
       items: [
         {
           id: 'n1',
+          kind: 'run',
           suite_id: 's1',
+          asset_id: null,
+          occurrences: 1,
+          last_occurred_at: null,
           run_id: 'r1',
           incident_id: 'i1',
           severity: 'fail',
@@ -523,7 +527,11 @@ describe('component a11y floor — v1.3 surfaces (CONTRIBUTING rule 44)', () => 
         },
         {
           id: 'n2',
+          kind: 'run',
           suite_id: 's1',
+          asset_id: null,
+          occurrences: 1,
+          last_occurred_at: null,
           run_id: null,
           incident_id: null,
           severity: 'error',

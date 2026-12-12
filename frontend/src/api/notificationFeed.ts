@@ -11,10 +11,21 @@ import { apiPath } from './path';
 /** The run's worst result tier; `error` = the run failed to execute or a schedule stopped. */
 export type NotificationSeverity = 'pass' | 'warn' | 'fail' | 'critical' | 'error';
 
+/** What an entry is about: a run's outcome, or an incident routed to an asset's owners. */
+export type NotificationKind =
+  'run' | 'incident_owner' | 'incident_downstream' | 'incident_assigned';
+
 /** Mirrors the backend `NotificationRead`. */
 export interface FeedNotification {
   id: string;
-  suite_id: string;
+  kind: NotificationKind;
+  /** Null on an owner entry whose suite you cannot view; `incident_id` is null then too. */
+  suite_id: string | null;
+  /** The asset an owner entry is about (the upstream asset for `incident_downstream`). */
+  asset_id: string | null;
+  /** Incidents folded into a downstream entry within six hours; 1 otherwise. */
+  occurrences: number;
+  last_occurred_at: string | null;
   run_id: string | null;
   incident_id: string | null;
   severity: NotificationSeverity;
