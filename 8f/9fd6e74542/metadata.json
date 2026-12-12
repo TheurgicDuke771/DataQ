@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "8f9fd6e74542",
+  "strategy": "manual-commit",
+  "branch": "feat/2979-read-test-results",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/orchestration/base.py",
+    "backend/app/orchestration/dbt.py",
+    "backend/tests/orchestration/test_dbt_test_results.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/8f/9fd6e74542/0/metadata.json",
+      "transcript": "/8f/9fd6e74542/0/full.jsonl",
+      "compact_transcript": "/8f/9fd6e74542/0/transcript.jsonl",
+      "content_hash": "/8f/9fd6e74542/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 12479,
+    "cache_read_tokens": 1405455,
+    "output_tokens": 5726,
+    "api_call_count": 8
+  },
+  "redaction": {
+    "replacements": 192,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 108,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
