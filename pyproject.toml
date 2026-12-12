@@ -27,7 +27,7 @@ dependencies = [
     "psycopg2-binary==2.9.13",  # swap for psycopg2 in the production image
     # ── Config / validation ──
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
     # ── DQ engine (PINNED — GX v1 API drifts across point releases) ──
     "great-expectations==1.17.2",
     # ── Observability ──
@@ -88,7 +88,7 @@ typecheck = [
     "httpx==0.29.0",
     "psycopg2-binary==2.9.13",
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
     "redis==7.4.1",
     "sqlalchemy==2.0.57",
     "structlog==26.1.0",
