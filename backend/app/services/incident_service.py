@@ -501,7 +501,11 @@ def assign_incident(
         if level not in ACTING_LEVELS:
             session.rollback()
             raise IncidentAssigneeCannotActError(
-                "the assignee needs 'edit' on the incident's suite to acknowledge or resolve it",
+                (
+                    "the assignee needs 'edit' on the incident's suite to acknowledge or resolve it"
+                    if assignee is not None
+                    else f"no user with id {assignee_id}"
+                ),
                 detail={"incident_id": str(incident.id), "user_id": str(assignee_id)},
             )
     audit_before = audit_service.snapshot("incident", incident)

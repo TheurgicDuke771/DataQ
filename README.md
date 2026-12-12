@@ -111,7 +111,7 @@ docker-compose up     # backend :8000 · frontend :3000 · mail :8025
 DataQ serves **60 curated MCP tools** at `https://<your-dataq-host>/mcp/`:
 
 - 35 read-only
-- 18 that change state
+- 19 that change state
 - 6 that open a live datasource connection (gated like writes)
 
 To connect:

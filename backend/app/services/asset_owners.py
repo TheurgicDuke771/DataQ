@@ -47,7 +47,9 @@ class EffectiveOwners:
 def effective_owners(session: Session, assets: Sequence[Asset]) -> dict[uuid.UUID, EffectiveOwners]:
     """Each asset's effective owners, keyed by asset id, in at most two queries."""
     explicit = {a.id: a.owner_user_id for a in assets if a.owner_user_id is not None}
-    derived_for = [a.id for a in assets if a.owner_user_id is None]
+    # Every asset, not only those without an explicit owner: one whose owner no longer loads
+    # falls back to its suites' owners below.
+    derived_for = [a.id for a in assets]
     suites_by_owner: dict[uuid.UUID, dict[uuid.UUID, set[uuid.UUID]]] = defaultdict(
         lambda: defaultdict(set)
     )

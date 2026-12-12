@@ -90,3 +90,17 @@ def test_the_explicit_owner_is_never_withheld(db_session: Any) -> None:
     owners = asset_owners.effective_owners(db_session, [asset])[asset.id]
     named, withheld = owners.visible_to(set())
     assert ([u.id for u in named], withheld) == ([steward.id], 0)
+
+
+def test_an_explicit_owner_that_no_longer_loads_falls_back_to_suite_owners(
+    db_session: Any,
+) -> None:
+    ada = _user(db_session, "ada-fallback@acme.io")
+    asset = _asset(db_session)
+    _suite(db_session, asset, ada)
+    with db_session.no_autoflush:  # a dangling owner id the FK would otherwise refuse
+        asset.owner_user_id = uuid.uuid4()
+        owners = asset_owners.effective_owners(db_session, [asset])
+
+    assert owners[asset.id].source == "suite"
+    assert [u.id for u in owners[asset.id].owners] == [ada.id]
