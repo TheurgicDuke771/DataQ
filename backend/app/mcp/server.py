@@ -4588,7 +4588,9 @@ def get_asset(asset_id: str) -> dict[str, Any]:
     from: `asset` (an owner an admin set on the asset), `suite` (the owners of the
     suites that check it, derived now) or `none` (nobody is recorded; never guess
     one). A suite owner is named only through a suite the caller can view, and
-    `restricted_owner_suite_count` counts the owned suites withheld. So an empty
+    `restricted_owner_suite_count` counts the owned suites withheld. Whenever it is
+    above zero the list is incomplete, empty or not: say "and the owners of N suites
+    you cannot see", never that the named people are the only owners. An empty
     `owners` with `owner_source: suite` means owners exist that you may not name,
     not that the asset is unowned.
 
