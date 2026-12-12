@@ -338,6 +338,37 @@ def test_the_feed_withholds_the_suite_and_incident_from_a_reader_without_view(
     assert up_owner_view["incident_id"] is not None
 
 
+def test_an_entry_written_while_the_reader_could_view_is_withheld_once_they_cannot(
+    world: _World, client: TestClient
+) -> None:
+    reader = world.user("lost-view")
+    world.downstream_of(world.upstream, reader)
+    share = Share(suite_id=world.suite.id, user_id=reader.id, permission="edit")
+    world.db.add(share)
+    world.db.commit()
+    [incident_id] = world.open()
+    owner_routing.route_opened_incidents(world.db, [incident_id])
+    _as(world.up_owner)
+    client.patch(f"/api/v1/incidents/{incident_id}/assignee", json={"user_id": str(reader.id)})
+    assert {n.kind for n in world.feed(reader)} == {"incident_downstream", "incident_assigned"}
+    world.db.delete(share)
+    world.db.commit()
+
+    _as(reader)
+    rows = client.get("/api/v1/notifications").json()
+
+    assert {r["kind"] for r in rows} == {"incident_downstream", "incident_assigned"}
+    for row in rows:
+        shown = row["title"] + row["body"] + row["deep_link"]
+        assert world.suite.name not in shown and world.check.name not in shown
+        assert str(incident_id) not in shown
+        assert row["deep_link"] == f"/assets/{world.upstream.id}"
+        assert (row["suite_id"], row["incident_id"], row["incident_link"]) == (None, None, None)
+        assert world.upstream.name in row["title"]
+    marked = client.post(f"/api/v1/notifications/{rows[0]['id']}/read").json()
+    assert str(incident_id) not in marked["deep_link"] + marked["body"]
+
+
 def test_assigning_someone_else_tells_them_and_self_assignment_tells_nobody(
     world: _World, client: TestClient
 ) -> None:

@@ -66,8 +66,9 @@ class ReadAllResult(ApiModel):
 
 
 def _to_read(
-    row: Notification, asset_id: uuid.UUID | None, *, withheld: bool = False
+    row: Notification, asset_id: uuid.UUID | None, *, hidden: svc.WithheldEntry | None = None
 ) -> NotificationRead:
+    withheld = hidden is not None
     return NotificationRead(
         id=row.id,
         kind=row.kind,
@@ -78,12 +79,16 @@ def _to_read(
         occurrences=row.occurrences,
         last_occurred_at=row.last_occurred_at,
         severity=row.severity,
-        title=row.title,
-        body=row.body,
+        title=hidden.title if hidden is not None else row.title,
+        body=hidden.body if hidden is not None else row.body,
         deep_link=(
-            None
-            if row.run_id is None and row.deep_link.startswith(svc.RUN_LINK_PREFIX)
-            else row.deep_link
+            hidden.deep_link
+            if hidden is not None
+            else (
+                None
+                if row.run_id is None and row.deep_link.startswith(svc.RUN_LINK_PREFIX)
+                else row.deep_link
+            )
         ),
         incident_link=(
             f"/assets/{asset_id}?incident={row.incident_id}"
@@ -119,8 +124,8 @@ def list_notifications(
     rows = svc.list_feed(
         db, user_id=current_user.id, unread_only=unread_only, limit=limit, offset=offset
     )
-    withheld = svc.withheld_suites(db, user_id=current_user.id, rows=[row for row, _ in rows])
-    return [_to_read(row, asset_id, withheld=row.suite_id in withheld) for row, asset_id in rows]
+    hidden = svc.withheld_entries(db, user_id=current_user.id, rows=[row for row, _ in rows])
+    return [_to_read(row, asset_id, hidden=hidden.get(row.id)) for row, asset_id in rows]
 
 
 @router.get(
@@ -158,5 +163,5 @@ def read_notification(
     db: Annotated[Session, Depends(get_db)],
 ) -> NotificationRead:
     row, asset_id = svc.mark_read(db, user_id=current_user.id, notification_id=notification_id)
-    withheld = svc.withheld_suites(db, user_id=current_user.id, rows=[row])
-    return _to_read(row, asset_id, withheld=row.suite_id in withheld)
+    hidden = svc.withheld_entries(db, user_id=current_user.id, rows=[row])
+    return _to_read(row, asset_id, hidden=hidden.get(row.id))

@@ -17,7 +17,7 @@ from backend.app.alerting.base import FAILING_TIERS, RunReport, unverified_check
 from backend.app.core.config import get_settings
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
-from backend.app.db.models import ADMIN_ROLE, Incident, Notification, Share, Suite, User
+from backend.app.db.models import ADMIN_ROLE, Asset, Incident, Notification, Share, Suite, User
 from backend.app.services.suite_authz import effective_permissions
 
 log = get_logger(__name__)
@@ -204,22 +204,57 @@ def record_run_alert(session: Session, report: RunReport) -> int:
 
 # ── the owner's view ──────────────────────────────────────────────────────────
 
-#: Owner-routing kinds whose suite and incident a reader may not be able to view (ADR 0056 §7).
-_ROUTED_KINDS = frozenset({"incident_owner", "incident_downstream"})
+#: Incident kinds whose suite and incident a reader may not be able to view (ADR 0056 §7).
+_ROUTED_KINDS = frozenset({"incident_owner", "incident_downstream", "incident_assigned"})
 
 
-def withheld_suites(
+@dataclass(frozen=True)
+class WithheldEntry:
+    """How an incident entry reads to someone who cannot view its suite now."""
+
+    title: str
+    body: str
+    deep_link: str
+
+
+def withheld_entries(
     session: Session, *, user_id: uuid.UUID, rows: list[Notification]
-) -> set[uuid.UUID]:
-    """The suites of ``rows``' owner-routing entries that ``user_id`` cannot view now. Their
-    entries are read without the suite's id or the incident's: the stored text never named
-    them for such a recipient, and the ids must not either."""
-    suite_ids = {r.suite_id for r in rows if r.kind in _ROUTED_KINDS}
-    if not suite_ids:
-        return set()
+) -> dict[uuid.UUID, WithheldEntry]:
+    """``rows``' incident entries whose suite ``user_id`` cannot view now, keyed by entry id.
+
+    Such an entry is read without the suite's id or the incident's, and with text and a link
+    rebuilt from the upstream asset and the tier: the stored ones may name the suite, the check
+    and the incident, because the reader could view the suite when the entry was written.
+    """
+    routed = [r for r in rows if r.kind in _ROUTED_KINDS and r.suite_id is not None]
+    if not routed:
+        return {}
+    suite_ids = {r.suite_id for r in routed}
     suites = list(session.scalars(select(Suite).where(Suite.id.in_(suite_ids))))
     levels = effective_permissions(session, suites, user_id)
-    return {s for s in suite_ids if levels.get(s) is None}
+    hidden = [r for r in routed if levels.get(r.suite_id) is None]
+    asset_ids = {r.asset_id for r in hidden if r.asset_id is not None}
+    names: dict[uuid.UUID, str] = (
+        dict(
+            session.execute(select(Asset.id, Asset.name).where(Asset.id.in_(asset_ids)))
+            .tuples()
+            .all()
+        )
+        if asset_ids
+        else {}
+    )
+    out: dict[uuid.UUID, WithheldEntry] = {}
+    for row in hidden:
+        asset = (names.get(row.asset_id) if row.asset_id is not None else None) or "an asset"
+        out[row.id] = WithheldEntry(
+            title=f"Incident on {asset} ({row.severity})",
+            body=(
+                f"A check breached ({row.severity}) on {asset}. You cannot view the suite it "
+                "belongs to, so its details are withheld."
+            ),
+            deep_link=f"/assets/{row.asset_id}" if row.asset_id is not None else "/assets",
+        )
+    return out
 
 
 def _own(user_id: uuid.UUID, *, unread_only: bool) -> list[ColumnElement[bool]]:
@@ -327,5 +362,5 @@ __all__ = [
     "record_run_alert",
     "record_schedule_disabled",
     "unread_count",
-    "withheld_suites",
+    "withheld_entries",
 ]

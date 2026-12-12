@@ -120,7 +120,9 @@ configured.
 - **What you are told depends on what you can see.** If you can view the failing suite, the
   entry names the suite and the check and links to the incident. If you cannot (common for a
   downstream owner), it names only the upstream asset, the check's dimension, the tier and the
-  time, and links to the asset page. The feed then returns no suite or incident id for it.
+  time, and links to the asset page. The feed then returns no suite or incident id for it. If
+  you lose access to the suite later, entries about it read the same way, including ones
+  written while you could see it and an incident you were assigned.
 - **Storms are capped and folded.** One incident reaches at most 25 downstream assets and 20
   people. The incident's `owner_notifications_sent` says how many owners were told, and
   `owner_notifications_capped` how many the caps left out.
