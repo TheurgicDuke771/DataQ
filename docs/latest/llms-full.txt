@@ -5120,6 +5120,11 @@ section below.
   assets and 20 people, and the incident records how many owners were told and how many the
   caps left out. A downstream owner's entries for the same upstream asset fold together over
   six hours.
+- **Assign incidents from the asset page.** The incidents panel shows each incident's assignee,
+  filters to *Assigned to me* or *Unowned*, and lets anyone with edit on the suite pick an
+  assignee from the people who can act on it. An incident whose assignee has lost edit reads as
+  unowned. The evidence drawer names the assignee and how many asset owners were told.
+  `GET /incidents/{id}/assignable` lists who an incident can be assigned to.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
@@ -7878,6 +7883,7 @@ URL); linking/unlinking a suite follows that suite's own `view`/`edit` grant.
 | GET | `/assets/{id}/column-lineage` | Trace one column's lineage upstream or downstream. |
 | GET | `/incidents` · `/incidents/{id}` | Open/acknowledged/resolved incidents with the evidence card (suite-granted; 404-no-leak). Each carries `assignee` (null when nobody is assigned) and `assignee_has_access`; the list filters by `assignee=me\|none\|<user id>`. |
 | POST | `/incidents/{id}/ack` · `/incidents/{id}/resolve` | Lifecycle transitions (requires `edit` on the suite). |
+| GET | `/incidents/{id}/assignable` | Who the incident can be assigned to: everyone with `edit` or better on its suite (its owner, `edit` grantees, workspace admins; never a workspace Viewer), sorted by name. Needs `edit` on the suite. |
 | PATCH | `/incidents/{id}/assignee` | Assign (`{"user_id": …}`) or unassign (`{"user_id": null}`). The caller and the assignee both need `edit` on the suite; a resolved incident's assignee is fixed (409). |
 | GET | `/incidents/{id}/narrative` | The latest root-cause narrative for an incident (`view`). |
 

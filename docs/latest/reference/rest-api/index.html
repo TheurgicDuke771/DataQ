@@ -3253,6 +3253,11 @@ URL); linking/unlinking a suite follows that suite's own <code>view</code>/<code
 <td>Lifecycle transitions (requires <code>edit</code> on the suite).</td>
 </tr>
 <tr>
+<td>GET</td>
+<td><code>/incidents/{id}/assignable</code></td>
+<td>Who the incident can be assigned to: everyone with <code>edit</code> or better on its suite (its owner, <code>edit</code> grantees, workspace admins; never a workspace Viewer), sorted by name. Needs <code>edit</code> on the suite.</td>
+</tr>
+<tr>
 <td>PATCH</td>
 <td><code>/incidents/{id}/assignee</code></td>
 <td>Assign (<code>{"user_id": …}</code>) or unassign (<code>{"user_id": null}</code>). The caller and the assignee both need <code>edit</code> on the suite; a resolved incident's assignee is fixed (409).</td>

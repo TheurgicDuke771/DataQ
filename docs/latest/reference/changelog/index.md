@@ -43,6 +43,11 @@ section below.
   assets and 20 people, and the incident records how many owners were told and how many the
   caps left out. A downstream owner's entries for the same upstream asset fold together over
   six hours.
+- **Assign incidents from the asset page.** The incidents panel shows each incident's assignee,
+  filters to *Assigned to me* or *Unowned*, and lets anyone with edit on the suite pick an
+  assignee from the people who can act on it. An incident whose assignee has lost edit reads as
+  unowned. The evidence drawer names the assignee and how many asset owners were told.
+  `GET /incidents/{id}/assignable` lists who an incident can be assigned to.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
