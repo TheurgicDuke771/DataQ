@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b1g3yaqzv</task-id>
+<tool-use-id>toolu_0196qa83AERza2hY9DJ7s8uo</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/b1g3yaqzv.output</output-file>
+<status>failed</status>
+<summary>Background command "Wait for #3035 green, then squash-merge" failed with exit code 2</summary>
+</task-notification>
