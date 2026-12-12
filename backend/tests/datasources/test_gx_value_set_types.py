@@ -51,6 +51,12 @@ def test_a_date_like_code_is_text_on_a_text_column(
     assert (result.errored, result.error_message, result.success) == (False, None, verdict)
 
 
+def _driver(module: str, name: str) -> Any:
+    import importlib
+
+    return getattr(importlib.import_module(module), name)()
+
+
 class _Wrapped(sa.types.TypeDecorator[Any]):
     impl = sa.types.Date
     cache_ok = True
@@ -67,6 +73,14 @@ class _Wrapped(sa.types.TypeDecorator[Any]):
         (None, True),
         ("TIMESTAMP_NTZ", True),
         ("date", True),
+        # Real dialect classes that are not sa.Date/DateTime subclasses, or wrap one.
+        (_driver("snowflake.sqlalchemy", "TIMESTAMP_NTZ"), True),
+        (_driver("snowflake.sqlalchemy", "TIMESTAMP_TZ"), True),
+        (_driver("databricks.sqlalchemy", "TIMESTAMP"), True),
+        (_driver("databricks.sqlalchemy", "TIMESTAMP_NTZ"), True),
+        (_driver("pyathena.sqlalchemy.types", "AthenaTimestamp"), True),
+        (_driver("pyathena.sqlalchemy.types", "AthenaDate"), True),
+        (_driver("sqlalchemy_bigquery", "STRING"), False),
         (sa.types.String(), False),
         (sa.types.Integer(), False),
         ("VARCHAR(20)", False),
@@ -92,3 +106,39 @@ def test_the_value_set_follows_the_named_column_case_insensitively_when_unambigu
     assert gx_metrics.typed_value_set(raw, "a", ambiguous)[0] == datetime.date(2026, 1, 1)
     assert gx_metrics.typed_value_set(raw, "missing", None)[0] == datetime.date(2026, 1, 1)
     assert gx_metrics.typed_value_set([], "code", metrics) == []
+
+
+@pytest.mark.parametrize(
+    "value_set",
+    [["x", "x"], ["2026-01-01", "2026-01-01"], ["x", "2026-01-01", "x"]],
+    ids=["text", "date-like", "mixed"],
+)
+def test_a_repeated_value_is_counted_once(batch: tuple[Any, Any], value_set: list[str]) -> None:
+    context, batch_definition = batch
+    checks = [
+        CheckSpec("expect_column_distinct_values_to_contain_set", {"column": c, "value_set": v})
+        for c, v in (("code", value_set), ("day", ["2026-01-02", "2026-01-02"]))
+    ]
+    outcome = run_expectations(
+        context, batch_definition=batch_definition, checks=checks, name="dup"
+    )
+    assert [(r.errored, r.success) for r in outcome.checks] == [(False, True), (False, True)]
+
+
+@pytest.mark.parametrize(
+    "provider",
+    [
+        gx_metrics.BoundedDistinctValuesMissingFromColumn,
+        gx_metrics.TypedDistinctValuesMissingFromColumnCount,
+        gx_metrics.TypedDistinctValuesNotInSet,
+        gx_metrics.TypedDistinctValuesNotInSetCount,
+    ],
+)
+def test_each_provider_receives_the_column_types(provider: Any) -> None:
+    """Without this GX dependency every column reads as unknown and the old coercion returns."""
+    from great_expectations.validator.metric_configuration import MetricConfiguration
+
+    metric = MetricConfiguration(
+        provider.metric_name, {"column": "code", "batch_id": "b"}, {"value_set": []}
+    )
+    assert "table.column_types" in provider._get_evaluation_dependencies(metric)

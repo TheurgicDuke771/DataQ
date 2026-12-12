@@ -208,7 +208,7 @@ class TypedDistinctValuesMissingFromColumnCount(ColumnDistinctValuesMissingFromC
             .select_from(selectable)
         )
         found = execution_engine.execute_query(query).scalar() or 0
-        return len(value_set) - int(found)
+        return len(set(value_set)) - int(found)  # a repeated value is missing once
 
 
 def _not_in_set(column: sa.ColumnClause[Any], value_set: list[Any]) -> list[Any]:
