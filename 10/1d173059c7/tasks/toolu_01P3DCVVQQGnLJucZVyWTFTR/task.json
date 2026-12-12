@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01P3DCVVQQGnLJucZVyWTFTR",
+  "agent_id": "a31d9ed743812c6ac",
+  "subagent_type": "migration-safety",
+  "task_description": "Migration-safety review of PR 3035",
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 39751,
+    "cache_read_tokens": 66229,
+    "output_tokens": 4502,
+    "api_call_count": 3
+  },
+  "started_at": "2026-12-12T08:13:14.066524+05:30",
+  "completed_at": "2026-12-12T08:13:37.934166+05:30"
+}

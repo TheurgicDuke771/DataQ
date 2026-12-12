@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "101d173059c7",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-ownership-schema",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/alembic/versions/84d03ba37c54_add_incident_assignee_and_notification_kind.py",
+    "backend/app/db/models.py",
+    "backend/tests/db/test_incident_assignee_migration.py",
+    "backend/tests/db/test_index_binding_audit.py",
+    "docs/site/adr/0056-incident-ownership-and-owner-routing.md",
+    "docs/site/architecture/partial-indexes-and-the-driver.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/10/1d173059c7/0/metadata.json",
+      "transcript": "/10/1d173059c7/0/full.jsonl",
+      "compact_transcript": "/10/1d173059c7/0/transcript.jsonl",
+      "content_hash": "/10/1d173059c7/0/content_hash.txt",
+      "prompt": "/10/1d173059c7/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 78,
+    "cache_creation_tokens": 129223,
+    "cache_read_tokens": 5771496,
+    "output_tokens": 23444,
+    "api_call_count": 39,
+    "subagent_tokens": {
+      "input_tokens": 12,
+      "cache_creation_tokens": 112516,
+      "cache_read_tokens": 120919,
+      "output_tokens": 4821,
+      "api_call_count": 5
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 145,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 67,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
