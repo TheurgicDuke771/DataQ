@@ -91,14 +91,19 @@ class TeamsPublisher:
                 failed_checks=report.failed_checks,
             )
 
-        def on_error(_exc: BaseException) -> None:
+        def on_error(exc: BaseException) -> None:
             # One bad destination must not block delivery to the others.
-            log.exception("teams_destination_send_failed", run_id=str(report.run_id))
+            log.error("teams_destination_send_failed", run_id=str(report.run_id), exc_info=exc)
 
         # The same URL twice (a channel points at what the suite's own field resolves to)
         # sends once.
         outcomes += delivery.send_to_each(
-            targets, send, url_of=str, allowed=allowed, on_error=on_error
+            targets,
+            send,
+            url_of=str,
+            allowed=allowed,
+            on_error=on_error,
+            log_context={"run_id": str(report.run_id), "channel_type": "teams"},
         )
         if outcomes and not any(o.status == delivery.DELIVERED for o in outcomes):
             # Every destination failed/was blocked — the aggregate signal

@@ -118,14 +118,14 @@ def test_a_failed_first_delivery_does_not_suppress_the_repeat(
     db_session: Any, monkeypatch: pytest.MonkeyPatch, teams: None
 ) -> None:
     suite, check = _suite(db_session)
-    post = _Post({_WS_URL: [503, 200]})
+    post = _Post({_WS_URL: [503, 503, 200]})
     monkeypatch.setattr(httpx, "post", post)
 
     _publish(db_session, suite, check, seq=1)
     _publish(db_session, suite, check, seq=2)
 
-    # The first alert was lost to a 503; the unchanged repeat must try again.
-    assert post.calls == [_WS_URL, _WS_URL]
+    # The first alert was lost to a 503 and its retry; the unchanged repeat must try again.
+    assert post.calls == [_WS_URL] * 3
     record = _records(db_session, suite)["suite"]
     assert (record.outcome, record.reason, record.http_status) == ("delivered", None, None)
 
@@ -184,7 +184,7 @@ def test_a_destination_that_keeps_failing_is_retried_on_every_repeat(
     for seq in (1, 2, 3):
         _publish(db_session, suite, check, seq=seq)
 
-    assert post.calls == [_WS_URL] * 3
+    assert post.calls == [_WS_URL] * 3, "a 5xx may follow a delivery: never retried"
     record = _records(db_session, suite)["suite"]
     assert (record.outcome, record.reason, record.http_status) == ("failed", "receiver_error", 500)
     assert record.delivered_at is None

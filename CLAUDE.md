@@ -290,7 +290,11 @@ or parked in `Parked — blocked on cloud infrastructure` (label `blocked/infra`
 2026-12-11. Weeks 1–2 decisions are made ([context/research-v1.5.md](context/research-v1.5.md)):
 features incident ownership (#2978) and dbt test-results import (#2979), each ADR-first; no
 OpenLineage receiver (#2980, enrich emission); a **full move to uv** (ADR 0054, #2523:
-CI, the image, the local env and Dependabot use uv). Weeks 3–4 (resilience epic #2636) are under way.
+CI, the image, the local env and Dependabot use uv). **Weeks 3–4 (resilience epic #2636)
+closed 2026-12-12**: DR guide, broker-aware `/readyz`, backup scripts, platform metrics over
+OTLP (ADR 0055), per-destination delivery outcomes with one in-run retry; #2641 and #3022 stay
+parked. Weeks 5–7: ADRs 0056 (incident ownership) and 0057 (dbt test-results import) were
+accepted by the owner on 2026-12-12; the builds are under way, 0056 first.
 - **Active blockers:** none. The Databricks Free Edition warehouse starts again (owner signed in
   2026-12-11); it stays stopped by default.
 - **Accepted advisories:** four `orjson` 3.13.0 advisories with no fixed release are ignored by

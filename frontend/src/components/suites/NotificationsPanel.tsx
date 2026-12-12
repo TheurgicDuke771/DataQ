@@ -8,6 +8,7 @@ import {
   putNotifications,
   type SuiteNotification,
   type SuiteNotificationUpdate,
+  type SuiteOwnDelivery,
 } from '../../api/notifications';
 import {
   type LegacyDestination,
@@ -97,6 +98,7 @@ export function NotificationsPanel({
               onChanged={reload}
             />
             <ChannelPicker key={channelsEpoch} suiteId={suiteId} canManage={canManage} />
+            <OwnDeliveryFailures deliveries={state.data.deliveries} />
           </Flex>
         )}
       </Card>
@@ -190,6 +192,32 @@ function ChannelPicker({ suiteId, canManage }: { suiteId: string; canManage: boo
         <Link to="/admin/settings">Settings → Notification channels</Link> and linked here. A suite
         with none linked still alerts through the workspace defaults.
       </Typography.Text>
+    </Flex>
+  );
+}
+
+const OWN_LABELS: Record<SuiteOwnDelivery['channel_type'], string> = {
+  teams: 'Teams webhook',
+  slack: 'Slack webhook',
+  email: 'Email recipients',
+};
+
+/** The suite's own Teams/Slack/email destinations whose last delivery failed, named in text. A
+ *  linked channel's failure shows beside the channel instead. */
+function OwnDeliveryFailures({ deliveries }: { deliveries: SuiteOwnDelivery[] | undefined }) {
+  const failed = (deliveries ?? []).filter((d) => d.delivery.state === 'failed');
+  if (failed.length === 0) return null;
+  return (
+    <Flex vertical gap={8}>
+      {failed.map((d) => (
+        <Flex key={d.channel_type} gap={4} align="start">
+          <Typography.Text strong>
+            {OWN_LABELS[d.channel_type]}{' '}
+            {d.source === 'suite' ? '(this suite)' : '(workspace default)'}
+          </Typography.Text>
+          <DeliveryState delivery={d.delivery} />
+        </Flex>
+      ))}
     </Flex>
   );
 }

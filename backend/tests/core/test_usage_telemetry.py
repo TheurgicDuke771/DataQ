@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -271,6 +273,72 @@ def test_file_sink_that_cannot_be_written_leaves_telemetry_off(tmp_path: Path) -
     assert usage_telemetry.configured() is False
 
 
+def test_a_forked_child_never_exports_through_the_inherited_providers(
+    tmp_path: Path, db_session: Any, admin: User
+) -> None:
+    """The SDK restarts an inherited reader's thread in a forked child: without the owner
+    check the child writes the parent's count again, and the backend counts it twice."""
+    path = tmp_path / "events.jsonl"
+    settings = _settings(telemetry_sink="file", telemetry_file_path=str(path))
+    assert usage_telemetry.configure("dataq-worker", settings)
+    svc.set_enabled(db_session, enabled=True, actor=admin)
+    assert usage_telemetry.emit(UsageEvent.CONNECTION_CREATED, session=db_session, type="s3")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)  # fork with threads
+        pid = os.fork()
+    if pid == 0:  # pragma: no cover - the child
+        code = 1
+        try:
+            inherited = usage_telemetry._state
+            assert inherited is not None
+            inherited.meter_provider.force_flush()
+            inherited.logger.emit(event_name="dataq.usage.app_started", body="app_started")
+            code = 0
+        finally:
+            os._exit(code)  # never return into the parent's pytest
+    _, status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(status) == 0
+    usage_telemetry.flush()
+
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [(line["type"], line.get("value")) for line in lines] == [("event", None), ("metric", 1)]
+    assert len(lines[1]["resource"]["service.instance.id"]) == 32
+
+
+def test_a_forked_child_builds_its_own_providers(
+    db_session: Any, admin: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A child never writes into its parent's providers; it records under its own instance."""
+    from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+
+    parent_logs, parent_metrics = _capture()
+    svc.set_enabled(db_session, enabled=True, actor=admin)
+    assert usage_telemetry.emit(UsageEvent.APP_STARTED, session=db_session, service="worker")
+    parent = parent_metrics.get_metrics_data().resource_metrics[0].resource.attributes
+    real_pid = os.getpid()
+    monkeypatch.setattr(os, "getpid", lambda: real_pid + 1)
+    assert not usage_telemetry.configured()
+
+    # Without a sink of its own the child records nothing, rather than into the parent's.
+    assert (
+        usage_telemetry.emit(UsageEvent.APP_STARTED, session=db_session, service="worker") is False
+    )
+    assert not usage_telemetry.first_in_window("sign-in")
+    assert _counter_points(parent_metrics) == [({"event": "app_started", "service": "worker"}, 1)]
+    assert len(parent_logs.get_finished_logs()) == 1
+
+    child_logs, child_metrics = InMemoryLogRecordExporter(), InMemoryMetricReader()
+    assert usage_telemetry.configure(
+        "test", log_exporters=[child_logs], metric_readers=[child_metrics]
+    )
+    assert usage_telemetry.emit(UsageEvent.APP_STARTED, session=db_session, service="worker")
+    child = child_metrics.get_metrics_data().resource_metrics[0].resource.attributes
+    assert child["service.instance.id"] != parent["service.instance.id"]
+    assert _counter_points(child_metrics) == [({"event": "app_started", "service": "worker"}, 1)]
+    assert len(child_logs.get_finished_logs()) == 1
+
+
 def test_otlp_sink_wires_the_metric_exporter_to_the_metrics_path() -> None:
     settings = _settings(
         telemetry_sink="otlp", otel_exporter_otlp_endpoint="http://collector:4318/"
@@ -282,7 +350,7 @@ def test_otlp_sink_wires_the_metric_exporter_to_the_metrics_path() -> None:
     state = usage_telemetry._state
     assert state is not None
     readers = state.metric_readers
-    assert [type(r._exporter).__name__ for r in readers] == ["OTLPMetricExporter"]
+    assert [type(r._exporter.wrapped).__name__ for r in readers] == ["OTLPMetricExporter"]
 
 
 def test_off_sink_configures_nothing() -> None:

@@ -2490,16 +2490,11 @@ def get_notification_config(suite_id: str) -> dict[str, Any]:
         # The last delivery at each destination this suite has now (#2639). Email is listed
         # whenever recipients exist, SMTP or not: a send with no SMTP is a recorded failure.
         states = delivery_service.suite_destination_states(session, sid)
-        own = {
-            "teams": (config and config.webhook_secret_ref) or settings.teams_webhook_secret_name,
-            "slack": (config and config.slack_webhook_secret_ref)
-            or settings.slack_webhook_secret_name,
-            "email": (config and config.email_recipients) or settings.email_to,
-        }
         deliveries = [
             _destination_delivery(channel_type, None, None, states)
-            for channel_type, value in own.items()
-            if value
+            for channel_type, _source in notification_service.suite_own_destinations(
+                config, settings
+            )
         ] + [
             _destination_delivery(c.type, c.id, c.name, states)
             for c in linked_channels

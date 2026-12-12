@@ -63,6 +63,7 @@ def test_get_returns_defaults_when_unconfigured(client: TestClient, db_session: 
         "has_webhook": False,
         "has_slack_webhook": False,
         "email_recipients": None,
+        "deliveries": [],  # no workspace default in the test settings
     }
 
 

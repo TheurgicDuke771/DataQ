@@ -8,17 +8,26 @@ never exception text: webhook URLs and SMTP replies can carry secrets and addres
 
 from __future__ import annotations
 
+import contextlib
 import smtplib
 import ssl
+import time
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final, Literal
 
 import httpx
 
+from backend.app.core.logging import get_logger
 from backend.app.core.secrets import SecretNotFoundError, SecretStoreUnavailableError
+
+log = get_logger(__name__)
+
+#: The wait between a transient failure and its retry; tests replace it.
+_sleep: Callable[[float], None] = time.sleep
 
 DeliveryStatus = Literal["delivered", "failed", "skipped"]
 DELIVERED: Final[DeliveryStatus] = "delivered"
@@ -77,8 +86,7 @@ REASON_TEXT: Final[dict[DeliveryReason, str]] = {
         "The secret store could not be reached, so nothing was sent."
     ),
     DeliveryReason.NOT_CONFIGURED: (
-        "Email has recipients but the workspace SMTP settings are incomplete, so nothing was "
-        "sent."
+        "Email has recipients but the workspace SMTP settings are incomplete, so nothing was sent."
     ),
     DeliveryReason.SMTP_AUTH: "The SMTP server rejected DataQ's login.",
     DeliveryReason.SMTP_REFUSED: "The SMTP server refused the message, sender or recipients.",
@@ -150,6 +158,10 @@ def classify_delivery_error(exc: BaseException) -> tuple[DeliveryReason, int | N
     if isinstance(exc, smtplib.SMTPAuthenticationError):
         return DeliveryReason.SMTP_AUTH, None
     # Every smtplib error is an OSError: the transport-level ones first, then the replies.
+    if isinstance(exc, smtplib.SMTPServerDisconnected) and isinstance(
+        exc.__context__, TimeoutError
+    ):  # smtplib turns a read timeout into a disconnect
+        return DeliveryReason.TIMEOUT, None
     if isinstance(exc, smtplib.SMTPConnectError | smtplib.SMTPServerDisconnected):
         return DeliveryReason.UNREACHABLE, None
     if isinstance(exc, smtplib.SMTPException):
@@ -157,6 +169,107 @@ def classify_delivery_error(exc: BaseException) -> tuple[DeliveryReason, int | N
     if isinstance(exc, httpx.TransportError | ssl.SSLError | OSError):
         return DeliveryReason.UNREACHABLE, None
     return DeliveryReason.UNKNOWN, None
+
+
+#: HTTP statuses that say the receiver did not take the message, so a retry cannot post twice.
+_RETRY_STATUSES: Final = frozenset({408, 429, 503})
+#: The wait before a channel's retries.
+RETRY_BACKOFF_S: Final = 2.0
+#: No retry starts once this long has passed since the alert began sending. One deadline
+#: covers every channel of a publish (see `retry_window`).
+RETRY_BUDGET_S: Final = 20.0
+
+_NOT_DELIVERED: Final = "_dataq_not_delivered"
+_deadline: ContextVar[float | None] = ContextVar("alert_retry_deadline", default=None)
+
+
+def mark_not_delivered[E: BaseException](exc: E) -> E:
+    """Record that `exc` was raised before the message was handed over (connecting,
+    negotiating TLS, signing in), so a retry cannot deliver it twice."""
+    setattr(exc, _NOT_DELIVERED, True)
+    return exc
+
+
+def _certificate_rejected(exc: BaseException) -> bool:
+    seen: BaseException | None = exc
+    for _ in range(8):  # the chain httpx and smtplib build is short; never loop forever
+        if seen is None:
+            return False
+        if isinstance(seen, ssl.SSLCertVerificationError):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return False
+
+
+def is_retryable(exc: BaseException) -> bool:
+    """Whether one more attempt is worth it and cannot deliver the message twice: the
+    receiver provably did not take the first. A read timeout or a gateway error (500, 502,
+    504) after the request went out may follow a delivery, so it is not retried."""
+    if _certificate_rejected(exc):
+        return False
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in _RETRY_STATUSES
+    if isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout | httpx.PoolTimeout):
+        return True
+    if isinstance(exc, smtplib.SMTPResponseException):  # a 4xx reply refused it for now
+        return 400 <= exc.smtp_code < 500
+    if getattr(exc, _NOT_DELIVERED, False):
+        return classify_delivery_error(exc)[0] in (
+            DeliveryReason.UNREACHABLE,
+            DeliveryReason.TIMEOUT,
+        )
+    return False
+
+
+@contextlib.contextmanager
+def retry_window(clock: Callable[[], float] = time.monotonic) -> Iterator[None]:
+    """Start one retry deadline for everything sent inside: a publish's channels share it."""
+    token = _deadline.set(clock() + RETRY_BUDGET_S)
+    try:
+        yield
+    finally:
+        _deadline.reset(token)
+
+
+def _retry_deadline(clock: Callable[[], float]) -> float:
+    deadline = _deadline.get()
+    return deadline if deadline is not None else clock() + RETRY_BUDGET_S
+
+
+def _log_retry(event: str, exc: BaseException, context: Mapping[str, str], **extra: object) -> None:
+    reason, http_status = classify_delivery_error(exc)
+    log.warning(event, reason=reason, http_status=http_status, **context, **extra)
+
+
+def send_with_retry(
+    send: Callable[[], None],
+    *,
+    log_context: Mapping[str, str] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Send; after a retryable failure (`is_retryable`) wait `RETRY_BACKOFF_S` and send once
+    more, unless the retry deadline would have passed. The last failure raises, chained to
+    the first."""
+    context = log_context or {}
+    deadline = _retry_deadline(clock)
+    try:
+        send()
+        return
+    except Exception as first:
+        if not is_retryable(first):
+            raise
+        if clock() + RETRY_BACKOFF_S >= deadline:
+            _log_retry("alert_delivery_retry_skipped", first, context, why="budget")
+            raise
+        _log_retry("alert_delivery_retrying", first, context)
+        (sleep or _sleep)(RETRY_BACKOFF_S)
+        try:
+            send()
+        except Exception as second:
+            _log_retry("alert_delivery_retry_failed", second, context)
+            raise second from first
+        log.info("alert_delivery_retry_recovered", **context)
 
 
 def wanted(redeliver_only: frozenset[Destination] | None, destination: Destination) -> bool:
@@ -210,24 +323,72 @@ def send_to_each[T](
     url_of: Callable[[T], str],
     allowed: Callable[[T], bool],
     on_error: Callable[[BaseException], None],
+    log_context: Mapping[str, str] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> list[DeliveryOutcome]:
     """Send once per distinct URL (to the first target with it) and give every destination
     behind that URL the outcome: two destinations that resolve to the same URL receive one
     message, and both record it. One failing URL never stops the others.
+
+    A URL whose failure `is_retryable` is sent once more after every first attempt, behind
+    one `RETRY_BACKOFF_S` wait, while the retry deadline has not passed; its host is checked
+    again first. The outcome is the retry's, or the first attempt's when no retry started.
+    An `allowed` that raises fails the URL like a send that raised: nothing is sent.
     """
+    context = log_context or {}
+    deadline = _retry_deadline(clock)
     by_url: dict[str, tuple[T, list[Destination]]] = {}
     for destination, target in targets:
         by_url.setdefault(url_of(target), (target, []))[1].append(destination)
     outcomes: list[DeliveryOutcome] = []
-    for target, destinations in by_url.values():
-        if not allowed(target):
-            outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
-            continue
+    retries: list[tuple[T, list[Destination], BaseException]] = []
+
+    def fail(destinations: list[Destination], exc: BaseException) -> None:
+        outcomes.extend(failed_from(d, exc) for d in destinations)
         try:
+            on_error(exc)
+        except Exception:  # reporting a failure must not lose the outcomes gathered
+            log.warning("alert_delivery_error_report_failed", exc_info=True)
+
+    for target, destinations in by_url.values():
+        try:
+            if not allowed(target):
+                outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
+                continue
             send(target)
         except Exception as exc:
-            on_error(exc)
-            outcomes += [failed_from(d, exc) for d in destinations]
+            if is_retryable(exc):
+                retries.append((target, destinations, exc))
+            else:
+                fail(destinations, exc)
             continue
+        outcomes += [delivered(d) for d in destinations]
+    if not retries:
+        return outcomes
+
+    if clock() + RETRY_BACKOFF_S >= deadline:  # no time to wait first: no retry
+        for _, destinations, first in retries:
+            _log_retry("alert_delivery_retry_skipped", first, context, why="budget")
+            fail(destinations, first)
+        return outcomes
+    for _, _, first in retries:
+        _log_retry("alert_delivery_retrying", first, context)
+    (sleep or _sleep)(RETRY_BACKOFF_S)
+    for target, destinations, first in retries:
+        if clock() >= deadline:
+            _log_retry("alert_delivery_retry_skipped", first, context, why="budget")
+            fail(destinations, first)
+            continue
+        try:
+            if not allowed(target):  # the host may resolve elsewhere now
+                outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
+                continue
+            send(target)
+        except Exception as exc:
+            _log_retry("alert_delivery_retry_failed", exc, context)
+            fail(destinations, exc)
+            continue
+        log.info("alert_delivery_retry_recovered", **context)
         outcomes += [delivered(d) for d in destinations]
     return outcomes

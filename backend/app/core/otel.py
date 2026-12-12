@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import os
+from typing import TYPE_CHECKING, Any
 
 from backend.app.core.config import Settings, get_settings
 
@@ -117,3 +118,62 @@ def build_log_exporters(settings: Settings | None = None) -> list[LogRecordExpor
         exporters.append(OTLPLogExporter(endpoint=f"{base}/v1/logs"))
 
     return exporters
+
+
+def owned_metric_exporter(pid: int, exporter: Any) -> Any:
+    """Wrap `exporter` so only process `pid` exports through it. The SDK restarts an
+    inherited reader's thread in a forked child, which would send the parent's counts again.
+    """
+    from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult
+
+    class _Owned(MetricExporter):  # type: ignore[misc]  # untyped SDK base
+        def __init__(self) -> None:
+            super().__init__(
+                preferred_temporality=exporter._preferred_temporality,
+                preferred_aggregation=exporter._preferred_aggregation,
+            )
+            self.wrapped = exporter
+
+        def export(self, metrics_data: Any, timeout_millis: float = 10_000, **kwargs: Any) -> Any:
+            if os.getpid() != pid:
+                return MetricExportResult.SUCCESS
+            return exporter.export(metrics_data, timeout_millis=timeout_millis, **kwargs)
+
+        def force_flush(self, timeout_millis: float = 10_000) -> bool:
+            if os.getpid() != pid:
+                return True
+            return bool(exporter.force_flush(timeout_millis=timeout_millis))
+
+        def shutdown(self, timeout_millis: float = 30_000, **kwargs: Any) -> None:
+            if os.getpid() != pid:
+                return
+            exporter.shutdown(timeout_millis=timeout_millis, **kwargs)
+
+    return _Owned()
+
+
+def owned_log_exporter(pid: int, exporter: Any) -> Any:
+    """`owned_metric_exporter` for log records: a forked child never exports through a
+    processor it inherited, under its parent's resource."""
+    from opentelemetry.sdk._logs.export import LogRecordExporter, LogRecordExportResult
+
+    class _Owned(LogRecordExporter):  # type: ignore[misc]  # untyped SDK base
+        def __init__(self) -> None:
+            self.wrapped = exporter
+
+        def export(self, batch: Any) -> Any:
+            if os.getpid() != pid:
+                return LogRecordExportResult.SUCCESS
+            return exporter.export(batch)
+
+        def force_flush(self, timeout_millis: int = 30_000) -> bool:
+            if os.getpid() != pid:
+                return True
+            return bool(exporter.force_flush(timeout_millis=timeout_millis))
+
+        def shutdown(self) -> None:
+            if os.getpid() != pid:
+                return
+            exporter.shutdown()
+
+    return _Owned()
