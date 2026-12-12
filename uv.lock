@@ -156,7 +156,7 @@ wheels = [
 
 [[package]]
 name = "anthropic"
-version = "2.14.0"
+version = "2.18.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -168,9 +168,9 @@ dependencies = [
     { name = "sniffio" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ae/ca/714857a41e333b9292b1db0d642d46256d27b3efe4697df642286ca23ad9/anthropic-2.14.0.tar.gz", hash = "sha256:afb02f4df8efba429ff769bbfd71340d8b244b41ba42c073a45cc307702549fe", size = 2090851, upload-time = "2026-11-24T21:01:49.208Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/28/8bb3a8f14c0eefe553f0eefe6a31021475bf7e0cb4335aaf4edef6807ccd/anthropic-2.18.0.tar.gz", hash = "sha256:5c7b1a48ad364b5f797787baf12996a92e3a4a48b47808f5320944349839722d", size = 2264424, upload-time = "2026-12-07T18:37:01.937Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5d/27/8bbae12e619497c651f35fec779389ab04e6b7b92b022f94390ec82be973/anthropic-2.14.0-py3-none-any.whl", hash = "sha256:5cf986851f61c0858ac88c6f7c28490369a68ff4a89c309849605b764da0664d", size = 2726387, upload-time = "2026-11-24T21:01:46.861Z" },
+    { url = "https://files.pythonhosted.org/packages/39/fa/f38a0dd9787fb589606a942d35b9192bc4b857ec1b09ad523324251c330e/anthropic-2.18.0-py3-none-any.whl", hash = "sha256:9e6e8c2bffbaf16176c478156c9063788b60e7f2a6738c190348ea9cbeca3a16", size = 2918501, upload-time = "2026-12-07T18:37:03.654Z" },
 ]
 
 [[package]]
@@ -900,7 +900,7 @@ typecheck = [
 requires-dist = [
     { name = "adlfs", specifier = "==2026.8.0" },
     { name = "alembic", specifier = "==1.20.1" },
-    { name = "anthropic", specifier = "==2.14.0" },
+    { name = "anthropic", specifier = "==2.18.0" },
     { name = "azure-identity", specifier = "==1.27.1" },
     { name = "azure-keyvault-secrets", specifier = "==4.12.0" },
     { name = "azure-monitor-opentelemetry-exporter", specifier = "==1.0.0b59" },
@@ -958,7 +958,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "anthropic", specifier = "==2.14.0" },
+    { name = "anthropic", specifier = "==2.18.0" },
     { name = "anyio", specifier = ">=4.16" },
     { name = "bandit", extras = ["toml"], specifier = "==1.9.4" },
     { name = "black", specifier = "==26.10.1" },
@@ -1006,7 +1006,7 @@ tooling = [
     { name = "ruff", specifier = "==0.17.6" },
 ]
 typecheck = [
-    { name = "anthropic", specifier = "==2.14.0" },
+    { name = "anthropic", specifier = "==2.18.0" },
     { name = "fastapi", specifier = "==0.165.1" },
     { name = "fastapi-azure-auth", specifier = "==5.3.0" },
     { name = "fastmcp", specifier = "==4.2.7" },
