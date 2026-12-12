@@ -1,0 +1,61 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "bb5b3f7c5202",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-asset-owners",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/api/v1/assets.py",
+    "backend/app/mcp/server.py",
+    "backend/app/services/asset_owners.py",
+    "backend/app/services/asset_view_service.py",
+    "backend/tests/api/test_assets.py",
+    "backend/tests/mcp/test_mcp_tools.py",
+    "backend/tests/services/test_asset_owners.py",
+    "changelog.d/2978-4.added.md",
+    "docs/site/reference/openapi.json",
+    "docs/site/reference/rest-api.md",
+    "packages/dataq-client/src/dataq_client/generated/models/__init__.py",
+    "packages/dataq-client/src/dataq_client/generated/models/asset_detail_read.py",
+    "packages/dataq-client/src/dataq_client/generated/models/asset_detail_read_owner_source.py",
+    "packages/dataq-client/src/dataq_client/generated/models/asset_owner_read.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/bb/5b3f7c5202/0/metadata.json",
+      "transcript": "/bb/5b3f7c5202/0/full.jsonl",
+      "compact_transcript": "/bb/5b3f7c5202/0/transcript.jsonl",
+      "content_hash": "/bb/5b3f7c5202/0/content_hash.txt",
+      "prompt": "/bb/5b3f7c5202/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 50,
+    "cache_creation_tokens": 37306,
+    "cache_read_tokens": 6739429,
+    "output_tokens": 18396,
+    "api_call_count": 25,
+    "subagent_tokens": {
+      "input_tokens": 10,
+      "cache_creation_tokens": 74000,
+      "cache_read_tokens": 260632,
+      "output_tokens": 802,
+      "api_call_count": 5
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 157,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 73,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
