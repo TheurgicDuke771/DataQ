@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "c402dd2980e9",
+  "strategy": "manual-commit",
+  "branch": "fix/3026-webhook-dns-unreachable",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/services/notification_service.py",
+    "backend/tests/services/test_notification_service.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/c4/02dd2980e9/0/metadata.json",
+      "transcript": "/c4/02dd2980e9/0/full.jsonl",
+      "compact_transcript": "/c4/02dd2980e9/0/transcript.jsonl",
+      "content_hash": "/c4/02dd2980e9/0/content_hash.txt",
+      "prompt": "/c4/02dd2980e9/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 7363,
+    "cache_read_tokens": 1138839,
+    "output_tokens": 3840,
+    "api_call_count": 7,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 157629,
+      "cache_read_tokens": 652953,
+      "output_tokens": 7211,
+      "api_call_count": 11
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 141,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 64,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

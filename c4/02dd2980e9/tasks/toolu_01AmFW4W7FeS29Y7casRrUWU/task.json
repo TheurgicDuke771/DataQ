@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01AmFW4W7FeS29Y7casRrUWU",
+  "agent_id": "adad4a5331b473e3b",
+  "subagent_type": "pr-review-toolkit:silent-failure-hunter",
+  "task_description": "Silent-failure review of PR 3032",
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 87232,
+    "cache_read_tokens": 598265,
+    "output_tokens": 6779,
+    "api_call_count": 9
+  },
+  "started_at": "2026-12-12T06:46:44.781666+05:30",
+  "completed_at": "2026-12-12T06:48:09.997522+05:30"
+}
