@@ -30,7 +30,11 @@ const mockMarkAll = vi.mocked(markAllNotificationsRead);
 
 const UNREAD: FeedNotification = {
   id: 'n1',
+  kind: 'run',
   suite_id: 's1',
+  asset_id: null,
+  occurrences: 1,
+  last_occurred_at: null,
   run_id: 'r1',
   incident_id: 'i1',
   severity: 'fail',
@@ -44,7 +48,11 @@ const UNREAD: FeedNotification = {
 
 const READ_NO_RUN: FeedNotification = {
   id: 'n2',
+  kind: 'run',
   suite_id: 's1',
+  asset_id: null,
+  occurrences: 1,
+  last_occurred_at: null,
   run_id: null,
   incident_id: null,
   severity: 'error',

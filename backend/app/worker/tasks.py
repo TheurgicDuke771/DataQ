@@ -52,6 +52,7 @@ from backend.app.services import (
     notification_feed_service,
     orchestration_service,
     otp_service,
+    owner_routing,
     profile_service,
     result_rollup,
     run_admission,
@@ -319,8 +320,9 @@ def run_suite(
             _usage_run_completed(session, run_id=rid)
             # Incident rollup BEFORE alert dispatch so the report can reference the
             # open incident (#761); fail-soft like the hooks around it.
-            incident_service.sync_incidents_for_run(session, run_id=rid)
+            opened = incident_service.sync_incidents_for_run(session, run_id=rid)
             alert_dispatch.publish_run_outcome(session, run_id=rid)
+            owner_routing.route_opened_incidents(session, opened)
             _alert_datasource_health_for_run(session, run_id=rid)
             _fire_suite_triggers(session, run_id=rid)
             return outcome

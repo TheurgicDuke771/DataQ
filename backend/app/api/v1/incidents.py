@@ -83,6 +83,10 @@ class IncidentDetailRead(IncidentRead):
     acknowledged_by: uuid.UUID | None
     resolved_by_user_id: uuid.UUID | None
     assigned_by: uuid.UUID | None = None
+    # How many owners the routing caps left out when the incident opened (at most 25 downstream
+    # assets and 20 people are told). null = it was not routed (the suite's alert policy did
+    # not alert on it, or it opened before routing existed); 0 = nobody was left out.
+    owner_notifications_capped: int | None = None
     prior_incident_id: uuid.UUID | None
     acknowledge_note: str | None
     resolution_note: str | None
@@ -167,6 +171,7 @@ def _to_detail(
         acknowledged_by=incident.acknowledged_by,
         resolved_by_user_id=incident.resolved_by_user_id,
         assigned_by=incident.assigned_by if assignee is not None else None,
+        owner_notifications_capped=incident.owner_notifications_capped,
         prior_incident_id=incident.prior_incident_id,
         acknowledge_note=incident.acknowledge_note,
         resolution_note=incident.resolution_note,

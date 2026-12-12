@@ -25,16 +25,27 @@ router = APIRouter(tags=["notification-feed"])
 
 
 class NotificationRead(ApiModel):
-    """One entry of the caller's feed: a run's outcome, or a schedule that stopped (no
-    `run_id`). `deep_link` is the run page while the run still exists and null once it is gone
-    (the entry outlives the run), or the suite page for a stopped schedule; `incident_link` is
-    the incident's own view while the incident exists.
+    """One entry of the caller's feed: a run's outcome, a schedule that stopped (no
+    `run_id`), or an incident routed to its owners. `deep_link` is the run page while the run
+    still exists and null once it is gone (the entry outlives the run), the suite page for a
+    stopped schedule, or the incident or asset page for an owner entry; `incident_link` is the
+    incident's own view while the incident exists.
     """
 
     id: uuid.UUID
-    suite_id: uuid.UUID
+    # run | incident_owner (an incident on your asset) | incident_downstream (an incident
+    # upstream of your asset) | incident_assigned (an incident assigned to you).
+    kind: str = "run"
+    # null on an owner entry whose suite you cannot view: the entry then names only the
+    # upstream asset, and `incident_id` is null too.
+    suite_id: uuid.UUID | None
     run_id: uuid.UUID | None
     incident_id: uuid.UUID | None
+    # The asset an owner entry is about (the upstream asset for `incident_downstream`).
+    asset_id: uuid.UUID | None = None
+    # Incidents folded into a downstream entry in its six-hour window; 1 otherwise.
+    occurrences: int = 1
+    last_occurred_at: datetime | None = None
     # pass | warn | fail | critical | error — the run's worst tier, `error` = failed to execute.
     severity: str
     title: str
@@ -54,12 +65,18 @@ class ReadAllResult(ApiModel):
     marked: int
 
 
-def _to_read(row: Notification, asset_id: uuid.UUID | None) -> NotificationRead:
+def _to_read(
+    row: Notification, asset_id: uuid.UUID | None, *, withheld: bool = False
+) -> NotificationRead:
     return NotificationRead(
         id=row.id,
-        suite_id=row.suite_id,
+        kind=row.kind,
+        suite_id=None if withheld else row.suite_id,
         run_id=row.run_id,
-        incident_id=row.incident_id,
+        incident_id=None if withheld else row.incident_id,
+        asset_id=row.asset_id,
+        occurrences=row.occurrences,
+        last_occurred_at=row.last_occurred_at,
         severity=row.severity,
         title=row.title,
         body=row.body,
@@ -70,7 +87,7 @@ def _to_read(row: Notification, asset_id: uuid.UUID | None) -> NotificationRead:
         ),
         incident_link=(
             f"/assets/{asset_id}?incident={row.incident_id}"
-            if row.incident_id is not None and asset_id is not None
+            if row.incident_id is not None and asset_id is not None and not withheld
             else None
         ),
         created_at=row.created_at,
@@ -102,7 +119,8 @@ def list_notifications(
     rows = svc.list_feed(
         db, user_id=current_user.id, unread_only=unread_only, limit=limit, offset=offset
     )
-    return [_to_read(row, asset_id) for row, asset_id in rows]
+    withheld = svc.withheld_suites(db, user_id=current_user.id, rows=[row for row, _ in rows])
+    return [_to_read(row, asset_id, withheld=row.suite_id in withheld) for row, asset_id in rows]
 
 
 @router.get(
@@ -140,4 +158,5 @@ def read_notification(
     db: Annotated[Session, Depends(get_db)],
 ) -> NotificationRead:
     row, asset_id = svc.mark_read(db, user_id=current_user.id, notification_id=notification_id)
-    return _to_read(row, asset_id)
+    withheld = svc.withheld_suites(db, user_id=current_user.id, rows=[row])
+    return _to_read(row, asset_id, withheld=row.suite_id in withheld)

@@ -103,6 +103,31 @@ sees alerts from that point on, not the history.
   dialog whose entries are ordinary links and buttons; a rise in the count while the feed is
   closed is announced.
 
+### Incidents routed to asset owners
+
+When an incident opens, DataQ also tells the people who own the data. The entries go only to
+the in-app feed. Teams, Slack, email and webhook channels keep alerting per suite, as
+configured.
+
+- **Who hears.** The owners of the failing asset, and the owners of the assets up to three
+  lineage hops downstream of it. An asset's owner is the one an admin set on the asset, or,
+  failing that, the owners of the suites that check it. A person hears once per incident,
+  however many of their assets it reaches. Someone assigned an incident by somebody else is
+  told too.
+- **Only what the alert policy would alert on.** A suite with alerting disabled, a tier below
+  the suite's threshold, and a snoozed check route nothing. Only the incident's opening is
+  routed, not each later breach.
+- **What you are told depends on what you can see.** If you can view the failing suite, the
+  entry names the suite and the check and links to the incident. If you cannot (common for a
+  downstream owner), it names only the upstream asset, the check's dimension, the tier and the
+  time, and links to the asset page. The feed then returns no suite or incident id for it.
+- **Storms are capped and folded.** One incident reaches at most 25 downstream assets and 20
+  people. The incident's `owner_notifications_capped` says how many owners the caps left out.
+  A downstream owner gets one entry per upstream asset per six hours. Further incidents in that
+  window update the entry, count it in `occurrences` and mark it unread again.
+- **Lineage caveats travel with the entry.** When a lineage source is failing, stale or coarse,
+  the entry says the affected set may be incomplete.
+
 The feed is also readable over the API — `GET /notifications` (paged, `unread_only=`, with
 `X-Total-Count`), `GET /notifications/unread_count`, `POST /notifications/{id}/read` and
 `POST /notifications/read_all` — always for the caller's own entries only. Connection

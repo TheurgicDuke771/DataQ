@@ -571,7 +571,7 @@ def test_run_suite_drives_the_datasource_health_edges(monkeypatch: Any) -> None:
 
     monkeypatch.setattr(lineage_dispatch, "emit_run_lineage_start", lambda *_a, **_k: None)
     monkeypatch.setattr(lineage_dispatch, "emit_run_lineage_terminal", lambda *_a, **_k: None)
-    monkeypatch.setattr(incident_service, "sync_incidents_for_run", lambda *_a, **_k: None)
+    monkeypatch.setattr(incident_service, "sync_incidents_for_run", lambda *_a, **_k: [])
     monkeypatch.setattr(
         alert_dispatch, "publish_run_outcome", lambda *_a, **_k: calls.append("outcome")
     )
@@ -604,7 +604,7 @@ def test_run_suite_fires_suite_triggers_last_and_fail_soft(monkeypatch: Any) -> 
 
     monkeypatch.setattr(lineage_dispatch, "emit_run_lineage_start", lambda *_a, **_k: None)
     monkeypatch.setattr(lineage_dispatch, "emit_run_lineage_terminal", lambda *_a, **_k: None)
-    monkeypatch.setattr(incident_service, "sync_incidents_for_run", lambda *_a, **_k: None)
+    monkeypatch.setattr(incident_service, "sync_incidents_for_run", lambda *_a, **_k: [])
     monkeypatch.setattr(
         alert_dispatch, "publish_run_outcome", lambda *_a, **_k: calls.append("outcome")
     )

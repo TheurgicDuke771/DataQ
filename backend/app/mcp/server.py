@@ -4970,6 +4970,8 @@ def _incident_payload(
             if assignee is not None and incident.assigned_at
             else None
         ),
+        # How many owners the routing caps left out when it opened; null = not routed.
+        "owner_notifications_capped": incident.owner_notifications_capped,
     }
 
 
@@ -5237,6 +5239,12 @@ def get_incident(incident_id: str) -> dict[str, Any]:
     name, and a null there means the layer could not be built (usually a deleted
     check) — not that the check is passing. The lifecycle fields (``status``,
     ``occurrence_count``, ``last_seen_at``, the ack/resolve stamps) are live.
+
+    ``owner_notifications_capped`` is how many asset owners were NOT told when the
+    incident opened, because routing tells the owners of at most 25 downstream assets
+    and at most 20 people. Above 0, do not say "every affected owner was notified".
+    Null means the incident was not routed at all (the suite's alert policy did not
+    alert on it, or it opened before routing existed), which is not 0.
 
     ``assignee`` is live too: null means nobody is assigned, never "unknown".
     ``assignee_has_access: false`` means the assignee has since lost edit on the

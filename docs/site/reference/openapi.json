@@ -7665,6 +7665,17 @@
             "title": "Occurrence Count",
             "type": "integer"
           },
+          "owner_notifications_capped": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Notifications Capped"
+          },
           "prior_incident_id": {
             "anyOf": [
               {
@@ -9223,8 +9234,20 @@
         "type": "object"
       },
       "NotificationRead": {
-        "description": "One entry of the caller's feed: a run's outcome, or a schedule that stopped (no\n`run_id`). `deep_link` is the run page while the run still exists and null once it is gone\n(the entry outlives the run), or the suite page for a stopped schedule; `incident_link` is\nthe incident's own view while the incident exists.",
+        "description": "One entry of the caller's feed: a run's outcome, a schedule that stopped (no\n`run_id`), or an incident routed to its owners. `deep_link` is the run page while the run\nstill exists and null once it is gone (the entry outlives the run), the suite page for a\nstopped schedule, or the incident or asset page for an owner entry; `incident_link` is the\nincident's own view while the incident exists.",
         "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
           "body": {
             "title": "Body",
             "type": "string"
@@ -9273,6 +9296,28 @@
             ],
             "title": "Incident Link"
           },
+          "kind": {
+            "default": "run",
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_occurred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Occurred At"
+          },
+          "occurrences": {
+            "default": 1,
+            "title": "Occurrences",
+            "type": "integer"
+          },
           "read_at": {
             "anyOf": [
               {
@@ -9302,9 +9347,16 @@
             "type": "string"
           },
           "suite_id": {
-            "format": "uuid",
-            "title": "Suite Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suite Id"
           },
           "title": {
             "title": "Title",
