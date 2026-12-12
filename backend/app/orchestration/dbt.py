@@ -21,7 +21,17 @@ from backend.app.core.s3_endpoint import (
     normalize_endpoint_url,
 )
 from backend.app.datasources.adls import AdlsConfig, blob_service_client
-from backend.app.orchestration.base import MalformedEventError, RunUpdate, WebhookAuthDescriptor
+from backend.app.lineage.dbt_manifest import ManifestParseError, ManifestTest, parse_manifest
+from backend.app.orchestration.base import (
+    EXTERNAL_TEST_STATUSES,
+    ExternalTestBatch,
+    ExternalTestResult,
+    ExternalTestsUnavailable,
+    MalformedEventError,
+    PipelineRunRef,
+    RunUpdate,
+    WebhookAuthDescriptor,
+)
 
 log = get_logger(__name__)
 
@@ -267,6 +277,35 @@ def _status_from_results(results: list[dict[str, Any]]) -> str:
     return "succeeded"
 
 
+#: dbt's result status for a test, as one of `EXTERNAL_TEST_STATUSES`. Anything else (a
+#: ``runtime error``, a word a later dbt adds) is an error: the test did not give a verdict.
+_TEST_STATUS_MAP = {status: status for status in EXTERNAL_TEST_STATUSES}
+#: A result message is the adapter's error text; bounded so one test cannot bloat a result row.
+_TEST_MESSAGE_MAX = 2048
+
+
+def _test_result(test: ManifestTest, entry: dict[str, Any]) -> ExternalTestResult:
+    failures = entry.get("failures")
+    message = entry.get("message")
+    elapsed = entry.get("execution_time")
+    return ExternalTestResult(
+        unique_id=test.unique_id,
+        name=test.name,
+        test_type=test.test_type,
+        column=test.column,
+        attached_to=test.attached_to,
+        severity=test.severity,
+        status=_TEST_STATUS_MAP.get(str(entry.get("status", "")).lower(), "error"),
+        failures=failures if isinstance(failures, int) and not isinstance(failures, bool) else None,
+        message=message[:_TEST_MESSAGE_MAX] if isinstance(message, str) and message else None,
+        execution_time_s=(
+            float(elapsed)
+            if isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool)
+            else None
+        ),
+    )
+
+
 class DbtConnectionAdapter:
     """`ConnectionAdapter` for dbt — config validation + an artifacts-read probe."""
 
@@ -385,6 +424,51 @@ class DbtProvider:
         """Read a job's ``latest/manifest.json`` for lineage (ADR 0034, #759)."""
         cfg = DbtConfig.model_validate(dict(config))
         return _read_artifact(cfg, job, secret, _MANIFEST_RELPATH)
+
+    def read_test_results(
+        self, config: Mapping[str, Any], secret: str | None, run: PipelineRunRef
+    ) -> ExternalTestBatch | ExternalTestsUnavailable:
+        """The data-test outcomes of one dbt invocation (ADR 0057 §1), from the job's
+        ``latest/run_results.json`` and ``latest/manifest.json``. Both must carry the run's
+        ``invocation_id``: dbt rewrites the manifest on any invocation, so artifacts from
+        another one are ``stale``, never attributed to this run."""
+        cfg = DbtConfig.model_validate(dict(config))
+        job = run.pipeline_or_dag_id
+        raw_results = _read_artifact(cfg, job, secret)
+        if raw_results is None:
+            return ExternalTestsUnavailable("missing", "run_results.json")
+        try:
+            doc = load_json_artifact(raw_results, context=f"dbt run_results job={job}")
+            invocation_id = str(doc["metadata"]["invocation_id"])
+            generated_at = _parse_dt(doc["metadata"].get("generated_at"))
+            entries = doc.get("results")
+        except (ArtifactTooLargeError, ValueError, TypeError, KeyError, UnicodeDecodeError):
+            return ExternalTestsUnavailable("malformed", "run_results.json")
+        if invocation_id != run.provider_run_id:
+            return ExternalTestsUnavailable("stale", "run_results.json")
+        raw_manifest = _read_artifact(cfg, job, secret, _MANIFEST_RELPATH)
+        if raw_manifest is None:
+            return ExternalTestsUnavailable("missing", "manifest.json")
+        try:
+            graph = parse_manifest(raw_manifest, include_tests=True)
+        except ManifestParseError as exc:
+            return ExternalTestsUnavailable("malformed", f"manifest.json: {exc}")
+        if graph.invocation_id != run.provider_run_id:
+            return ExternalTestsUnavailable("stale", "manifest.json")
+        results = tuple(
+            _test_result(graph.tests[entry["unique_id"]], entry)
+            for entry in (entries if isinstance(entries, list) else [])
+            if isinstance(entry, dict) and entry.get("unique_id") in graph.tests
+        )
+        return ExternalTestBatch(
+            provider_run_id=run.provider_run_id,
+            pipeline_or_dag_id=job,
+            generated_at=generated_at,
+            adapter_type=graph.adapter_type,
+            datasets=graph.nodes,
+            virtual_nodes=graph.ephemeral,
+            results=results,
+        )
 
     def list_recent_runs(
         self, config: Mapping[str, Any], secret: str, since: datetime

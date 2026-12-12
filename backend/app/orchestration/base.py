@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
 
 from backend.app.core.errors import DataQError
+from backend.app.lineage.dbt_manifest import NodeIdentity
 
 if TYPE_CHECKING:
     from backend.app.core.config import Settings
@@ -31,6 +32,65 @@ class RunUpdate:
     started_at: datetime | None = None
     finished_at: datetime | None = None
     failure_reason: str | None = None
+
+
+#: A test outcome, normalised: the provider's own word for each maps onto one of these.
+EXTERNAL_TEST_STATUSES = ("pass", "warn", "fail", "error", "skipped")
+
+
+@dataclass(frozen=True)
+class ExternalTestResult:
+    """One externally evaluated test and its outcome in one provider run (ADR 0057 §1)."""
+
+    unique_id: str
+    name: str
+    #: ``not_null`` / ``unique`` / a package's ``pkg.test`` / ``singular``.
+    test_type: str
+    column: str | None
+    #: The provider node the test checks, a key of `ExternalTestBatch.datasets` when that node
+    #: is physical; None when the provider names no single node.
+    attached_to: str | None
+    #: The provider's declared severity (``warn`` / ``error``), or None.
+    severity: str | None
+    status: str
+    failures: int | None
+    message: str | None
+    execution_time_s: float | None
+
+
+@dataclass(frozen=True)
+class ExternalTestBatch:
+    """The test outcomes of one provider run, with what is needed to place each on an asset:
+    the physical nodes' warehouse identities and the adapter that names them."""
+
+    provider_run_id: str
+    pipeline_or_dag_id: str
+    generated_at: datetime | None
+    adapter_type: str
+    datasets: Mapping[str, NodeIdentity]
+    #: Nodes with no physical table (a dbt ephemeral model): a test on one maps to no asset.
+    virtual_nodes: frozenset[str]
+    results: tuple[ExternalTestResult, ...]
+
+
+class PipelineRunRef(Protocol):
+    """The two fields of a recorded pipeline run that name it to its provider."""
+
+    @property
+    def provider_run_id(self) -> str: ...
+
+    @property
+    def pipeline_or_dag_id(self) -> str: ...
+
+
+@dataclass(frozen=True)
+class ExternalTestsUnavailable:
+    """Why a run's test results could not be read: ``missing`` (no artifacts yet),
+    ``stale`` (the artifacts belong to another run) or ``malformed`` (unreadable or over
+    the size limit). The first two can change on a later read; ``malformed`` will not."""
+
+    reason: Literal["missing", "stale", "malformed"]
+    detail: str = ""
 
 
 @dataclass(frozen=True)

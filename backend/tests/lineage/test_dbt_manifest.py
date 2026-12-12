@@ -296,3 +296,127 @@ def test_oversized_payload_refused_before_load(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(dbt_manifest, "_MAX_MANIFEST_BYTES", 4)
     with pytest.raises(ManifestParseError, match=r"above the .* cap"):
         parse_manifest(_dumps(_manifest()))
+
+
+# ── test nodes, for the test-results import (ADR 0057 §3) ─────────────────────
+
+
+def _test_node(**fields: Any) -> dict[str, Any]:
+    node: dict[str, Any] = {"resource_type": "test", "name": "t"}
+    node.update(fields)
+    return node
+
+
+def test_lineage_parse_reads_no_test_nodes() -> None:
+    graph = parse_manifest(_load("dbt_manifest_v2.json"))
+    assert (graph.tests, graph.invocation_id, graph.ephemeral) == ({}, "", frozenset())
+
+
+def test_a_real_manifests_tests_map_to_their_models() -> None:
+    graph = parse_manifest(_load("dbt_manifest_v2.json"), include_tests=True)
+
+    assert graph.invocation_id == "522104cf-f67a-463f-bc5b-b6057cc93a62"
+    assert len(graph.tests) == 5
+    test = graph.tests["test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc"]
+    assert test == dbt_manifest.ManifestTest(
+        unique_id="test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc",
+        name="unique_mart_customer_orders_customer_id",
+        test_type="unique",
+        column="customer_id",
+        attached_to="model.dataq_lineage.mart_customer_orders",
+        severity="error",
+    )
+    assert {t.attached_to for t in graph.tests.values()} <= set(graph.nodes)
+    # The lineage graph itself is unchanged by reading the tests.
+    lineage = parse_manifest(_load("dbt_manifest_v2.json"))
+    assert (graph.nodes, graph.edges) == (lineage.nodes, lineage.edges)
+
+
+def test_test_types_name_the_generic_test_or_say_singular() -> None:
+    nodes = {
+        "test.p.generic": _test_node(
+            test_metadata={"name": "expression_is_true", "namespace": "dbt_utils", "kwargs": {}},
+            attached_node="model.p.a",
+        ),
+        "test.p.sql_file": _test_node(depends_on={"nodes": ["model.p.a"]}),
+    }
+    tests = parse_manifest(_dumps(_manifest(nodes=nodes)), include_tests=True).tests
+    assert tests["test.p.generic"].test_type == "dbt_utils.expression_is_true"
+    assert tests["test.p.sql_file"].test_type == "singular"
+
+
+@pytest.mark.parametrize(
+    ("fields", "attached"),
+    [
+        ({"attached_node": "model.p.a", "depends_on": {"nodes": ["model.p.b"]}}, "model.p.a"),
+        ({"attached_node": None, "depends_on": {"nodes": ["source.p.raw.a"]}}, "source.p.raw.a"),
+        ({"depends_on": {"nodes": ["model.p.a", "model.p.a"]}}, "model.p.a"),
+        ({"depends_on": {"nodes": ["model.p.a", "model.p.b"]}}, None),
+        ({"depends_on": {"nodes": []}}, None),
+        ({}, None),
+    ],
+)
+def test_a_test_attaches_only_to_one_named_node(fields: dict[str, Any], attached: Any) -> None:
+    tests = parse_manifest(
+        _dumps(_manifest(nodes={"test.p.t": _test_node(**fields)})), include_tests=True
+    ).tests
+    assert tests["test.p.t"].attached_to == attached
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"test_metadata": "not a dict", "config": ["no"], "depends_on": "x"},
+        {"test_metadata": {"name": 7, "kwargs": "x", "namespace": ["a"]}},
+        {"name": None, "column_name": 3, "config": {"severity": 1}},
+        {"attached_node": 12, "depends_on": {"nodes": [None, 4, {"a": 1}]}},
+        {"test_metadata": {"name": "not_null", "kwargs": {"column_name": ["a"]}}},
+    ],
+)
+def test_hostile_test_nodes_parse_without_raising(fields: dict[str, Any]) -> None:
+    tests = parse_manifest(
+        _dumps(_manifest(nodes={"test.p.t": _test_node(**fields)})), include_tests=True
+    ).tests
+    test = tests["test.p.t"]
+    assert isinstance(test.name, str) and isinstance(test.test_type, str)
+    assert test.column is None or isinstance(test.column, str)
+    assert test.attached_to is None
+
+
+def test_an_ephemeral_model_is_named_so_its_tests_can_be_refused() -> None:
+    nodes = {
+        "model.p.eph": {
+            "resource_type": "model",
+            "name": "eph",
+            "config": {"materialized": "ephemeral"},
+        },
+        "test.p.t": _test_node(attached_node="model.p.eph"),
+    }
+    graph = parse_manifest(_dumps(_manifest(nodes=nodes)), include_tests=True)
+    assert graph.ephemeral == frozenset({"model.p.eph"})
+    assert "model.p.eph" not in graph.nodes
+    assert graph.tests["test.p.t"].attached_to == "model.p.eph"
+
+
+def test_a_column_comes_from_the_node_or_else_the_tests_arguments() -> None:
+    """dbt sets ``column_name`` on a generic test's node; older manifests carry it only in
+    the test's kwargs."""
+    nodes = {
+        "test.p.node": _test_node(column_name="id", test_metadata={"kwargs": {"column_name": "x"}}),
+        "test.p.kwargs": _test_node(
+            test_metadata={"name": "not_null", "kwargs": {"column_name": "id"}}
+        ),
+        "test.p.none": _test_node(test_metadata={"name": "unique", "kwargs": {}}),
+    }
+    tests = parse_manifest(_dumps(_manifest(nodes=nodes)), include_tests=True).tests
+    assert [tests[k].column for k in ("test.p.node", "test.p.kwargs", "test.p.none")] == [
+        "id",
+        "id",
+        None,
+    ]
+
+
+def test_a_test_without_a_name_is_named_by_its_id() -> None:
+    nodes = {"test.p.anonymous": {"resource_type": "test"}}
+    tests = parse_manifest(_dumps(_manifest(nodes=nodes)), include_tests=True).tests
+    assert tests["test.p.anonymous"].name == "test.p.anonymous"

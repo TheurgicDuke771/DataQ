@@ -115,7 +115,7 @@ user already has, except Redshift, where the limit still replaces it (#2613).
 
 **Orchestration providers are not datasources.** ADF, Airflow and dbt implement one
 `OrchestrationProvider` interface (`backend/app/orchestration/`; ADF is the reference, dbt per
-ADR 0029). They do exactly four things:
+ADR 0029). They do exactly five things:
 
 1. **Monitor** pipeline runs into `pipeline_runs` (not `runs`).
 2. **Detect failure** from their event channel, with a polling fallback every 10 minutes.
@@ -124,6 +124,10 @@ ADR 0029). They do exactly four things:
 4. **Answer a gate request** (ADR 0046): `POST /api/v1/orchestration/gate` starts or reads a
    pipeline stage's bound suites and returns the verdict. DataQ never pauses or fails a
    pipeline; the customer's DAG acts on the answer.
+5. **Import test results** the provider already evaluated, where it has them (ADR 0057; dbt
+   only, through the optional `read_test_results`, found with `getattr` like `read_manifest`).
+   They land in system-owned `origin = 'imported'` suites that DataQ never runs and only the
+   importer edits (`services/import_guard.py`).
 
 | Provider | Event channel | Auth | Polling fallback |
 |---|---|---|---|
