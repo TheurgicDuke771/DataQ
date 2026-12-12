@@ -75,8 +75,8 @@ Milestone `v1.5 Weeks 5–7 — chosen features` (due 2027-02-20).
 
 | | Item | PR |
 |---|---|---|
-| 🟡 | Incident ownership: assignee, asset owners, owner-aware routing — ADR 0056 drafted and reviewed, awaiting the owner's decisions ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) | [#3028](https://github.com/TheurgicDuke771/DataQ/pull/3028) (open) |
-| 🟡 | dbt test results as first-class DQ signals — ADR 0057 drafted and reviewed, awaiting the owner's decisions ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)) | [#3029](https://github.com/TheurgicDuke771/DataQ/pull/3029) (open) |
+| 🟡 | Incident ownership: assignee, asset owners, owner-aware routing — ADR 0056 **accepted** by the owner 2026-12-12; build next ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) | [#3028](https://github.com/TheurgicDuke771/DataQ/pull/3028) (ADR) |
+| 🟡 | dbt test results as first-class DQ signals — ADR 0057 **accepted** by the owner 2026-12-12 (amends 0029 and 0034); build after #2978 ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)) | [#3029](https://github.com/TheurgicDuke771/DataQ/pull/3029) (ADR) |
 
 ## Week 5 — Iceberg frame lane, dbt connections, results UX & correctness debt
 

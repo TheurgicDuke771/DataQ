@@ -6,6 +6,11 @@
 - **Related:** ADR [0012](0012-monitor-kind-seam.md) (`metric_value` feeds the metrics facet), [0027](0027-suite-permission-model-workspace-admin.md) / [0033](0033-workspace-roles-rbac.md) (asset authz derives from the suite ladder; asset-metadata mutation is an Admin capability row), [0029](0029-dbt-orchestration-provider.md) (the artifact reader the manifest parser extends), [0031](0031-oss-byol-distribution-licensing.md) (rules out the OpenMetadata SDK)
 - **Note:** gap G-d design. The full design note is kept with the maintainers rather than published.
 
+> **Amendment (2026-12-12, [ADR 0057](0057-imported-dbt-test-results.md)):** the manifest
+> parser also reads dbt **test** nodes, for the test-results import only: a test's attached
+> node, or its single model dependency, names the asset its result lands on. Decision 2's
+> minimal field subset is extended for those nodes and nothing else.
+
 ## Context
 
 Gap G-d: DataQ has runs and alerts but no answer to "what broke downstream, who owns it, when was it resolved." Closing it needs lineage, incidents, an asset page, and (later) governance-catalog sync — and all four need the same missing primitive: today "the table" exists only implicitly inside `Suite.target` JSONB, so there is nothing for lineage edges, incidents, or catalog entities to reference. Separately, a lineage *source* already exists unconsumed: the ADR-0029 dbt provider polls `run_results.json`, and the sibling `manifest.json` (the model dependency graph) lands at the same artifacts URI every build.
