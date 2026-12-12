@@ -1057,6 +1057,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="In-app notification feed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#incidents-routed-to-asset-owners" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Incidents routed to asset owners
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2594,6 +2611,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="In-app notification feed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#incidents-routed-to-asset-owners" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Incidents routed to asset owners
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2829,6 +2863,33 @@ sees alerts from that point on, not the history.</p>
 <li><strong>Keyboard and screen reader.</strong> The bell's name carries the unread count; the feed is a
   dialog whose entries are ordinary links and buttons; a rise in the count while the feed is
   closed is announced.</li>
+</ul>
+<h3 id="incidents-routed-to-asset-owners">Incidents routed to asset owners<a class="headerlink" href="#incidents-routed-to-asset-owners" title="Permanent link">¶</a></h3>
+<p>When an incident opens, DataQ also tells the people who own the data. The entries go only to
+the in-app feed. Teams, Slack, email and webhook channels keep alerting per suite, as
+configured.</p>
+<ul>
+<li><strong>Who hears.</strong> The owners of the failing asset, and the owners of the assets up to three
+  lineage hops downstream of it. An asset's owner is the one an admin set on the asset, or,
+  failing that, the owners of the suites that check it. A person hears once per incident,
+  however many of their assets it reaches. Someone assigned an incident by somebody else is
+  told too.</li>
+<li><strong>Only what the alert policy would alert on.</strong> A suite with alerting disabled, a tier below
+  the suite's threshold, and a snoozed check route nothing. Only the incident's opening is
+  routed, not each later breach.</li>
+<li><strong>What you are told depends on what you can see.</strong> If you can view the failing suite, the
+  entry names the suite and the check and links to the incident. If you cannot (common for a
+  downstream owner), it names only the upstream asset, the check's dimension, the tier and the
+  time, and links to the asset page. The feed then returns no suite or incident id for it. If
+  you lose access to the suite later, entries about it read the same way, including ones
+  written while you could see it and an incident you were assigned.</li>
+<li><strong>Storms are capped and folded.</strong> One incident reaches at most 25 downstream assets and 20
+  people. The incident's <code>owner_notifications_sent</code> says how many owners were told, and
+  <code>owner_notifications_capped</code> how many the caps left out.
+  A downstream owner gets one entry per upstream asset per six hours. Further incidents in that
+  window update the entry, count it in <code>occurrences</code> and mark it unread again.</li>
+<li><strong>Lineage caveats travel with the entry.</strong> When a lineage source is failing, stale or coarse,
+  the entry says the affected set may be incomplete.</li>
 </ul>
 <p>The feed is also readable over the API — <code>GET /notifications</code> (paged, <code>unread_only=</code>, with
 <code>X-Total-Count</code>), <code>GET /notifications/unread_count</code>, <code>POST /notifications/{id}/read</code> and

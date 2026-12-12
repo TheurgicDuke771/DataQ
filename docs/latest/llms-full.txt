@@ -4035,6 +4035,34 @@ sees alerts from that point on, not the history.
   dialog whose entries are ordinary links and buttons; a rise in the count while the feed is
   closed is announced.
 
+### Incidents routed to asset owners
+
+When an incident opens, DataQ also tells the people who own the data. The entries go only to
+the in-app feed. Teams, Slack, email and webhook channels keep alerting per suite, as
+configured.
+
+- **Who hears.** The owners of the failing asset, and the owners of the assets up to three
+  lineage hops downstream of it. An asset's owner is the one an admin set on the asset, or,
+  failing that, the owners of the suites that check it. A person hears once per incident,
+  however many of their assets it reaches. Someone assigned an incident by somebody else is
+  told too.
+- **Only what the alert policy would alert on.** A suite with alerting disabled, a tier below
+  the suite's threshold, and a snoozed check route nothing. Only the incident's opening is
+  routed, not each later breach.
+- **What you are told depends on what you can see.** If you can view the failing suite, the
+  entry names the suite and the check and links to the incident. If you cannot (common for a
+  downstream owner), it names only the upstream asset, the check's dimension, the tier and the
+  time, and links to the asset page. The feed then returns no suite or incident id for it. If
+  you lose access to the suite later, entries about it read the same way, including ones
+  written while you could see it and an incident you were assigned.
+- **Storms are capped and folded.** One incident reaches at most 25 downstream assets and 20
+  people. The incident's `owner_notifications_sent` says how many owners were told, and
+  `owner_notifications_capped` how many the caps left out.
+  A downstream owner gets one entry per upstream asset per six hours. Further incidents in that
+  window update the entry, count it in `occurrences` and mark it unread again.
+- **Lineage caveats travel with the entry.** When a lineage source is failing, stale or coarse,
+  the entry says the affected set may be incomplete.
+
 The feed is also readable over the API — `GET /notifications` (paged, `unread_only=`, with
 `X-Total-Count`), `GET /notifications/unread_count`, `POST /notifications/{id}/read` and
 `POST /notifications/read_all` — always for the caller's own entries only. Connection
@@ -5084,6 +5112,14 @@ section below.
   the asset's owners. Each owner is either the one an admin set on the asset, or the owners of
   the suites that check it, and the detail says which. The owners of suites you cannot see
   are counted rather than named.
+- **Incidents reach the people who own the data.** When an incident opens, the owners of the
+  failing asset and of the assets up to three lineage hops downstream get an entry in their
+  in-app feed, as does anyone assigned the incident by someone else. The suite's alert policy
+  and snoozes apply. Owners who cannot view the failing suite are told only the upstream
+  asset, the dimension, the tier and the time. One incident reaches at most 25 downstream
+  assets and 20 people, and the incident records how many owners were told and how many the
+  caps left out. A downstream owner's entries for the same upstream asset fold together over
+  six hours.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
@@ -5109,6 +5145,10 @@ section below.
 
 ### Changed
 
+- **Feed entries carry a kind, and an owner entry can omit its suite.** `GET /notifications`
+  entries gain `kind`, `asset_id`, `occurrences` and `last_occurred_at`. `suite_id` and
+  `incident_id` are null on an incident entry whose suite you cannot view, and its text and link
+  name only the upstream asset, even if it was written while you could view the suite.
 - **Verifying the audit chain no longer needs memory in proportion to the audit history.** The verification endpoint, the daily check and an audit-event scrub now read the chain a page at a time, holding at most a fixed number of rows that arrive out of chain order, so their memory stays flat however many events a workspace has recorded. Verdicts are unchanged for every chain the old check could judge. Two tampering cases it could miss now read as a break: a copy of an event filed under the original's hash, and links that loop back on each other, which made the old check run forever.
 - **Iceberg memory estimates see long text that hides in small files.** The width sample read the first, largest and widest data files, so a column of long labels stored compactly in other files was priced from short text, and the run reserved (and the frame cap allowed) about a third of what it needed. The sample now also reads up to three files that the manifests' column bounds and per-column sizes point at, which prices that case correctly for a few milliseconds more on the measured tables. A table written without column metrics keeps the previous sample.
 - **"Column distinct values contain set" no longer reads the whole column on SQL datasources.** The check now asks the database only for the expected values it finds, so its cost is bounded by the size of the set, not by the column's number of distinct values. On a column with 2 million distinct values the worker's memory use fell from about 620 MiB to nothing measurable. Results are unchanged. The check is now safe on high-cardinality columns.
@@ -21176,6 +21216,21 @@ what a recipient who cannot see the failing suite may be told.
       downstream entry; nullable FK to `assets`, `ON DELETE CASCADE`), `occurrences` (default 1)
       and `last_occurred_at`, with an index on `(user_id, kind, asset_id, last_occurred_at)` for
       the fold.
+    - *As shipped:* `incidents.owner_notifications_capped` and `owner_notifications_sent`
+      (nullable integers) came in a second additive migration with the routing. Both are NULL
+      when the incident was not routed and are set together otherwise. `capped` counts the
+      people the caps left out, the owners of the downstream assets past the 25-asset cap
+      included, so the number is of people rather than assets. `sent` makes 0 unambiguous: an
+      incident with no owners anywhere routes with `sent` 0 and `capped` 0.
+
+11. **As shipped (routing).**
+    - A check that is snoozed routes nothing, even when other checks in the run still alert.
+    - The fold takes a transaction-scoped advisory lock on (user, upstream asset) before the row
+      lock. Two workers folding for the same pair queue up instead of both inserting.
+    - Each incident routes in its own transaction after the incident sync commits. A failure
+      rolls back that incident's entries only and is logged.
+    - Routing records `owner_notifications_capped` and skips an incident that already has one,
+      so a redelivered task writes nothing twice.
 
 ## Consequences
 

@@ -35,6 +35,14 @@ section below.
   the asset's owners. Each owner is either the one an admin set on the asset, or the owners of
   the suites that check it, and the detail says which. The owners of suites you cannot see
   are counted rather than named.
+- **Incidents reach the people who own the data.** When an incident opens, the owners of the
+  failing asset and of the assets up to three lineage hops downstream get an entry in their
+  in-app feed, as does anyone assigned the incident by someone else. The suite's alert policy
+  and snoozes apply. Owners who cannot view the failing suite are told only the upstream
+  asset, the dimension, the tier and the time. One incident reaches at most 25 downstream
+  assets and 20 people, and the incident records how many owners were told and how many the
+  caps left out. A downstream owner's entries for the same upstream asset fold together over
+  six hours.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
@@ -60,6 +68,10 @@ section below.
 
 ### Changed
 
+- **Feed entries carry a kind, and an owner entry can omit its suite.** `GET /notifications`
+  entries gain `kind`, `asset_id`, `occurrences` and `last_occurred_at`. `suite_id` and
+  `incident_id` are null on an incident entry whose suite you cannot view, and its text and link
+  name only the upstream asset, even if it was written while you could view the suite.
 - **Verifying the audit chain no longer needs memory in proportion to the audit history.** The verification endpoint, the daily check and an audit-event scrub now read the chain a page at a time, holding at most a fixed number of rows that arrive out of chain order, so their memory stays flat however many events a workspace has recorded. Verdicts are unchanged for every chain the old check could judge. Two tampering cases it could miss now read as a break: a copy of an event filed under the original's hash, and links that loop back on each other, which made the old check run forever.
 - **Iceberg memory estimates see long text that hides in small files.** The width sample read the first, largest and widest data files, so a column of long labels stored compactly in other files was priced from short text, and the run reserved (and the frame cap allowed) about a third of what it needed. The sample now also reads up to three files that the manifests' column bounds and per-column sizes point at, which prices that case correctly for a few milliseconds more on the measured tables. A table written without column metrics keeps the previous sample.
 - **"Column distinct values contain set" no longer reads the whole column on SQL datasources.** The check now asks the database only for the expected values it finds, so its cost is bounded by the size of the set, not by the column's number of distinct values. On a column with 2 million distinct values the worker's memory use fell from about 620 MiB to nothing measurable. Results are unchanged. The check is now safe on high-cardinality columns.
