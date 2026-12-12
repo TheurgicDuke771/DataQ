@@ -1,0 +1,69 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "ebc636463863",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-assignable-mcp",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "README.md",
+    "backend/app/api/v1/incidents.py",
+    "backend/app/mcp/server.py",
+    "backend/tests/api/test_incidents.py",
+    "backend/tests/api/test_role_enforcement.py",
+    "backend/tests/mcp/test_mcp_tools.py",
+    "backend/tests/mcp/test_tool_gates.py",
+    "changelog.d/2978-8.added.md",
+    "docs/site/adr/0008-mcp-server.md",
+    "docs/site/adr/README.md",
+    "docs/site/architecture/overview.md",
+    "docs/site/get-started/ask-assistant.md",
+    "docs/site/guides/features.md",
+    "docs/site/guides/mcp-setup.md",
+    "docs/site/reference/feature-matrix.md",
+    "docs/site/reference/glossary.md",
+    "docs/site/reference/mcp-tools.md",
+    "docs/site/reference/openapi.json",
+    "docs/site/security/compliance/sub-processors.md",
+    "marketing/index.html",
+    "packages/dataq-client/src/dataq_client/generated/api/incidents/list_assignable_users.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/eb/c636463863/0/metadata.json",
+      "transcript": "/eb/c636463863/0/full.jsonl",
+      "compact_transcript": "/eb/c636463863/0/transcript.jsonl",
+      "content_hash": "/eb/c636463863/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 20662,
+    "cache_read_tokens": 5110486,
+    "output_tokens": 10568,
+    "api_call_count": 19,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 82206,
+      "cache_read_tokens": 192967,
+      "output_tokens": 751,
+      "api_call_count": 4
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 168,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 84,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
