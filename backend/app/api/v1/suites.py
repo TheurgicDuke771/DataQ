@@ -29,6 +29,7 @@ from backend.app.db.session import get_db
 from backend.app.services import (
     contract_service,
     credential_health,
+    import_guard,
     live_probe,
     orchestration_service,
     run_dispatch,
@@ -338,6 +339,7 @@ def trigger_suite_run(
 ) -> RunRead:
     """Queue a run of the suite and dispatch it to the worker."""
     suite = require_permission(db, suite_id, current_user.id, minimum="edit")
+    import_guard.ensure_runnable(suite)  # 409 before a target error an imported suite can't fix
     connection = db.get(Connection, suite.connection_id)
     assert connection is not None  # FK is RESTRICT; a suite always has its connection
     # Raises SuiteTargetInvalidError (422) for a targetless / wrong-datasource target.

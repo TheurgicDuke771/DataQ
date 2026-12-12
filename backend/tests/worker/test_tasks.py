@@ -315,6 +315,25 @@ def test_run_suite_targetless_suite_marks_failed() -> None:
     assert session.added == []  # never reached execution
 
 
+def test_run_suite_refuses_an_imported_suite(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A queued run of an imported suite (ADR 0057) fails before any runner is built: the
+    dispatch paths refuse to create one, and the worker refuses one that got through."""
+    run, suite, connection, checks = _graph(1)
+    suite.origin = "imported"
+    session = FakeSession(run=run, suite=suite, connection=connection, checks=checks)
+
+    def _should_not_run(**_kw: Any) -> Any:
+        raise AssertionError("runner must not be built for an imported suite")
+
+    monkeypatch.setattr(tasks, "build_check_runner", _should_not_run)
+
+    status = tasks._run_suite(_sess(session), run_id=run.id)
+
+    assert status == "failed"
+    assert run.status == "failed"
+    assert session.added == []
+
+
 def test_run_suite_already_cancelled_skips_execution(monkeypatch: pytest.MonkeyPatch) -> None:
     """A run cancelled while queued (cooperative cancel, A2): the worker sees the
     'cancelled' status on pickup and skips — no runner built, nothing persisted,

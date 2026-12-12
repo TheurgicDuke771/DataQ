@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, literal, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, aliased
 
@@ -27,7 +27,7 @@ from backend.app.db.models import (
 )
 from backend.app.orchestration.base import AlertPing, OrchestrationProvider, RunUpdate
 from backend.app.orchestration.registry import get_orchestration_provider
-from backend.app.services import paging, run_dispatch, workspace_health_service
+from backend.app.services import import_guard, paging, run_dispatch, workspace_health_service
 from backend.app.services.connection_lock import lock_connection as _lock_connection
 from backend.app.services.failure_classifier import classify_orchestration_poll_reason
 
@@ -294,23 +294,22 @@ def trigger_marker(provider: str, pipeline_or_dag_id: str, provider_run_id: str)
 
 
 def insert_triggered_run(session: Session, *, suite_id: uuid.UUID, marker: str) -> Run | None:
-    """Queue one run of ``suite_id`` for ``marker``, or ``None`` if one already exists.
+    """Queue one run of ``suite_id`` for ``marker``, or ``None`` if one already exists or the
+    suite is imported (ADR 0057), which is never run.
 
     Atomic dedup: the partial unique index `uq_runs_suite_triggered_by` (#308) + ON CONFLICT DO
     NOTHING makes a second ingestion of the same pipeline-run event (webhook + poll, poll +
     gap-recovery, or a pipeline gate + the run's own success event) a no-op instead of a
     double-trigger or an IntegrityError. The caller commits and dispatches.
     """
+    # Bespoke Run construction (atomic dedup needs pg_insert) — the ORM sibling is
+    # `run_dispatch.new_queued_run`; a new stamped run field must land in BOTH.
+    source = select(
+        Suite.id, Suite.asset_id, literal("queued"), literal(marker, type_=Run.triggered_by.type)
+    ).where(Suite.id == suite_id, import_guard.RUNNABLE_SUITE)
     return session.scalars(
         pg_insert(Run)
-        .values(
-            suite_id=suite_id,
-            # Bespoke Run construction (atomic dedup needs pg_insert) — the ORM sibling is
-            # `run_dispatch.new_queued_run`; a new stamped run field must land in BOTH.
-            asset_id=select(Suite.asset_id).where(Suite.id == suite_id).scalar_subquery(),
-            status="queued",
-            triggered_by=marker,
-        )
+        .from_select(["suite_id", "asset_id", "status", "triggered_by"], source)
         .on_conflict_do_nothing(
             index_elements=["suite_id", "triggered_by"],
             index_where=_ORCH_TRIGGER_PREDICATE,

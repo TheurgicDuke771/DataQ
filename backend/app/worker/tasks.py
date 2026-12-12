@@ -45,6 +45,7 @@ from backend.app.services import (
     coverage_settings_service,
     credential_health,
     delivery_service,
+    import_guard,
     incident_service,
     llm_kinds,  # noqa: F401 — registers every LLM feature kind in the worker
     llm_retention,
@@ -163,6 +164,7 @@ def _run_suite(session: Session, *, run_id: uuid.UUID) -> str:
         try:
             if suite is None or connection is None:
                 raise RuntimeError("suite or connection not found for run")
+            import_guard.ensure_runnable(suite)
             target = run_target.resolve_target(connection.type, suite.target)
             checks = run_service.runnable_checks(session, suite.id)
             runner = build_check_runner(
