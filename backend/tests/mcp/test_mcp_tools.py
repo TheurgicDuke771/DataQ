@@ -5993,3 +5993,112 @@ def test_list_suggested_rules_withholds_a_value_set_classified_after_it_was_queu
     )
     assert (row["name"], row["rationale"]) == ("tier: value set withheld", None)
     assert "gold" not in repr(row)
+
+
+# ── incident assignee (ADR 0056) ─────────────────────────────────────────────
+
+
+def _assignable(db_session: Any) -> tuple[User, Suite, Asset, list[Incident]]:
+    owner = _user(db_session, f"own-{uuid.uuid4().hex[:6]}@acme.io")
+    asset = _asset(db_session)
+    suite = _suite(db_session, owner)
+    incidents = []
+    for name in ("a", "b"):
+        check = Check(suite_id=suite.id, name=name, expectation_type="expect_x", config={})
+        db_session.add(check)
+        db_session.commit()
+        incidents.append(_incident(db_session, asset=asset, check=check, suite=suite))
+    return owner, suite, asset, incidents
+
+
+def test_assign_incident_to_me_shows_on_get_and_list(db_session: Any, monkeypatch: Any) -> None:
+    owner, _, _, (incident, other) = _assignable(db_session)
+    _as(monkeypatch, db_session, owner)
+
+    out = server.assign_incident(str(incident.id), "me")
+
+    assert out["assignee"]["id"] == str(owner.id)
+    assert out["assignee_has_access"] is True
+    assert out["status"] == "open"  # assigning is not acknowledging
+    assert server.get_incident(str(incident.id))["assignee"]["id"] == str(owner.id)
+    mine = server.list_incidents(assignee="me")
+    assert [i["id"] for i in mine["incidents"]] == [str(incident.id)]
+    assert mine["total"] == 1
+    unassigned = server.list_incidents(assignee="none")
+    assert [i["id"] for i in unassigned["incidents"]] == [str(other.id)]
+    assert unassigned["incidents"][0]["assignee"] is None
+    assert unassigned["incidents"][0]["assignee_has_access"] is None
+
+
+def test_assign_incident_refuses_an_assignee_without_edit(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    owner, suite, _, (incident, _) = _assignable(db_session)
+    viewer = _user(db_session, "view-only@acme.io")
+    db_session.add(Share(suite_id=suite.id, user_id=viewer.id, permission="view"))
+    db_session.commit()
+    _as(monkeypatch, db_session, owner)
+
+    with pytest.raises(ToolError, match="edit"):
+        server.assign_incident(str(incident.id), str(viewer.id))
+    assert server.get_incident(str(incident.id))["assignee"] is None
+
+
+def test_assign_incident_names_an_unknown_assignee(db_session: Any, monkeypatch: Any) -> None:
+    owner, _, _, (incident, _) = _assignable(db_session)
+    _as(monkeypatch, db_session, owner)
+
+    with pytest.raises(ToolError, match="no user with id"):
+        server.assign_incident(str(incident.id), str(uuid.uuid4()))
+
+
+def test_assign_incident_requires_edit_from_the_caller(db_session: Any, monkeypatch: Any) -> None:
+    _, suite, _, (incident, _) = _assignable(db_session)
+    viewer = _user(db_session, "view-caller@acme.io")
+    db_session.add(Share(suite_id=suite.id, user_id=viewer.id, permission="view"))
+    db_session.commit()
+    _as(monkeypatch, db_session, viewer)
+
+    with pytest.raises(ToolError):
+        server.assign_incident(str(incident.id), "me")
+
+
+def test_assign_incident_clears_with_null(db_session: Any, monkeypatch: Any) -> None:
+    owner, _, _, (incident, _) = _assignable(db_session)
+    _as(monkeypatch, db_session, owner)
+    server.assign_incident(str(incident.id), "me")
+
+    out = server.assign_incident(str(incident.id), None)
+
+    assert out["assignee"] is None
+    assert out["assigned_at"] is None
+
+
+def test_list_incidents_names_an_unknown_assignee_rather_than_an_empty_page(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    owner, _, _, _ = _assignable(db_session)
+    _as(monkeypatch, db_session, owner)
+    with pytest.raises(ToolError, match="no user with id"):
+        server.list_incidents(assignee=str(uuid.uuid4()))
+    with pytest.raises(ToolError, match='"me", "none" or a user id'):
+        server.list_incidents(assignee="somebody")
+
+
+def test_an_assignee_who_lost_edit_reads_as_without_access(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    owner, suite, _, (incident, _) = _assignable(db_session)
+    editor = _user(db_session, "was-editor@acme.io")
+    share = Share(suite_id=suite.id, user_id=editor.id, permission="edit")
+    db_session.add(share)
+    db_session.commit()
+    _as(monkeypatch, db_session, owner)
+    server.assign_incident(str(incident.id), str(editor.id))
+    share.permission = "view"
+    db_session.commit()
+
+    listed = server.list_incidents(assignee=str(editor.id))["incidents"]
+
+    assert [i["assignee_has_access"] for i in listed] == [False]
+    assert server.get_incident(str(incident.id))["assignee_has_access"] is False

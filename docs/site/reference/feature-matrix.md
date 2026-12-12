@@ -233,4 +233,4 @@ least one stored-role Admin. See [Security](../security/overview.md).
 | Web UI | Dashboard · Assets · Connections · Suites · Contracts · Results · Profile · Admin |
 | REST API | Versioned `/api/v1` ([REST API](rest-api.md)) |
 | Python client + `dataq` CLI | Generated from the OpenAPI spec, attached to each GitHub Release ([Python client](../guides/python-client.md)) |
-| MCP | 59 curated tools at `/mcp` for AI assistants ([ADR 0008](../adr/0008-mcp-server.md)). Under email OTP sign-in the credential is a PAT ([MCP setup](../guides/mcp-setup.md)) |
+| MCP | 60 curated tools at `/mcp` for AI assistants ([ADR 0008](../adr/0008-mcp-server.md)). Under email OTP sign-in the credential is a PAT ([MCP setup](../guides/mcp-setup.md)) |

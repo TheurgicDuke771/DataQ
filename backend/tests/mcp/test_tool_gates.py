@@ -84,6 +84,7 @@ _GATES_BEFORE_1838: dict[str, str] = {
     "get_contract": "contract:view",
     # ── incident-scoped, via the incident's suite ────────────────────────────
     "ack_incident": "incident:edit",
+    "assign_incident": "incident:edit",
     "get_incident": "incident:view",
     "resolve_incident": "incident:edit",
     # ── workspace-role gated: no suite to hang a resource gate on ─────────── `test_connection`
@@ -122,9 +123,9 @@ def test_every_registered_tool_is_classified() -> None:
     assert {t.name for t in tools} == set(tg.GATES)
 
 
-def test_the_published_split_is_35_read_only_18_changing_state_6_live_probes() -> None:
+def test_the_published_split_is_35_read_only_19_changing_state_6_live_probes() -> None:
     counts = Counter(tg.classification(t.annotations) for t in _tools())
-    assert counts == {"read_only": 35, "changes_state": 18, "live_probe": 6}
+    assert counts == {"read_only": 35, "changes_state": 19, "live_probe": 6}
 
 
 def test_the_live_probes_are_the_tools_that_were_documented_as_live_probes() -> None:
