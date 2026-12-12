@@ -1,5 +1,5 @@
 import { BellOutlined } from '@ant-design/icons';
-import { Alert, Badge, Button, Drawer, Empty, Flex, Spin, Tooltip, Typography } from 'antd';
+import { Alert, Badge, Button, Drawer, Empty, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -302,6 +302,13 @@ export function NotificationBell() {
   );
 }
 
+/** How an incident entry relates to the reader, in text (ADR 0056). A run entry needs none. */
+const KIND_LABEL: Partial<Record<FeedNotification['kind'], string>> = {
+  incident_owner: 'Your asset',
+  incident_downstream: 'Upstream of your asset',
+  incident_assigned: 'Assigned to you',
+};
+
 function FeedItem({
   item,
   onFollow,
@@ -313,6 +320,9 @@ function FeedItem({
 }) {
   const unread = item.read_at === null;
   const [acking, setAcking] = useState(false);
+  const kindLabel = KIND_LABEL[item.kind];
+  // A folded entry moves to its newest incident; the time shown is that one's.
+  const when = item.last_occurred_at ?? item.created_at;
   return (
     <li
       style={{
@@ -323,6 +333,7 @@ function FeedItem({
       <Flex vertical gap={4}>
         <Flex align="center" gap={8} wrap>
           <ResultStatusTag status={item.severity} />
+          {kindLabel && <Tag>{kindLabel}</Tag>}
           {unread && <span className="dq-sr-only">Unread.</span>}
           {item.deep_link ? (
             <Link
@@ -347,9 +358,14 @@ function FeedItem({
         </Typography.Text>
         <Flex align="center" gap={12} wrap>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            <time dateTime={item.created_at}>{formatTimestamp(item.created_at)}</time>
+            <time dateTime={when}>{formatTimestamp(when)}</time>
           </Typography.Text>
-          {item.incident_link && (
+          {item.occurrences > 1 && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {item.occurrences} incidents on this asset within six hours
+            </Typography.Text>
+          )}
+          {item.incident_link && item.incident_link !== item.deep_link && (
             <Link
               to={item.incident_link}
               className="dq-text-link"
