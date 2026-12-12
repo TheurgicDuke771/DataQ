@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01J73BLuDXZtwcy1bBEt6BU5",
+  "agent_id": "ad738b39d34f04d2d",
+  "subagent_type": "mcp-honesty-reviewer",
+  "task_description": "MCP honesty review list_assignable_users",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 47166,
+    "cache_read_tokens": 294239,
+    "output_tokens": 2406,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-12T11:47:59.556204+05:30",
+  "completed_at": "2026-12-12T11:48:30.546891+05:30"
+}
