@@ -98,6 +98,12 @@ SUITE_ORIGINS = ("user", "auto")
 CHECK_ORIGINS = ("user", "auto", "suggestion", "contract")
 #: A check derived from a data-contract clause (ADR 0052); `checks.contract_ref` names the clause.
 CONTRACT_CHECK_ORIGIN = "contract"
+#: Externally evaluated tests imported from an orchestration provider (ADR 0057). Deliberately NOT
+#: in the vocabularies above, which authoring, the run path and telemetry accept: only the DB
+#: constraints admit them, and only the importer writes them. The three always go together.
+IMPORTED_ORIGIN = "imported"
+IMPORTED_KIND = "imported"
+EXTERNAL_ENGINE = "external"
 GX_ENGINE = "gx"
 # DQ dimensions (ADR 0038) — third axis, orthogonal to `kind` and `engine`.
 DQ_DIMENSIONS = (
@@ -123,6 +129,9 @@ SINGLE_CONNECTION_ORCHESTRATION_PROVIDERS = tuple(
 # know this value.
 SUITE_TRIGGER_PROVIDER = "suite"
 TRIGGER_PROVIDERS = (*ORCHESTRATION_PROVIDERS, SUITE_TRIGGER_PROVIDER)
+#: `runs.triggered_by` prefix of a test-results import run (ADR 0057), not a binding provider:
+#: `import:<provider>:<job>:<invocation_id>`. The dedup index covers it with the providers.
+IMPORT_RUN_PREFIX = "import"
 PERMISSIONS = ("view", "edit", "admin")
 # Coarse workspace roles (ADR 0033) — orthogonal to per-suite PERMISSIONS; neither replaces the
 # other.
@@ -668,13 +677,20 @@ class Suite(TaggedMixin, Base):
         Index("ix_suites_created_by", "created_by"),
         Index("ix_suites_asset_id", "asset_id"),
         Index("ix_suites_contract_id", "contract_id"),
-        _in_check("origin", SUITE_ORIGINS, "suite_origin_valid"),
+        _in_check("origin", (*SUITE_ORIGINS, IMPORTED_ORIGIN), "suite_origin_valid"),
         # One automatic suite per asset (ADR 0047).
         Index(
             "uq_suites_auto_per_asset",
             "asset_id",
             unique=True,
             postgresql_where=text("origin = 'auto'"),
+        ),
+        # One imported suite per asset (ADR 0057).
+        Index(
+            "uq_suites_imported_per_asset",
+            "asset_id",
+            unique=True,
+            postgresql_where=text("origin = 'imported'"),
         ),
     )
 
@@ -722,10 +738,18 @@ class Suite(TaggedMixin, Base):
 class Check(TaggedMixin, Base):
     __tablename__ = "checks"
     __table_args__ = (
-        _in_check("kind", CHECK_KINDS, "kind_valid"),
-        _in_check("engine", CHECK_ENGINES, "engine_valid"),
+        _in_check("kind", (*CHECK_KINDS, IMPORTED_KIND), "kind_valid"),
+        _in_check("engine", (*CHECK_ENGINES, EXTERNAL_ENGINE), "engine_valid"),
         _in_check("dimension", DQ_DIMENSIONS, "dimension_valid"),
-        _in_check("origin", CHECK_ORIGINS, "check_origin_valid"),
+        _in_check("origin", (*CHECK_ORIGINS, IMPORTED_ORIGIN), "check_origin_valid"),
+        # An imported check's test, unique per suite, so the import upserts (ADR 0057).
+        Index(
+            "uq_checks_imported_external_ref",
+            "suite_id",
+            text("(external_ref ->> 'unique_id')"),
+            unique=True,
+            postgresql_where=text("external_ref IS NOT NULL"),
+        ),
         # ADR 0015: source ref presence ⇔ kind='comparison', DB-enforced so the run path can trust a
         # comparison row always has a source.
         CheckConstraint(
@@ -776,6 +800,9 @@ class Check(TaggedMixin, Base):
     # fingerprint}`. Outside `config` so the editor's wholesale config assignment cannot drop it;
     # NULL on every check that is not contract-derived.
     contract_ref: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The external test an imported check mirrors (ADR 0057): `{provider, unique_id, ...}`. NULL
+    # on every check that is not imported.
+    external_ref: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -793,7 +820,7 @@ class MonitorBaseline(Base):
     __tablename__ = "monitor_baselines"
     __table_args__ = (
         UniqueConstraint("check_id", name="uq_monitor_baselines_check"),
-        _in_check("kind", CHECK_KINDS, "kind_valid"),
+        _in_check("kind", (*CHECK_KINDS, IMPORTED_KIND), "kind_valid"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -948,7 +975,8 @@ class Run(Base):
             unique=True,
             postgresql_where=text(
                 "triggered_by LIKE 'adf:%' OR triggered_by LIKE 'airflow:%' "
-                "OR triggered_by LIKE 'dbt:%' OR triggered_by LIKE 'suite:%'"
+                "OR triggered_by LIKE 'dbt:%' OR triggered_by LIKE 'suite:%' "
+                "OR triggered_by LIKE 'import:%'"
             ),
         ),
         # #1715: `markers.triggered_runs` looks runs up by marker alone, which the index above
@@ -1219,6 +1247,12 @@ class PipelineRun(Base):
         ),
         # #1245: the `/pipeline_runs` newest-first page order (`pipeline_run_order_by`).
         Index("ix_pipeline_runs_created_id", text("created_at DESC"), text("id DESC")),
+        # The late-artifact retry sweep over runs still waiting on test results (ADR 0057).
+        Index(
+            "ix_pipeline_runs_test_results_pending",
+            "test_results_pending_since",
+            postgresql_where=text("test_results_pending_since IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -1237,6 +1271,11 @@ class PipelineRun(Base):
     failure_reason: Mapped[str | None] = mapped_column(String(2048))
     last_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
+    #: Set while a finished run's test artifacts have not arrived; the retry gives up 24 hours
+    #: after it (ADR 0057 §1). NULL otherwise.
+    test_results_pending_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: What the test-results import did for this run: counts imported and not imported, by reason.
+    test_results_import: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class TriggerBinding(Base):

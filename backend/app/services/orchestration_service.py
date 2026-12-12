@@ -63,7 +63,7 @@ def validate_read_filters(
 # migration and the model's `postgresql_where`.
 _ORCH_TRIGGER_PREDICATE = text(
     "triggered_by LIKE 'adf:%' OR triggered_by LIKE 'airflow:%' OR triggered_by LIKE 'dbt:%' "
-    "OR triggered_by LIKE 'suite:%'"
+    "OR triggered_by LIKE 'suite:%' OR triggered_by LIKE 'import:%'"
 )
 
 # Terminal pipeline-run statuses — a run in one of these won't transition again, so the poll's
