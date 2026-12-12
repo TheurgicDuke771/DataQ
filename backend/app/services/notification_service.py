@@ -171,6 +171,8 @@ def check_generic_webhook_url(url: str) -> bool:
         infos = socket.getaddrinfo(hostname, None)
     except OSError as exc:
         raise WebhookHostUnresolvedError("the webhook host did not resolve") from exc
+    except UnicodeError:  # a label IDNA cannot encode (over 63 characters): never valid
+        return False
     # Every resolved address must be safe — a hostname resolving to even one
     # private/internal address is a DNS-rebinding-style SSRF vector.
     return all(not _is_private_or_reserved(str(info[4][0])) for info in infos)

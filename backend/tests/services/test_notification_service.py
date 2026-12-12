@@ -563,6 +563,13 @@ def test_generic_webhook_rejects_an_unresolvable_hostname(monkeypatch: pytest.Mo
         svc.assert_safe_generic_webhook_url("https://nowhere.example.invalid/hook")
 
 
+def test_generic_webhook_rejects_a_hostname_idna_cannot_encode() -> None:
+    url = f"https://{'a' * 64}.example.com/hook"
+    assert svc.check_generic_webhook_url(url) is False
+    with pytest.raises(InvalidWebhookError, match="private"):
+        svc.assert_safe_generic_webhook_url(url)
+
+
 def test_assert_safe_generic_webhook_url_raises_on_a_bad_target() -> None:
     with pytest.raises(InvalidWebhookError):
         svc.assert_safe_generic_webhook_url("https://127.0.0.1/hook")
