@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "e7e11af6469a",
+  "strategy": "manual-commit",
+  "branch": "feat/2979-run-guard",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/services/import_guard.py",
+    "backend/tests/services/test_import_guard.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/e7/e11af6469a/0/metadata.json",
+      "transcript": "/e7/e11af6469a/0/full.jsonl",
+      "compact_transcript": "/e7/e11af6469a/0/transcript.jsonl",
+      "content_hash": "/e7/e11af6469a/0/content_hash.txt",
+      "prompt": "/e7/e11af6469a/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 88,
+    "cache_creation_tokens": 64675,
+    "cache_read_tokens": 7373331,
+    "output_tokens": 23763,
+    "api_call_count": 44,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 75325,
+      "cache_read_tokens": 191446,
+      "output_tokens": 932,
+      "api_call_count": 4
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 175,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 91,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

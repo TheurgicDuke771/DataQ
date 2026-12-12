@@ -1,0 +1,17 @@
+<task-notification>
+<task-id>b3dc52n1r</task-id>
+<tool-use-id>toolu_01Ce9Nyz53j1mtThSA1R4Gff</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/b3dc52n1r.output</output-file>
+<status>completed</status>
+<summary>Background command "Note review and wait to merge PR 3042" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>ba1jkyas3</task-id>
+<tool-use-id>toolu_01XLqujGjTuZHFNSyaF8mQ8X</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/ba1jkyas3.output</output-file>
+<status>completed</status>
+<summary>Background command "Note review and wait to merge PR 3043" completed (exit code 0)</summary>
+</task-notification>
