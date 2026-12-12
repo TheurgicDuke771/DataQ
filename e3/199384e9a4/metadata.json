@@ -1,0 +1,56 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "e3199384e9a4",
+  "strategy": "manual-commit",
+  "branch": "fix/3026-webhook-dns-unreachable",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/alerting/delivery.py",
+    "backend/app/alerting/webhook.py",
+    "backend/app/services/notification_service.py",
+    "backend/tests/alerting/test_delivery.py",
+    "backend/tests/alerting/test_delivery_retry.py",
+    "backend/tests/services/test_notification_service.py",
+    "changelog.d/3026.fixed.md",
+    "docs/site/guides/notifications.md",
+    "docs/site/operate/disaster-recovery.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/e3/199384e9a4/0/metadata.json",
+      "transcript": "/e3/199384e9a4/0/full.jsonl",
+      "compact_transcript": "/e3/199384e9a4/0/transcript.jsonl",
+      "content_hash": "/e3/199384e9a4/0/content_hash.txt",
+      "prompt": "/e3/199384e9a4/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 60,
+    "cache_creation_tokens": 34380,
+    "cache_read_tokens": 4256492,
+    "output_tokens": 16280,
+    "api_call_count": 30,
+    "subagent_tokens": {
+      "input_tokens": 6,
+      "cache_creation_tokens": 72789,
+      "cache_read_tokens": 127020,
+      "output_tokens": 880,
+      "api_call_count": 3
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 140,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 63,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
