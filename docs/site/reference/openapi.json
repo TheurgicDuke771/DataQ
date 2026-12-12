@@ -966,6 +966,23 @@
             "title": "Lineage Edges",
             "type": "array"
           },
+          "owner_source": {
+            "default": "none",
+            "enum": [
+              "asset",
+              "suite",
+              "none"
+            ],
+            "title": "Owner Source",
+            "type": "string"
+          },
+          "owners": {
+            "items": {
+              "$ref": "#/components/schemas/AssetOwnerRead"
+            },
+            "title": "Owners",
+            "type": "array"
+          },
           "previous_health_score": {
             "anyOf": [
               {
@@ -976,6 +993,11 @@
               }
             ],
             "title": "Previous Health Score"
+          },
+          "restricted_owner_suite_count": {
+            "default": 0,
+            "title": "Restricted Owner Suite Count",
+            "type": "integer"
           },
           "restricted_suite_count": {
             "default": 0,
@@ -1101,6 +1123,37 @@
           }
         },
         "title": "AssetMetadataUpdate",
+        "type": "object"
+      },
+      "AssetOwnerRead": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name"
+        ],
+        "title": "AssetOwnerRead",
         "type": "object"
       },
       "AssetSummaryRead": {

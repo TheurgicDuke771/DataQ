@@ -34,6 +34,7 @@ from backend.app.lineage.warehouse import (
     snapshot_lineage_connection_types,
 )
 from backend.app.services import (
+    asset_owners,
     audit_service,
     column_detections,
     column_tags,
@@ -261,6 +262,13 @@ class DetectedClassification:
 
 
 @dataclass(frozen=True)
+class AssetOwner:
+    id: uuid.UUID
+    email: str
+    display_name: str | None
+
+
+@dataclass(frozen=True)
 class AssetDetail:
     """Asset detail: the workspace-true summary + the caller's per-suite breakdown
     + lineage. ``suites`` lists only suites the caller can view (ADR 0027);
@@ -278,6 +286,12 @@ class AssetDetail:
     health_score_delta: float | None = None
     score_delta_days: int = 7
     restricted_suite_count: int = 0
+    #: The effective owners the caller may be told about (ADR 0056 §3), and where they come
+    #: from. A derived owner is named only through a suite the caller can view; each owned
+    #: suite they cannot is counted in `restricted_owner_suite_count` instead.
+    owners: list[AssetOwner] = field(default_factory=list)
+    owner_source: asset_owners.OwnerSource = "none"
+    restricted_owner_suite_count: int = 0
     upstream: list[LineageNode] = field(default_factory=list)
     downstream: list[LineageNode] = field(default_factory=list)
     lineage_edges: list[LineageEdgeRef] = field(default_factory=list)
@@ -740,6 +754,8 @@ def get_visible_asset(
     has_suite = _monitored_ids(session, neighbour_ids)
     inherited, inherited_truncated = _inherited_classifications(session, asset)
     detected = _detected_classifications(session, asset)
+    owners = asset_owners.effective_owners(session, [asset])[asset.id]
+    named, restricted_owner_suites = owners.visible_to({s.id for s in visible})
     return AssetDetail(
         summary=summary,
         suites=composing,
@@ -748,6 +764,9 @@ def get_visible_asset(
         health_score_delta=delta,
         score_delta_days=score_delta_days,
         restricted_suite_count=len(all_suites) - len(composing),
+        owners=[AssetOwner(id=u.id, email=u.email, display_name=u.display_name) for u in named],
+        owner_source=owners.source,
+        restricted_owner_suite_count=restricted_owner_suites,
         upstream=_lineage_nodes(graph.upstream, has_suite),
         downstream=_lineage_nodes(graph.downstream, has_suite),
         lineage_edges=_lineage_edge_refs(session, graph.edges),

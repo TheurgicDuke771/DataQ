@@ -4584,6 +4584,16 @@ def get_asset(asset_id: str) -> dict[str, Any]:
       is how many more compose the asset. When that count is above zero, say so:
       the listed checks are not the whole story behind the summary.
 
+    `owners` answers "who owns this table?". `owner_source` says where they come
+    from: `asset` (an owner an admin set on the asset), `suite` (the owners of the
+    suites that check it, derived now) or `none` (nobody is recorded; never guess
+    one). A suite owner is named only through a suite the caller can view, and
+    `restricted_owner_suite_count` counts the owned suites withheld. Whenever it is
+    above zero the list is incomplete, empty or not: say "and the owners of N suites
+    you cannot see", never that the named people are the only owners. An empty
+    `owners` with `owner_source: suite` means owners exist that you may not name,
+    not that the asset is unowned.
+
     `scorecard.uncovered` names DQ dimensions with **no check that is switched
     on** — the actionable half, and usually a better answer to "how is this asset
     doing?" than the score. A switched-off check covers nothing, so a dimension can
@@ -4699,6 +4709,12 @@ def get_asset(asset_id: str) -> dict[str, Any]:
             ],
             # Non-zero ⇒ the summary above covers suites not listed here.
             "restricted_suite_count": detail.restricted_suite_count,
+            "owners": [
+                {"id": str(o.id), "email": o.email, "display_name": o.display_name}
+                for o in detail.owners
+            ],
+            "owner_source": detail.owner_source,
+            "restricted_owner_suite_count": detail.restricted_owner_suite_count,
             "lineage": {
                 "upstream": [_lineage_node_payload(n) for n in detail.upstream],
                 "downstream": [_lineage_node_payload(n) for n in detail.downstream],

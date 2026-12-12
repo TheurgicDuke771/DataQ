@@ -21,7 +21,9 @@ from .api_key_read import ApiKeyRead
 from .asset_coverage_settings_read import AssetCoverageSettingsRead
 from .asset_coverage_settings_read_override_type_0 import AssetCoverageSettingsReadOverrideType0
 from .asset_detail_read import AssetDetailRead
+from .asset_detail_read_owner_source import AssetDetailReadOwnerSource
 from .asset_metadata_update import AssetMetadataUpdate
+from .asset_owner_read import AssetOwnerRead
 from .asset_summary_read import AssetSummaryRead
 from .audit_chain_status import AuditChainStatus
 from .audit_chain_status_anchor_mode import AuditChainStatusAnchorMode
@@ -440,7 +442,9 @@ __all__ = (
     "AssetCoverageSettingsRead",
     "AssetCoverageSettingsReadOverrideType0",
     "AssetDetailRead",
+    "AssetDetailReadOwnerSource",
     "AssetMetadataUpdate",
+    "AssetOwnerRead",
     "AssetSummaryRead",
     "AuditChainStatus",
     "AuditChainStatusAnchorMode",

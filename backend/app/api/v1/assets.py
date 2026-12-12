@@ -243,6 +243,14 @@ class DetectedClassificationRead(ApiModel):
     dismissed_at: datetime | None
 
 
+class AssetOwnerRead(ApiModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    display_name: str | None
+
+
 class AssetDetailRead(ApiModel):
     """Asset detail: the workspace-true summary + the caller's per-suite breakdown
     + upstream/downstream lineage. `suites` lists only suites the caller can view
@@ -263,6 +271,13 @@ class AssetDetailRead(ApiModel):
     health_score_delta: float | None = None
     score_delta_days: int = 7
     restricted_suite_count: int = 0
+    # The asset's effective owners: its explicit owner (`owner_source: asset`), else the owners
+    # of the suites on it (`suite`); `none` means nobody is recorded. A suite owner is named only
+    # through a suite you can view; `restricted_owner_suite_count` counts the owned suites you
+    # cannot, so an empty `owners` with a non-zero count means owners exist but are withheld.
+    owners: list[AssetOwnerRead] = Field(default_factory=list)
+    owner_source: Literal["asset", "suite", "none"] = "none"
+    restricted_owner_suite_count: int = 0
     upstream: list[LineageNodeRead]
     downstream: list[LineageNodeRead]
     lineage_edges: list[LineageEdgeRead]

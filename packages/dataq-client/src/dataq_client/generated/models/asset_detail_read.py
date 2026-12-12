@@ -8,9 +8,11 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 from typing_extensions import Self
 
+from ..models.asset_detail_read_owner_source import AssetDetailReadOwnerSource
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.asset_owner_read import AssetOwnerRead
     from ..models.asset_summary_read import AssetSummaryRead
     from ..models.composing_suite_read import ComposingSuiteRead
     from ..models.detected_classification_read import DetectedClassificationRead
@@ -46,7 +48,10 @@ class AssetDetailRead:
             health_score_delta (float | None | Unset):
             inherited_classifications (list[InheritedClassificationRead] | None | Unset):
             inherited_classifications_truncated (bool | Unset):  Default: False.
+            owner_source (AssetDetailReadOwnerSource | Unset):  Default: AssetDetailReadOwnerSource.NONE.
+            owners (list[AssetOwnerRead] | Unset):
             previous_health_score (float | None | Unset):
+            restricted_owner_suite_count (int | Unset):  Default: 0.
             restricted_suite_count (int | Unset):  Default: 0.
             score_delta_days (int | Unset):  Default: 7.
             scorecard (None | ScorecardRead | Unset):
@@ -64,7 +69,10 @@ class AssetDetailRead:
     health_score_delta: float | None | Unset = UNSET
     inherited_classifications: list[InheritedClassificationRead] | None | Unset = UNSET
     inherited_classifications_truncated: bool | Unset = False
+    owner_source: AssetDetailReadOwnerSource | Unset = AssetDetailReadOwnerSource.NONE
+    owners: list[AssetOwnerRead] | Unset = UNSET
     previous_health_score: float | None | Unset = UNSET
+    restricted_owner_suite_count: int | Unset = 0
     restricted_suite_count: int | Unset = 0
     score_delta_days: int | Unset = 7
     scorecard: None | ScorecardRead | Unset = UNSET
@@ -149,11 +157,24 @@ class AssetDetailRead:
 
         inherited_classifications_truncated = self.inherited_classifications_truncated
 
+        owner_source: str | Unset = UNSET
+        if not isinstance(self.owner_source, Unset):
+            owner_source = self.owner_source.value
+
+        owners: list[dict[str, Any]] | Unset = UNSET
+        if not isinstance(self.owners, Unset):
+            owners = []
+            for owners_item_data in self.owners:
+                owners_item = owners_item_data.to_dict()
+                owners.append(owners_item)
+
         previous_health_score: float | None | Unset
         if isinstance(self.previous_health_score, Unset):
             previous_health_score = UNSET
         else:
             previous_health_score = self.previous_health_score
+
+        restricted_owner_suite_count = self.restricted_owner_suite_count
 
         restricted_suite_count = self.restricted_suite_count
 
@@ -199,8 +220,14 @@ class AssetDetailRead:
             field_dict["inherited_classifications"] = inherited_classifications
         if inherited_classifications_truncated is not UNSET:
             field_dict["inherited_classifications_truncated"] = inherited_classifications_truncated
+        if owner_source is not UNSET:
+            field_dict["owner_source"] = owner_source
+        if owners is not UNSET:
+            field_dict["owners"] = owners
         if previous_health_score is not UNSET:
             field_dict["previous_health_score"] = previous_health_score
+        if restricted_owner_suite_count is not UNSET:
+            field_dict["restricted_owner_suite_count"] = restricted_owner_suite_count
         if restricted_suite_count is not UNSET:
             field_dict["restricted_suite_count"] = restricted_suite_count
         if score_delta_days is not UNSET:
@@ -214,6 +241,7 @@ class AssetDetailRead:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.asset_owner_read import AssetOwnerRead
         from ..models.asset_summary_read import AssetSummaryRead
         from ..models.composing_suite_read import ComposingSuiteRead
         from ..models.detected_classification_read import DetectedClassificationRead
@@ -354,6 +382,22 @@ class AssetDetailRead:
 
         inherited_classifications_truncated = d.pop("inherited_classifications_truncated", UNSET)
 
+        _owner_source = d.pop("owner_source", UNSET)
+        owner_source: AssetDetailReadOwnerSource | Unset
+        if isinstance(_owner_source, Unset):
+            owner_source = UNSET
+        else:
+            owner_source = AssetDetailReadOwnerSource(_owner_source)
+
+        _owners = d.pop("owners", UNSET)
+        owners: list[AssetOwnerRead] | Unset = UNSET
+        if _owners is not UNSET:
+            owners = []
+            for owners_item_data in _owners:
+                owners_item = AssetOwnerRead.from_dict(owners_item_data)
+
+                owners.append(owners_item)
+
         def _parse_previous_health_score(data: object) -> float | None | Unset:
             if data is None:
                 return data
@@ -362,6 +406,8 @@ class AssetDetailRead:
             return cast(float | None | Unset, data)
 
         previous_health_score = _parse_previous_health_score(d.pop("previous_health_score", UNSET))
+
+        restricted_owner_suite_count = d.pop("restricted_owner_suite_count", UNSET)
 
         restricted_suite_count = d.pop("restricted_suite_count", UNSET)
 
@@ -407,7 +453,10 @@ class AssetDetailRead:
             health_score_delta=health_score_delta,
             inherited_classifications=inherited_classifications,
             inherited_classifications_truncated=inherited_classifications_truncated,
+            owner_source=owner_source,
+            owners=owners,
             previous_health_score=previous_health_score,
+            restricted_owner_suite_count=restricted_owner_suite_count,
             restricted_suite_count=restricted_suite_count,
             score_delta_days=score_delta_days,
             scorecard=scorecard,
