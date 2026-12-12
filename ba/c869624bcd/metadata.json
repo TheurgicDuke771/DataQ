@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "bac869624bcd",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-incident-assignee",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/api/v1/incidents.py",
+    "backend/app/services/incident_service.py",
+    "backend/app/services/suite_authz.py",
+    "backend/tests/api/test_incidents.py",
+    "backend/tests/core/test_workspace_roles.py",
+    "backend/tests/support/audit_coverage.py",
+    "changelog.d/2978.added.md",
+    "docs/site/reference/openapi.json",
+    "docs/site/reference/rest-api.md",
+    "packages/dataq-client/src/dataq_client/generated/api/incidents/assign_incident.py",
+    "packages/dataq-client/src/dataq_client/generated/api/incidents/list_incidents.py",
+    "packages/dataq-client/src/dataq_client/generated/models/__init__.py",
+    "packages/dataq-client/src/dataq_client/generated/models/incident_assignee_read.py",
+    "packages/dataq-client/src/dataq_client/generated/models/incident_assignee_request.py",
+    "packages/dataq-client/src/dataq_client/generated/models/incident_detail_read.py",
+    "packages/dataq-client/src/dataq_client/generated/models/incident_read.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/ba/c869624bcd/0/metadata.json",
+      "transcript": "/ba/c869624bcd/0/full.jsonl",
+      "compact_transcript": "/ba/c869624bcd/0/transcript.jsonl",
+      "content_hash": "/ba/c869624bcd/0/content_hash.txt",
+      "prompt": "/ba/c869624bcd/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 78,
+    "cache_creation_tokens": 39499,
+    "cache_read_tokens": 6172692,
+    "output_tokens": 26633,
+    "api_call_count": 39
+  },
+  "redaction": {
+    "replacements": 153,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 69,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
