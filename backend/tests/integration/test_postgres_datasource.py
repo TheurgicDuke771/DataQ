@@ -44,6 +44,7 @@ from backend.app.services.failure_classifier import (
     classify_failure_category,
     is_auth_failure,
 )
+from backend.tests.support import value_set_lane
 from backend.tests.support.fake_secret_store import FakeSecretStore
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
@@ -83,6 +84,9 @@ def _seed_sql(schema: str, hidden: str) -> list[str]:
         " (5, 12, 'bogus', 42.00, now() - interval '1 day', now() - interval '25 hours',"
         " current_date - 1, 'dee@example.com', '{\"a\": 5}', false),"
         " (6, 13, NULL, 0.00, NULL, NULL, NULL, 'eve@example.com', '{\"a\": 6}', true)",
+        f'CREATE TABLE "{schema}".codes (id integer, code text, day date)',
+        f'INSERT INTO "{schema}".codes VALUES '
+        + ", ".join(f"({i}, '{code}', DATE '{day}')" for i, code, day in value_set_lane.ROWS),
         f'CREATE TABLE "{schema}".orders_lc (id integer, loaded_at timestamptz)',
         f'INSERT INTO "{schema}".orders_lc VALUES (1, now()), (2, now()), (2, now())',
         f'CREATE VIEW "{schema}".big_orders AS SELECT * FROM "{schema}"."Orders" WHERE amount > 10',
@@ -312,6 +316,22 @@ def test_the_cases_cover_every_type_a_sql_batch_can_run() -> None:
     assert covered == (ALLOWED_EXPECTATION_TYPES - DATAFRAME_ONLY_EXPECTATION_TYPES) | {
         CUSTOM_SQL_EXPECTATION_TYPE
     }
+
+
+@value_set_lane.CASES
+def test_a_date_like_value_set_compares_as_text_on_a_text_column(
+    pg: PgTarget, expectation_type: str, column: str, value_set: list[str], verdict: bool
+) -> None:
+    """`text = date` is an error in PostgreSQL: a date-like code is a date only on a date column."""
+    value_set_lane.assert_verdict(
+        _runner(pg),
+        table="codes",
+        schema=pg.schema,
+        expectation_type=expectation_type,
+        column=column,
+        value_set=value_set,
+        verdict=verdict,
+    )
 
 
 def test_every_sql_capable_type_runs_by_pushdown_with_the_expected_verdict(pg: PgTarget) -> None:
@@ -703,6 +723,7 @@ def test_browse_walks_schemas_then_tables(db_session: Any, pg: PgTarget) -> None
         ("Orders", "table"),
         ("TypeEdges", "table"),
         ("big_orders", "view"),
+        ("codes", "table"),
         ("order_totals", "materialized_view"),
         ("orders_lc", "table"),
     ]
