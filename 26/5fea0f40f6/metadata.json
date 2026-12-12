@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "265fea0f40f6",
+  "strategy": "manual-commit",
+  "branch": "fix/3025-usage-telemetry-fork",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "backend/app/core/otel.py",
+    "backend/app/core/platform_metrics.py",
+    "backend/app/core/usage_telemetry.py",
+    "backend/tests/core/test_otel.py",
+    "backend/tests/core/test_usage_telemetry.py",
+    "changelog.d/3025.fixed.md",
+    "docs/site/adr/0050-usage-telemetry.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/26/5fea0f40f6/0/metadata.json",
+      "transcript": "/26/5fea0f40f6/0/full.jsonl",
+      "compact_transcript": "/26/5fea0f40f6/0/transcript.jsonl",
+      "content_hash": "/26/5fea0f40f6/0/content_hash.txt",
+      "prompt": "/26/5fea0f40f6/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 72,
+    "cache_creation_tokens": 193491,
+    "cache_read_tokens": 5045732,
+    "output_tokens": 21481,
+    "api_call_count": 36
+  },
+  "redaction": {
+    "replacements": 138,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 61,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
