@@ -1585,7 +1585,7 @@ class Incident(Base):
         # The "assigned to" filter (ADR 0056), in page order. Partial on IS NOT NULL only, which a
         # bound `assignee_user_id = $1` implies, so a generic plan reaches it under any driver.
         Index(
-            "ix_incidents_active_assignee",
+            "ix_incidents_assignee",
             "assignee_user_id",
             text("last_seen_at DESC"),
             text("id DESC"),

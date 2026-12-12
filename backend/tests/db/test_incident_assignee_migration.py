@@ -109,7 +109,7 @@ def test_down_then_up_keeps_old_rows_as_run_entries(
     assert _INCIDENT_COLUMNS <= _columns(db_session, "incidents")
     assert _NOTIFICATION_COLUMNS <= _columns(db_session, "notifications")
     assert _indexes(db_session) == {
-        "ix_incidents_active_assignee",
+        "ix_incidents_assignee",
         "ix_incidents_assigned_by",
         "ix_notifications_owner_fold",
         "ix_notifications_asset_id",
@@ -138,7 +138,7 @@ def test_the_kind_vocabulary_is_closed(db_session: Any) -> None:
 
 def test_the_assignee_index_covers_only_assigned_incidents(db_session: Any) -> None:
     indexdef = db_session.scalar(
-        text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_incidents_active_assignee'")
+        text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_incidents_assignee'")
     )
     assert indexdef.endswith("WHERE (assignee_user_id IS NOT NULL)")
 
@@ -152,16 +152,16 @@ def test_a_retry_after_a_partial_upgrade_completes(
     db_session.execute(
         text(
             "UPDATE pg_index SET indisvalid = false "
-            "WHERE indexrelid = 'ix_incidents_active_assignee'::regclass"
+            "WHERE indexrelid = 'ix_incidents_assignee'::regclass"
         )
     )
 
     _run(db_session, monkeypatch, "upgrade")
 
-    assert _indexes(db_session) >= {"ix_notifications_owner_fold", "ix_incidents_active_assignee"}
+    assert _indexes(db_session) >= {"ix_notifications_owner_fold", "ix_incidents_assignee"}
     assert db_session.scalar(
         text(
             "SELECT indisvalid FROM pg_index "
-            "WHERE indexrelid = 'ix_incidents_active_assignee'::regclass"
+            "WHERE indexrelid = 'ix_incidents_assignee'::regclass"
         )
     )
