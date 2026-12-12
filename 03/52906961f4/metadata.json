@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "0352906961f4",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-assignee-mcp",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/mcp/server.py",
+    "backend/tests/api/test_role_enforcement.py",
+    "backend/tests/mcp/test_mcp_tools.py",
+    "changelog.d/2978-2.added.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/03/52906961f4/0/metadata.json",
+      "transcript": "/03/52906961f4/0/full.jsonl",
+      "compact_transcript": "/03/52906961f4/0/transcript.jsonl",
+      "content_hash": "/03/52906961f4/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 11475,
+    "cache_read_tokens": 2373596,
+    "output_tokens": 7719,
+    "api_call_count": 11
+  },
+  "redaction": {
+    "replacements": 155,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 71,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
