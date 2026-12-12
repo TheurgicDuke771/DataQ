@@ -290,3 +290,66 @@ describe('NotificationBell', () => {
     expect(mockUnread).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('NotificationBell incident entries (ADR 0056)', () => {
+  const DOWNSTREAM: FeedNotification = {
+    ...UNREAD,
+    id: 'n3',
+    kind: 'incident_downstream',
+    suite_id: null,
+    incident_id: null,
+    asset_id: 'a-up',
+    occurrences: 3,
+    last_occurred_at: '2026-12-12T09:30:00Z',
+    run_id: null,
+    title: 'Upstream of SUMMARY: incident on ORDERS (fail)',
+    body: 'A completeness check breached (fail) on ORDERS, upstream of your asset SUMMARY.',
+    deep_link: '/assets/a-up',
+    incident_link: null,
+    created_at: '2026-12-12T06:00:00Z',
+  };
+  const OWNER: FeedNotification = {
+    ...UNREAD,
+    id: 'n4',
+    kind: 'incident_owner',
+    run_id: null,
+    title: 'Incident on your asset ORDERS (fail)',
+    deep_link: '/assets/a1?incident=i1',
+    incident_link: '/assets/a1?incident=i1',
+  };
+
+  it('labels each kind, counts a folded entry and shows its newest time', async () => {
+    mockList.mockResolvedValue({ items: [DOWNSTREAM, OWNER], total: 2 });
+    renderBell();
+    await setupUser().click(await screen.findByRole('button', { name: /^Notifications/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
+    const [down, own] = within(dialog).getAllByRole('listitem');
+
+    expect(within(down).getByText('Upstream of your asset')).toBeInTheDocument();
+    expect(
+      within(down).getByText('3 incidents on this asset within six hours'),
+    ).toBeInTheDocument();
+    expect(down.querySelector('time')).toHaveAttribute('dateTime', '2026-12-12T09:30:00Z');
+    expect(within(down).getByRole('link', { name: DOWNSTREAM.title })).toHaveAttribute(
+      'href',
+      '/assets/a-up',
+    );
+    expect(within(down).queryByText('Run no longer available')).toBeNull();
+
+    expect(within(own).getByText('Your asset')).toBeInTheDocument();
+    expect(within(own).queryByText(/incidents on this asset/)).toBeNull();
+    // The title already opens the incident, so there is no second link to it.
+    expect(within(own).queryByRole('link', { name: /^Open incident/ })).toBeNull();
+  });
+
+  it('gives a run entry no kind label', async () => {
+    renderBell();
+    await setupUser().click(await screen.findByRole('button', { name: /^Notifications/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
+    const [run] = within(dialog).getAllByRole('listitem');
+    for (const label of ['Your asset', 'Upstream of your asset', 'Assigned to you']) {
+      expect(within(run).queryByText(label)).toBeNull();
+    }
+    expect(within(run).getByRole('link', { name: /^Open incident/ })).toBeInTheDocument();
+  });
+});

@@ -161,6 +161,12 @@ export interface Scorecard {
   unclassified_checks: number;
 }
 
+export interface AssetOwner {
+  id: string;
+  email: string;
+  display_name: string | null;
+}
+
 export interface AssetDetail {
   summary: AssetSummary;
   /** Absent from a pre-#889 API — the panel simply doesn't render. */
@@ -179,6 +185,13 @@ export interface AssetDetail {
    * `summary` (workspace-true) but stay unnamed (ADR 0037).
    */
   restricted_suite_count?: number;
+  /** Who owns the asset (ADR 0056). A suite-derived owner is named only through a suite the
+   *  viewer can see. Absent on an older API. */
+  owners?: AssetOwner[];
+  /** Where `owners` came from: set on the asset, derived from its suites, or nobody recorded. */
+  owner_source?: 'asset' | 'suite' | 'none';
+  /** Owned suites withheld from the viewer. Above 0, `owners` is incomplete, empty or not. */
+  restricted_owner_suite_count?: number;
   upstream: LineageNode[];
   downstream: LineageNode[];
   /** The real edges among the neighbourhood, so the graph draws truth, not a guess. */
