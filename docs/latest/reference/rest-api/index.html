@@ -3245,12 +3245,17 @@ URL); linking/unlinking a suite follows that suite's own <code>view</code>/<code
 <tr>
 <td>GET</td>
 <td><code>/incidents</code> · <code>/incidents/{id}</code></td>
-<td>Open/acknowledged/resolved incidents with the evidence card (suite-granted; 404-no-leak).</td>
+<td>Open/acknowledged/resolved incidents with the evidence card (suite-granted; 404-no-leak). Each carries <code>assignee</code> (null when nobody is assigned) and <code>assignee_has_access</code>; the list filters by <code>assignee=me\|none\|&lt;user id&gt;</code>.</td>
 </tr>
 <tr>
 <td>POST</td>
 <td><code>/incidents/{id}/ack</code> · <code>/incidents/{id}/resolve</code></td>
 <td>Lifecycle transitions (requires <code>edit</code> on the suite).</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/incidents/{id}/assignee</code></td>
+<td>Assign (<code>{"user_id": …}</code>) or unassign (<code>{"user_id": null}</code>). The caller and the assignee both need <code>edit</code> on the suite; a resolved incident's assignee is fixed (409).</td>
 </tr>
 <tr>
 <td>GET</td>
