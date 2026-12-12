@@ -103,6 +103,12 @@ _GENERIC_PLANS = [
         "ORDER BY created_at DESC, id DESC LIMIT $2",
         True,
     ),
+    (
+        "ix_incidents_assignee",
+        "SELECT id FROM incidents WHERE assignee_user_id = $1 "
+        "ORDER BY last_seen_at DESC, id DESC LIMIT $2",
+        True,
+    ),
     # The retention sweeps send the JSON key, the type name and the `?` operand as parameters.
     (
         "ix_results_unpurged_created",

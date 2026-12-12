@@ -150,6 +150,8 @@ INCIDENT_STATUSES = ("open", "acknowledged", "resolved")
 # In-app notification severities: the run's worst result tier, or `error` for a run that
 # failed to execute at all (an operational failure has no result tier).
 NOTIFICATION_SEVERITIES = (*RESULT_SEVERITY_TIERS, "error")
+#: A feed entry's kind (ADR 0056): a run alert, or an owner-routing entry for an incident.
+NOTIFICATION_KINDS = ("run", "incident_owner", "incident_downstream", "incident_assigned")
 INCIDENT_ACTIVE_STATUSES = ("open", "acknowledged")
 # Why an incident was resolved (ADR 0047 §8); NULL = not said. `false_positive` feeds the
 # false-positive rate shown beside coverage.
@@ -1134,6 +1136,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         _in_check("severity", NOTIFICATION_SEVERITIES, "notification_severity_valid"),
+        _in_check("kind", NOTIFICATION_KINDS, "notification_kind_valid"),
         # The feed read and the unread badge: both newest-first per user.
         Index("ix_notifications_user_created", "user_id", text("created_at DESC"), text("id DESC")),
         Index(
@@ -1145,6 +1148,15 @@ class Notification(Base):
         ),
         Index("ix_notifications_suite_id", "suite_id"),
         Index("ix_notifications_incident_id", "incident_id"),
+        Index("ix_notifications_asset_id", "asset_id"),
+        # The 6-hour fold's lookup: a user's latest downstream entry for an upstream asset.
+        Index(
+            "ix_notifications_owner_fold",
+            "user_id",
+            "kind",
+            "asset_id",
+            text("last_occurred_at DESC"),
+        ),
         # One row per user per run: a re-published outcome (worker retry) is a no-op, not a
         # duplicate entry (INSERT … ON CONFLICT DO NOTHING targets this).
         Index(
@@ -1173,6 +1185,14 @@ class Notification(Base):
     incident_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("incidents.id", ondelete="SET NULL")
     )
+    kind: Mapped[str] = mapped_column(String(24), nullable=False, server_default=text("'run'"))
+    # The upstream asset a downstream-owner entry is about (the fold's key). Dies with the asset.
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("assets.id", ondelete="CASCADE")
+    )
+    # Incidents folded into this entry, and the latest one's time (downstream entries only).
+    occurrences: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    last_occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     severity: Mapped[str] = mapped_column(String(16), nullable=False)
     title: Mapped[str] = mapped_column(String(256), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
@@ -1562,6 +1582,16 @@ class Incident(Base):
         # #1245: the `/incidents` page order — `last_seen_at`, not `created_at`, because the
         # list orders, filters and windows on the most recent breach (`list_incidents`).
         Index("ix_incidents_last_seen_id", text("last_seen_at DESC"), text("id DESC")),
+        # The "assigned to" filter (ADR 0056), in page order. Partial on IS NOT NULL only, which a
+        # bound `assignee_user_id = $1` implies, so a generic plan reaches it under any driver.
+        Index(
+            "ix_incidents_assignee",
+            "assignee_user_id",
+            text("last_seen_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("assignee_user_id IS NOT NULL"),
+        ),
+        Index("ix_incidents_assigned_by", "assigned_by"),
         # The dedup guarantee; the engine's ON CONFLICT index_where mirrors this predicate — keep
         # the two in sync.
         Index(
@@ -1604,6 +1634,14 @@ class Incident(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     resolution_note: Mapped[str | None] = mapped_column(Text)
+    # One accountable person (ADR 0056); kept through resolve. SET NULL when the user is deleted.
+    assignee_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    assigned_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
     # Reopen chain; SET NULL so pruning an old incident never orphans its successor.
     prior_incident_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("incidents.id", ondelete="SET NULL")
