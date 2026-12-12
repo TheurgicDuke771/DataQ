@@ -1319,9 +1319,13 @@ or none of them do.
    departing member keeps no access to those suites — the opposite of the standalone
    transfer, where an owner handing something over usually stays involved. A workspace
    Viewer cannot inherit, because a Viewer cannot own a suite; change their role first.
-3. **Their credentials stop working.** Every unexpired API key and every live browser
+3. **Their open incidents find a new owner.** An open or acknowledged incident assigned to
+   them on a suite that just changed hands is assigned to the new owner. Any other incident
+   assigned to them is left unassigned. A resolved incident keeps their name as the person who
+   handled it. The receipt shows both counts.
+4. **Their credentials stop working.** Every unexpired API key and every live browser
    session is revoked.
-4. **Their membership is withdrawn**, which is what makes a fresh sign-in fail as well.
+5. **Their membership is withdrawn**, which is what makes a fresh sign-in fail as well.
 
 The preview you see before confirming is read-only and reserves nothing: it lists the suites
 with their check and run counts, how many live keys and sessions there are, and whether
@@ -5072,6 +5076,10 @@ section below.
   assignee to a user, to the caller, or to nobody. It needs the same access as acknowledging.
   `list_incidents` and `get_incident` report the assignee and whether that person can still
   act on the incident. `list_incidents` filters by assignee.
+- **Offboarding releases a departing user's incidents.** Open or acknowledged incidents
+  assigned to them on the suites they hand over go to the new owner. Any other incident
+  assigned to them is left unassigned. A resolved incident still shows who handled it. The
+  receipt reports both counts.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
@@ -7871,7 +7879,7 @@ an outbound model request.
 | DELETE | `/admin/members/{id}` | Withdraw a membership — bites on the next request for every credential kind. Last-admin guarded; `confirm_self=true` to remove your own (audited). |
 | POST | `/admin/members/{id}/confirm` | Clear the provisional flag on an imported member. Grants nothing new (audited). |
 | GET | `/admin/offboarding/{user_id}/preview` | What offboarding this user would do: suites they own with counts, live tokens and sessions, whether membership can be withdrawn here, and whether they are the last admin. Reserves nothing. |
-| POST | `/admin/offboarding/{user_id}` | Transfer every suite they own, revoke every token and session, withdraw their membership — one transaction. Last-admin guarded; `confirm_email` must match. A step that cannot run is reported in `skipped` with its reason. Authored history is kept (audited). |
+| POST | `/admin/offboarding/{user_id}` | Transfer every suite they own, reassign their active incidents on those suites to the heir and unassign the rest (`incidents_reassigned`, `incidents_unassigned`), revoke every token and session, withdraw their membership — one transaction. Last-admin guarded; `confirm_email` must match. A step that cannot run is reported in `skipped` with its reason. Authored history is kept (audited). |
 | GET | `/admin/audit-events` | The append-only audit log (config + data-access events, ADR 0041). |
 | POST | `/admin/audit-events/{event_id}/scrub` | Scrub a check event's `config` to its tested `column` (the one audited exception to append-only), with a required `reason`. 409 when nothing is left to scrub or the event no longer matches its hash. |
 | GET | `/admin/audit-events/verify` | Verify the audit log's hash chain for tampering. With an `object_lock` anchor, `anchors` reads the published heads back and reports each as present / purged / missing / malformed (`unavailable` when the store cannot be read), and matches scrub receipts against scrub events (`unanchored_scrub_count`). `scrubbed_count` counts rows vouched for by a scrub record. |
@@ -10968,8 +10976,9 @@ Authorization has two axes: a workspace role, and a per-suite grant.
 
 Because Admin visibility includes failing-row samples, grant it sparingly.
 
-- **Offboarding.** One admin action transfers a departing user's suites, revokes their PATs
-  and sessions, and removes their membership, in one audited transaction. Their history and
+- **Offboarding.** One admin action transfers a departing user's suites, hands their open
+  incidents to the new owner or unassigns them, revokes their PATs and sessions, and removes
+  their membership, in one audited transaction. Their history and
   user row stay; erasure is the separate data-subject-rights request.
 - **Break-glass admins.** `WORKSPACE_ADMIN_EMAILS` grants Admin to the listed addresses, for
   a new or locked-out workspace. It only grants: removing an address never demotes anyone.

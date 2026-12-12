@@ -3079,6 +3079,10 @@ section below.</p>
   assignee to a user, to the caller, or to nobody. It needs the same access as acknowledging.
   <code>list_incidents</code> and <code>get_incident</code> report the assignee and whether that person can still
   act on the incident. <code>list_incidents</code> filters by assignee.</li>
+<li><strong>Offboarding releases a departing user's incidents.</strong> Open or acknowledged incidents
+  assigned to them on the suites they hand over go to the new owner. Any other incident
+  assigned to them is left unassigned. A resolved incident still shows who handled it. The
+  receipt reports both counts.</li>
 <li><strong>Several dbt projects can share an environment.</strong> Register one dbt connection per project;
   an environment now holds one dbt connection per <code>project_name</code> instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per

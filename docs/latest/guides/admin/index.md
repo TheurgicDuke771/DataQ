@@ -216,9 +216,13 @@ or none of them do.
    departing member keeps no access to those suites — the opposite of the standalone
    transfer, where an owner handing something over usually stays involved. A workspace
    Viewer cannot inherit, because a Viewer cannot own a suite; change their role first.
-3. **Their credentials stop working.** Every unexpired API key and every live browser
+3. **Their open incidents find a new owner.** An open or acknowledged incident assigned to
+   them on a suite that just changed hands is assigned to the new owner. Any other incident
+   assigned to them is left unassigned. A resolved incident keeps their name as the person who
+   handled it. The receipt shows both counts.
+4. **Their credentials stop working.** Every unexpired API key and every live browser
    session is revoked.
-4. **Their membership is withdrawn**, which is what makes a fresh sign-in fail as well.
+5. **Their membership is withdrawn**, which is what makes a fresh sign-in fail as well.
 
 The preview you see before confirming is read-only and reserves nothing: it lists the suites
 with their check and run counts, how many live keys and sessions there are, and whether

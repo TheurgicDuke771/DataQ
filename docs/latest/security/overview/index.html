@@ -3451,8 +3451,9 @@ the cap is a <code>429</code>; the cap fails open if its counter store is down.<
 </table>
 <p>Because Admin visibility includes failing-row samples, grant it sparingly.</p>
 <ul>
-<li><strong>Offboarding.</strong> One admin action transfers a departing user's suites, revokes their PATs
-  and sessions, and removes their membership, in one audited transaction. Their history and
+<li><strong>Offboarding.</strong> One admin action transfers a departing user's suites, hands their open
+  incidents to the new owner or unassigns them, revokes their PATs and sessions, and removes
+  their membership, in one audited transaction. Their history and
   user row stay; erasure is the separate data-subject-rights request.</li>
 <li><strong>Break-glass admins.</strong> <code>WORKSPACE_ADMIN_EMAILS</code> grants Admin to the listed addresses, for
   a new or locked-out workspace. It only grants: removing an address never demotes anyone.

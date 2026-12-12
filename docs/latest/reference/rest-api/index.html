@@ -3420,7 +3420,7 @@ an outbound model request.</p>
 <tr>
 <td>POST</td>
 <td><code>/admin/offboarding/{user_id}</code></td>
-<td>Transfer every suite they own, revoke every token and session, withdraw their membership — one transaction. Last-admin guarded; <code>confirm_email</code> must match. A step that cannot run is reported in <code>skipped</code> with its reason. Authored history is kept (audited).</td>
+<td>Transfer every suite they own, reassign their active incidents on those suites to the heir and unassign the rest (<code>incidents_reassigned</code>, <code>incidents_unassigned</code>), revoke every token and session, withdraw their membership — one transaction. Last-admin guarded; <code>confirm_email</code> must match. A step that cannot run is reported in <code>skipped</code> with its reason. Authored history is kept (audited).</td>
 </tr>
 <tr>
 <td>GET</td>
