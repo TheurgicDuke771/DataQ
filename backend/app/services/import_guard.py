@@ -16,7 +16,17 @@ from sqlalchemy import ColumnElement
 from backend.app.core.errors import DataQError
 from backend.app.db.models import IMPORTED_KIND, IMPORTED_ORIGIN, Suite
 
-__all__ = ["RUNNABLE_SUITE", "SuiteNotRunnableError", "ensure_runnable", "is_imported"]
+__all__ = [
+    "IMPORTED_CHECK_EDITABLE",
+    "RUNNABLE_SUITE",
+    "ImportedReadOnlyError",
+    "SuiteNotRunnableError",
+    "ensure_runnable",
+    "is_imported",
+    "is_imported_check",
+    "refuse_imported_checks",
+    "refuse_imported_suite",
+]
 
 
 class SuiteNotRunnableError(DataQError):
