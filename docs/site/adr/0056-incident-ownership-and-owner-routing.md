@@ -1,6 +1,6 @@
 # ADR 0056 — Incident ownership: an assignee, asset owners and lineage-based notification
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** @TheurgicDuke771
 - **Related:** ADR [0033](0033-workspace-roles-rbac.md) (workspace roles and per-suite grants),
