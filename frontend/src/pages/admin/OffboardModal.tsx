@@ -221,6 +221,12 @@ function Receipt({ receipt }: { receipt: OffboardReceipt }) {
         </Descriptions.Item>
         <Descriptions.Item label="Tokens revoked">{receipt.api_keys_revoked}</Descriptions.Item>
         <Descriptions.Item label="Sessions revoked">{receipt.sessions_revoked}</Descriptions.Item>
+        <Descriptions.Item label="Incidents reassigned to the new owner">
+          {receipt.incidents_reassigned}
+        </Descriptions.Item>
+        <Descriptions.Item label="Incidents unassigned">
+          {receipt.incidents_unassigned}
+        </Descriptions.Item>
         <Descriptions.Item label="Membership withdrawn">
           {receipt.membership_removed ? 'yes' : 'no'}
         </Descriptions.Item>

@@ -82,6 +82,10 @@ class OffboardReceiptRead(ApiModel):
     transferred_suite_ids: list[UUID]
     api_keys_revoked: int
     sessions_revoked: int
+    #: Active incidents assigned to the user on a transferred suite, now assigned to the heir.
+    incidents_reassigned: int
+    #: Every other active incident assigned to the user, now unassigned.
+    incidents_unassigned: int
     membership_removed: bool
     #: The stored role before the pass set it to `viewer`; null if already a viewer.
     role_demoted_from: str | None

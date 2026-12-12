@@ -9391,6 +9391,14 @@
             "title": "Email",
             "type": "string"
           },
+          "incidents_reassigned": {
+            "title": "Incidents Reassigned",
+            "type": "integer"
+          },
+          "incidents_unassigned": {
+            "title": "Incidents Unassigned",
+            "type": "integer"
+          },
           "membership_removed": {
             "title": "Membership Removed",
             "type": "boolean"
@@ -9460,6 +9468,8 @@
           "transferred_suite_ids",
           "api_keys_revoked",
           "sessions_revoked",
+          "incidents_reassigned",
+          "incidents_unassigned",
           "membership_removed",
           "role_demoted_from",
           "still_admitted_by",

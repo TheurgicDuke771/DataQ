@@ -143,8 +143,9 @@ Authorization has two axes: a workspace role, and a per-suite grant.
 
 Because Admin visibility includes failing-row samples, grant it sparingly.
 
-- **Offboarding.** One admin action transfers a departing user's suites, revokes their PATs
-  and sessions, and removes their membership, in one audited transaction. Their history and
+- **Offboarding.** One admin action transfers a departing user's suites, hands their open
+  incidents to the new owner or unassigns them, revokes their PATs and sessions, and removes
+  their membership, in one audited transaction. Their history and
   user row stay; erasure is the separate data-subject-rights request.
 - **Break-glass admins.** `WORKSPACE_ADMIN_EMAILS` grants Admin to the listed addresses, for
   a new or locked-out workspace. It only grants: removing an address never demotes anyone.

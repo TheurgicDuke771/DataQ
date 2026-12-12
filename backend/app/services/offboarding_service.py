@@ -22,9 +22,11 @@ from backend.app.core.identity import normalize_email
 from backend.app.core.logging import get_logger
 from backend.app.db.models import (
     ADMIN_ROLE,
+    INCIDENT_ACTIVE_STATUSES,
     VIEWER_ROLE,
     ApiKey,
     Check,
+    Incident,
     Result,
     Run,
     Suite,
@@ -107,6 +109,10 @@ class OffboardReceipt:
     transferred_suite_ids: list[uuid.UUID] = field(default_factory=list)
     api_keys_revoked: int = 0
     sessions_revoked: int = 0
+    #: Active incidents assigned to the user on a transferred suite, now the heir's.
+    incidents_reassigned: int = 0
+    #: Every other active incident assigned to the user, now unassigned.
+    incidents_unassigned: int = 0
     membership_removed: bool = False
     #: The stored role the user held before the pass set it to `viewer`; None
     #: when they were already a viewer.
@@ -325,6 +331,40 @@ def offboard(
     return receipt
 
 
+def _release_assignments(
+    db: Session, user_id: uuid.UUID, receipt: OffboardReceipt, *, actor: User
+) -> None:
+    transferred = set(receipt.transferred_suite_ids)
+    incidents = db.scalars(
+        select(Incident)
+        .where(
+            Incident.assignee_user_id == user_id,
+            Incident.status.in_(INCIDENT_ACTIVE_STATUSES),
+        )
+        .order_by(Incident.id)
+        .with_for_update()
+    ).all()
+    now = datetime.now(UTC)
+    for incident in incidents:
+        before = audit_service.snapshot("incident", incident)
+        heir = receipt.new_owner_user_id if incident.suite_id in transferred else None
+        incident.assignee_user_id = heir
+        incident.assigned_at = now if heir is not None else None
+        incident.assigned_by = actor.id if heir is not None else None
+        audit_service.record_entity_change(
+            db,
+            action="incident.assign",
+            entity_type="incident",
+            entity=incident,
+            actor=actor.id,
+            before=before,
+        )
+        if heir is not None:
+            receipt.incidents_reassigned += 1
+        else:
+            receipt.incidents_unassigned += 1
+
+
 def _run(
     db: Session,
     user_id: uuid.UUID,
@@ -384,6 +424,11 @@ def _run(
         receipt.transferred_suite_ids.append(suite_id)
     if not suites:
         receipt.skipped.append({"step": "transfer_suites", "reason": "this user owns no suites"})
+
+    # (b2) Active assignments (ADR 0056): an incident on a suite the heir now owns goes to the
+    # heir; any other is cleared rather than left with someone who can no longer act on it.
+    # A resolved incident keeps the record of who handled it.
+    _release_assignments(db, user_id, receipt, actor=actor)
 
     # (c) Credentials, attributed to the admin running the pass — a trail saying
     # the departing user revoked their own key would be worse than none.

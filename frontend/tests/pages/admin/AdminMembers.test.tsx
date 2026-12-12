@@ -84,6 +84,8 @@ describe('AdminMembers', () => {
       transferred_suite_ids: [],
       api_keys_revoked: 0,
       sessions_revoked: 0,
+      incidents_reassigned: 0,
+      incidents_unassigned: 0,
       membership_removed: true,
       role_demoted_from: 'member',
       still_admitted_by: [],
