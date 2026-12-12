@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bzeap1g1q</task-id>
+<tool-use-id>toolu_01HzbKJDkyZJU7T7mHbFEqRk</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/bzeap1g1q.output</output-file>
+<status>completed</status>
+<summary>Background command "Notify when the #3028 merge watcher finishes" completed (exit code 0)</summary>
+</task-notification>
