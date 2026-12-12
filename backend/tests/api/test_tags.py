@@ -337,6 +337,36 @@ def test_deleting_an_entity_cascades_its_assignments(
 # ───────────────────────── checks ─────────────────────────
 
 
+def test_a_definition_change_sent_with_tags_still_mints_a_version(
+    client: TestClient, db_session: Any, as_role: Any
+) -> None:
+    """#3047: writing the tags autoflushed the session before the version snapshot looked for
+    a change, so a rename sent together with tags left no version behind."""
+    member, headers = as_role("member")
+    suite = _suite(db_session, member, _connection(db_session, member))
+    created = client.post(
+        f"/api/v1/suites/{suite.id}/checks",
+        headers=headers,
+        json={
+            "name": "id not null",
+            "expectation_type": "expect_column_values_to_not_be_null",
+            "config": {"column": "id"},
+        },
+    )
+    assert created.status_code == 201, created.text
+    cid = created.json()["id"]
+
+    r = client.patch(
+        f"/api/v1/suites/{suite.id}/checks/{cid}",
+        headers=headers,
+        json={"name": "order id not null", "tags": ["pii"]},
+    )
+
+    assert r.status_code == 200, r.text
+    versions = client.get(f"/api/v1/suites/{suite.id}/checks/{cid}/versions", headers=headers)
+    assert [v["name"] for v in versions.json()] == ["order id not null", "id not null"]
+
+
 def test_check_tags_only_patch_mints_no_version_but_is_audited(
     client: TestClient, db_session: Any, as_role: Any
 ) -> None:
