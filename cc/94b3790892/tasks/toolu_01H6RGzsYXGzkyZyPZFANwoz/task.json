@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01H6RGzsYXGzkyZyPZFANwoz",
+  "agent_id": "ae7841560e099cb6d",
+  "subagent_type": "migration-safety",
+  "task_description": "Migration safety review 82095b409568",
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 35364,
+    "cache_read_tokens": 69350,
+    "output_tokens": 1576,
+    "api_call_count": 3
+  },
+  "started_at": "2026-12-12T09:05:10.486581+05:30",
+  "completed_at": "2026-12-12T09:05:23.95106+05:30"
+}

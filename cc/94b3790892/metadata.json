@@ -1,0 +1,58 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "cc94b3790892",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-owner-routing",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "backend/alembic/versions/82095b409568_add_incident_owner_notifications_capped.py",
+    "backend/app/api/v1/incidents.py",
+    "backend/app/db/models.py",
+    "backend/app/mcp/server.py",
+    "backend/app/services/owner_routing.py",
+    "backend/tests/db/test_incident_owner_cap_migration.py",
+    "backend/tests/services/test_owner_routing.py",
+    "docs/site/adr/0056-incident-ownership-and-owner-routing.md",
+    "docs/site/guides/notifications.md",
+    "docs/site/reference/openapi.json",
+    "packages/dataq-client/src/dataq_client/generated/models/incident_detail_read.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/cc/94b3790892/0/metadata.json",
+      "transcript": "/cc/94b3790892/0/full.jsonl",
+      "compact_transcript": "/cc/94b3790892/0/transcript.jsonl",
+      "content_hash": "/cc/94b3790892/0/content_hash.txt",
+      "prompt": "/cc/94b3790892/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 118,
+    "cache_creation_tokens": 143369,
+    "cache_read_tokens": 7979224,
+    "output_tokens": 33768,
+    "api_call_count": 59,
+    "subagent_tokens": {
+      "input_tokens": 52,
+      "cache_creation_tokens": 394222,
+      "cache_read_tokens": 881830,
+      "output_tokens": 12641,
+      "api_call_count": 26
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 165,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 81,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

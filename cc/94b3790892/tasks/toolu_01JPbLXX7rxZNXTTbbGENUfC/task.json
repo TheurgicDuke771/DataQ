@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01JPbLXX7rxZNXTTbbGENUfC",
+  "agent_id": "a406821b0b3bf0f69",
+  "subagent_type": "mcp-honesty-reviewer",
+  "task_description": "MCP honesty review of PR 3037",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 49958,
+    "cache_read_tokens": 297381,
+    "output_tokens": 3857,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-12T09:00:18.186122+05:30",
+  "completed_at": "2026-12-12T09:00:56.476736+05:30"
+}

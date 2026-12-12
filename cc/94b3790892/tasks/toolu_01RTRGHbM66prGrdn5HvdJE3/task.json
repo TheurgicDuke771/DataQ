@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01RTRGHbM66prGrdn5HvdJE3",
+  "agent_id": "a683d3378c4ad7e87",
+  "subagent_type": "mcp-honesty-reviewer",
+  "task_description": "MCP honesty review get_asset owners",
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 42732,
+    "cache_read_tokens": 73140,
+    "output_tokens": 2559,
+    "api_call_count": 3
+  },
+  "started_at": "2026-12-12T09:18:21.071942+05:30",
+  "completed_at": "2026-12-12T09:18:43.896309+05:30"
+}
