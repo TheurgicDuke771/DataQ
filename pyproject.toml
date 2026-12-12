@@ -15,7 +15,7 @@ dependencies = [
     "fastapi==0.165.1",
     "uvicorn[standard]==0.56.0",
     "python-multipart==0.0.34",  # required for FastAPI form data; CVE-2026-24486/40347/42561 (was 0.0.20)
-    "anthropic==2.14.0",  # MIT (rule 40); the LLMProvider seam's Anthropic impl (ADR 0042). Uses httpx2 internally — coexists with our httpx pin
+    "anthropic==2.18.0",  # MIT (rule 40); the LLMProvider seam's Anthropic impl (ADR 0042). Uses httpx2 internally — coexists with our httpx pin
     "httpx==0.29.0",  # the backend's outbound HTTP client — Teams/Slack alerting, ADF + Airflow polling, Marquez lineage, the OpenBao secret store (ADR 0039). Was dev-only and reached prod transitively via openlineage, i.e. unpinned from our side (#1055)
     # ── Task queue ──
     "celery[redis]==5.7.0",
@@ -81,7 +81,7 @@ dependencies = [
 
 [dependency-groups]
 typecheck = [
-    "anthropic==2.14.0",
+    "anthropic==2.18.0",
     "fastapi==0.165.1",
     "fastapi-azure-auth==5.3.0",
     "fastmcp==4.2.7",
