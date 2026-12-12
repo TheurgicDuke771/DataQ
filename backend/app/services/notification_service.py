@@ -6,13 +6,14 @@ import ipaddress
 import re
 import socket
 import uuid
+from typing import Literal
 from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.core.config import get_settings
+from backend.app.core.config import Settings, get_settings
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.core.secrets import SecretNotFoundError, SecretStore
@@ -132,9 +133,23 @@ def _is_private_or_reserved(ip_str: str) -> bool:
     )
 
 
+class WebhookHostUnresolvedError(OSError):
+    """The webhook's host did not resolve, so whether it is allowed is unknown. Nothing is
+    sent to it; unlike a blocked host, it may resolve on the next attempt."""
+
+
 def is_safe_generic_webhook_url(url: str) -> bool:
+    """`check_generic_webhook_url`, failing closed: an unresolvable host is not safe."""
+    try:
+        return check_generic_webhook_url(url)
+    except WebhookHostUnresolvedError:
+        return False
+
+
+def check_generic_webhook_url(url: str) -> bool:
     """True iff ``url`` is https with a hostname that resolves to no private,
-    loopback, link-local, reserved, multicast, or unspecified address.
+    loopback, link-local, reserved, multicast, or unspecified address. Raises
+    `WebhookHostUnresolvedError` when the hostname does not resolve.
 
     A generic outbound webhook (#1662) has no fixed vendor allowlist — PagerDuty,
     Opsgenie, ServiceNow, Jira, and a self-hosted receiver are all legitimate
@@ -154,7 +169,9 @@ def is_safe_generic_webhook_url(url: str) -> bool:
         pass  # not a literal IP — resolve it below
     try:
         infos = socket.getaddrinfo(hostname, None)
-    except OSError:
+    except OSError as exc:
+        raise WebhookHostUnresolvedError("the webhook host did not resolve") from exc
+    except UnicodeError:  # a label IDNA cannot encode (over 63 characters): never valid
         return False
     # Every resolved address must be safe — a hostname resolving to even one
     # private/internal address is a DNS-rebinding-style SSRF vector.
@@ -163,7 +180,11 @@ def is_safe_generic_webhook_url(url: str) -> bool:
 
 def assert_safe_generic_webhook_url(url: str) -> None:
     """Raise ``InvalidWebhookError`` unless ``url`` passes the generic-webhook SSRF guard."""
-    if not is_safe_generic_webhook_url(url):
+    try:
+        safe = check_generic_webhook_url(url)
+    except WebhookHostUnresolvedError:
+        raise InvalidWebhookError("webhook host could not be resolved; check the URL") from None
+    if not safe:
         raise InvalidWebhookError(
             "webhook must be an https URL that does not resolve to a private, "
             "loopback, or otherwise internal network address"
@@ -194,6 +215,32 @@ def assert_valid_recipients(raw: str) -> None:
         local, sep, domain = addr.partition("@")
         if _UNSAFE_IN_RECIPIENT.search(addr) or not sep or not local or "." not in domain:
             raise InvalidRecipientsError(f"invalid email recipient: {addr!r}")
+
+
+OwnChannelType = Literal["teams", "slack", "email"]
+OwnDestinationSource = Literal["suite", "workspace"]
+
+
+def suite_own_destinations(
+    config: SuiteNotification | None, settings: Settings | None = None
+) -> list[tuple[OwnChannelType, OwnDestinationSource]]:
+    """The suite's own Teams, Slack and email destinations (a run alert's `Destination` with no
+    channel), each with where it comes from: the suite's own legacy value or the workspace
+    default. Linked channels are not included. Email is listed whenever recipients exist,
+    SMTP or not: a send with no SMTP is a recorded failure."""
+    settings = settings or get_settings()
+    candidates: tuple[tuple[OwnChannelType, object, object], ...] = (
+        ("teams", config and config.webhook_secret_ref, settings.teams_webhook_secret_name),
+        ("slack", config and config.slack_webhook_secret_ref, settings.slack_webhook_secret_name),
+        ("email", config and config.email_recipients, settings.email_to),
+    )
+    own: list[tuple[OwnChannelType, OwnDestinationSource]] = []
+    for channel_type, suite_value, workspace_value in candidates:
+        if suite_value:
+            own.append((channel_type, "suite"))
+        elif workspace_value:
+            own.append((channel_type, "workspace"))
+    return own
 
 
 def get_config(

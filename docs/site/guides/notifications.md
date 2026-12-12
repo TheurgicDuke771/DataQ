@@ -146,6 +146,28 @@ until one delivery gets through. A failed destination the suite no longer has (i
 and the workspace default removed, or the channel unlinked) is closed as `skipped` instead of
 retried. The in-app feed is written once per alert and is not retried.
 
+**A failure that delivered nothing is retried once, in the same run.** DataQ sends a run
+alert to a destination a second time only when the receiver provably did not take the first:
+
+- Teams, Slack and webhooks: the connection could not be made, or the receiver answered 408,
+  429 or 503.
+- Webhooks: the host did not resolve when DataQ checked it before sending. Nothing is sent to
+  a host that does not resolve; the outcome reads *unreachable*, not *blocked*.
+- Email: the connection, TLS negotiation or sign-in failed before the message was handed
+  over, or the server answered with a temporary (4xx) refusal.
+
+A gateway error (500, 502, 504) or a timeout after the request went out is not retried: the
+receiver may already have posted the alert, and a retry would post it twice. Neither is a
+refusal (other 4xx, a rejected SMTP login or message), a certificate the receiver's host
+fails, a blocked host or a missing secret: trying again would get the same answer.
+
+Within a channel, every destination's first attempt goes out before any retry, and the
+retries share one two-second wait. A retry checks the destination's host again before it
+sends. No retry starts more than 20 seconds after the alert began sending, across all its
+channels; a destination left without its retry keeps its first attempt's outcome. Otherwise
+the recorded outcome is the second attempt's. Connection-health and workspace alerts are sent
+once.
+
 A delivery fails when the receiver answers with an error (4xx or 5xx), times out or cannot be
 reached, the SMTP server refuses the login or the message, or DataQ cannot use the
 destination at all: its secret is missing from the secret store, the secret store is down,
@@ -164,7 +186,9 @@ password shows up before someone asks why nobody was told:
   work, which is not the same as working. **No delivery yet** means DataQ has a record but nothing
   has got through: a failed alert was closed because the destination was removed first.
 - **A suite's Notifications panel** names each linked channel whose last delivery for *that
-  suite* failed.
+  suite* failed, and each of the suite's own Teams, Slack or email destinations whose last
+  delivery failed, marked *this suite* (its own older value) or *workspace default*. Anyone
+  who can view the suite sees it; Admin → Overview is not needed.
 - **Admin → Overview** raises an **Alert delivery failed** row in *Needs attention* for each
   failing channel, and one for suites' own Teams, Slack or email destinations (overrides and
   the workspace default together).
@@ -172,8 +196,9 @@ password shows up before someone asks why nobody was told:
 The state is that of the last *attempt*, read from DataQ's own record: DataQ does not probe
 the receiver to show it. A failure clears on the next delivery that gets through, which is
 the next run of the same failure, or the next new failure. The same fields are in the REST
-API (`delivery` on each notification channel, `failed_deliveries` on the admin workspace
-health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
+API (`delivery` on each notification channel, `deliveries` on a suite's notification config
+for its own destinations, `never_attempted` included, and `failed_deliveries` on the admin
+workspace health) and in the MCP tools `list_notification_channels`, `list_suite_channels` and
 `get_notification_config` (which also covers the suite's own destinations).
 
 ## Snooze / suppression

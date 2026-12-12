@@ -235,11 +235,16 @@ class SlackPublisher:
                 failed_checks=report.failed_checks,
             )
 
-        def on_error(_exc: BaseException) -> None:
-            log.exception("slack_destination_send_failed", run_id=str(report.run_id))
+        def on_error(exc: BaseException) -> None:
+            log.error("slack_destination_send_failed", run_id=str(report.run_id), exc_info=exc)
 
         outcomes += delivery.send_to_each(
-            targets, send, url_of=str, allowed=allowed, on_error=on_error
+            targets,
+            send,
+            url_of=str,
+            allowed=allowed,
+            on_error=on_error,
+            log_context={"run_id": str(report.run_id), "channel_type": "slack"},
         )
         if outcomes and not any(o.status == delivery.DELIVERED for o in outcomes):
             # Every destination failed/was blocked — restores the aggregate

@@ -223,6 +223,21 @@ def test_every_destination_failing_logs_the_aggregate_event(
     assert "channel_publish_failed" in events
 
 
+def test_a_failed_destination_is_logged_with_its_exception(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The log line must carry the error even when the report runs outside an except block."""
+    from structlog.testing import capture_logs
+
+    suite = _suite(db_session)
+    _link_channel(db_session, suite, webhook_url=_URL_A, hmac_secret_ref="hmac-1")
+    monkeypatch.setattr(httpx, "post", _CapturePost(status_code=500))
+    with capture_logs() as logs:
+        _publisher({"hmac-1": "s"}).publish(db_session, _report(suite, worst="fail"))
+    (line,) = [e for e in logs if e["event"] == "webhook_destination_send_failed"]
+    assert isinstance(line["exc_info"], httpx.HTTPStatusError)
+
+
 def test_a_channel_with_an_unsafe_url_is_skipped_at_send_time(
     db_session: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

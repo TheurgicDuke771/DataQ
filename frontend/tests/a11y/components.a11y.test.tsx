@@ -195,6 +195,24 @@ describe('component a11y floor (#1670)', () => {
       has_webhook: false,
       has_slack_webhook: false,
       email_recipients: null,
+      // A failed suite-own destination, so the scan covers its rendering.
+      deliveries: [
+        {
+          channel_type: 'teams',
+          source: 'workspace',
+          delivery: {
+            scope: 'suite',
+            state: 'failed',
+            last_attempted_at: '2026-12-01T10:00:00Z',
+            last_delivered_at: null,
+            failed_suite_count: 0,
+            last_failed_at: '2026-12-01T10:00:00Z',
+            last_failure_reason: 'rejected',
+            last_failure_reason_text: 'The receiver refused it.',
+            last_failure_http_status: 404,
+          },
+        },
+      ],
     });
     vi.mocked(listChannels).mockResolvedValue([]);
     vi.mocked(listSuiteChannels).mockResolvedValue([]);
@@ -206,6 +224,7 @@ describe('component a11y floor (#1670)', () => {
       </MemoryRouter>,
     );
     await screen.findByText('Send alerts for this suite');
+    await screen.findByText('Teams webhook (workspace default)');
     await checkA11y('component:NotificationsPanel', container);
   });
 

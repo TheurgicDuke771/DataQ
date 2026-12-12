@@ -222,8 +222,14 @@ class WebhookPublisher:
             # Re-checked at send time (not just at channel-config time): a
             # DNS-rebinding-style SSRF defends against the resolved address
             # changing after validation, same posture as Teams/Slack's
-            # send-time host re-check.
-            if notification_service.is_safe_generic_webhook_url(dest.url):
+            # send-time host re-check. A host that does not resolve raises instead: it
+            # fails as unreachable, retried in the run, never sent to.
+            try:
+                safe = notification_service.check_generic_webhook_url(dest.url)
+            except notification_service.WebhookHostUnresolvedError as exc:
+                delivery.mark_not_delivered(exc)
+                raise
+            if safe:
                 return True
             log.warning("webhook_destination_not_allowed", run_id=str(report.run_id))
             return False
@@ -254,13 +260,18 @@ class WebhookPublisher:
                 failed_checks=report.failed_checks,
             )
 
-        def on_error(_exc: BaseException) -> None:
+        def on_error(exc: BaseException) -> None:
             # One bad destination must not block delivery to the others.
-            log.exception("webhook_destination_send_failed", run_id=str(report.run_id))
+            log.error("webhook_destination_send_failed", run_id=str(report.run_id), exc_info=exc)
 
         # Two channels with the same URL deliver once, signed with the first one's key.
         outcomes += delivery.send_to_each(
-            targets, send, url_of=lambda dest: dest.url, allowed=allowed, on_error=on_error
+            targets,
+            send,
+            url_of=lambda dest: dest.url,
+            allowed=allowed,
+            on_error=on_error,
+            log_context={"run_id": str(report.run_id), "channel_type": "webhook"},
         )
         if outcomes and not any(o.status == delivery.DELIVERED for o in outcomes):
             # Every destination failed/was blocked — the aggregate signal

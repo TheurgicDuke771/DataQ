@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 35 (2026-12-11): Weeks 1–2: 1 · Weeks 3–4: 7 · Week 5: 1 · Weeks 5–7: 2 · v1.5 (unscheduled): 15 · Parked (blocked on cloud infrastructure): 9. |
+| **Open issues** | 28 (2026-12-12): Weeks 1–2: 0 · Weeks 3–4: 0 (closed 2026-12-12) · Week 5: 1 · Weeks 5–7: 2 · v1.5 (unscheduled): 15 · Parked (blocked on cloud infrastructure): 10. |
 
 ## Before kickoff (2026-12-10)
 
@@ -49,19 +49,25 @@ memos and the decisions table: [context/research-v1.5.md](../context/research-v1
 
 ## Weeks 3–4 — resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
 
-Milestone `v1.5 Weeks 3–4 — resilience epic #2636` (due 2027-01-30), started 2026-12-11. #2641 stays
-parked until a cloud window.
+Milestone `v1.5 Weeks 3–4 — resilience epic #2636` (due 2027-01-30), started 2026-12-11,
+**closed 2026-12-12** with the epic. [#2641](https://github.com/TheurgicDuke771/DataQ/issues/2641)
+(production-posture switches for the reference stacks) and [#3022](https://github.com/TheurgicDuke771/DataQ/issues/3022)
+(their metrics pipeline) stay parked until a cloud window.
 
 | | Item | PR |
 |---|---|---|
 | ✅ | A run lost with the broker fails after 30 minutes, not an hour, with an honest reason; a late delivery of a failed run does nothing ([#2638](https://github.com/TheurgicDuke771/DataQ/issues/2638)) | [#2976](https://github.com/TheurgicDuke771/DataQ/pull/2976) |
 | ✅ | Each destination's delivery outcome is recorded, a failed delivery no longer counts as alerted (a repeat retries only what failed), and the last delivery shows on channels, admin health, the API and MCP ([#2639](https://github.com/TheurgicDuke771/DataQ/issues/2639)) | [#2983](https://github.com/TheurgicDuke771/DataQ/pull/2983), [#2986](https://github.com/TheurgicDuke771/DataQ/pull/2986) |
-| ⬜ | DR and production-readiness guide ([#2637](https://github.com/TheurgicDuke771/DataQ/issues/2637)) | — |
-| ⬜ | `/readyz` and broker state ([#2644](https://github.com/TheurgicDuke771/DataQ/issues/2644)) | — |
-| ⬜ | Scheduled-backup example for the prebuilt-image stack ([#2642](https://github.com/TheurgicDuke771/DataQ/issues/2642)) | — |
-| ⬜ | Scrapeable platform metrics ([#2640](https://github.com/TheurgicDuke771/DataQ/issues/2640)) | — |
+| ✅ | DR and production-readiness guide: a failure matrix, what each store loses, three recovery tiers and a restore drill ([#2637](https://github.com/TheurgicDuke771/DataQ/issues/2637)) | [#3020](https://github.com/TheurgicDuke771/DataQ/pull/3020) |
+| ✅ | `/readyz` reports the broker's state from a background probe, without gating readiness ([#2644](https://github.com/TheurgicDuke771/DataQ/issues/2644)) | [#2993](https://github.com/TheurgicDuke771/DataQ/pull/2993) |
+| ✅ | Scheduled-backup and restore scripts for the prebuilt-image stack ([#2642](https://github.com/TheurgicDuke771/DataQ/issues/2642)) | [#3019](https://github.com/TheurgicDuke771/DataQ/pull/3019) |
+| ✅ | Platform metrics over OTLP with no scrape endpoint (ADR 0055): seven metrics on queue, runs, beat, broker and failures, off by default ([#2640](https://github.com/TheurgicDuke771/DataQ/issues/2640)) | [#3021](https://github.com/TheurgicDuke771/DataQ/pull/3021), [#3023](https://github.com/TheurgicDuke771/DataQ/pull/3023) |
+| ✅ | One in-run retry for an alert delivery that provably reached nothing, under one deadline per alert ([#2984](https://github.com/TheurgicDuke771/DataQ/issues/2984)) | [#3024](https://github.com/TheurgicDuke771/DataQ/pull/3024) |
+| ✅ | A suite's own failed Teams, Slack or email delivery on its Notifications panel and REST read ([#2985](https://github.com/TheurgicDuke771/DataQ/issues/2985)) | [#3027](https://github.com/TheurgicDuke771/DataQ/pull/3027) |
+| ✅ | Usage telemetry: a forked worker child builds its own providers and never re-exports its parent's counts; each process carries its own `service.instance.id` ([#3025](https://github.com/TheurgicDuke771/DataQ/issues/3025)) | [#3031](https://github.com/TheurgicDuke771/DataQ/pull/3031) |
+| ✅ | A webhook host that does not resolve reads *unreachable* (not blocked) and gets the in-run retry; it is never sent to ([#3026](https://github.com/TheurgicDuke771/DataQ/issues/3026)) | [#3032](https://github.com/TheurgicDuke771/DataQ/pull/3032) |
 
-Filed: [#2984](https://github.com/TheurgicDuke771/DataQ/issues/2984) (one bounded retry for a transient delivery failure), [#2985](https://github.com/TheurgicDuke771/DataQ/issues/2985) (a suite's own failed Teams, Slack or email delivery on its notifications panel).
+Filed: [#2984](https://github.com/TheurgicDuke771/DataQ/issues/2984) and [#2985](https://github.com/TheurgicDuke771/DataQ/issues/2985) (both done above), [#3022](https://github.com/TheurgicDuke771/DataQ/issues/3022) (the OpenTofu stacks need a metrics pipeline; parked), [#3025](https://github.com/TheurgicDuke771/DataQ/issues/3025) and [#3026](https://github.com/TheurgicDuke771/DataQ/issues/3026) (both done above).
 
 ## Weeks 5–7 — chosen features
 
@@ -69,8 +75,8 @@ Milestone `v1.5 Weeks 5–7 — chosen features` (due 2027-02-20).
 
 | | Item | PR |
 |---|---|---|
-| ⬜ | Incident ownership: assignee, asset owners, owner-aware routing — ADR first ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) | — |
-| ⬜ | dbt test results as first-class DQ signals — ADR first ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)) | — |
+| 🟡 | Incident ownership: assignee, asset owners, owner-aware routing — ADR 0056 drafted and reviewed, awaiting the owner's decisions ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) | [#3028](https://github.com/TheurgicDuke771/DataQ/pull/3028) (open) |
+| 🟡 | dbt test results as first-class DQ signals — ADR 0057 drafted and reviewed, awaiting the owner's decisions ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)) | [#3029](https://github.com/TheurgicDuke771/DataQ/pull/3029) (open) |
 
 ## Week 5 — Iceberg frame lane, dbt connections, results UX & correctness debt
 

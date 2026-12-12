@@ -12795,7 +12795,7 @@
         "type": "object"
       },
       "SuiteNotificationRead": {
-        "description": "A suite's effective notification config. ``configured`` distinguishes a\nsaved row from the defaults a suite falls back to. The Teams/Slack webhook URLs\nare secrets and never returned \u2014 only whether each is set (``has_*_webhook``).\n``email_recipients`` is not a secret (addresses), so it's returned for prefill.",
+        "description": "A suite's effective notification config. ``configured`` distinguishes a\nsaved row from the defaults a suite falls back to. The Teams/Slack webhook URLs\nare secrets and never returned \u2014 only whether each is set (``has_*_webhook``).\n``email_recipients`` is not a secret (addresses), so it's returned for prefill.\n``deliveries`` lists every own destination the suite has now, ``never_attempted``\nincluded; an empty list means it has none (it alerts only through linked channels).",
         "properties": {
           "alert_on": {
             "title": "Alert On",
@@ -12804,6 +12804,13 @@
           "configured": {
             "title": "Configured",
             "type": "boolean"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/SuiteOwnDeliveryRead"
+            },
+            "title": "Deliveries",
+            "type": "array"
           },
           "email_recipients": {
             "anyOf": [
@@ -12835,7 +12842,8 @@
           "alert_on",
           "has_webhook",
           "has_slack_webhook",
-          "email_recipients"
+          "email_recipients",
+          "deliveries"
         ],
         "title": "SuiteNotificationRead",
         "type": "object"
@@ -12894,6 +12902,38 @@
           }
         },
         "title": "SuiteNotificationUpdate",
+        "type": "object"
+      },
+      "SuiteOwnDeliveryRead": {
+        "description": "The last alert delivery to one of the suite's own destinations: its Teams, Slack or\nemail destination outside any linked channel. `source`: `suite` = the suite's own legacy\nvalue, `workspace` = the workspace default it falls back to. Linked channels carry their\nown state on the suite's channel list.",
+        "properties": {
+          "channel_type": {
+            "enum": [
+              "teams",
+              "slack",
+              "email"
+            ],
+            "title": "Channel Type",
+            "type": "string"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/ChannelDeliveryRead"
+          },
+          "source": {
+            "enum": [
+              "suite",
+              "workspace"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_type",
+          "source",
+          "delivery"
+        ],
+        "title": "SuiteOwnDeliveryRead",
         "type": "object"
       },
       "SuitePerformanceRead": {

@@ -272,6 +272,40 @@ def test_email_with_no_recipients_reports_nothing(db_session: Any) -> None:
     assert _email(FakeSecretStore({}), recipients=()).publish(db_session, _report(suite)) == []
 
 
+def test_a_webhook_whose_host_does_not_resolve_is_unreachable_and_never_posted(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import socket
+
+    suite = _suite(db_session)
+    channel = _channel(
+        db_session,
+        suite,
+        type="webhook",
+        webhook_url="https://receiver.example.com/hook",
+        hmac_secret_ref="k1",
+    )
+    lookups: list[str] = []
+
+    def _no_dns(host: str, *_a: Any, **_k: Any) -> list[Any]:
+        lookups.append(host)
+        raise socket.gaierror(socket.EAI_AGAIN, "temporary failure in name resolution")
+
+    def _post(*_a: Any, **_k: Any) -> httpx.Response:
+        raise AssertionError("an unresolved host must never be posted to")
+
+    monkeypatch.setattr(socket, "getaddrinfo", _no_dns)
+    monkeypatch.setattr(httpx, "post", _post)
+    monkeypatch.setattr(delivery, "_sleep", lambda _s: None)
+
+    (outcome,) = WebhookPublisher(secret_store=FakeSecretStore({"k1": "s1"})).publish(
+        db_session, _report(suite)
+    )
+    assert outcome.destination.channel_id == channel.id
+    assert (outcome.status, outcome.reason) == ("failed", "unreachable")
+    assert lookups == ["receiver.example.com"] * 2  # checked again before the retry
+
+
 def test_two_webhook_channels_with_one_url_post_once_and_both_record_it(
     db_session: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -287,7 +321,7 @@ def test_two_webhook_channels_with_one_url_post_once_and_both_record_it(
 
     monkeypatch.setattr(httpx, "post", _post)
     monkeypatch.setattr(
-        "backend.app.services.notification_service.is_safe_generic_webhook_url", lambda _u: True
+        "backend.app.services.notification_service.check_generic_webhook_url", lambda _u: True
     )
 
     outcomes = WebhookPublisher(secret_store=FakeSecretStore({"k1": "s1", "k2": "s2"})).publish(

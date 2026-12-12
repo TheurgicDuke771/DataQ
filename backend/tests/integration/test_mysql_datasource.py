@@ -40,6 +40,7 @@ from backend.app.services.failure_classifier import (
     classify_failure_category,
     is_auth_failure,
 )
+from backend.tests.support import value_set_lane
 from backend.tests.support.fake_secret_store import FakeSecretStore
 
 _URLS = [u.strip() for u in os.environ.get("MYSQL_TEST_URLS", "").split(",") if u.strip()]
@@ -583,4 +584,42 @@ def test_the_aggregate_monitor_runs_and_previews_end_to_end(
         secret_store=_store(my),
         target={"table": "Amounts", "schema": my.database},
         column="Amount",
+    )
+
+
+@pytest.fixture
+def my_codes(my: MyTarget) -> Iterator[None]:
+    admin = create_engine(my.admin_url)
+    table = f"`{my.database}`.codes"
+    try:
+        with admin.begin() as conn:
+            conn.execute(text(f"CREATE TABLE {table} (id INT, code VARCHAR(20), day DATE)"))
+            for i, code, day in value_set_lane.ROWS:
+                conn.execute(
+                    text(f"INSERT INTO {table} VALUES (:i, :c, :d)").bindparams(i=i, c=code, d=day)
+                )
+        yield
+    finally:
+        with admin.begin() as conn:
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+        admin.dispose()
+
+
+@value_set_lane.CASES
+def test_a_date_like_value_set_compares_as_text_on_a_varchar_column(
+    my: MyTarget,
+    my_codes: None,
+    expectation_type: str,
+    column: str,
+    value_set: list[str],
+    verdict: bool,
+) -> None:
+    value_set_lane.assert_verdict(
+        _runner(my),
+        table="codes",
+        schema=my.database,
+        expectation_type=expectation_type,
+        column=column,
+        value_set=value_set,
+        verdict=verdict,
     )

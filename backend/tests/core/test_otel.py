@@ -4,6 +4,7 @@ backend(s) each signal pipeline exports to (#524 logs + #589 generic OTLP).
 
 from __future__ import annotations
 
+import os
 from types import SimpleNamespace
 from typing import Any
 
@@ -79,3 +80,32 @@ def test_both_backends_active_for_parity(sentinel_exporters: None) -> None:
 def test_build_resource_carries_service_name() -> None:
     resource = otel.build_resource("dataq-api")
     assert resource.attributes["service.name"] == "dataq-api"
+
+
+@pytest.mark.parametrize("kind", ["metric", "log"])
+def test_an_owned_exporter_exports_only_in_its_owner(kind: str) -> None:
+    from unittest.mock import MagicMock
+
+    from opentelemetry.sdk._logs.export import LogRecordExportResult
+    from opentelemetry.sdk.metrics.export import MetricExportResult
+
+    inner = MagicMock()
+    inner._preferred_temporality = {}
+    inner._preferred_aggregation = {}
+    inner.force_flush.return_value = True
+    wrap = otel.owned_metric_exporter if kind == "metric" else otel.owned_log_exporter
+    ok = MetricExportResult.SUCCESS if kind == "metric" else LogRecordExportResult.SUCCESS
+
+    stranger = wrap(os.getpid() + 1, inner)
+    assert stranger.wrapped is inner
+    assert stranger.export([]) == ok
+    assert stranger.force_flush() is True
+    stranger.shutdown()
+    assert inner.method_calls == []
+
+    owner = wrap(os.getpid(), inner)
+    inner.export.return_value = ok
+    assert owner.export([]) == ok
+    assert owner.force_flush() is True
+    owner.shutdown()
+    assert [c[0] for c in inner.method_calls] == ["export", "force_flush", "shutdown"]

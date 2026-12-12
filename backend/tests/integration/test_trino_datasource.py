@@ -50,6 +50,7 @@ from backend.app.services.failure_classifier import (
     classify_failure_category,
     is_auth_failure,
 )
+from backend.tests.support import value_set_lane
 from backend.tests.support.fake_secret_store import FakeSecretStore
 
 _URL = os.environ.get("TRINO_TEST_URL", "").strip()
@@ -887,4 +888,40 @@ def test_the_aggregate_monitor_runs_and_previews_end_to_end(
         secret_store=_STORE,
         target={"table": "amounts", "schema": trino.schema},
         column="amount",
+    )
+
+
+@pytest.fixture
+def trino_codes(trino: TrinoTarget) -> Iterator[None]:
+    table = f"memory.{trino.schema}.codes"
+    rows = ", ".join(f"({i}, '{code}', DATE '{day}')" for i, code, day in value_set_lane.ROWS)
+    admin = _admin_engine(_URL)
+    try:
+        with admin.connect() as conn:
+            conn.execute(text(f"CREATE TABLE {table} (id bigint, code varchar, day date)"))
+            conn.execute(text(f"INSERT INTO {table} VALUES {rows}"))
+        yield
+    finally:
+        with admin.connect() as conn:
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+        admin.dispose()
+
+
+@value_set_lane.CASES
+def test_a_date_like_value_set_compares_as_text_on_a_varchar_column(
+    trino: TrinoTarget,
+    trino_codes: None,
+    expectation_type: str,
+    column: str,
+    value_set: list[str],
+    verdict: bool,
+) -> None:
+    value_set_lane.assert_verdict(
+        _runner(trino),
+        table="codes",
+        schema=trino.schema,
+        expectation_type=expectation_type,
+        column=column,
+        value_set=value_set,
+        verdict=verdict,
     )
