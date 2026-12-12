@@ -3075,6 +3075,10 @@ section below.</p>
   Incident reads carry <code>assignee</code> and <code>assignee_has_access</code>, and the list filters by
   <code>assignee=me|none|&lt;user id&gt;</code>. An assignee who later loses <code>edit</code> stays recorded, with
   <code>assignee_has_access: false</code>. A resolved incident keeps the assignee who handled it.</li>
+<li><strong>Assistants can assign incidents.</strong> A new MCP tool, <code>assign_incident</code>, sets an incident's
+  assignee to a user, to the caller, or to nobody. It needs the same access as acknowledging.
+  <code>list_incidents</code> and <code>get_incident</code> report the assignee and whether that person can still
+  act on the incident. <code>list_incidents</code> filters by assignee.</li>
 <li><strong>Several dbt projects can share an environment.</strong> Register one dbt connection per project;
   an environment now holds one dbt connection per <code>project_name</code> instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per

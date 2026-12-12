@@ -2557,7 +2557,7 @@ run against), and the description is the opening of what an AI assistant is show
 <tbody>
 <tr>
 <td>Tools</td>
-<td>59</td>
+<td>60</td>
 </tr>
 <tr>
 <td>Read-only</td>
@@ -2565,7 +2565,7 @@ run against), and the description is the opening of what an AI assistant is show
 </tr>
 <tr>
 <td>Changes state</td>
-<td>18</td>
+<td>19</td>
 </tr>
 <tr>
 <td>Live probe</td>
@@ -2776,6 +2776,11 @@ connection mutation, and a credential must never transit an LLM.</p>
 <td><code>ack_incident</code></td>
 <td><code>edit</code> on the incident's suite</td>
 <td>Acknowledge an incident — record that someone is looking at it.</td>
+</tr>
+<tr>
+<td><code>assign_incident</code></td>
+<td><code>edit</code> on the incident's suite</td>
+<td>Assign an incident to a person, or clear its assignee — record who owns it.</td>
 </tr>
 <tr>
 <td><code>cancel_run</code></td>

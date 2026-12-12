@@ -2526,6 +2526,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#amendment-incident-assignment-59-60" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment — incident assignment, 59 → 60
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2848,6 +2859,15 @@ new <code>contract:view</code> gate so the authorization sweeps materialise a re
 passing on a fabricated id. Importing a contract stays REST-only: it creates suites and checks
 under a connection, which is a bulk write to hand to a person. The split becomes <strong>59 tools: 35
 read-only, 18 that change state, 6 live-probe</strong>.</p>
+<h2 id="amendment-incident-assignment-59-60">Amendment — incident assignment, 59 → 60<a class="headerlink" href="#amendment-incident-assignment-59-60" title="Permanent link">¶</a></h2>
+<p>One state-changing tool for ADR 0056's incident assignee. <code>assign_incident</code> sets the assignee
+of an active incident to a user id, or to <code>"me"</code>, or clears it with null. <code>user_id</code> is
+required, so an omitted argument cannot unassign. It gates on <code>edit</code> on the incident's suite,
+like <code>ack_incident</code>, and refuses an assignee without <code>edit</code>. <code>list_incidents</code> and
+<code>get_incident</code> gain <code>assignee</code> (null means nobody is assigned), <code>assignee_has_access</code> and
+<code>assigned_at</code>. <code>list_incidents</code> also gains an <code>assignee</code> filter (<code>me</code>, <code>none</code> or a user id),
+which names an unknown user id instead of returning an empty page. The split becomes
+<strong>60 tools: 35 read-only, 19 that change state, 6 live-probe</strong>.</p>
 
 
 
