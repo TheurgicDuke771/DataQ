@@ -5614,8 +5614,10 @@ def list_assignable_users(incident_id: str) -> dict[str, Any]:
     ``assign_incident`` accepts: the suite's owner, users granted edit on it and
     workspace admins, by name. Workspace Viewers and users with only view are
     never listed, whatever their grant. Match the person by ``display_name`` or
-    ``email``; if nobody matches, say they cannot be assigned until an admin
-    grants them edit, rather than picking someone else.
+    ``email``. If more than one matches, ask which; never choose. If nobody
+    matches, say so and ask the user to confirm the name: the person may lack
+    edit on this suite (a workspace admin can grant it) or may not be a DataQ
+    user. Never assign someone else instead.
 
     The list is complete (nothing is paged or withheld) and live. It says who
     may be assigned, not who is: ``get_incident`` reports the current assignee.
