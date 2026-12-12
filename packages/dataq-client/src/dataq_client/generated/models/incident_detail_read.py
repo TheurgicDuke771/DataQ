@@ -51,6 +51,7 @@ class IncidentDetailRead:
             assignee (IncidentAssigneeRead | None | Unset):
             assignee_has_access (bool | None | Unset):
             owner_notifications_capped (int | None | Unset):
+            owner_notifications_sent (int | None | Unset):
             resolution (None | str | Unset):
     """
 
@@ -80,6 +81,7 @@ class IncidentDetailRead:
     assignee: IncidentAssigneeRead | None | Unset = UNSET
     assignee_has_access: bool | None | Unset = UNSET
     owner_notifications_capped: int | None | Unset = UNSET
+    owner_notifications_sent: int | None | Unset = UNSET
     resolution: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -196,6 +198,12 @@ class IncidentDetailRead:
         else:
             owner_notifications_capped = self.owner_notifications_capped
 
+        owner_notifications_sent: int | None | Unset
+        if isinstance(self.owner_notifications_sent, Unset):
+            owner_notifications_sent = UNSET
+        else:
+            owner_notifications_sent = self.owner_notifications_sent
+
         resolution: None | str | Unset
         if isinstance(self.resolution, Unset):
             resolution = UNSET
@@ -239,6 +247,8 @@ class IncidentDetailRead:
             field_dict["assignee_has_access"] = assignee_has_access
         if owner_notifications_capped is not UNSET:
             field_dict["owner_notifications_capped"] = owner_notifications_capped
+        if owner_notifications_sent is not UNSET:
+            field_dict["owner_notifications_sent"] = owner_notifications_sent
         if resolution is not UNSET:
             field_dict["resolution"] = resolution
 
@@ -477,6 +487,17 @@ class IncidentDetailRead:
             d.pop("owner_notifications_capped", UNSET)
         )
 
+        def _parse_owner_notifications_sent(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        owner_notifications_sent = _parse_owner_notifications_sent(
+            d.pop("owner_notifications_sent", UNSET)
+        )
+
         def _parse_resolution(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -513,6 +534,7 @@ class IncidentDetailRead:
             assignee=assignee,
             assignee_has_access=assignee_has_access,
             owner_notifications_capped=owner_notifications_capped,
+            owner_notifications_sent=owner_notifications_sent,
             resolution=resolution,
         )
 

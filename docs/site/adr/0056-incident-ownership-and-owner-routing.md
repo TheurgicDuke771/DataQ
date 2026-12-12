@@ -137,13 +137,15 @@ what a recipient who cannot see the failing suite may be told.
       downstream entry; nullable FK to `assets`, `ON DELETE CASCADE`), `occurrences` (default 1)
       and `last_occurred_at`, with an index on `(user_id, kind, asset_id, last_occurred_at)` for
       the fold.
-    - *As shipped:* `incidents.owner_notifications_capped` (nullable integer) came in a second
-      additive migration with the routing. NULL means the incident was not routed; otherwise it
-      counts the people the caps left out, the owners of the downstream assets past the
-      25-asset cap included, so the number is of people rather than assets.
+    - *As shipped:* `incidents.owner_notifications_capped` and `owner_notifications_sent`
+      (nullable integers) came in a second additive migration with the routing. Both are NULL
+      when the incident was not routed and are set together otherwise. `capped` counts the
+      people the caps left out, the owners of the downstream assets past the 25-asset cap
+      included, so the number is of people rather than assets. `sent` makes 0 unambiguous: an
+      incident with no owners anywhere routes with `sent` 0 and `capped` 0.
 
 11. **As shipped (routing).**
-    - A check that is snoozed routes nothing, because the suite would not alert on it either.
+    - A check that is snoozed routes nothing, even when other checks in the run still alert.
     - The fold takes a transaction-scoped advisory lock on (user, upstream asset) before the row
       lock. Two workers folding for the same pair queue up instead of both inserting.
     - Each incident routes in its own transaction after the incident sync commits. A failure

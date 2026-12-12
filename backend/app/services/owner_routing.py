@@ -125,6 +125,7 @@ def _route(session: Session, incident_id: uuid.UUID) -> None:
     }
     chosen = list(recipients.values())[:MAX_RECIPIENTS]
     left_out.update(r.user_id for r in list(recipients.values())[MAX_RECIPIENTS:])
+    incident.owner_notifications_sent = len(chosen)
     incident.owner_notifications_capped = len(left_out)
 
     if chosen:
@@ -149,7 +150,7 @@ def _route(session: Session, incident_id: uuid.UUID) -> None:
     log.info(
         "owner_routing_done",
         incident_id=str(incident.id),
-        recipients=len(chosen),
+        sent=incident.owner_notifications_sent,
         capped=incident.owner_notifications_capped,
     )
 

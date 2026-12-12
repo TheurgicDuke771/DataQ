@@ -2360,7 +2360,10 @@ def get_notification_config(suite_id: str) -> dict[str, Any]:
     **The in-app feed is not listed here and is always on**: every run outcome
     that passes this suite's ``enabled`` + ``alert_on`` gate also lands in the
     in-app notification feed (the bell in the app) of every user who can see the
-    suite — its owner, each user it is shared with, and the workspace admins. So
+    suite — its owner, each user it is shared with, and the workspace admins. A
+    newly opened incident also notifies the owners of the failing asset and of
+    assets downstream of it, who may not see the suite (``get_incident`` reports
+    how many were told). So
     even when every ``has_*`` here is false, "nobody is told" is wrong while
     ``enabled`` is true: the people with access see it in the app. Only the
     outbound channels (Teams, Slack, email, generic webhook) are optional and
@@ -3326,6 +3329,10 @@ def snooze_check(
     a suite that fails for several reasons does not stop the alerts, and the
     alert that fires still contains this check's failure. A run that fails to
     *execute* (dead credential, worker error) always alerts, snooze or not.
+
+    Owner notifications (the in-app entries for the owners of the failing asset
+    and of assets downstream) follow the check instead: an incident whose own
+    check is snoozed notifies no owners, even if the run still alerts.
 
     Only alert **delivery** is muted. The check still runs, still records a
     failing result, still counts toward the run's ``worst_severity``, and still
@@ -4972,7 +4979,9 @@ def _incident_payload(
             if assignee is not None and incident.assigned_at
             else None
         ),
-        # How many owners the routing caps left out when it opened; null = not routed.
+        # Owner routing when it opened: people notified and people the caps left out. Both
+        # null = not routed.
+        "owner_notifications_sent": incident.owner_notifications_sent,
         "owner_notifications_capped": incident.owner_notifications_capped,
     }
 
@@ -5247,11 +5256,16 @@ def get_incident(incident_id: str) -> dict[str, Any]:
     check) — not that the check is passing. The lifecycle fields (``status``,
     ``occurrence_count``, ``last_seen_at``, the ack/resolve stamps) are live.
 
-    ``owner_notifications_capped`` is how many asset owners were NOT told when the
-    incident opened, because routing tells the owners of at most 25 downstream assets
-    and at most 20 people. Above 0, do not say "every affected owner was notified".
-    Null means the incident was not routed at all (the suite's alert policy did not
-    alert on it, or it opened before routing existed), which is not 0.
+    ``owner_notifications_sent`` is how many asset owners (of this asset and of
+    those downstream) were told in the app when the incident opened;
+    ``owner_notifications_capped`` is how many were NOT, because routing tells the
+    owners of at most 25 downstream assets and at most 20 people. Above 0 capped, do
+    not say "every affected owner was notified"; 0 sent means nobody owns the asset
+    or anything downstream, so nobody was told. Both null means routing did not run
+    or did not complete: the alert policy did not alert on it, its check was
+    snoozed, it was resolved first, routing failed, or it opened before routing
+    existed. Null is not 0 and does not mean nobody was told by Teams, Slack or
+    email; it says only that owner routing told nobody.
 
     ``assignee`` is live too: null means nobody is assigned, never "unknown".
     ``assignee_has_access: false`` means the assignee has since lost edit on the

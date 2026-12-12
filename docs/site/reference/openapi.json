@@ -7676,6 +7676,17 @@
             ],
             "title": "Owner Notifications Capped"
           },
+          "owner_notifications_sent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Notifications Sent"
+          },
           "prior_incident_id": {
             "anyOf": [
               {

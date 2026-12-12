@@ -1,14 +1,15 @@
-"""incident owner-routing cap count (ADR 0056 §5, #2978)
+"""incident owner-routing counts (ADR 0056 §5, #2978)
 
-`incidents.owner_notifications_capped`: how many people owner routing did not notify when the
-incident opened, because of the downstream-asset or recipient cap. NULL means the incident was
-not routed (opened before this column, or the suite's alert policy did not alert on it); 0 means
-nobody was left out.
+`incidents.owner_notifications_sent`: how many people owner routing notified when the incident
+opened. `incidents.owner_notifications_capped`: how many it did not, because of the
+downstream-asset or recipient cap. Both are NULL when the incident was not routed (it opened
+before these columns, the alert policy or a snooze withheld it, or routing failed) and are set
+together otherwise.
 
-Additive and nullable, so PostgreSQL adds it without a rewrite and code before this change
+Additive and nullable, so PostgreSQL adds them without a rewrite and code before this change
 reads and writes `incidents` as before. Re-runnable: `IF NOT EXISTS`.
 
-Rollback: `alembic downgrade -1` drops the column; the cap counts are lost.
+Rollback: `alembic downgrade -1` drops the columns; the counts are lost.
 """
 
 from collections.abc import Sequence
@@ -21,9 +22,14 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+_COLUMNS = ("owner_notifications_sent", "owner_notifications_capped")
+
+
 def upgrade() -> None:
-    op.execute("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS owner_notifications_capped INTEGER")
+    for column in _COLUMNS:
+        op.execute(f"ALTER TABLE incidents ADD COLUMN IF NOT EXISTS {column} INTEGER")
 
 
 def downgrade() -> None:
-    op.execute("ALTER TABLE incidents DROP COLUMN IF EXISTS owner_notifications_capped")
+    for column in reversed(_COLUMNS):
+        op.execute(f"ALTER TABLE incidents DROP COLUMN IF EXISTS {column}")

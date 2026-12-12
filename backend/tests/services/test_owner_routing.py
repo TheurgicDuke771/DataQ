@@ -157,7 +157,19 @@ def test_the_owner_and_a_downstream_owner_are_told_what_each_may_see(world: _Wor
     assert "completeness" in theirs.body
     assert theirs.deep_link == f"/assets/{world.upstream.id}"
     incident = world.db.get(Incident, own.incident_id)
-    assert incident.owner_notifications_capped == 0
+    assert (incident.owner_notifications_sent, incident.owner_notifications_capped) == (2, 0)
+
+
+def test_an_incident_nobody_owns_routes_with_nobody_told(world: _World) -> None:
+    world.suite.created_by = None
+    world.db.flush()
+
+    opened = world.open()
+    owner_routing.route_opened_incidents(world.db, opened)
+
+    incident = world.db.get(Incident, opened[0])
+    assert (incident.owner_notifications_sent, incident.owner_notifications_capped) == (0, 0)
+    assert world.feed(world.up_owner) == []
 
 
 def test_a_downstream_owner_with_view_is_told_the_suite_and_check(world: _World) -> None:
@@ -234,8 +246,9 @@ def test_the_caps_are_applied_and_counted_in_people(world: _World) -> None:
     assert len(told) == owner_routing.MAX_RECIPIENTS
     assert world.up_owner.id in told  # the asset's own owner comes first
     # 31 candidates: 1 owner + 25 walked downstream owners + 5 owners of unwalked assets.
-    capped = world.db.get(Incident, opened[0]).owner_notifications_capped
-    assert capped == 31 - owner_routing.MAX_RECIPIENTS
+    incident = world.db.get(Incident, opened[0])
+    assert incident.owner_notifications_sent == owner_routing.MAX_RECIPIENTS
+    assert incident.owner_notifications_capped == 31 - owner_routing.MAX_RECIPIENTS
 
 
 def test_a_downstream_entry_folds_within_six_hours_and_turns_unread(world: _World) -> None:
@@ -356,7 +369,6 @@ def test_the_incident_detail_says_how_many_owners_were_left_out(
     before = client.get(f"/api/v1/incidents/{incident_id}").json()
     owner_routing.route_opened_incidents(world.db, [incident_id])
     after = client.get(f"/api/v1/incidents/{incident_id}").json()
-    assert (before["owner_notifications_capped"], after["owner_notifications_capped"]) == (
-        None,
-        0,
-    )
+    counts = ("owner_notifications_sent", "owner_notifications_capped")
+    assert [before[k] for k in counts] == [None, None]
+    assert [after[k] for k in counts] == [1, 0]

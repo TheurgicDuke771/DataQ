@@ -122,7 +122,8 @@ configured.
   downstream owner), it names only the upstream asset, the check's dimension, the tier and the
   time, and links to the asset page. The feed then returns no suite or incident id for it.
 - **Storms are capped and folded.** One incident reaches at most 25 downstream assets and 20
-  people. The incident's `owner_notifications_capped` says how many owners the caps left out.
+  people. The incident's `owner_notifications_sent` says how many owners were told, and
+  `owner_notifications_capped` how many the caps left out.
   A downstream owner gets one entry per upstream asset per six hours. Further incidents in that
   window update the entry, count it in `occurrences` and mark it unread again.
 - **Lineage caveats travel with the entry.** When a lineage source is failing, stale or coarse,
