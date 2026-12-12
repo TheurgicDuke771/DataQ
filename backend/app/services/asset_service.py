@@ -41,6 +41,9 @@ _SWEEP_REFERENCE_GUARDS: tuple[tuple[str, str], ...] = (
     # #888: a tag is a steward's label, applied by hand — an asset someone tagged is never
     # swept, or the label would vanish with the row and nothing would say why.
     ("asset_tags", "asset_id"),
+    # ADR 0056: a downstream owner's feed entry names its upstream asset and CASCADEs with it;
+    # sweeping the asset would empty that user's feed without a trace.
+    ("notifications", "asset_id"),
 )
 
 

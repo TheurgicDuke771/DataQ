@@ -51,6 +51,7 @@ predicate in the statement text, which is a constant under any driver, so these 
 | `ix_runs_results_unrolled` | `runs` | Succeeded runs not yet counted in the result summary: the summary's sweep and its reads of runs not yet counted | Reached: every reader writes `'succeeded'` as a literal | None |
 | `ix_runs_triggered_by` | `runs` | The lookup of runs by orchestration marker | Reached | None |
 | `ix_notifications_user_unread` | `notifications` | A user's unread notifications, newest first | Reached | None |
+| `ix_incidents_active_assignee` | `incidents` | Active incidents assigned to a user, most recent first | Reached: the active statuses are literals, and `assignee_user_id = $1` implies `IS NOT NULL` | None |
 | `ix_results_unpurged_created` | `results` | The retention sweep of failing-row samples | Reached: the type name is a literal | None |
 | `ix_results_unpurged_observed` | `results` | The retention sweep of list-shaped observed values | Reached: the JSON key and the type name are literals | None |
 | `ix_results_unpurged_unparsed` | `results` | The retention sweep of unparsed monitor values | Reached: the key is a literal | None |
