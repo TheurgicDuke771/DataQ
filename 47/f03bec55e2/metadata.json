@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "47f03bec55e2",
+  "strategy": "manual-commit",
+  "branch": "docs/2979-adr-dbt-test-results",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "docs/site/adr/0029-dbt-orchestration-provider.md",
+    "docs/site/adr/0034-asset-entity-openlineage-identity-lineage-pull.md",
+    "docs/site/adr/0057-imported-dbt-test-results.md",
+    "docs/site/adr/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/47/f03bec55e2/0/metadata.json",
+      "transcript": "/47/f03bec55e2/0/full.jsonl",
+      "compact_transcript": "/47/f03bec55e2/0/transcript.jsonl",
+      "content_hash": "/47/f03bec55e2/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 10394,
+    "cache_read_tokens": 3312420,
+    "output_tokens": 5804,
+    "api_call_count": 12
+  },
+  "redaction": {
+    "replacements": 144,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 66,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
