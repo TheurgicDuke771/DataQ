@@ -55,6 +55,7 @@ predicate in the statement text, which is a constant under any driver, so these 
 | `ix_results_unpurged_created` | `results` | The retention sweep of failing-row samples | Reached: the type name is a literal | None |
 | `ix_results_unpurged_observed` | `results` | The retention sweep of list-shaped observed values | Reached: the JSON key and the type name are literals | None |
 | `ix_results_unpurged_unparsed` | `results` | The retention sweep of unparsed monitor values | Reached: the key is a literal | None |
+| `ix_pipeline_runs_test_results_pending` | `pipeline_runs` | The retry sweep over finished runs whose test results have not arrived | Reached: a comparison with `test_results_pending_since` implies `IS NOT NULL` | None |
 | `ix_pipeline_runs_marker` | `pipeline_runs` | The marker a pipeline run triggers suite runs by | Reached: the separators are literals | None |
 | `uq_users_email_lower` | `users` | One account per address, and the sign-in lookup by `lower(email)` | Reached | None |
 | `uq_workspace_members_email_lower` | `workspace_members` | One membership per address | Constraint | None |
@@ -65,8 +66,10 @@ predicate in the statement text, which is a constant under any driver, so these 
 | `uq_incidents_active_asset_check` | `incidents` | One live incident per asset and check | Constraint | None |
 | `uq_lineage_edges_up_down_source_nullconn` | `lineage_edges` | One edge per endpoints and source when the connection is null | Constraint | None |
 | `uq_notifications_user_run` | `notifications` | One notification per user and run | Constraint | None |
-| `uq_runs_suite_triggered_by` | `runs` | One suite run per orchestration event | Constraint | None |
+| `uq_checks_imported_external_ref` | `checks` | One imported check per suite and external test | Constraint | None |
+| `uq_runs_suite_triggered_by` | `runs` | One suite run per orchestration event or test-results import | Constraint | None |
 | `uq_suites_auto_per_asset` | `suites` | One automatic suite per asset | Constraint | None |
+| `uq_suites_imported_per_asset` | `suites` | One imported suite per asset | Constraint | None |
 
 ## Adding an index like these
 

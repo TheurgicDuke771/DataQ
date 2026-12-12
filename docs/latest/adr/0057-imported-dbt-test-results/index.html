@@ -2720,6 +2720,18 @@ alert beside DataQ's own checks. Users see two disconnected quality pictures.</p
   orchestration connection and the pipeline run.</li>
 <li><strong>Docs.</strong> The same PR updates the list of provider responsibilities in the project guide,
   as this ADR amends it.</li>
+<li><em>As shipped (schema):</em></li>
+<li>The imported values stay out of <code>SUITE_ORIGINS</code>, <code>CHECK_ORIGINS</code>, <code>CHECK_KINDS</code> and
+    <code>CHECK_ENGINES</code>. Authoring, the run path and telemetry accept those, so the values are
+    separate constants (<code>IMPORTED_ORIGIN</code>, <code>IMPORTED_KIND</code>, <code>EXTERNAL_ENGINE</code>). Only the
+    database constraints admit them, and only the importer writes them.</li>
+<li>The pending marker is <code>pipeline_runs.test_results_pending_since</code> (a timestamp, with a
+    partial index for the retry sweep), so the 24-hour give-up needs no other column.
+    <code>pipeline_runs.test_results_import</code> (JSONB) records what the import did.</li>
+<li><code>import_test_results</code> is a key in the dbt connection's validated config, not a column,
+    so it changes only through an admin's connection edit. It lands with the worker wiring.</li>
+<li>The project guide's list of provider responsibilities is updated in the PR that adds
+    <code>read_test_results</code>, since that is the first code to carry the responsibility.</li>
 </ul>
 </li>
 </ol>

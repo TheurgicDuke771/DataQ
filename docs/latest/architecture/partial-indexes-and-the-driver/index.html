@@ -2732,6 +2732,13 @@ predicate in the statement text, which is a constant under any driver, so these 
 <td>None</td>
 </tr>
 <tr>
+<td><code>ix_pipeline_runs_test_results_pending</code></td>
+<td><code>pipeline_runs</code></td>
+<td>The retry sweep over finished runs whose test results have not arrived</td>
+<td>Reached: a comparison with <code>test_results_pending_since</code> implies <code>IS NOT NULL</code></td>
+<td>None</td>
+</tr>
+<tr>
 <td><code>ix_pipeline_runs_marker</code></td>
 <td><code>pipeline_runs</code></td>
 <td>The marker a pipeline run triggers suite runs by</td>
@@ -2802,9 +2809,16 @@ predicate in the statement text, which is a constant under any driver, so these 
 <td>None</td>
 </tr>
 <tr>
+<td><code>uq_checks_imported_external_ref</code></td>
+<td><code>checks</code></td>
+<td>One imported check per suite and external test</td>
+<td>Constraint</td>
+<td>None</td>
+</tr>
+<tr>
 <td><code>uq_runs_suite_triggered_by</code></td>
 <td><code>runs</code></td>
-<td>One suite run per orchestration event</td>
+<td>One suite run per orchestration event or test-results import</td>
 <td>Constraint</td>
 <td>None</td>
 </tr>
@@ -2812,6 +2826,13 @@ predicate in the statement text, which is a constant under any driver, so these 
 <td><code>uq_suites_auto_per_asset</code></td>
 <td><code>suites</code></td>
 <td>One automatic suite per asset</td>
+<td>Constraint</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>uq_suites_imported_per_asset</code></td>
+<td><code>suites</code></td>
+<td>One imported suite per asset</td>
 <td>Constraint</td>
 <td>None</td>
 </tr>
