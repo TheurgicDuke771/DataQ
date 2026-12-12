@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "5b6c81f3bd35",
+  "strategy": "manual-commit",
+  "branch": "feat/2979-import-schema",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/alembic/versions/6dd9f2659104_add_imported_test_results_schema.py",
+    "backend/app/db/models.py",
+    "backend/app/services/orchestration_service.py",
+    "backend/tests/db/test_imported_test_results_migration.py",
+    "backend/tests/db/test_orchestration_predicate_drift.py",
+    "docs/site/adr/0057-imported-dbt-test-results.md",
+    "docs/site/architecture/partial-indexes-and-the-driver.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/5b/6c81f3bd35/0/metadata.json",
+      "transcript": "/5b/6c81f3bd35/0/full.jsonl",
+      "compact_transcript": "/5b/6c81f3bd35/0/transcript.jsonl",
+      "content_hash": "/5b/6c81f3bd35/0/content_hash.txt",
+      "prompt": "/5b/6c81f3bd35/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 114,
+    "cache_creation_tokens": 154967,
+    "cache_read_tokens": 12406154,
+    "output_tokens": 39556,
+    "api_call_count": 57,
+    "subagent_tokens": {
+      "input_tokens": 12,
+      "cache_creation_tokens": 126588,
+      "cache_read_tokens": 191383,
+      "output_tokens": 11923,
+      "api_call_count": 6
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 175,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 91,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
