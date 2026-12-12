@@ -371,7 +371,7 @@ describe('AssetDetail page', () => {
     mockGet.mockResolvedValue(DETAIL);
     renderPage({ isAdmin: false });
     await screen.findByText('The canonical orders table');
-    expect(screen.queryByText('Owner:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Owner set on this asset:')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Reassign owner/ })).not.toBeInTheDocument();
     // Structural with the mount gate: OwnerBlock never mounts for a non-admin,
     // so the admin-only /admin/users endpoint is never called.
@@ -387,7 +387,7 @@ describe('AssetDetail page', () => {
     expect(mockAdminUsers).not.toHaveBeenCalled();
 
     rerender(pageTree(true));
-    expect(await screen.findByText('Owner:')).toBeInTheDocument();
+    expect(await screen.findByText('Owner set on this asset:')).toBeInTheDocument();
     await waitFor(() => expect(mockAdminUsers).toHaveBeenCalledTimes(1));
   });
 
@@ -403,7 +403,7 @@ describe('AssetDetail page', () => {
   it('shows an unassigned owner and the reassign affordance to an admin', async () => {
     mockGet.mockResolvedValue(DETAIL); // owner_user_id: null
     renderPage({ isAdmin: true });
-    expect(await screen.findByText('Owner:')).toBeInTheDocument();
+    expect(await screen.findByText('Owner set on this asset:')).toBeInTheDocument();
     expect(screen.getByText('Unassigned')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Reassign owner/ })).toBeInTheDocument();
   });

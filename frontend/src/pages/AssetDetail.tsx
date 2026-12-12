@@ -20,6 +20,7 @@ import { CoverageBlock } from '../components/assets/CoverageBlock';
 import { CoverageSensitivityBlock } from '../components/assets/CoverageSensitivityBlock';
 import { IncidentsPanel } from '../components/assets/IncidentsPanel';
 import { DetectedMaskingPanel } from '../components/assets/DetectedMaskingPanel';
+import { AssetOwners } from '../components/assets/AssetOwners';
 import { InheritedMaskingPanel } from '../components/assets/InheritedMaskingPanel';
 import { ScorecardPanel } from '../components/assets/ScorecardPanel';
 import { LineageGraph } from '../components/assets/LineageGraph';
@@ -158,6 +159,7 @@ function AssetDetailBody({
           race). Mounting the block only when adminness is KNOWN true means its
           on-mount fetch always runs with the right identity — and a non-admin
           structurally never hits the admin-only endpoint. */}
+      <AssetOwners asset={asset} />
       {isAdmin && (
         <OwnerBlock
           assetId={summary.id}
@@ -388,7 +390,7 @@ function OwnerBlock({
     <>
       <Flex gap={8} align="center" wrap>
         <UserOutlined style={{ color: '#8c8c8c' }} />
-        <Typography.Text type="secondary">Owner:</Typography.Text>
+        <Typography.Text type="secondary">Owner set on this asset:</Typography.Text>
         {ownerUserId === null ? (
           <Typography.Text type="secondary">{ownerText}</Typography.Text>
         ) : (
