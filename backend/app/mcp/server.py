@@ -4876,7 +4876,11 @@ def _checks_enabled(session: Session, check_ids: Sequence[uuid.UUID]) -> dict[uu
     return dict(rows.tuples().all())
 
 
-def _incident_payload(incident: Any, enabled: dict[uuid.UUID, bool]) -> dict[str, Any]:
+def _incident_payload(
+    incident: Any,
+    enabled: dict[uuid.UUID, bool],
+    assignees: dict[uuid.UUID, incident_service.AssigneeView],
+) -> dict[str, Any]:
     ev: dict[str, Any] = incident.evidence if isinstance(incident.evidence, dict) else {}
 
     def _layer(key: str) -> dict[str, Any]:
@@ -4889,6 +4893,7 @@ def _incident_payload(incident: Any, enabled: dict[uuid.UUID, bool]) -> dict[str
     check = _layer("check")
     asset = _layer("asset")
     failing = _layer("failing_result")
+    assignee = assignees.get(incident.id)
     return {
         "id": str(incident.id),
         "status": incident.status,
@@ -4932,7 +4937,50 @@ def _incident_payload(incident: Any, enabled: dict[uuid.UUID, bool]) -> dict[str
         # keeps the previous note under a new actor.
         "acknowledge_note": incident.acknowledge_note,
         "resolution_note": incident.resolution_note,
+        # Null means nobody is assigned, never "unknown".
+        "assignee": (
+            {
+                "id": str(assignee.user.id),
+                "email": assignee.user.email,
+                "display_name": assignee.user.display_name,
+            }
+            if assignee is not None
+            else None
+        ),
+        # Whether the assignee still holds edit on the suite. False: the assignment is kept
+        # but they can no longer act on it, so report the incident as unowned. Null exactly
+        # when `assignee` is null.
+        "assignee_has_access": assignee.has_access if assignee is not None else None,
+        "assigned_at": (
+            incident.assigned_at.isoformat()
+            if assignee is not None and incident.assigned_at
+            else None
+        ),
     }
+
+
+def _one_incident_payload(session: Session, incident: Any) -> dict[str, Any]:
+    return _incident_payload(
+        incident,
+        _checks_enabled(session, [incident.check_id]),
+        incident_service.assignee_views(session, [incident]),
+    )
+
+
+def _assignee_filter(
+    session: Session, value: str | None, user: Any
+) -> incident_service.AssigneeFilter:
+    if value is None:
+        return None
+    if value == "me":
+        return user.id  # type: ignore[no-any-return]
+    if value == "none":
+        return "none"
+    uid = _parse_uuid(value, field="assignee")
+    if session.get(User, uid) is None:
+        # An unknown id would return an empty page that reads as "they have nothing assigned".
+        raise ToolError(f"no user with id {value}")
+    return uid
 
 
 @_tool("read:suite-optional", READ_ONLY)
@@ -4944,6 +4992,7 @@ def list_incidents(
     until_hours: Annotated[float | None, Field(ge=0)] = None,
     limit: Annotated[int, Field(ge=1, le=200)] = 50,
     offset: Annotated[int, Field(ge=0)] = 0,
+    assignee: str | None = None,
 ) -> dict[str, Any]:
     """List data-quality incidents — what is unresolved *right now*, and since when.
 
@@ -4976,6 +5025,13 @@ def list_incidents(
     Filter by `status` (`open`, `acknowledged`, `resolved`), `suite_id`, or
     `asset_id`. Default is every status — pass `status="open"` for "what is
     broken right now", since a resolved incident is history, not a live problem.
+
+    `assignee` filters by who an incident is assigned to: `"me"` (the caller),
+    `"none"` (nobody assigned) or a user id. Each incident carries `assignee`
+    (null means nobody is assigned, never "unknown") and `assignee_has_access`.
+    `assignee_has_access: false` means the assignee has since lost edit on the
+    suite and cannot act on it: report that incident as unowned, not as being
+    handled. A user-id filter still returns those, and `"none"` does not.
 
     `since_hours`/`until_hours` filter on `last_seen_at` (the most recent
     breach, not when the incident first opened) and are relative offsets from
@@ -5019,6 +5075,7 @@ def list_incidents(
             # an empty list, which reads as a clean bill of health rather than a
             # denial.
             require_permission(session, sid, user.id, minimum="view")
+        assignee_filter = _assignee_filter(session, assignee, user)
         include_all = is_workspace_admin(user)
         total = incident_service.count_incidents(
             session,
@@ -5029,6 +5086,7 @@ def list_incidents(
             state=status,
             since_hours=since_hours,
             until_hours=until_hours,
+            assignee=assignee_filter,
         )
         incidents = incident_service.list_incidents(
             session,
@@ -5041,15 +5099,17 @@ def list_incidents(
             offset=offset,
             since_hours=since_hours,
             until_hours=until_hours,
+            assignee=assignee_filter,
         )
         # One query for the page, not one per incident.
         enabled = _checks_enabled(session, [i.check_id for i in incidents])
+        assignees = incident_service.assignee_views(session, incidents)
         return {
             "total": total,
             "returned": len(incidents),
             "truncated": offset + len(incidents) < total,
             **_page_window([i.last_seen_at for i in incidents]),
-            "incidents": [_incident_payload(i, enabled) for i in incidents],
+            "incidents": [_incident_payload(i, enabled, assignees) for i in incidents],
         }
 
 
@@ -5204,7 +5264,7 @@ def get_incident(incident_id: str) -> dict[str, Any]:
             session, iid, user_id=user.id, for_action=False
         )
         return {
-            **_incident_payload(incident, _checks_enabled(session, [incident.check_id])),
+            **_one_incident_payload(session, incident),
             "evidence": incident_service.evidence_for_caller(session, incident, user_id=user.id),
         }
 
@@ -5394,7 +5454,7 @@ def ack_incident(
         incident = incident_service.acknowledge_incident(
             session, incident, user_id=user.id, note=note
         )
-        return _incident_payload(incident, _checks_enabled(session, [incident.check_id]))
+        return _one_incident_payload(session, incident)
 
 
 @_tool("incident:edit", changes_state(destructive=True))
@@ -5448,7 +5508,47 @@ def resolve_incident(
         incident = incident_service.resolve_incident(
             session, incident, user_id=user.id, note=note, resolution=resolution
         )
-        return _incident_payload(incident, _checks_enabled(session, [incident.check_id]))
+        return _one_incident_payload(session, incident)
+
+
+@_tool("incident:edit", changes_state(destructive=True))
+def assign_incident(incident_id: str, user_id: str | None) -> dict[str, Any]:
+    """Assign an incident to a person, or clear its assignee — record who owns it.
+
+    Use this for 'assign the orders incident to Priya', 'I'll take that one' or
+    'unassign it'. ``user_id`` is the assignee's user id, ``"me"`` for the caller,
+    or null to clear the assignment. It is required, so leaving it out is an
+    error rather than an unassign.
+
+    The assignee must hold edit on the incident's suite (so they can acknowledge
+    and resolve it); anyone else is refused, which includes Viewers and users
+    with only view access. An admin grants edit first. Assigning yourself is
+    allowed. Assigning the current assignee again changes nothing.
+
+    **Assigning changes nothing about the incident's status or the data.** It
+    does not acknowledge the incident (use ``ack_incident``) and does not stop
+    alerts (use ``snooze_check``). A resolved incident keeps the assignee who
+    handled it, so changing it is refused.
+
+    The return is the incident as ``get_incident`` lists its lifecycle fields:
+    ``assignee`` (null means nobody is assigned) and ``assignee_has_access``.
+
+    Requires edit access to the incident's suite.
+    """
+    iid = _parse_uuid(incident_id, field="incident_id")
+    with _ctx() as (session, user), _service_errors():
+        assignee_id = (
+            None
+            if user_id is None
+            else user.id if user_id == "me" else _parse_uuid(user_id, field="user_id")
+        )
+        incident = incident_service.load_visible_incident(
+            session, iid, user_id=user.id, for_action=True
+        )
+        incident = incident_service.assign_incident(
+            session, incident, user_id=user.id, assignee_id=assignee_id
+        )
+        return _one_incident_payload(session, incident)
 
 
 @_tool("read:suite-optional", READ_ONLY)

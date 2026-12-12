@@ -23,7 +23,7 @@ orchestration providers. MIT-licensed, bring-your-own-licence (ADR 0031).
 | **Secrets** (ADR 0039) | `SecretStore`: Azure Key Vault · AWS Secrets Manager · OpenBao (KV v2) · `env` (local dev) |
 | **Deploy** | Azure Container Apps · AWS ECS Fargate (OpenTofu stacks) · Kubernetes (Helm). Services: api, worker, beat, frontend. The frontend is the only public ingress and proxies `/api`, `/mcp`, `/healthz` (ADR 0028 §5) |
 | **Observability** | structlog + OpenTelemetry (`core/otel.py`) → Application Insights, X-Ray/CloudWatch or any OTLP collector |
-| **MCP** (ADR 0008) | FastMCP at `/mcp`: 59 tools — 35 read-only, 18 that change state, 6 live probes gated like writes |
+| **MCP** (ADR 0008) | FastMCP at `/mcp`: 60 tools — 35 read-only, 19 that change state, 6 live probes gated like writes |
 | **LLM** (ADR 0042) | `LLMProvider` seam: Anthropic and OpenAI-compatible endpoints |
 
 Releases: `v1.0.0` 2026-07-04 · `v1.1.0` 2026-08-21 · `v1.2.0` 2026-10-04 · `v1.3.0` 2026-11-28 · `v1.4.0` 2026-12-09.

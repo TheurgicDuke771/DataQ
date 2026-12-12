@@ -317,3 +317,14 @@ new `contract:view` gate so the authorization sweeps materialise a real contract
 passing on a fabricated id. Importing a contract stays REST-only: it creates suites and checks
 under a connection, which is a bulk write to hand to a person. The split becomes **59 tools: 35
 read-only, 18 that change state, 6 live-probe**.
+
+## Amendment — incident assignment, 59 → 60
+
+One state-changing tool for ADR 0056's incident assignee. `assign_incident` sets the assignee
+of an active incident to a user id, or to `"me"`, or clears it with null. `user_id` is
+required, so an omitted argument cannot unassign. It gates on `edit` on the incident's suite,
+like `ack_incident`, and refuses an assignee without `edit`. `list_incidents` and
+`get_incident` gain `assignee` (null means nobody is assigned), `assignee_has_access` and
+`assigned_at`. `list_incidents` also gains an `assignee` filter (`me`, `none` or a user id),
+which names an unknown user id instead of returning an empty page. The split becomes
+**60 tools: 35 read-only, 19 that change state, 6 live-probe**.
