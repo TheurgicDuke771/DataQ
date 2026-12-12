@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
 
 from backend.app.core.errors import DataQError
+from backend.app.lineage.identity import NodeIdentity
 
 if TYPE_CHECKING:
     from backend.app.core.config import Settings
@@ -31,6 +32,74 @@ class RunUpdate:
     started_at: datetime | None = None
     finished_at: datetime | None = None
     failure_reason: str | None = None
+
+
+#: A test outcome, normalised: the provider's own word for each maps onto one of these.
+EXTERNAL_TEST_STATUSES = ("pass", "warn", "fail", "error", "skipped")
+
+
+@dataclass(frozen=True)
+class ExternalTestResult:
+    """One externally evaluated test and its outcome in one provider run (ADR 0057 §1)."""
+
+    unique_id: str
+    name: str
+    #: The provider's name for the kind of test (for dbt, ``not_null``, a package's
+    #: ``pkg.test``, or ``singular``).
+    test_type: str
+    column: str | None
+    #: The provider node the test checks, a key of `ExternalTestBatch.datasets` when that node
+    #: is physical; None when the provider names no single node.
+    attached_to: str | None
+    #: The provider's declared severity, lower case (dbt's are ``warn`` and ``error``), or None.
+    severity: str | None
+    status: str
+    failures: int | None
+    execution_time_s: float | None
+    #: When the test's query ran; None when it never did (a skipped test).
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class ExternalTestBatch:
+    """The test outcomes of one provider run, with what is needed to place each on an asset:
+    the physical nodes' warehouse identities and the platform they are named on."""
+
+    provider_run_id: str
+    pipeline_or_dag_id: str
+    generated_at: datetime | None
+    #: The warehouse platform naming the datasets (``snowflake``, ``databricks``,
+    #: ``postgres`` ...), which decides how a name is canonicalised for lineage.
+    adapter_type: str
+    datasets: Mapping[str, NodeIdentity]
+    #: Nodes with no physical table (a model never materialised): a test on one maps to no
+    #: asset.
+    virtual_nodes: frozenset[str]
+    results: tuple[ExternalTestResult, ...]
+    #: Every test the project defines at this run, ran or not: a test that was imported before
+    #: and is missing here has been removed, while one merely not selected is still in it.
+    known_tests: frozenset[str] = frozenset()
+
+
+class PipelineRunRef(Protocol):
+    """The two fields of a recorded pipeline run that name it to its provider."""
+
+    @property
+    def provider_run_id(self) -> str: ...
+
+    @property
+    def pipeline_or_dag_id(self) -> str: ...
+
+
+@dataclass(frozen=True)
+class ExternalTestsUnavailable:
+    """Why a run's test results could not be read: ``missing`` (no artifacts yet),
+    ``stale`` (the artifacts belong to another run) or ``malformed`` (unreadable or over
+    the size limit). The first two can change on a later read; ``malformed`` will not."""
+
+    reason: Literal["missing", "stale", "malformed"]
+    detail: str = ""
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Asset, Connection, LineageEdge
-from backend.app.lineage.dbt_manifest import ManifestGraph, NodeIdentity
+from backend.app.lineage.dbt_manifest import ManifestGraph
+from backend.app.lineage.identity import NodeIdentity
 from backend.app.services.asset_identity import format_snowflake_name, format_unity_catalog_name
 from backend.app.services.asset_service import upsert_assets
 

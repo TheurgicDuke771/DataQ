@@ -1,0 +1,3124 @@
+{
+ "child_map": {
+  "model.dataq_lineage.broken_model": [
+   "test.dataq_lineage.not_null_broken_model_x.057f9ed63c"
+  ],
+  "model.dataq_lineage.mart_customer_orders": [
+   "test.dataq_lineage.not_null_mart_customer_orders_customer_id.65556082dc",
+   "test.dataq_lineage.relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_.f4a267e031",
+   "test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc"
+  ],
+  "model.dataq_lineage.mart_order_revenue": [
+   "test.dataq_lineage.accepted_values_mart_order_revenue_line_count__1.9289418312",
+   "test.dataq_lineage.assert_errors_at_run_time",
+   "test.dataq_lineage.assert_line_count_not_negative",
+   "test.dataq_lineage.line_count_is_two_or_less.5e09d05d67",
+   "test.dataq_lineage.not_null_mart_order_revenue_order_number.7a14e08b69",
+   "test.dataq_lineage.not_null_mart_order_revenue_order_ts.98bb0625a8",
+   "test.dataq_lineage.unique_mart_order_revenue_order_number.1eacf8e41b"
+  ],
+  "model.dataq_lineage.stg_customers": [
+   "model.dataq_lineage.mart_customer_orders",
+   "test.dataq_lineage.relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_.f4a267e031"
+  ],
+  "model.dataq_lineage.stg_order_lines": [
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "model.dataq_lineage.stg_orders": [
+   "model.dataq_lineage.mart_customer_orders",
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "model.dataq_lineage.stg_products": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-0": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-1": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-2": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-3": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-4": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-5": [],
+  "source.dataq_lineage.retail.customers": [
+   "model.dataq_lineage.stg_customers"
+  ],
+  "source.dataq_lineage.retail.order_lines": [
+   "model.dataq_lineage.stg_order_lines"
+  ],
+  "source.dataq_lineage.retail.orders_header": [
+   "model.dataq_lineage.stg_orders",
+   "test.dataq_lineage.source_not_null_retail_orders_header_order_number.d47588a7f0"
+  ],
+  "source.dataq_lineage.retail.products": [
+   "model.dataq_lineage.stg_products"
+  ],
+  "test.dataq_lineage.accepted_values_mart_order_revenue_line_count__1.9289418312": [],
+  "test.dataq_lineage.assert_errors_at_run_time": [],
+  "test.dataq_lineage.assert_line_count_not_negative": [],
+  "test.dataq_lineage.line_count_is_two_or_less.5e09d05d67": [],
+  "test.dataq_lineage.not_null_broken_model_x.057f9ed63c": [],
+  "test.dataq_lineage.not_null_mart_customer_orders_customer_id.65556082dc": [],
+  "test.dataq_lineage.not_null_mart_order_revenue_order_number.7a14e08b69": [],
+  "test.dataq_lineage.not_null_mart_order_revenue_order_ts.98bb0625a8": [],
+  "test.dataq_lineage.relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_.f4a267e031": [],
+  "test.dataq_lineage.source_not_null_retail_orders_header_order_number.d47588a7f0": [],
+  "test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc": [],
+  "test.dataq_lineage.unique_mart_order_revenue_order_number.1eacf8e41b": []
+ },
+ "metadata": {
+  "adapter_type": "postgres",
+  "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+  "dbt_version": "1.12.5",
+  "generated_at": "2026-12-12T07:30:48.886210Z",
+  "invocation_id": "a438bada-a5dd-4a98-ac5c-4c3513e03948",
+  "invocation_started_at": "2026-12-12T07:30:48.769499Z",
+  "project_id": "c32a8a7ca447ae0e428c03d1206e5148",
+  "project_name": "dataq_lineage",
+  "quoting": {
+   "column": null,
+   "database": true,
+   "identifier": true,
+   "schema": true
+  },
+  "run_started_at": "2026-12-12T07:30:48.769915+00:00",
+  "send_anonymous_usage_stats": true,
+  "user_id": null
+ },
+ "nodes": {
+  "model.dataq_lineage.broken_model": {
+   "access": "protected",
+   "alias": "broken_model",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/broken_model.sql",
+   "checksum": {
+    "checksum": "ad59bc6573a3193cc7873110250c5c16b7eafd42336301f650e6d5e714dc27b3",
+    "name": "sha256"
+   },
+   "columns": {
+    "x": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "x",
+     "quote": null,
+     "tags": []
+    }
+   },
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/broken_model.sql",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "table",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": "dq_fx",
+    "snowflake_warehouse": "DATAQ_WH",
+    "static_analysis": null,
+    "tags": [],
+    "target_lag": "1 hour",
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.482149,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": []
+   },
+   "deprecation_date": null,
+   "description": "Errors at run time, so the test on it is skipped.",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "broken_model"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "broken_model",
+   "original_file_path": "models/marts/broken_model.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": "dataq_lineage://models/marts/_marts__models.yml",
+   "path": "marts/broken_model.sql",
+   "primary_key": [],
+   "raw_code": "select 1 / 0 as x",
+   "refs": [],
+   "relation_name": "\"warehouse\".\"dq_fx\".\"broken_model\"",
+   "resource_type": "model",
+   "schema": "dq_fx",
+   "sources": [],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.dataq_lineage.broken_model",
+   "unrendered_config": {
+    "materialized": "{{ 'dynamic_table' if target.type == 'snowflake' else 'table' }}",
+    "on_configuration_change": "apply",
+    "schema": "dq_fx",
+    "snowflake_warehouse": "DATAQ_WH",
+    "target_lag": "1 hour"
+   },
+   "version": null
+  },
+  "model.dataq_lineage.mart_customer_orders": {
+   "access": "protected",
+   "alias": "mart_customer_orders",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/mart_customer_orders.sql",
+   "checksum": {
+    "checksum": "c6fa821b4a72a396aeff0324f021d51fd19010efdd6e8d7bbeda747b72c9a643",
+    "name": "sha256"
+   },
+   "columns": {
+    "customer_id": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "Customer grain \u2014 unique, not null.",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "customer_id",
+     "quote": null,
+     "tags": []
+    }
+   },
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/mart_customer_orders.sql",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "table",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": "dq_fx",
+    "snowflake_warehouse": "DATAQ_WH",
+    "static_analysis": null,
+    "tags": [],
+    "target_lag": "1 hour",
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.4817991,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.dataq_lineage.stg_customers",
+     "model.dataq_lineage.stg_orders"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "Per-customer lifetime order stats (dynamic table, target_lag 1h). One row per CUSTOMER_ID.",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "mart_customer_orders"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "mart_customer_orders",
+   "original_file_path": "models/marts/mart_customer_orders.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": "dataq_lineage://models/marts/_marts__models.yml",
+   "path": "marts/mart_customer_orders.sql",
+   "primary_key": [
+    "customer_id"
+   ],
+   "raw_code": "-- Mart dynamic table: one row per customer with lifetime order stats.\n-- Multi-hop lineage: RETAIL.CUSTOMERS + RETAIL.ORDERS_HEADER (base)\n--   -> stg_customers + stg_orders (staging views) -> this dynamic table.\n-- Dedupe to the customer grain: the ADF COPY loads append, so CUSTOMERS can carry\n-- the same CUSTOMER_ID more than once. The mart contract is one row per customer;\n-- keep the latest signup per customer_id.\nwith customers as (\n    -- A ranked subquery, not QUALIFY: Postgres (the local target) has no QUALIFY.\n    select * from (\n        select s.*, row_number() over (partition by customer_id order by signup_date desc) as _rn\n        from {{ ref('stg_customers') }} s\n    ) ranked\n    where _rn = 1\n),\n\norders as (\n    select\n        customer_id,\n        count(*) as order_count,\n        sum(order_total) as lifetime_value,\n        min(order_ts) as first_order_ts,\n        max(order_ts) as last_order_ts\n    from {{ ref('stg_orders') }}\n    group by customer_id\n)\n\nselect\n    c.customer_id,\n    c.first_name,\n    c.last_name,\n    c.city,\n    c.state,\n    c.signup_date,\n    coalesce(o.order_count, 0) as order_count,\n    coalesce(o.lifetime_value, 0) as lifetime_value,\n    o.first_order_ts,\n    o.last_order_ts\nfrom customers c\nleft join orders o on c.customer_id = o.customer_id",
+   "refs": [
+    {
+     "name": "stg_customers",
+     "package": null,
+     "version": null
+    },
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": "\"warehouse\".\"dq_fx\".\"mart_customer_orders\"",
+   "resource_type": "model",
+   "schema": "dq_fx",
+   "sources": [],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.dataq_lineage.mart_customer_orders",
+   "unrendered_config": {
+    "materialized": "{{ 'dynamic_table' if target.type == 'snowflake' else 'table' }}",
+    "on_configuration_change": "apply",
+    "schema": "dq_fx",
+    "snowflake_warehouse": "DATAQ_WH",
+    "target_lag": "1 hour"
+   },
+   "version": null
+  },
+  "model.dataq_lineage.mart_order_revenue": {
+   "access": "protected",
+   "alias": "mart_order_revenue",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/mart_order_revenue.sql",
+   "checksum": {
+    "checksum": "8d16d73501607360fcc8a9a981165931ceceb3b9b33ae7142710aef2c66ab33f",
+    "name": "sha256"
+   },
+   "columns": {
+    "line_count": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "Number of order lines rolled into the order.",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "line_count",
+     "quote": null,
+     "tags": []
+    },
+    "order_number": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "Order grain \u2014 unique, not null.",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "order_number",
+     "quote": null,
+     "tags": []
+    },
+    "order_ts": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "Order timestamp \u2014 freshness anchor for the DataQ freshness monitor.",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "order_ts",
+     "quote": null,
+     "tags": []
+    }
+   },
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/mart_order_revenue.sql",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "table",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": "dq_fx",
+    "snowflake_warehouse": "DATAQ_WH",
+    "static_analysis": null,
+    "tags": [],
+    "target_lag": "1 hour",
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.481211,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.dataq_lineage.stg_orders",
+     "model.dataq_lineage.stg_order_lines"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "Per-order line-item roll-up (dynamic table, target_lag 1h). One row per ORDER_NUMBER.",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "mart_order_revenue"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "mart_order_revenue",
+   "original_file_path": "models/marts/mart_order_revenue.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": "dataq_lineage://models/marts/_marts__models.yml",
+   "path": "marts/mart_order_revenue.sql",
+   "primary_key": [
+    "order_number"
+   ],
+   "raw_code": "-- Mart dynamic table: one row per order with its line-item roll-up.\n-- Multi-hop lineage: RETAIL.ORDERS_HEADER + RETAIL.ORDER_LINES (base)\n--   -> stg_orders + stg_order_lines (staging views) -> this dynamic table.\n-- ORDER_TS carries through so a DataQ freshness monitor can measure refresh lag,\n-- and RECONCILED_SUBTOTAL vs SUBTOTAL exposes the intra-order tie-out for value checks.\n-- Dedupe to the order grain: the ADF COPY loads append, so ORDERS_HEADER can carry\n-- the same ORDER_NUMBER more than once. The mart contract is one row per order, so\n-- keep the latest header per order_number (the staging views stay faithful passthroughs;\n-- the grain is enforced here).\nwith orders as (\n    -- A ranked subquery, not QUALIFY: Postgres (the local target) has no QUALIFY.\n    select * from (\n        select s.*, row_number() over (partition by order_number order by order_ts desc) as _rn\n        from {{ ref('stg_orders') }} s\n    ) ranked\n    where _rn = 1\n),\n\nlines as (\n    select\n        order_number,\n        count(*) as line_count,\n        sum(qty) as total_qty,\n        sum(line_total) as reconciled_subtotal\n    from {{ ref('stg_order_lines') }}\n    group by order_number\n)\n\nselect\n    o.order_number,\n    o.customer_id,\n    o.channel,\n    o.store_id,\n    o.order_ts,\n    o.status,\n    o.currency,\n    coalesce(l.line_count, 0) as line_count,\n    coalesce(l.total_qty, 0) as total_qty,\n    coalesce(l.reconciled_subtotal, 0) as reconciled_subtotal,\n    o.subtotal,\n    o.tax,\n    o.order_total\nfrom orders o\nleft join lines l on o.order_number = l.order_number",
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    },
+    {
+     "name": "stg_order_lines",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": "\"warehouse\".\"dq_fx\".\"mart_order_revenue\"",
+   "resource_type": "model",
+   "schema": "dq_fx",
+   "sources": [],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.dataq_lineage.mart_order_revenue",
+   "unrendered_config": {
+    "materialized": "{{ 'dynamic_table' if target.type == 'snowflake' else 'table' }}",
+    "on_configuration_change": "apply",
+    "schema": "dq_fx",
+    "snowflake_warehouse": "DATAQ_WH",
+    "target_lag": "1 hour"
+   },
+   "version": null
+  },
+  "model.dataq_lineage.stg_customers": {
+   "access": "protected",
+   "alias": "stg_customers",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/staging/stg_customers.sql",
+   "checksum": {
+    "checksum": "76633509306a2da1d67b23c6cb2c28ef4501b95cbb0c8d95883cc479d1ec6242",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/staging/stg_customers.sql",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": "dq_fx_stg",
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.2416556,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "source.dataq_lineage.retail.customers"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "stg_customers"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "stg_customers",
+   "original_file_path": "models/staging/stg_customers.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "staging/stg_customers.sql",
+   "primary_key": [],
+   "raw_code": "-- Staging view over RETAIL.CUSTOMERS: customer dimension, one row per customer.\nwith source as (\n    select * from {{ source('retail', 'customers') }}\n)\n\nselect\n    customer_id,\n    first_name,\n    last_name,\n    email,\n    city,\n    state,\n    signup_date,\n    marketing_opt_in\nfrom source",
+   "refs": [],
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_customers\"",
+   "resource_type": "model",
+   "schema": "dq_fx_stg",
+   "sources": [
+    [
+     "retail",
+     "customers"
+    ]
+   ],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.dataq_lineage.stg_customers",
+   "unrendered_config": {
+    "materialized": "view",
+    "schema": "dq_fx_stg"
+   },
+   "version": null
+  },
+  "model.dataq_lineage.stg_order_lines": {
+   "access": "protected",
+   "alias": "stg_order_lines",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/staging/stg_order_lines.sql",
+   "checksum": {
+    "checksum": "eb8b370ac4ed3387a2c89cdefb52f1ce41ad75ebabe928f68be01ec6ed052a9c",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/staging/stg_order_lines.sql",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": "dq_fx_stg",
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.25415,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "source.dataq_lineage.retail.order_lines"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "stg_order_lines"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "stg_order_lines",
+   "original_file_path": "models/staging/stg_order_lines.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "staging/stg_order_lines.sql",
+   "primary_key": [],
+   "raw_code": "-- Staging view over RETAIL.ORDER_LINES: one row per order line item.\nwith source as (\n    select * from {{ source('retail', 'order_lines') }}\n)\n\nselect\n    line_id,\n    order_number,\n    sku_id,\n    qty,\n    unit_price,\n    line_total\nfrom source",
+   "refs": [],
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_order_lines\"",
+   "resource_type": "model",
+   "schema": "dq_fx_stg",
+   "sources": [
+    [
+     "retail",
+     "order_lines"
+    ]
+   ],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.dataq_lineage.stg_order_lines",
+   "unrendered_config": {
+    "materialized": "view",
+    "schema": "dq_fx_stg"
+   },
+   "version": null
+  },
+  "model.dataq_lineage.stg_orders": {
+   "access": "protected",
+   "alias": "stg_orders",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/staging/stg_orders.sql",
+   "checksum": {
+    "checksum": "6a3caa2d1d096aaa38dd9e06a2b9050a2dd3999fd8a3cc168eeba839ca272e8c",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/staging/stg_orders.sql",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": "dq_fx_stg",
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.2531836,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "source.dataq_lineage.retail.orders_header"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "stg_orders"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "stg_orders",
+   "original_file_path": "models/staging/stg_orders.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "staging/stg_orders.sql",
+   "primary_key": [],
+   "raw_code": "-- Staging view over RETAIL.ORDERS_HEADER: light typing/renaming, one row per order.\n-- Base -> staging edge of the lineage graph.\nwith source as (\n    select * from {{ source('retail', 'orders_header') }}\n)\n\nselect\n    order_number,\n    customer_id,\n    channel,\n    store_id,\n    promo_id,\n    order_ts,\n    status,\n    subtotal,\n    tax,\n    order_total,\n    currency\nfrom source",
+   "refs": [],
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_orders\"",
+   "resource_type": "model",
+   "schema": "dq_fx_stg",
+   "sources": [
+    [
+     "retail",
+     "orders_header"
+    ]
+   ],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.dataq_lineage.stg_orders",
+   "unrendered_config": {
+    "materialized": "view",
+    "schema": "dq_fx_stg"
+   },
+   "version": null
+  },
+  "model.dataq_lineage.stg_products": {
+   "access": "protected",
+   "alias": "stg_products",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/staging/stg_products.sql",
+   "checksum": {
+    "checksum": "c59f6784c52cf750dd89ddbe24f9368b26ad273de295ca3bdd25067fa855b7bd",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/staging/stg_products.sql",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": "dq_fx_stg",
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.251967,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "source.dataq_lineage.retail.products"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "stg_products"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "stg_products",
+   "original_file_path": "models/staging/stg_products.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "staging/stg_products.sql",
+   "primary_key": [],
+   "raw_code": "-- Staging view over RETAIL.PRODUCTS: product/SKU dimension, one row per SKU.\nwith source as (\n    select * from {{ source('retail', 'products') }}\n)\n\nselect\n    sku_id,\n    category,\n    unit_price,\n    active,\n    created_at\nfrom source",
+   "refs": [],
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_products\"",
+   "resource_type": "model",
+   "schema": "dq_fx_stg",
+   "sources": [
+    [
+     "retail",
+     "products"
+    ]
+   ],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.dataq_lineage.stg_products",
+   "unrendered_config": {
+    "materialized": "view",
+    "schema": "dq_fx_stg"
+   },
+   "version": null
+  },
+  "operation.dataq_lineage.dataq_lineage-on-run-end-0": {
+   "alias": "dataq_lineage-on-run-end-0",
+   "build_path": null,
+   "checksum": {
+    "checksum": "94b235eb04d9b455db82fb24bc0cddf0ca0c30fbb4545a3f7b0fa85445237b25",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/./dbt_project.yml/hooks/dataq_lineage-on-run-end-0.sql",
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.3595793,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "hooks",
+    "dataq_lineage-on-run-end-0"
+   ],
+   "functions": [],
+   "group": null,
+   "index": 1,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "dataq_lineage-on-run-end-0",
+   "original_file_path": "./dbt_project.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "hooks/dataq_lineage-on-run-end-0.sql",
+   "raw_code": "{{ ('grant usage on schema ' ~ target.database ~ '.ANALYTICS_STG to role DATAQ_READER') if target.type == 'snowflake' else 'select 1' }}",
+   "refs": [],
+   "relation_name": null,
+   "resource_type": "operation",
+   "schema": "analytics",
+   "sources": [],
+   "tags": [
+    "on-run-end"
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-0",
+   "unrendered_config": {}
+  },
+  "operation.dataq_lineage.dataq_lineage-on-run-end-1": {
+   "alias": "dataq_lineage-on-run-end-1",
+   "build_path": null,
+   "checksum": {
+    "checksum": "94b235eb04d9b455db82fb24bc0cddf0ca0c30fbb4545a3f7b0fa85445237b25",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/./dbt_project.yml/hooks/dataq_lineage-on-run-end-1.sql",
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.36382,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "hooks",
+    "dataq_lineage-on-run-end-1"
+   ],
+   "functions": [],
+   "group": null,
+   "index": 2,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "dataq_lineage-on-run-end-1",
+   "original_file_path": "./dbt_project.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "hooks/dataq_lineage-on-run-end-1.sql",
+   "raw_code": "{{ ('grant usage on schema ' ~ target.database ~ '.ANALYTICS to role DATAQ_READER') if target.type == 'snowflake' else 'select 1' }}",
+   "refs": [],
+   "relation_name": null,
+   "resource_type": "operation",
+   "schema": "analytics",
+   "sources": [],
+   "tags": [
+    "on-run-end"
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-1",
+   "unrendered_config": {}
+  },
+  "operation.dataq_lineage.dataq_lineage-on-run-end-2": {
+   "alias": "dataq_lineage-on-run-end-2",
+   "build_path": null,
+   "checksum": {
+    "checksum": "94b235eb04d9b455db82fb24bc0cddf0ca0c30fbb4545a3f7b0fa85445237b25",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/./dbt_project.yml/hooks/dataq_lineage-on-run-end-2.sql",
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.3651605,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "hooks",
+    "dataq_lineage-on-run-end-2"
+   ],
+   "functions": [],
+   "group": null,
+   "index": 3,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "dataq_lineage-on-run-end-2",
+   "original_file_path": "./dbt_project.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "hooks/dataq_lineage-on-run-end-2.sql",
+   "raw_code": "{{ ('grant select on all views in schema ' ~ target.database ~ '.ANALYTICS_STG to role DATAQ_READER') if target.type == 'snowflake' else 'select 1' }}",
+   "refs": [],
+   "relation_name": null,
+   "resource_type": "operation",
+   "schema": "analytics",
+   "sources": [],
+   "tags": [
+    "on-run-end"
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-2",
+   "unrendered_config": {}
+  },
+  "operation.dataq_lineage.dataq_lineage-on-run-end-3": {
+   "alias": "dataq_lineage-on-run-end-3",
+   "build_path": null,
+   "checksum": {
+    "checksum": "94b235eb04d9b455db82fb24bc0cddf0ca0c30fbb4545a3f7b0fa85445237b25",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/./dbt_project.yml/hooks/dataq_lineage-on-run-end-3.sql",
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.3664796,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "hooks",
+    "dataq_lineage-on-run-end-3"
+   ],
+   "functions": [],
+   "group": null,
+   "index": 4,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "dataq_lineage-on-run-end-3",
+   "original_file_path": "./dbt_project.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "hooks/dataq_lineage-on-run-end-3.sql",
+   "raw_code": "{{ ('grant select on future views in schema ' ~ target.database ~ '.ANALYTICS_STG to role DATAQ_READER') if target.type == 'snowflake' else 'select 1' }}",
+   "refs": [],
+   "relation_name": null,
+   "resource_type": "operation",
+   "schema": "analytics",
+   "sources": [],
+   "tags": [
+    "on-run-end"
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-3",
+   "unrendered_config": {}
+  },
+  "operation.dataq_lineage.dataq_lineage-on-run-end-4": {
+   "alias": "dataq_lineage-on-run-end-4",
+   "build_path": null,
+   "checksum": {
+    "checksum": "94b235eb04d9b455db82fb24bc0cddf0ca0c30fbb4545a3f7b0fa85445237b25",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/./dbt_project.yml/hooks/dataq_lineage-on-run-end-4.sql",
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.3677933,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "hooks",
+    "dataq_lineage-on-run-end-4"
+   ],
+   "functions": [],
+   "group": null,
+   "index": 5,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "dataq_lineage-on-run-end-4",
+   "original_file_path": "./dbt_project.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "hooks/dataq_lineage-on-run-end-4.sql",
+   "raw_code": "{{ ('grant select on all dynamic tables in schema ' ~ target.database ~ '.ANALYTICS to role DATAQ_READER') if target.type == 'snowflake' else 'select 1' }}",
+   "refs": [],
+   "relation_name": null,
+   "resource_type": "operation",
+   "schema": "analytics",
+   "sources": [],
+   "tags": [
+    "on-run-end"
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-4",
+   "unrendered_config": {}
+  },
+  "operation.dataq_lineage.dataq_lineage-on-run-end-5": {
+   "alias": "dataq_lineage-on-run-end-5",
+   "build_path": null,
+   "checksum": {
+    "checksum": "94b235eb04d9b455db82fb24bc0cddf0ca0c30fbb4545a3f7b0fa85445237b25",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/./dbt_project.yml/hooks/dataq_lineage-on-run-end-5.sql",
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.3693116,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [],
+    "nodes": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "hooks",
+    "dataq_lineage-on-run-end-5"
+   ],
+   "functions": [],
+   "group": null,
+   "index": 6,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "dataq_lineage-on-run-end-5",
+   "original_file_path": "./dbt_project.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "hooks/dataq_lineage-on-run-end-5.sql",
+   "raw_code": "{{ ('grant select on future dynamic tables in schema ' ~ target.database ~ '.ANALYTICS to role DATAQ_READER') if target.type == 'snowflake' else 'select 1' }}",
+   "refs": [],
+   "relation_name": null,
+   "resource_type": "operation",
+   "schema": "analytics",
+   "sources": [],
+   "tags": [
+    "on-run-end"
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-5",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.accepted_values_mart_order_revenue_line_count__1.9289418312": {
+   "alias": "accepted_values_mart_order_revenue_line_count__1",
+   "attached_node": "model.dataq_lineage.mart_order_revenue",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/accepted_values_mart_order_revenue_line_count__1.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "line_count",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/accepted_values_mart_order_revenue_line_count__1.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5184116,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_accepted_values",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_order_revenue"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_order_revenue",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "accepted_values_mart_order_revenue_line_count__1"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "accepted_values_mart_order_revenue_line_count__1",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "accepted_values_mart_order_revenue_line_count__1.sql",
+   "raw_code": "{{ test_accepted_values(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "mart_order_revenue",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "line_count",
+     "model": "{{ get_where_subquery(ref('mart_order_revenue')) }}",
+     "values": [
+      1
+     ]
+    },
+    "name": "accepted_values",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.accepted_values_mart_order_revenue_line_count__1.9289418312",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.assert_errors_at_run_time": {
+   "alias": "assert_errors_at_run_time",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/tests/assert_errors_at_run_time.sql",
+   "checksum": {
+    "checksum": "bcc6ab167e3814d97a91172e0711e2cfc1e05c2b8fdf85094b304616fc9fb561",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/tests/assert_errors_at_run_time.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.3006637,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_order_revenue"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "assert_errors_at_run_time"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "assert_errors_at_run_time",
+   "original_file_path": "tests/assert_errors_at_run_time.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "assert_errors_at_run_time.sql",
+   "raw_code": "-- Refers to a relation that does not exist, so the test errors.\nselect * from {{ ref('mart_order_revenue') }} where no_such_column is null",
+   "refs": [
+    {
+     "name": "mart_order_revenue",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "unique_id": "test.dataq_lineage.assert_errors_at_run_time",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.assert_line_count_not_negative": {
+   "alias": "assert_line_count_not_negative",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/tests/assert_line_count_not_negative.sql",
+   "checksum": {
+    "checksum": "d5003f5b00a2d923f97f94aeb8e82165ed74fd0501963c5a254b7cc2c68b03ec",
+    "name": "sha256"
+   },
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/tests/assert_line_count_not_negative.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.3049018,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_order_revenue"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "fqn": [
+    "dataq_lineage",
+    "assert_line_count_not_negative"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "assert_line_count_not_negative",
+   "original_file_path": "tests/assert_line_count_not_negative.sql",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "assert_line_count_not_negative.sql",
+   "raw_code": "-- Revenue is never negative.\nselect * from {{ ref('mart_order_revenue') }} where line_count < 0",
+   "refs": [
+    {
+     "name": "mart_order_revenue",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "unique_id": "test.dataq_lineage.assert_line_count_not_negative",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.line_count_is_two_or_less.5e09d05d67": {
+   "alias": "line_count_is_two_or_less",
+   "attached_node": "model.dataq_lineage.mart_order_revenue",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/line_count_is_two_or_less.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "line_count",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/line_count_is_two_or_less.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "warn",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5260272,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_accepted_values",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_order_revenue"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_order_revenue",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "line_count_is_two_or_less"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "line_count_is_two_or_less",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "line_count_is_two_or_less.sql",
+   "raw_code": "{{ test_accepted_values(**_dbt_generic_test_kwargs) }}{{ config(severity=\"warn\") }}",
+   "refs": [
+    {
+     "name": "mart_order_revenue",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "line_count",
+     "model": "{{ get_where_subquery(ref('mart_order_revenue')) }}",
+     "values": [
+      1,
+      2
+     ]
+    },
+    "name": "accepted_values",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.line_count_is_two_or_less.5e09d05d67",
+   "unrendered_config": {
+    "severity": "warn"
+   }
+  },
+  "test.dataq_lineage.not_null_broken_model_x.057f9ed63c": {
+   "alias": "not_null_broken_model_x",
+   "attached_node": "model.dataq_lineage.broken_model",
+   "build_path": null,
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "x",
+   "columns": {},
+   "compiled_path": null,
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.532219,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_not_null"
+    ],
+    "nodes": [
+     "model.dataq_lineage.broken_model"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "file_key_name": "models.broken_model",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "not_null_broken_model_x"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "not_null_broken_model_x",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "not_null_broken_model_x.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "broken_model",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "x",
+     "model": "{{ get_where_subquery(ref('broken_model')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.not_null_broken_model_x.057f9ed63c",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.not_null_mart_customer_orders_customer_id.65556082dc": {
+   "alias": "not_null_mart_customer_orders_customer_id",
+   "attached_node": "model.dataq_lineage.mart_customer_orders",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/not_null_mart_customer_orders_customer_id.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/not_null_mart_customer_orders_customer_id.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5277061,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_not_null",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_customer_orders"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_customer_orders",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "not_null_mart_customer_orders_customer_id"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "not_null_mart_customer_orders_customer_id",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "not_null_mart_customer_orders_customer_id.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "mart_customer_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "model": "{{ get_where_subquery(ref('mart_customer_orders')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.not_null_mart_customer_orders_customer_id.65556082dc",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.not_null_mart_order_revenue_order_number.7a14e08b69": {
+   "alias": "not_null_mart_order_revenue_order_number",
+   "attached_node": "model.dataq_lineage.mart_order_revenue",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/not_null_mart_order_revenue_order_number.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "order_number",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/not_null_mart_order_revenue_order_number.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5157604,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_not_null",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_order_revenue"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_order_revenue",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "not_null_mart_order_revenue_order_number"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "not_null_mart_order_revenue_order_number",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "not_null_mart_order_revenue_order_number.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "mart_order_revenue",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "order_number",
+     "model": "{{ get_where_subquery(ref('mart_order_revenue')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.not_null_mart_order_revenue_order_number.7a14e08b69",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.not_null_mart_order_revenue_order_ts.98bb0625a8": {
+   "alias": "not_null_mart_order_revenue_order_ts",
+   "attached_node": "model.dataq_lineage.mart_order_revenue",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/not_null_mart_order_revenue_order_ts.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "order_ts",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/not_null_mart_order_revenue_order_ts.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5173173,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_not_null",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_order_revenue"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_order_revenue",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "not_null_mart_order_revenue_order_ts"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "not_null_mart_order_revenue_order_ts",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "not_null_mart_order_revenue_order_ts.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "mart_order_revenue",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "order_ts",
+     "model": "{{ get_where_subquery(ref('mart_order_revenue')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.not_null_mart_order_revenue_order_ts.98bb0625a8",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_.f4a267e031": {
+   "alias": "relationships_mart_customer_or_3b5fcb12c34a6693b2eb28fd77aec909",
+   "attached_node": "model.dataq_lineage.mart_customer_orders",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/relationships_mart_customer_or_3b5fcb12c34a6693b2eb28fd77aec909.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/relationships_mart_customer_or_3b5fcb12c34a6693b2eb28fd77aec909.sql",
+   "config": {
+    "alias": "relationships_mart_customer_or_3b5fcb12c34a6693b2eb28fd77aec909",
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5288606,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_relationships",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.stg_customers",
+     "model.dataq_lineage.mart_customer_orders"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_customer_orders",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "relationships_mart_customer_or_3b5fcb12c34a6693b2eb28fd77aec909.sql",
+   "raw_code": "{{ test_relationships(**_dbt_generic_test_kwargs) }}{{ config(alias=\"relationships_mart_customer_or_3b5fcb12c34a6693b2eb28fd77aec909\") }}",
+   "refs": [
+    {
+     "name": "stg_customers",
+     "package": null,
+     "version": null
+    },
+    {
+     "name": "mart_customer_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "field": "customer_id",
+     "model": "{{ get_where_subquery(ref('mart_customer_orders')) }}",
+     "to": "ref('stg_customers')"
+    },
+    "name": "relationships",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_.f4a267e031",
+   "unrendered_config": {
+    "alias": "relationships_mart_customer_or_3b5fcb12c34a6693b2eb28fd77aec909"
+   }
+  },
+  "test.dataq_lineage.source_not_null_retail_orders_header_order_number.d47588a7f0": {
+   "alias": "source_not_null_retail_orders_header_order_number",
+   "attached_node": null,
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/staging/_retail__sources.yml/source_not_null_retail_orders_header_order_number.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "order_number",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/staging/_retail__sources.yml/source_not_null_retail_orders_header_order_number.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5335848,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_not_null",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "source.dataq_lineage.retail.orders_header"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "sources.retail",
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "source_not_null_retail_orders_header_order_number"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "source_not_null_retail_orders_header_order_number",
+   "original_file_path": "models/staging/_retail__sources.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "source_not_null_retail_orders_header_order_number.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [
+    [
+     "retail",
+     "orders_header"
+    ]
+   ],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "order_number",
+     "model": "{{ get_where_subquery(source('retail', 'orders_header')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.source_not_null_retail_orders_header_order_number.d47588a7f0",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc": {
+   "alias": "unique_mart_customer_orders_customer_id",
+   "attached_node": "model.dataq_lineage.mart_customer_orders",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/unique_mart_customer_orders_customer_id.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/unique_mart_customer_orders_customer_id.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.528282,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_unique",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_customer_orders"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_customer_orders",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "unique_mart_customer_orders_customer_id"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "unique_mart_customer_orders_customer_id",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "unique_mart_customer_orders_customer_id.sql",
+   "raw_code": "{{ test_unique(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "mart_customer_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "model": "{{ get_where_subquery(ref('mart_customer_orders')) }}"
+    },
+    "name": "unique",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc",
+   "unrendered_config": {}
+  },
+  "test.dataq_lineage.unique_mart_order_revenue_order_number.1eacf8e41b": {
+   "alias": "unique_mart_order_revenue_order_number",
+   "attached_node": "model.dataq_lineage.mart_order_revenue",
+   "build_path": "/tmp/dbt_fx/target/run/dataq_lineage/models/marts/_marts__models.yml/unique_mart_order_revenue_order_number.sql",
+   "checksum": {
+    "checksum": "",
+    "name": "none"
+   },
+   "column_name": "order_number",
+   "columns": {},
+   "compiled": true,
+   "compiled_path": "/tmp/dbt_fx/target/compiled/dataq_lineage/models/marts/_marts__models.yml/unique_mart_order_revenue_order_number.sql",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "created_at": 1797060649.5166714,
+   "database": "warehouse",
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_unique",
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.get_limit_subquery_sql",
+     "macro.dbt.should_store_failures",
+     "macro.dbt.statement"
+    ],
+    "nodes": [
+     "model.dataq_lineage.mart_order_revenue"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.mart_order_revenue",
+   "fqn": [
+    "dataq_lineage",
+    "marts",
+    "unique_mart_order_revenue_order_number"
+   ],
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "unique_mart_order_revenue_order_number",
+   "original_file_path": "models/marts/_marts__models.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "unique_mart_order_revenue_order_number.sql",
+   "raw_code": "{{ test_unique(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "mart_order_revenue",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "order_number",
+     "model": "{{ get_where_subquery(ref('mart_order_revenue')) }}"
+    },
+    "name": "unique",
+    "namespace": null
+   },
+   "unique_id": "test.dataq_lineage.unique_mart_order_revenue_order_number.1eacf8e41b",
+   "unrendered_config": {}
+  }
+ },
+ "parent_map": {
+  "model.dataq_lineage.broken_model": [],
+  "model.dataq_lineage.mart_customer_orders": [
+   "model.dataq_lineage.stg_customers",
+   "model.dataq_lineage.stg_orders"
+  ],
+  "model.dataq_lineage.mart_order_revenue": [
+   "model.dataq_lineage.stg_order_lines",
+   "model.dataq_lineage.stg_orders"
+  ],
+  "model.dataq_lineage.stg_customers": [
+   "source.dataq_lineage.retail.customers"
+  ],
+  "model.dataq_lineage.stg_order_lines": [
+   "source.dataq_lineage.retail.order_lines"
+  ],
+  "model.dataq_lineage.stg_orders": [
+   "source.dataq_lineage.retail.orders_header"
+  ],
+  "model.dataq_lineage.stg_products": [
+   "source.dataq_lineage.retail.products"
+  ],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-0": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-1": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-2": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-3": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-4": [],
+  "operation.dataq_lineage.dataq_lineage-on-run-end-5": [],
+  "source.dataq_lineage.retail.customers": [],
+  "source.dataq_lineage.retail.order_lines": [],
+  "source.dataq_lineage.retail.orders_header": [],
+  "source.dataq_lineage.retail.products": [],
+  "test.dataq_lineage.accepted_values_mart_order_revenue_line_count__1.9289418312": [
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "test.dataq_lineage.assert_errors_at_run_time": [
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "test.dataq_lineage.assert_line_count_not_negative": [
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "test.dataq_lineage.line_count_is_two_or_less.5e09d05d67": [
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "test.dataq_lineage.not_null_broken_model_x.057f9ed63c": [
+   "model.dataq_lineage.broken_model"
+  ],
+  "test.dataq_lineage.not_null_mart_customer_orders_customer_id.65556082dc": [
+   "model.dataq_lineage.mart_customer_orders"
+  ],
+  "test.dataq_lineage.not_null_mart_order_revenue_order_number.7a14e08b69": [
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "test.dataq_lineage.not_null_mart_order_revenue_order_ts.98bb0625a8": [
+   "model.dataq_lineage.mart_order_revenue"
+  ],
+  "test.dataq_lineage.relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_.f4a267e031": [
+   "model.dataq_lineage.mart_customer_orders",
+   "model.dataq_lineage.stg_customers"
+  ],
+  "test.dataq_lineage.source_not_null_retail_orders_header_order_number.d47588a7f0": [
+   "source.dataq_lineage.retail.orders_header"
+  ],
+  "test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc": [
+   "model.dataq_lineage.mart_customer_orders"
+  ],
+  "test.dataq_lineage.unique_mart_order_revenue_order_number.1eacf8e41b": [
+   "model.dataq_lineage.mart_order_revenue"
+  ]
+ },
+ "sources": {
+  "source.dataq_lineage.retail.customers": {
+   "columns": {},
+   "config": {
+    "enabled": true,
+    "event_time": null,
+    "freshness": {
+     "error_after": {
+      "count": null,
+      "period": null
+     },
+     "filter": null,
+     "warn_after": {
+      "count": null,
+      "period": null
+     }
+    },
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "static_analysis": null,
+    "tags": []
+   },
+   "created_at": 1797060649.54337,
+   "database": "warehouse",
+   "description": "Customer dimension (ADF timer pipeline).",
+   "doc_blocks": [],
+   "external": null,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "retail",
+    "customers"
+   ],
+   "freshness": {
+    "error_after": {
+     "count": null,
+     "period": null
+    },
+    "filter": null,
+    "warn_after": {
+     "count": null,
+     "period": null
+    }
+   },
+   "identifier": "customers",
+   "loaded_at_field": null,
+   "loaded_at_query": null,
+   "loader": "",
+   "meta": {},
+   "name": "customers",
+   "original_file_path": "models/staging/_retail__sources.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "models/staging/_retail__sources.yml",
+   "quoting": {
+    "column": null,
+    "database": null,
+    "identifier": null,
+    "schema": null
+   },
+   "relation_name": "\"warehouse\".\"retail\".\"customers\"",
+   "resource_type": "source",
+   "schema": "retail",
+   "source_description": "Harness Flow-A retail warehouse tables loaded by Airflow/ADF.",
+   "source_meta": {},
+   "source_name": "retail",
+   "tags": [],
+   "unique_id": "source.dataq_lineage.retail.customers",
+   "unrendered_config": {
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "tags": []
+   },
+   "unrendered_database": "{{ (env_var('SNOWFLAKE_DATABASE', '') or 'DATAQ_DB') if target.type == 'snowflake' else target.database }}",
+   "unrendered_schema": "{{ 'RETAIL' if target.type == 'snowflake' else 'retail' }}"
+  },
+  "source.dataq_lineage.retail.order_lines": {
+   "columns": {},
+   "config": {
+    "enabled": true,
+    "event_time": null,
+    "freshness": {
+     "error_after": {
+      "count": null,
+      "period": null
+     },
+     "filter": null,
+     "warn_after": {
+      "count": null,
+      "period": null
+     }
+    },
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "static_analysis": null,
+    "tags": []
+   },
+   "created_at": 1797060649.5431764,
+   "database": "warehouse",
+   "description": "Order line items (Airflow schedule load). Grain: one row per LINE_ID.",
+   "doc_blocks": [],
+   "external": null,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "retail",
+    "order_lines"
+   ],
+   "freshness": {
+    "error_after": {
+     "count": null,
+     "period": null
+    },
+    "filter": null,
+    "warn_after": {
+     "count": null,
+     "period": null
+    }
+   },
+   "identifier": "order_lines",
+   "loaded_at_field": null,
+   "loaded_at_query": null,
+   "loader": "",
+   "meta": {},
+   "name": "order_lines",
+   "original_file_path": "models/staging/_retail__sources.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "models/staging/_retail__sources.yml",
+   "quoting": {
+    "column": null,
+    "database": null,
+    "identifier": null,
+    "schema": null
+   },
+   "relation_name": "\"warehouse\".\"retail\".\"order_lines\"",
+   "resource_type": "source",
+   "schema": "retail",
+   "source_description": "Harness Flow-A retail warehouse tables loaded by Airflow/ADF.",
+   "source_meta": {},
+   "source_name": "retail",
+   "tags": [],
+   "unique_id": "source.dataq_lineage.retail.order_lines",
+   "unrendered_config": {
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "tags": []
+   },
+   "unrendered_database": "{{ (env_var('SNOWFLAKE_DATABASE', '') or 'DATAQ_DB') if target.type == 'snowflake' else target.database }}",
+   "unrendered_schema": "{{ 'RETAIL' if target.type == 'snowflake' else 'retail' }}"
+  },
+  "source.dataq_lineage.retail.orders_header": {
+   "columns": {
+    "order_number": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "order_number",
+     "quote": null,
+     "tags": []
+    }
+   },
+   "config": {
+    "enabled": true,
+    "event_time": null,
+    "freshness": {
+     "error_after": {
+      "count": null,
+      "period": null
+     },
+     "filter": null,
+     "warn_after": {
+      "count": null,
+      "period": null
+     }
+    },
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "static_analysis": null,
+    "tags": []
+   },
+   "created_at": 1797060649.5424793,
+   "database": "warehouse",
+   "description": "Order headers (ADF event pipeline). Grain: one row per ORDER_NUMBER.",
+   "doc_blocks": [],
+   "external": null,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "retail",
+    "orders_header"
+   ],
+   "freshness": {
+    "error_after": {
+     "count": null,
+     "period": null
+    },
+    "filter": null,
+    "warn_after": {
+     "count": null,
+     "period": null
+    }
+   },
+   "identifier": "orders_header",
+   "loaded_at_field": null,
+   "loaded_at_query": null,
+   "loader": "",
+   "meta": {},
+   "name": "orders_header",
+   "original_file_path": "models/staging/_retail__sources.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "models/staging/_retail__sources.yml",
+   "quoting": {
+    "column": null,
+    "database": null,
+    "identifier": null,
+    "schema": null
+   },
+   "relation_name": "\"warehouse\".\"retail\".\"orders_header\"",
+   "resource_type": "source",
+   "schema": "retail",
+   "source_description": "Harness Flow-A retail warehouse tables loaded by Airflow/ADF.",
+   "source_meta": {},
+   "source_name": "retail",
+   "tags": [],
+   "unique_id": "source.dataq_lineage.retail.orders_header",
+   "unrendered_config": {
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "tags": []
+   },
+   "unrendered_database": "{{ (env_var('SNOWFLAKE_DATABASE', '') or 'DATAQ_DB') if target.type == 'snowflake' else target.database }}",
+   "unrendered_schema": "{{ 'RETAIL' if target.type == 'snowflake' else 'retail' }}"
+  },
+  "source.dataq_lineage.retail.products": {
+   "columns": {},
+   "config": {
+    "enabled": true,
+    "event_time": null,
+    "freshness": {
+     "error_after": {
+      "count": null,
+      "period": null
+     },
+     "filter": null,
+     "warn_after": {
+      "count": null,
+      "period": null
+     }
+    },
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "static_analysis": null,
+    "tags": []
+   },
+   "created_at": 1797060649.543553,
+   "database": "warehouse",
+   "description": "Product/SKU dimension (Airflow schedule load).",
+   "doc_blocks": [],
+   "external": null,
+   "fqn": [
+    "dataq_lineage",
+    "staging",
+    "retail",
+    "products"
+   ],
+   "freshness": {
+    "error_after": {
+     "count": null,
+     "period": null
+    },
+    "filter": null,
+    "warn_after": {
+     "count": null,
+     "period": null
+    }
+   },
+   "identifier": "products",
+   "loaded_at_field": null,
+   "loaded_at_query": null,
+   "loader": "",
+   "meta": {},
+   "name": "products",
+   "original_file_path": "models/staging/_retail__sources.yml",
+   "package_name": "dataq_lineage",
+   "patch_path": null,
+   "path": "models/staging/_retail__sources.yml",
+   "quoting": {
+    "column": null,
+    "database": null,
+    "identifier": null,
+    "schema": null
+   },
+   "relation_name": "\"warehouse\".\"retail\".\"products\"",
+   "resource_type": "source",
+   "schema": "retail",
+   "source_description": "Harness Flow-A retail warehouse tables loaded by Airflow/ADF.",
+   "source_meta": {},
+   "source_name": "retail",
+   "tags": [],
+   "unique_id": "source.dataq_lineage.retail.products",
+   "unrendered_config": {
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "tags": []
+   },
+   "unrendered_database": "{{ (env_var('SNOWFLAKE_DATABASE', '') or 'DATAQ_DB') if target.type == 'snowflake' else target.database }}",
+   "unrendered_schema": "{{ 'RETAIL' if target.type == 'snowflake' else 'retail' }}"
+  }
+ }
+}

@@ -1,9 +1,10 @@
-"""Parse a dbt ``manifest.json`` into a table-level dependency graph (ADR 0034)."""
+"""Parse a dbt ``manifest.json`` into a table-level dependency graph (ADR 0034), and, for the
+test-results import only, its test nodes (ADR 0057 §3)."""
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from backend.app.core.artifacts import (
@@ -12,6 +13,7 @@ from backend.app.core.artifacts import (
     load_json_artifact,
 )
 from backend.app.core.logging import get_logger
+from backend.app.lineage.identity import NodeIdentity
 
 log = get_logger(__name__)
 
@@ -37,25 +39,39 @@ class ManifestParseError(Exception):
 
 
 @dataclass(frozen=True)
-class NodeIdentity:
-    """A physical node's warehouse identity — ``database`` / ``schema`` / name."""
+class ManifestTest:
+    """A dbt data test, as the test-results import reads it (ADR 0057 §3)."""
 
-    database: str
-    schema: str
+    unique_id: str
     name: str
+    #: The generic test's name (``not_null``, ``unique``, ``accepted_values``, a package's
+    #: ``dbt_utils.expression_is_true``), or ``singular`` for a SQL-file test.
+    test_type: str
+    column: str | None
+    #: The node the test checks: its ``attached_node``, else its single ``depends_on`` node;
+    #: None when neither names exactly one.
+    attached_to: str | None
+    #: ``config.severity`` lower-cased (``warn`` / ``error``), or None when not stated.
+    severity: str | None
 
 
 @dataclass(frozen=True)
 class ManifestGraph:
-    """A parsed manifest: adapter, physical node identities, and TABLE-level edges."""
+    """A parsed manifest: adapter, physical node identities, and TABLE-level edges. The test
+    fields are filled only when parsed with ``include_tests``."""
 
     adapter_type: str
     nodes: dict[str, NodeIdentity]
     edges: list[tuple[str, str]]
+    invocation_id: str = ""
+    tests: dict[str, ManifestTest] = field(default_factory=dict)
+    #: Ephemeral models: no physical table, so a test attached to one maps to no asset.
+    ephemeral: frozenset[str] = frozenset()
 
 
-def parse_manifest(raw: bytes) -> ManifestGraph:
-    """Parse ``raw`` manifest bytes into a :class:`ManifestGraph`."""
+def parse_manifest(raw: bytes, *, include_tests: bool = False) -> ManifestGraph:
+    """Parse ``raw`` manifest bytes into a :class:`ManifestGraph`; with ``include_tests``, its
+    data tests too."""
     if not isinstance(raw, (bytes, bytearray)):
         raise ManifestParseError("manifest payload must be bytes")
     try:
@@ -106,7 +122,54 @@ def parse_manifest(raw: bytes) -> ManifestGraph:
     parent_map = {k: v for k, v in parent_map_raw.items() if isinstance(v, list)}
     edges = _build_edges(parent_map, physical, ephemeral)
     nodes = {uid: identities[uid] for uid in physical}
-    return ManifestGraph(adapter_type=adapter_type, nodes=nodes, edges=edges)
+    if not include_tests:
+        return ManifestGraph(adapter_type=adapter_type, nodes=nodes, edges=edges)
+    tests = {
+        uid: _test_node(uid, node)
+        for uid, node in nodes_raw.items()
+        if isinstance(uid, str) and isinstance(node, dict) and node.get("resource_type") == "test"
+    }
+    return ManifestGraph(
+        adapter_type=adapter_type,
+        nodes=nodes,
+        edges=edges,
+        invocation_id=_as_str(metadata.get("invocation_id")),
+        tests=tests,
+        ephemeral=frozenset(ephemeral),
+    )
+
+
+def _test_node(uid: str, node: dict[str, Any]) -> ManifestTest:
+    meta = node.get("test_metadata")
+    meta = meta if isinstance(meta, dict) else {}
+    kwargs = meta.get("kwargs")
+    kwargs = kwargs if isinstance(kwargs, dict) else {}
+    generic = _as_str(meta.get("name"))
+    namespace = _as_str(meta.get("namespace"))
+    column = _as_str(node.get("column_name")) or _as_str(kwargs.get("column_name"))
+    config = node.get("config")
+    severity = _as_str(config.get("severity")).lower() if isinstance(config, dict) else ""
+    return ManifestTest(
+        unique_id=uid,
+        name=_as_str(node.get("name")) or uid,
+        test_type=(f"{namespace}.{generic}" if namespace else generic) if generic else "singular",
+        column=column or None,
+        attached_to=_attached_to(node),
+        severity=severity or None,
+    )
+
+
+def _attached_to(node: dict[str, Any]) -> str | None:
+    attached = _as_str(node.get("attached_node"))
+    if attached:
+        return attached
+    depends = node.get("depends_on")
+    parents = depends.get("nodes") if isinstance(depends, dict) else None
+    if isinstance(parents, list):
+        named = {p for p in parents if isinstance(p, str) and p}
+        if len(named) == 1:
+            return named.pop()
+    return None
 
 
 def _check_schema_version(metadata: dict[str, Any]) -> None:

@@ -1,0 +1,691 @@
+{
+ "elapsed_time": 0.3087122440338135,
+ "metadata": {
+  "dbt_schema_version": "https://schemas.getdbt.com/dbt/run-results/v6.json",
+  "dbt_version": "1.12.5",
+  "env": {},
+  "generated_at": "2026-12-12T07:30:49.974612Z",
+  "invocation_id": "a438bada-a5dd-4a98-ac5c-4c3513e03948",
+  "invocation_started_at": "2026-12-12T07:30:48.769499Z"
+ },
+ "results": [
+  {
+   "adapter_response": {
+    "_message": "CREATE VIEW",
+    "code": "CREATE VIEW",
+    "rows_affected": -1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.065582275390625,
+   "failures": null,
+   "message": "CREATE VIEW",
+   "overload_results": null,
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_order_lines\"",
+   "status": "success",
+   "thread_id": "Thread-3 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.739247Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.736966Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.797924Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.739546Z"
+    }
+   ],
+   "unique_id": "model.dataq_lineage.stg_order_lines"
+  },
+  {
+   "adapter_response": {
+    "_message": "CREATE VIEW",
+    "code": "CREATE VIEW",
+    "rows_affected": -1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.06341052055358887,
+   "failures": null,
+   "message": "CREATE VIEW",
+   "overload_results": null,
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_products\"",
+   "status": "success",
+   "thread_id": "Thread-4 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.754652Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.738009Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.798763Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.763176Z"
+    }
+   ],
+   "unique_id": "model.dataq_lineage.stg_products"
+  },
+  {
+   "adapter_response": {
+    "_message": "CREATE VIEW",
+    "code": "CREATE VIEW",
+    "rows_affected": -1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.07144498825073242,
+   "failures": null,
+   "message": "CREATE VIEW",
+   "overload_results": null,
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_customers\"",
+   "status": "success",
+   "thread_id": "Thread-2 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.739391Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.733814Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.802776Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.749906Z"
+    }
+   ],
+   "unique_id": "model.dataq_lineage.stg_customers"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.07263016700744629,
+   "failures": null,
+   "message": "Database Error in model broken_model (models/marts/broken_model.sql)\n  division by zero\n  compiled code at /tmp/dbt_fx/target/run/dataq_lineage/models/marts/broken_model.sql",
+   "overload_results": null,
+   "relation_name": "\"warehouse\".\"dq_fx\".\"broken_model\"",
+   "status": "error",
+   "thread_id": "Thread-1 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.754463Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.737628Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.775215Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.754795Z"
+    }
+   ],
+   "unique_id": "model.dataq_lineage.broken_model"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": false,
+   "execution_time": 0,
+   "failures": null,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "skipped",
+   "thread_id": "Thread-4 (worker)",
+   "timing": [],
+   "unique_id": "test.dataq_lineage.not_null_broken_model_x.057f9ed63c"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.021648645401000977,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-3 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.813179Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.806996Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.827123Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.813313Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.source_not_null_retail_orders_header_order_number.d47588a7f0"
+  },
+  {
+   "adapter_response": {
+    "_message": "CREATE VIEW",
+    "code": "CREATE VIEW",
+    "rows_affected": -1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.013760089874267578,
+   "failures": null,
+   "message": "CREATE VIEW",
+   "overload_results": null,
+   "relation_name": "\"warehouse\".\"dq_fx_stg\".\"stg_orders\"",
+   "status": "success",
+   "thread_id": "Thread-2 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.829831Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.828762Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.842061Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.829951Z"
+    }
+   ],
+   "unique_id": "model.dataq_lineage.stg_orders"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1640",
+    "code": "SELECT",
+    "rows_affected": 1640
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.026456117630004883,
+   "failures": null,
+   "message": "SELECT 1640",
+   "overload_results": null,
+   "relation_name": "\"warehouse\".\"dq_fx\".\"mart_order_revenue\"",
+   "status": "success",
+   "thread_id": "Thread-4 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.847551Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.845407Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.870816Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.847681Z"
+    }
+   ],
+   "unique_id": "model.dataq_lineage.mart_order_revenue"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 200",
+    "code": "SELECT",
+    "rows_affected": 200
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.02843165397644043,
+   "failures": null,
+   "message": "SELECT 200",
+   "overload_results": null,
+   "relation_name": "\"warehouse\".\"dq_fx\".\"mart_customer_orders\"",
+   "status": "success",
+   "thread_id": "Thread-1 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.846383Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.843849Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.871413Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.846516Z"
+    }
+   ],
+   "unique_id": "model.dataq_lineage.mart_customer_orders"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.02428889274597168,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-4 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.884869Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.879146Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.898060Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.885001Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.assert_line_count_not_negative"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.028012752532958984,
+   "failures": 10,
+   "message": "Got 10 results, configured to warn if != 0",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "warn",
+   "thread_id": "Thread-1 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.884019Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.879872Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.897568Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.884142Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.line_count_is_two_or_less.5e09d05d67"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.034058332443237305,
+   "failures": 11,
+   "message": "Got 11 results, configured to fail if != 0",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "fail",
+   "thread_id": "Thread-3 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.883230Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.875373Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.897022Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.883369Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.accepted_values_mart_order_revenue_line_count__1.9289418312"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.03879714012145996,
+   "failures": null,
+   "message": "Database Error in test assert_errors_at_run_time (tests/assert_errors_at_run_time.sql)\n  column \"no_such_column\" does not exist\n  LINE 12: ...om \"warehouse\".\"dq_fx\".\"mart_order_revenue\" where no_such_co...\n                                                                ^\n  compiled code at /tmp/dbt_fx/target/run/dataq_lineage/tests/assert_errors_at_run_time.sql",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "error",
+   "thread_id": "Thread-2 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.887017Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.882394Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.898222Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.887152Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.assert_errors_at_run_time"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.024602174758911133,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-1 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.909347Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.904314Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.927202Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.910939Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.not_null_mart_order_revenue_order_ts.98bb0625a8"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.02904820442199707,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-4 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.907197Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.900243Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.927894Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.907334Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.not_null_mart_order_revenue_order_number.7a14e08b69"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.03447675704956055,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-3 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.918484Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.911640Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.937044Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.919160Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.unique_mart_order_revenue_order_number.1eacf8e41b"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.02453756332397461,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-2 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.924712Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.921060Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.942871Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.925209Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.not_null_mart_customer_orders_customer_id.65556082dc"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.02186894416809082,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-1 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.940088Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.931716Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.951412Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.940255Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_.f4a267e031"
+  },
+  {
+   "adapter_response": {
+    "_message": "SELECT 1",
+    "code": "SELECT",
+    "rows_affected": 1
+   },
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.022234201431274414,
+   "failures": 0,
+   "message": null,
+   "overload_results": null,
+   "relation_name": null,
+   "status": "pass",
+   "thread_id": "Thread-4 (worker)",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.941131Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.937218Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.952311Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.941274Z"
+    }
+   ],
+   "unique_id": "test.dataq_lineage.unique_mart_customer_orders_customer_id.dd48be91bc"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.004865,
+   "failures": 0,
+   "message": "dataq_lineage.on-run-end.0 passed",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "success",
+   "thread_id": "main",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.962718Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.959010Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.963875Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.962994Z"
+    }
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-0"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.001941,
+   "failures": 0,
+   "message": "dataq_lineage.on-run-end.1 passed",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "success",
+   "thread_id": "main",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.965232Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.964081Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.966022Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.965377Z"
+    }
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-1"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.001664,
+   "failures": 0,
+   "message": "dataq_lineage.on-run-end.2 passed",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "success",
+   "thread_id": "main",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.967120Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.966192Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.967856Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.967256Z"
+    }
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-2"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.001501,
+   "failures": 0,
+   "message": "dataq_lineage.on-run-end.3 passed",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "success",
+   "thread_id": "main",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.968817Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.968016Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.969517Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.968946Z"
+    }
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-3"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.002123,
+   "failures": 0,
+   "message": "dataq_lineage.on-run-end.4 passed",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "success",
+   "thread_id": "main",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.970415Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.969670Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.971793Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.970542Z"
+    }
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-4"
+  },
+  {
+   "adapter_response": {},
+   "batch_results": null,
+   "compiled": true,
+   "execution_time": 0.001675,
+   "failures": 0,
+   "message": "dataq_lineage.on-run-end.5 passed",
+   "overload_results": null,
+   "relation_name": null,
+   "status": "success",
+   "thread_id": "main",
+   "timing": [
+    {
+     "completed_at": "2026-12-12T07:30:49.972895Z",
+     "name": "compile",
+     "started_at": "2026-12-12T07:30:49.971967Z"
+    },
+    {
+     "completed_at": "2026-12-12T07:30:49.973642Z",
+     "name": "execute",
+     "started_at": "2026-12-12T07:30:49.973027Z"
+    }
+   ],
+   "unique_id": "operation.dataq_lineage.dataq_lineage-on-run-end-5"
+  }
+ ]
+}

@@ -384,8 +384,8 @@ def test_anchor_tie_break_is_deterministic(db_session: Any, monkeypatch: Any) ->
 
 
 def test_databricks_adapter_folds_lowercase() -> None:
-    from backend.app.lineage.dbt_manifest import NodeIdentity
     from backend.app.lineage.edges import _canonical_name
+    from backend.app.lineage.identity import NodeIdentity
 
     ident = NodeIdentity(database="Main", schema="Analytics", name="Orders")
     # databricks/spark fold to lower (matching suite-resolved UC assets), snowflake
