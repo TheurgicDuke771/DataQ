@@ -1,0 +1,17 @@
+<task-notification>
+<task-id>b1hjz9rpl</task-id>
+<tool-use-id>toolu_01GjCfHpuSTy6XJx9ufwCU9h</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/b1hjz9rpl.output</output-file>
+<status>failed</status>
+<summary>Background command "Watch and merge PR 3046" failed with exit code 3</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bhm44pirq</task-id>
+<tool-use-id>toolu_01UuWD5SvhWV69x8UkaX7E5d</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/bhm44pirq.output</output-file>
+<status>completed</status>
+<summary>Background command "Note review and watch PR 3048" completed (exit code 0)</summary>
+</task-notification>

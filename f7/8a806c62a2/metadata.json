@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "f78a806c62a2",
+  "strategy": "manual-commit",
+  "branch": "feat/2979-read-test-results",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/tests/orchestration/test_dbt_test_results.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/f7/8a806c62a2/0/metadata.json",
+      "transcript": "/f7/8a806c62a2/0/full.jsonl",
+      "compact_transcript": "/f7/8a806c62a2/0/transcript.jsonl",
+      "content_hash": "/f7/8a806c62a2/0/content_hash.txt",
+      "prompt": "/f7/8a806c62a2/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 110,
+    "cache_creation_tokens": 147822,
+    "cache_read_tokens": 13288746,
+    "output_tokens": 39834,
+    "api_call_count": 55,
+    "subagent_tokens": {
+      "input_tokens": 6,
+      "cache_creation_tokens": 67732,
+      "cache_read_tokens": 133965,
+      "output_tokens": 532,
+      "api_call_count": 3
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 192,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 108,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
