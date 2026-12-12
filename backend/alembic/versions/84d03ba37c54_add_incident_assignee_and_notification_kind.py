@@ -62,7 +62,7 @@ _CONSTRAINTS = (
 #: (name, table, definition after the table name)
 _INDEXES = (
     (
-        "ix_incidents_active_assignee",
+        "ix_incidents_assignee",
         "incidents",
         "(assignee_user_id, last_seen_at DESC, id DESC) WHERE assignee_user_id IS NOT NULL",
     ),
