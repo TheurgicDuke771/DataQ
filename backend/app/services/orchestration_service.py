@@ -19,6 +19,7 @@ from backend.app.db.models import (
     ENVS,
     ORCHESTRATION_PROVIDERS,
     PIPELINE_RUN_STATUSES,
+    RUN_DEDUP_PREDICATE,
     Connection,
     PipelineRun,
     Run,
@@ -59,12 +60,8 @@ def validate_read_filters(
         )
 
 
-# Predicate of the partial unique index `uq_runs_suite_triggered_by` (#308) — kept identical to the
-# migration and the model's `postgresql_where`.
-_ORCH_TRIGGER_PREDICATE = text(
-    "triggered_by LIKE 'adf:%' OR triggered_by LIKE 'airflow:%' OR triggered_by LIKE 'dbt:%' "
-    "OR triggered_by LIKE 'suite:%'"
-)
+# Predicate of the partial unique index `uq_runs_suite_triggered_by` (#308), the model's own.
+_ORCH_TRIGGER_PREDICATE = text(RUN_DEDUP_PREDICATE)
 
 # Terminal pipeline-run statuses — a run in one of these won't transition again, so the poll's
 # `skip_updated_since` churn-optimisation may skip re-recording it.

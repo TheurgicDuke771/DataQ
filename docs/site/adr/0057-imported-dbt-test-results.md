@@ -177,6 +177,18 @@ Constraints already in force:
       orchestration connection and the pipeline run.
     - **Docs.** The same PR updates the list of provider responsibilities in the project guide,
       as this ADR amends it.
+    - *As shipped (schema):*
+      - The imported values stay out of `SUITE_ORIGINS`, `CHECK_ORIGINS`, `CHECK_KINDS` and
+        `CHECK_ENGINES`. Authoring, the run path and telemetry accept those, so the values are
+        separate constants (`IMPORTED_ORIGIN`, `IMPORTED_KIND`, `EXTERNAL_ENGINE`). Only the
+        database constraints admit them, and only the importer writes them.
+      - The pending marker is `pipeline_runs.test_results_pending_since` (a timestamp, with a
+        partial index for the retry sweep), so the 24-hour give-up needs no other column.
+        `pipeline_runs.test_results_import` (JSONB) records what the import did.
+      - `import_test_results` is a key in the dbt connection's validated config, not a column,
+        so it changes only through an admin's connection edit. It lands with the worker wiring.
+      - The project guide's list of provider responsibilities is updated in the PR that adds
+        `read_test_results`, since that is the first code to carry the responsibility.
 
 ## Consequences
 
