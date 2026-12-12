@@ -21,6 +21,8 @@ class OffboardReceiptRead:
     Attributes:
         api_keys_revoked (int):
         email (str):
+        incidents_reassigned (int):
+        incidents_unassigned (int):
         membership_removed (bool):
         new_owner_user_id (None | UUID):
         role_demoted_from (None | str):
@@ -33,6 +35,8 @@ class OffboardReceiptRead:
 
     api_keys_revoked: int
     email: str
+    incidents_reassigned: int
+    incidents_unassigned: int
     membership_removed: bool
     new_owner_user_id: None | UUID
     role_demoted_from: None | str
@@ -47,6 +51,10 @@ class OffboardReceiptRead:
         api_keys_revoked = self.api_keys_revoked
 
         email = self.email
+
+        incidents_reassigned = self.incidents_reassigned
+
+        incidents_unassigned = self.incidents_unassigned
 
         membership_removed = self.membership_removed
 
@@ -81,6 +89,8 @@ class OffboardReceiptRead:
             {
                 "api_keys_revoked": api_keys_revoked,
                 "email": email,
+                "incidents_reassigned": incidents_reassigned,
+                "incidents_unassigned": incidents_unassigned,
                 "membership_removed": membership_removed,
                 "new_owner_user_id": new_owner_user_id,
                 "role_demoted_from": role_demoted_from,
@@ -102,6 +112,10 @@ class OffboardReceiptRead:
         api_keys_revoked = d.pop("api_keys_revoked")
 
         email = d.pop("email")
+
+        incidents_reassigned = d.pop("incidents_reassigned")
+
+        incidents_unassigned = d.pop("incidents_unassigned")
 
         membership_removed = d.pop("membership_removed")
 
@@ -150,6 +164,8 @@ class OffboardReceiptRead:
         offboard_receipt_read = cls(
             api_keys_revoked=api_keys_revoked,
             email=email,
+            incidents_reassigned=incidents_reassigned,
+            incidents_unassigned=incidents_unassigned,
             membership_removed=membership_removed,
             new_owner_user_id=new_owner_user_id,
             role_demoted_from=role_demoted_from,

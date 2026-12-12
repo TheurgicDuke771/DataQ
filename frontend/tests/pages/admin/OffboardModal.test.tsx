@@ -56,6 +56,8 @@ const RECEIPT: OffboardReceipt = {
   transferred_suite_ids: [],
   api_keys_revoked: 2,
   sessions_revoked: 1,
+  incidents_reassigned: 2,
+  incidents_unassigned: 3,
   membership_removed: false,
   role_demoted_from: 'member',
   still_admitted_by: [],
@@ -164,6 +166,9 @@ describe('OffboardModal', () => {
       confirm_email: 'Olivia@X.io',
     });
     expect(screen.getByText('member → viewer')).toBeInTheDocument();
+    const reassigned = screen.getByText('Incidents reassigned to the new owner').closest('tr');
+    expect(reassigned).toHaveTextContent('2');
+    expect(screen.getByText('Incidents unassigned').closest('tr')).toHaveTextContent('3');
   });
 
   it('sends the picked owner and never offers one the backend would reject', async () => {

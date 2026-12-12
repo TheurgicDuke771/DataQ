@@ -20,8 +20,12 @@ from sqlalchemy.orm import Session as SASession
 
 from backend.app.db.models import (
     ApiKey,
+    Asset,
     AuditEvent,
+    Check,
     Connection,
+    Incident,
+    Share,
     Suite,
     User,
     UserSession,
@@ -95,6 +99,94 @@ def test_an_allowlist_admin_does_not_satisfy_the_guard(
     make_workspace_admin(standby.email)
 
     assert offboarding_service.preview(db_session, leaver.id, actor=standby).is_last_admin is True
+
+
+# ── Incident assignments (ADR 0056) ──────────────────────────────────────────
+
+
+def _owned_suite(session: Any, owner: User) -> Suite:
+    connection = Connection(
+        name=f"sf-{uuid.uuid4().hex[:8]}",
+        type="snowflake",
+        env="dev",
+        config={"account": "ab12345.eu-west-1"},
+        secret_ref="kv-sf",
+        created_by=owner.id,
+    )
+    session.add(connection)
+    session.flush()
+    suite = Suite(
+        name=f"suite-{uuid.uuid4().hex[:6]}", connection_id=connection.id, created_by=owner.id
+    )
+    session.add(suite)
+    session.flush()
+    return suite
+
+
+def _assigned(session: Any, suite: Suite, assignee: User, *, status: str = "open") -> Incident:
+    asset = Asset(namespace="snowflake://acct/RETAIL", name=f"t-{uuid.uuid4().hex[:6]}")
+    check = Check(
+        suite_id=suite.id, name=f"c-{uuid.uuid4().hex[:6]}", expectation_type="x", config={}
+    )
+    session.add_all([asset, check])
+    session.flush()
+    incident = Incident(
+        asset_id=asset.id,
+        check_id=check.id,
+        suite_id=suite.id,
+        status=status,
+        assignee_user_id=assignee.id,
+        assigned_at=datetime.now(UTC),
+        assigned_by=assignee.id,
+    )
+    session.add(incident)
+    session.flush()
+    return incident
+
+
+def test_offboarding_hands_active_assignments_to_the_heir_or_clears_them(db_session: Any) -> None:
+    actor = _user(db_session, "admin")
+    leaver = _user(db_session, "member")
+    heir = _user(db_session, "member")
+    colleague = _user(db_session, "member")
+    owned = _owned_suite(db_session, leaver)
+    shared = _owned_suite(db_session, colleague)
+    db_session.add(Share(suite_id=shared.id, user_id=leaver.id, permission="edit"))
+    to_heir = _assigned(db_session, owned, leaver, status="acknowledged")
+    cleared = _assigned(db_session, shared, leaver)
+    handled = _assigned(db_session, owned, leaver, status="resolved")
+    someone_elses = _assigned(db_session, owned, colleague)
+    db_session.commit()
+
+    receipt = offboarding_service.offboard(
+        db_session,
+        leaver.id,
+        new_owner_user_id=heir.id,
+        confirm_email=leaver.email,
+        actor=actor,
+    )
+
+    assert (receipt.incidents_reassigned, receipt.incidents_unassigned) == (1, 1)
+    assignees = {
+        i.id: (i.assignee_user_id, i.assigned_by)
+        for i in db_session.scalars(
+            select(Incident).where(
+                Incident.id.in_([to_heir.id, cleared.id, handled.id, someone_elses.id])
+            )
+        )
+    }
+    assert assignees == {
+        to_heir.id: (heir.id, actor.id),
+        cleared.id: (None, None),
+        handled.id: (leaver.id, leaver.id),
+        someone_elses.id: (colleague.id, colleague.id),
+    }
+    events = db_session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.action == "incident.assign", AuditEvent.actor_user_id == actor.id
+        )
+    ).all()
+    assert {e.entity_id for e in events} == {to_heir.id, cleared.id}
 
 
 # ── One transaction, observed from a second connection ───────────────────────

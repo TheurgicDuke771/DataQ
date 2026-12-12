@@ -233,6 +233,10 @@ export interface OffboardReceipt {
   transferred_suite_ids: string[];
   api_keys_revoked: number;
   sessions_revoked: number;
+  /** Active incidents on a transferred suite, now assigned to the new owner. */
+  incidents_reassigned: number;
+  /** Every other active incident assigned to the user, now unassigned. */
+  incidents_unassigned: number;
   membership_removed: boolean;
   /** The stored role before the pass set it to viewer; null if already a viewer. */
   role_demoted_from: WorkspaceRole | null;
