@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
 
 from backend.app.core.errors import DataQError
-from backend.app.lineage.dbt_manifest import NodeIdentity
+from backend.app.lineage.identity import NodeIdentity
 
 if TYPE_CHECKING:
     from backend.app.core.config import Settings
@@ -44,13 +44,14 @@ class ExternalTestResult:
 
     unique_id: str
     name: str
-    #: ``not_null`` / ``unique`` / a package's ``pkg.test`` / ``singular``.
+    #: The provider's name for the kind of test (for dbt, ``not_null``, a package's
+    #: ``pkg.test``, or ``singular``).
     test_type: str
     column: str | None
     #: The provider node the test checks, a key of `ExternalTestBatch.datasets` when that node
     #: is physical; None when the provider names no single node.
     attached_to: str | None
-    #: The provider's declared severity (``warn`` / ``error``), or None.
+    #: The provider's declared severity, lower case (dbt's are ``warn`` and ``error``), or None.
     severity: str | None
     status: str
     failures: int | None
@@ -61,14 +62,17 @@ class ExternalTestResult:
 @dataclass(frozen=True)
 class ExternalTestBatch:
     """The test outcomes of one provider run, with what is needed to place each on an asset:
-    the physical nodes' warehouse identities and the adapter that names them."""
+    the physical nodes' warehouse identities and the platform they are named on."""
 
     provider_run_id: str
     pipeline_or_dag_id: str
     generated_at: datetime | None
+    #: The warehouse platform naming the datasets (``snowflake``, ``databricks``,
+    #: ``postgres`` ...), which decides how a name is canonicalised for lineage.
     adapter_type: str
     datasets: Mapping[str, NodeIdentity]
-    #: Nodes with no physical table (a dbt ephemeral model): a test on one maps to no asset.
+    #: Nodes with no physical table (a model never materialised): a test on one maps to no
+    #: asset.
     virtual_nodes: frozenset[str]
     results: tuple[ExternalTestResult, ...]
 

@@ -217,6 +217,8 @@ def test_entries_that_are_not_manifest_tests_are_left_out(tmp_path: Path) -> Non
         "not-an-object",
         {"unique_id": "test.dataq_lineage.dropped_since_the_manifest", "status": "fail"},
         {"status": "fail"},
+        {"unique_id": ["test.dataq_lineage.a_list"], "status": "fail"},
+        {"unique_id": {"a": 1}, "status": "fail"},
     ]
     batch = _read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST))
     assert isinstance(batch, ExternalTestBatch)
@@ -231,3 +233,76 @@ def test_results_that_are_not_a_list_give_an_empty_batch(tmp_path: Path, value: 
     batch = _read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST))
     assert isinstance(batch, ExternalTestBatch)
     assert batch.results == ()
+
+
+def test_the_status_map_speaks_only_the_shared_vocabulary() -> None:
+    assert set(dbt_mod._TEST_STATUS_MAP.values()) <= set(EXTERNAL_TEST_STATUSES)
+
+
+# ── a real dbt 1.12 run on Postgres with every outcome ─────────────────────────
+# One `dbt build` of the lineage project with tests added so that one fails, one warns, one
+# errors at run time, and one is skipped because the model it tests failed to build.
+
+_OUTCOMES_INVOCATION = "a438bada-a5dd-4a98-ac5c-4c3513e03948"
+_OUTCOMES_RESULTS = _fixture("dbt_run_results_v6_outcomes.json")
+_OUTCOMES_MANIFEST = _fixture("dbt_manifest_v12_postgres.json")
+
+
+def _outcomes(tmp_path: Path) -> ExternalTestBatch:
+    config = _store(tmp_path, run_results=_OUTCOMES_RESULTS, manifest=_OUTCOMES_MANIFEST)
+    batch = _read(config, _Run(provider_run_id=_OUTCOMES_INVOCATION))
+    assert isinstance(batch, ExternalTestBatch)
+    return batch
+
+
+def _by_name(batch: ExternalTestBatch) -> dict[str, Any]:
+    return {r.name: r for r in batch.results}
+
+
+def test_a_real_run_reads_every_outcome(tmp_path: Path) -> None:
+    batch = _outcomes(tmp_path)
+    assert batch.adapter_type == "postgres"
+    assert len(batch.results) == 12  # 13 models, seeds and hooks are not tests
+    assert sorted({r.status for r in batch.results}) == sorted(EXTERNAL_TEST_STATUSES)
+
+
+def test_a_real_failing_test_carries_its_count_and_message(tmp_path: Path) -> None:
+    failed = _by_name(_outcomes(tmp_path))["accepted_values_mart_order_revenue_line_count__1"]
+    assert (failed.status, failed.failures, failed.severity) == ("fail", 11, "error")
+    assert failed.message == "Got 11 results, configured to fail if != 0"
+    assert (failed.test_type, failed.column) == ("accepted_values", "line_count")
+
+
+def test_a_real_warning_is_a_warn_severity_test(tmp_path: Path) -> None:
+    warned = _by_name(_outcomes(tmp_path))["line_count_is_two_or_less"]
+    assert (warned.status, warned.failures, warned.severity) == ("warn", 10, "warn")
+
+
+def test_a_real_error_has_no_count_and_keeps_the_adapters_text(tmp_path: Path) -> None:
+    errored = _by_name(_outcomes(tmp_path))["assert_errors_at_run_time"]
+    assert (errored.status, errored.failures, errored.test_type) == ("error", None, "singular")
+    assert errored.message is not None and errored.message.startswith("Database Error")
+
+
+def test_a_real_skipped_test_has_no_count_or_message(tmp_path: Path) -> None:
+    skipped = _by_name(_outcomes(tmp_path))["not_null_broken_model_x"]
+    assert (skipped.status, skipped.failures, skipped.message) == ("skipped", None, None)
+    assert skipped.execution_time_s == 0.0
+
+
+def test_real_tests_attach_to_the_node_they_check(tmp_path: Path) -> None:
+    """A source test names no ``attached_node``, a singular test has no test metadata, and a
+    relationships test depends on both of its models."""
+    batch = _outcomes(tmp_path)
+    tests = _by_name(batch)
+    expected = {
+        "source_not_null_retail_orders_header_order_number": (
+            "source.dataq_lineage.retail.orders_header"
+        ),
+        "assert_line_count_not_negative": "model.dataq_lineage.mart_order_revenue",
+        "relationships_mart_customer_orders_customer_id__customer_id__ref_stg_customers_": (
+            "model.dataq_lineage.mart_customer_orders"
+        ),
+    }
+    assert {name: tests[name].attached_to for name in expected} == expected
+    assert all(tests[name].attached_to in batch.datasets for name in expected)

@@ -13,6 +13,7 @@ from backend.app.core.artifacts import (
     load_json_artifact,
 )
 from backend.app.core.logging import get_logger
+from backend.app.lineage.identity import NodeIdentity
 
 log = get_logger(__name__)
 
@@ -35,15 +36,6 @@ _NODE_RESOURCE_TYPES = frozenset({"model", "seed", "snapshot"})
 
 class ManifestParseError(Exception):
     """A dbt manifest could not be safely parsed into a graph."""
-
-
-@dataclass(frozen=True)
-class NodeIdentity:
-    """A physical node's warehouse identity — ``database`` / ``schema`` / name."""
-
-    database: str
-    schema: str
-    name: str
 
 
 @dataclass(frozen=True)

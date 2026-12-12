@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 
 from backend.app.lineage import dbt_manifest
-from backend.app.lineage.dbt_manifest import ManifestParseError, NodeIdentity, parse_manifest
+from backend.app.lineage.dbt_manifest import ManifestParseError, parse_manifest
+from backend.app.lineage.identity import NodeIdentity
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 

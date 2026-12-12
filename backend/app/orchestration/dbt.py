@@ -23,7 +23,6 @@ from backend.app.core.s3_endpoint import (
 from backend.app.datasources.adls import AdlsConfig, blob_service_client
 from backend.app.lineage.dbt_manifest import ManifestParseError, ManifestTest, parse_manifest
 from backend.app.orchestration.base import (
-    EXTERNAL_TEST_STATUSES,
     ExternalTestBatch,
     ExternalTestResult,
     ExternalTestsUnavailable,
@@ -279,7 +278,13 @@ def _status_from_results(results: list[dict[str, Any]]) -> str:
 
 #: dbt's result status for a test, as one of `EXTERNAL_TEST_STATUSES`. Anything else (a
 #: ``runtime error``, a word a later dbt adds) is an error: the test did not give a verdict.
-_TEST_STATUS_MAP = {status: status for status in EXTERNAL_TEST_STATUSES}
+_TEST_STATUS_MAP = {
+    "pass": "pass",  # nosec B105 - a dbt test status, not a credential
+    "warn": "warn",
+    "fail": "fail",
+    "error": "error",
+    "skipped": "skipped",
+}
 #: A result message is the adapter's error text; bounded so one test cannot bloat a result row.
 _TEST_MESSAGE_MAX = 2048
 
@@ -458,7 +463,9 @@ class DbtProvider:
         results = tuple(
             _test_result(graph.tests[entry["unique_id"]], entry)
             for entry in (entries if isinstance(entries, list) else [])
-            if isinstance(entry, dict) and entry.get("unique_id") in graph.tests
+            if isinstance(entry, dict)
+            and isinstance(entry.get("unique_id"), str)
+            and entry["unique_id"] in graph.tests
         )
         return ExternalTestBatch(
             provider_run_id=run.provider_run_id,
