@@ -132,6 +132,12 @@ TRIGGER_PROVIDERS = (*ORCHESTRATION_PROVIDERS, SUITE_TRIGGER_PROVIDER)
 #: `runs.triggered_by` prefix of a test-results import run (ADR 0057), not a binding provider:
 #: `import:<provider>:<job>:<invocation_id>`. The dedup index covers it with the providers.
 IMPORT_RUN_PREFIX = "import"
+#: Predicate of the partial unique index `uq_runs_suite_triggered_by` (#308): one run per suite
+#: and marker, for every provider's marker and the import's. `orchestration_service` names it in
+#: ON CONFLICT, so the two cannot drift.
+RUN_DEDUP_PREDICATE = " OR ".join(
+    f"triggered_by LIKE '{prefix}:%'" for prefix in (*TRIGGER_PROVIDERS, IMPORT_RUN_PREFIX)
+)
 PERMISSIONS = ("view", "edit", "admin")
 # Coarse workspace roles (ADR 0033) — orthogonal to per-suite PERMISSIONS; neither replaces the
 # other.
@@ -973,11 +979,7 @@ class Run(Base):
             "suite_id",
             "triggered_by",
             unique=True,
-            postgresql_where=text(
-                "triggered_by LIKE 'adf:%' OR triggered_by LIKE 'airflow:%' "
-                "OR triggered_by LIKE 'dbt:%' OR triggered_by LIKE 'suite:%' "
-                "OR triggered_by LIKE 'import:%'"
-            ),
+            postgresql_where=text(RUN_DEDUP_PREDICATE),
         ),
         # #1715: `markers.triggered_runs` looks runs up by marker alone, which the index above
         # cannot serve (it leads with suite_id). IS NOT NULL, not the LIKE predicate: an IN of
