@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "ce43c1ab1435",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-owner-routing",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/api/v1/notification_feed.py",
+    "backend/app/services/notification_feed_service.py",
+    "backend/tests/services/test_owner_routing.py",
+    "changelog.d/2978-6.changed.md",
+    "docs/site/guides/notifications.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/ce/43c1ab1435/0/metadata.json",
+      "transcript": "/ce/43c1ab1435/0/full.jsonl",
+      "compact_transcript": "/ce/43c1ab1435/0/transcript.jsonl",
+      "content_hash": "/ce/43c1ab1435/0/content_hash.txt",
+      "prompt": "/ce/43c1ab1435/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 32,
+    "cache_creation_tokens": 19831,
+    "cache_read_tokens": 2743244,
+    "output_tokens": 12669,
+    "api_call_count": 16,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 90641,
+      "cache_read_tokens": 523449,
+      "output_tokens": 2465,
+      "api_call_count": 8
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 166,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 82,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

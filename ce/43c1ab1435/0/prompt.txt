@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b87l2tjjz</task-id>
+<tool-use-id>toolu_01NpjWH8RPovxarwndUb2WC5</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/b87l2tjjz.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for checks then squash-merge PR 3039" completed (exit code 0)</summary>
+</task-notification>
