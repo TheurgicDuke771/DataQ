@@ -2674,6 +2674,13 @@ predicate in the statement text, which is a constant under any driver, so these 
 <td>None</td>
 </tr>
 <tr>
+<td><code>ix_incidents_assignee</code></td>
+<td><code>incidents</code></td>
+<td>Incidents assigned to a user, most recent first</td>
+<td>Reached: <code>assignee_user_id = $1</code> implies <code>IS NOT NULL</code></td>
+<td>None</td>
+</tr>
+<tr>
 <td><code>ix_results_unpurged_created</code></td>
 <td><code>results</code></td>
 <td>The retention sweep of failing-row samples</td>

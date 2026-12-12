@@ -2619,7 +2619,9 @@ what a recipient who cannot see the failing suite may be told.</p>
 <p><strong>Migrations are additive and two-step</strong> (rules 30–31). Nothing is dropped.</p>
 <ul>
 <li><code>incidents</code> gains <code>assignee_user_id</code>, <code>assigned_at</code> and <code>assigned_by</code> (nullable), with a
-  partial index on active incidents by assignee for the filter.</li>
+  partial index on assigned incidents (<code>assignee_user_id IS NOT NULL</code>) for the filter. <em>As
+  shipped:</em> not limited to active incidents, because the filter matches any status and a
+  status predicate sent as a parameter would keep a generic plan off the index.</li>
 <li><code>notifications</code> gains <code>kind</code> (server default <code>run</code>), <code>asset_id</code> (the upstream asset of a
   downstream entry; nullable FK to <code>assets</code>, <code>ON DELETE CASCADE</code>), <code>occurrences</code> (default 1)
   and <code>last_occurred_at</code>, with an index on <code>(user_id, kind, asset_id, last_occurred_at)</code> for

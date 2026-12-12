@@ -9439,6 +9439,7 @@ predicate in the statement text, which is a constant under any driver, so these 
 | `ix_runs_results_unrolled` | `runs` | Succeeded runs not yet counted in the result summary: the summary's sweep and its reads of runs not yet counted | Reached: every reader writes `'succeeded'` as a literal | None |
 | `ix_runs_triggered_by` | `runs` | The lookup of runs by orchestration marker | Reached | None |
 | `ix_notifications_user_unread` | `notifications` | A user's unread notifications, newest first | Reached | None |
+| `ix_incidents_assignee` | `incidents` | Incidents assigned to a user, most recent first | Reached: `assignee_user_id = $1` implies `IS NOT NULL` | None |
 | `ix_results_unpurged_created` | `results` | The retention sweep of failing-row samples | Reached: the type name is a literal | None |
 | `ix_results_unpurged_observed` | `results` | The retention sweep of list-shaped observed values | Reached: the JSON key and the type name are literals | None |
 | `ix_results_unpurged_unparsed` | `results` | The retention sweep of unparsed monitor values | Reached: the key is a literal | None |
@@ -21133,7 +21134,9 @@ what a recipient who cannot see the failing suite may be told.
 
 10. **Migrations are additive and two-step** (rules 30–31). Nothing is dropped.
     - `incidents` gains `assignee_user_id`, `assigned_at` and `assigned_by` (nullable), with a
-      partial index on active incidents by assignee for the filter.
+      partial index on assigned incidents (`assignee_user_id IS NOT NULL`) for the filter. *As
+      shipped:* not limited to active incidents, because the filter matches any status and a
+      status predicate sent as a parameter would keep a generic plan off the index.
     - `notifications` gains `kind` (server default `run`), `asset_id` (the upstream asset of a
       downstream entry; nullable FK to `assets`, `ON DELETE CASCADE`), `occurrences` (default 1)
       and `last_occurred_at`, with an index on `(user_id, kind, asset_id, last_occurred_at)` for
