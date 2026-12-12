@@ -116,6 +116,7 @@ AUDITED: Final[dict[tuple[str, str], str]] = {
     # the incident; neither changes the data or re-runs anything.
     ("POST", "/api/v1/incidents/{incident_id}/ack"): "incident.acknowledge",
     ("POST", "/api/v1/incidents/{incident_id}/resolve"): "incident.resolve",
+    ("PATCH", "/api/v1/incidents/{incident_id}/assignee"): "incident.assign",
     # ── Automatic-coverage review queue (ADR 0047).
     ("POST", "/api/v1/suggestions/{suggestion_id}/accept"): "suggestion.accept",
     ("POST", "/api/v1/suggestions/{suggestion_id}/reject"): "suggestion.reject",

@@ -7389,6 +7389,61 @@
         "title": "IncidentActionRequest",
         "type": "object"
       },
+      "IncidentAssigneeRead": {
+        "description": "Who an incident is assigned to.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name"
+        ],
+        "title": "IncidentAssigneeRead",
+        "type": "object"
+      },
+      "IncidentAssigneeRequest": {
+        "additionalProperties": false,
+        "description": "The user to assign, or null to clear the assignment. Required, so an empty body is a 422\nrather than a silent unassign.",
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "IncidentAssigneeRequest",
+        "type": "object"
+      },
       "IncidentDetailRead": {
         "description": "Incident detail \u2014 the summary plus the full evidence card + transition\nactors/notes + the reopen link.",
         "properties": {
@@ -7453,6 +7508,51 @@
               }
             ],
             "title": "Asset Namespace"
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "assigned_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned By"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentAssigneeRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee_has_access": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Has Access"
           },
           "check_id": {
             "format": "uuid",
@@ -7723,6 +7823,39 @@
               }
             ],
             "title": "Asset Namespace"
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentAssigneeRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee_has_access": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Has Access"
           },
           "check_id": {
             "format": "uuid",
@@ -22083,6 +22216,24 @@
               "description": "Start the page after the incident this cursor names (the `X-Next-Cursor` header of the previous page). Costs the same at any depth. Opaque; send it instead of `offset`, never with it (422). Incidents sort by `last_seen_at`, which moves: an incident bumped past the cursor while you page can be missed, none repeats.",
               "title": "Cursor"
             }
+          },
+          {
+            "description": "`me` (incidents assigned to you), `none` (nobody assigned) or a user id. A user's incidents include any whose assignee has since lost `edit`; `assignee_has_access` marks them.",
+            "in": "query",
+            "name": "assignee",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`me` (incidents assigned to you), `none` (nobody assigned) or a user id. A user's incidents include any whose assignee has since lost `edit`; `assignee_has_access` marks them.",
+              "title": "Assignee"
+            }
           }
         ],
         "responses": {
@@ -22372,6 +22523,110 @@
           }
         },
         "summary": "Acknowledge an incident (requires edit on its suite)",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/assignee": {
+      "patch": {
+        "description": "Sets the assignee to `user_id`, or clears it when `user_id` is null. The caller needs `edit` on the incident's suite, and so does the assignee (422 `incident_assignee_cannot_act` otherwise). Self-assignment is allowed. A resolved incident keeps who handled it: changing its assignee is a 409.",
+        "operationId": "assign_incident",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentAssigneeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDetailRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in, or the credential is not valid (`unauthenticated`)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller's role or access to this resource does not allow it (`forbidden`)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The resource does not exist, or the caller cannot see it (`not_found`)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request conflicts with the resource's current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many requests: retry after the `Retry-After` header (`rate_limited`)."
+          }
+        },
+        "summary": "Assign or unassign an incident (requires edit on its suite)",
         "tags": [
           "incidents"
         ]

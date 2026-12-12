@@ -12,6 +12,7 @@ from typing_extensions import Self
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.incident_assignee_read import IncidentAssigneeRead
     from ..models.incident_detail_read_evidence_type_0 import IncidentDetailReadEvidenceType0
 
 
@@ -45,6 +46,10 @@ class IncidentDetailRead:
             resolved_by_user_id (None | UUID):
             status (str):
             suite_id (UUID):
+            assigned_at (datetime.datetime | None | Unset):
+            assigned_by (None | Unset | UUID):
+            assignee (IncidentAssigneeRead | None | Unset):
+            assignee_has_access (bool | None | Unset):
             resolution (None | str | Unset):
     """
 
@@ -69,10 +74,15 @@ class IncidentDetailRead:
     resolved_by_user_id: None | UUID
     status: str
     suite_id: UUID
+    assigned_at: datetime.datetime | None | Unset = UNSET
+    assigned_by: None | Unset | UUID = UNSET
+    assignee: IncidentAssigneeRead | None | Unset = UNSET
+    assignee_has_access: bool | None | Unset = UNSET
     resolution: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.incident_assignee_read import IncidentAssigneeRead
         from ..models.incident_detail_read_evidence_type_0 import IncidentDetailReadEvidenceType0
 
         acknowledge_note: None | str
@@ -148,6 +158,36 @@ class IncidentDetailRead:
 
         suite_id = str(self.suite_id)
 
+        assigned_at: None | str | Unset
+        if isinstance(self.assigned_at, Unset):
+            assigned_at = UNSET
+        elif isinstance(self.assigned_at, datetime.datetime):
+            assigned_at = self.assigned_at.isoformat()
+        else:
+            assigned_at = self.assigned_at
+
+        assigned_by: None | str | Unset
+        if isinstance(self.assigned_by, Unset):
+            assigned_by = UNSET
+        elif isinstance(self.assigned_by, UUID):
+            assigned_by = str(self.assigned_by)
+        else:
+            assigned_by = self.assigned_by
+
+        assignee: dict[str, Any] | None | Unset
+        if isinstance(self.assignee, Unset):
+            assignee = UNSET
+        elif isinstance(self.assignee, IncidentAssigneeRead):
+            assignee = self.assignee.to_dict()
+        else:
+            assignee = self.assignee
+
+        assignee_has_access: bool | None | Unset
+        if isinstance(self.assignee_has_access, Unset):
+            assignee_has_access = UNSET
+        else:
+            assignee_has_access = self.assignee_has_access
+
         resolution: None | str | Unset
         if isinstance(self.resolution, Unset):
             resolution = UNSET
@@ -181,6 +221,14 @@ class IncidentDetailRead:
                 "suite_id": suite_id,
             }
         )
+        if assigned_at is not UNSET:
+            field_dict["assigned_at"] = assigned_at
+        if assigned_by is not UNSET:
+            field_dict["assigned_by"] = assigned_by
+        if assignee is not UNSET:
+            field_dict["assignee"] = assignee
+        if assignee_has_access is not UNSET:
+            field_dict["assignee_has_access"] = assignee_has_access
         if resolution is not UNSET:
             field_dict["resolution"] = resolution
 
@@ -188,6 +236,7 @@ class IncidentDetailRead:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.incident_assignee_read import IncidentAssigneeRead
         from ..models.incident_detail_read_evidence_type_0 import IncidentDetailReadEvidenceType0
 
         d = dict(src_dict)
@@ -347,6 +396,66 @@ class IncidentDetailRead:
 
         suite_id = UUID(d.pop("suite_id"))
 
+        def _parse_assigned_at(data: object) -> datetime.datetime | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                assigned_at_type_0 = datetime.datetime.fromisoformat(data)
+
+                return assigned_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None | Unset, data)
+
+        assigned_at = _parse_assigned_at(d.pop("assigned_at", UNSET))
+
+        def _parse_assigned_by(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                assigned_by_type_0 = UUID(data)
+
+                return assigned_by_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        assigned_by = _parse_assigned_by(d.pop("assigned_by", UNSET))
+
+        def _parse_assignee(data: object) -> IncidentAssigneeRead | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                assignee_type_0 = IncidentAssigneeRead.from_dict(data)
+
+                return assignee_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(IncidentAssigneeRead | None | Unset, data)
+
+        assignee = _parse_assignee(d.pop("assignee", UNSET))
+
+        def _parse_assignee_has_access(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        assignee_has_access = _parse_assignee_has_access(d.pop("assignee_has_access", UNSET))
+
         def _parse_resolution(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -378,6 +487,10 @@ class IncidentDetailRead:
             resolved_by_user_id=resolved_by_user_id,
             status=status,
             suite_id=suite_id,
+            assigned_at=assigned_at,
+            assigned_by=assigned_by,
+            assignee=assignee,
+            assignee_has_access=assignee_has_access,
             resolution=resolution,
         )
 

@@ -218,6 +218,8 @@ from .gate_suite_read import GateSuiteRead
 from .gate_suite_read_state import GateSuiteReadState
 from .healthz_response_healthz import HealthzResponseHealthz
 from .incident_action_request import IncidentActionRequest
+from .incident_assignee_read import IncidentAssigneeRead
+from .incident_assignee_request import IncidentAssigneeRequest
 from .incident_detail_read import IncidentDetailRead
 from .incident_detail_read_evidence_type_0 import IncidentDetailReadEvidenceType0
 from .incident_narrative_read import IncidentNarrativeRead
@@ -619,6 +621,8 @@ __all__ = (
     "GateSuiteReadState",
     "HealthzResponseHealthz",
     "IncidentActionRequest",
+    "IncidentAssigneeRead",
+    "IncidentAssigneeRequest",
     "IncidentDetailRead",
     "IncidentDetailReadEvidenceType0",
     "IncidentNarrativeRead",

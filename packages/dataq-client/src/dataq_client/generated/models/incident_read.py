@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 from uuid import UUID
 
 from attrs import define as _attrs_define
@@ -10,6 +10,10 @@ from attrs import field as _attrs_field
 from typing_extensions import Self
 
 from ..types import UNSET, Unset
+
+if TYPE_CHECKING:
+    from ..models.incident_assignee_read import IncidentAssigneeRead
+
 
 T = TypeVar("T", bound="IncidentRead")
 
@@ -37,6 +41,9 @@ class IncidentRead:
             resolved_by (None | str):
             status (str):
             suite_id (UUID):
+            assigned_at (datetime.datetime | None | Unset):
+            assignee (IncidentAssigneeRead | None | Unset):
+            assignee_has_access (bool | None | Unset):
             resolution (None | str | Unset):
     """
 
@@ -55,10 +62,15 @@ class IncidentRead:
     resolved_by: None | str
     status: str
     suite_id: UUID
+    assigned_at: datetime.datetime | None | Unset = UNSET
+    assignee: IncidentAssigneeRead | None | Unset = UNSET
+    assignee_has_access: bool | None | Unset = UNSET
     resolution: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.incident_assignee_read import IncidentAssigneeRead
+
         acknowledged_at: None | str
         if isinstance(self.acknowledged_at, datetime.datetime):
             acknowledged_at = self.acknowledged_at.isoformat()
@@ -102,6 +114,28 @@ class IncidentRead:
 
         suite_id = str(self.suite_id)
 
+        assigned_at: None | str | Unset
+        if isinstance(self.assigned_at, Unset):
+            assigned_at = UNSET
+        elif isinstance(self.assigned_at, datetime.datetime):
+            assigned_at = self.assigned_at.isoformat()
+        else:
+            assigned_at = self.assigned_at
+
+        assignee: dict[str, Any] | None | Unset
+        if isinstance(self.assignee, Unset):
+            assignee = UNSET
+        elif isinstance(self.assignee, IncidentAssigneeRead):
+            assignee = self.assignee.to_dict()
+        else:
+            assignee = self.assignee
+
+        assignee_has_access: bool | None | Unset
+        if isinstance(self.assignee_has_access, Unset):
+            assignee_has_access = UNSET
+        else:
+            assignee_has_access = self.assignee_has_access
+
         resolution: None | str | Unset
         if isinstance(self.resolution, Unset):
             resolution = UNSET
@@ -129,6 +163,12 @@ class IncidentRead:
                 "suite_id": suite_id,
             }
         )
+        if assigned_at is not UNSET:
+            field_dict["assigned_at"] = assigned_at
+        if assignee is not UNSET:
+            field_dict["assignee"] = assignee
+        if assignee_has_access is not UNSET:
+            field_dict["assignee_has_access"] = assignee_has_access
         if resolution is not UNSET:
             field_dict["resolution"] = resolution
 
@@ -136,6 +176,8 @@ class IncidentRead:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.incident_assignee_read import IncidentAssigneeRead
+
         d = dict(src_dict)
 
         def _parse_acknowledged_at(data: object) -> datetime.datetime | None:
@@ -219,6 +261,49 @@ class IncidentRead:
 
         suite_id = UUID(d.pop("suite_id"))
 
+        def _parse_assigned_at(data: object) -> datetime.datetime | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                assigned_at_type_0 = datetime.datetime.fromisoformat(data)
+
+                return assigned_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None | Unset, data)
+
+        assigned_at = _parse_assigned_at(d.pop("assigned_at", UNSET))
+
+        def _parse_assignee(data: object) -> IncidentAssigneeRead | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                assignee_type_0 = IncidentAssigneeRead.from_dict(data)
+
+                return assignee_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(IncidentAssigneeRead | None | Unset, data)
+
+        assignee = _parse_assignee(d.pop("assignee", UNSET))
+
+        def _parse_assignee_has_access(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        assignee_has_access = _parse_assignee_has_access(d.pop("assignee_has_access", UNSET))
+
         def _parse_resolution(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -244,6 +329,9 @@ class IncidentRead:
             resolved_by=resolved_by,
             status=status,
             suite_id=suite_id,
+            assigned_at=assigned_at,
+            assignee=assignee,
+            assignee_has_access=assignee_has_access,
             resolution=resolution,
         )
 

@@ -82,6 +82,34 @@ def effective_permissions(
     }
 
 
+def levels_for_users(
+    session: Session, pairs: Sequence[tuple[Suite, uuid.UUID]]
+) -> dict[tuple[uuid.UUID, uuid.UUID], str | None]:
+    """`effective_permission` for many (suite, user) pairs, keyed by (suite id, user id), in one
+    users query and one shares query whatever the number of pairs."""
+    if not pairs:
+        return {}
+    user_ids = {user_id for _, user_id in pairs}
+    users = session.scalars(select(User).where(User.id.in_(user_ids)))
+    roles = {u.id: resolve_role(u) for u in users}
+    shares = session.execute(
+        select(Share.suite_id, Share.user_id, Share.permission).where(
+            Share.user_id.in_(user_ids), Share.suite_id.in_({suite.id for suite, _ in pairs})
+        )
+    )
+    granted = {(suite_id, user_id): level for suite_id, user_id, level in shares}
+    levels: dict[tuple[uuid.UUID, uuid.UUID], str | None] = {}
+    for suite, user_id in pairs:
+        role = roles.get(user_id, DEFAULT_WORKSPACE_ROLE)
+        owns = suite.created_by == user_id
+        if role == ADMIN:
+            level: str | None = OWNER if owns else ADMIN
+        else:
+            level = cap_for_viewer(OWNER if owns else granted.get((suite.id, user_id)), role)
+        levels[(suite.id, user_id)] = level
+    return levels
+
+
 def require_permission(
     session: Session,
     suite_id: uuid.UUID,

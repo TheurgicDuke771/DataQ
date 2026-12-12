@@ -34,6 +34,14 @@ _NOTE_MAX_LEN = 2000
 # ── response models ───────────────────────────────────────────────────────────
 
 
+class IncidentAssigneeRead(ApiModel):
+    """Who an incident is assigned to."""
+
+    id: uuid.UUID
+    email: str
+    display_name: str | None
+
+
 class IncidentRead(ApiModel):
     """List-row / summary view of an incident. ``check_name`` / ``asset_*`` are
     lifted from the snapshotted evidence card (fallbacks when absent) so the list
@@ -59,6 +67,12 @@ class IncidentRead(ApiModel):
     asset_namespace: str | None
     asset_name: str | None
     latest_status: str | None
+    # null means nobody is assigned. An assignee who has since lost `edit` on the suite stays
+    # here with `assignee_has_access` false; show such an incident as unowned.
+    assignee: IncidentAssigneeRead | None = None
+    # null exactly when `assignee` is null.
+    assignee_has_access: bool | None = None
+    assigned_at: datetime | None = None
 
 
 class IncidentDetailRead(IncidentRead):
@@ -68,6 +82,7 @@ class IncidentDetailRead(IncidentRead):
 
     acknowledged_by: uuid.UUID | None
     resolved_by_user_id: uuid.UUID | None
+    assigned_by: uuid.UUID | None = None
     prior_incident_id: uuid.UUID | None
     acknowledge_note: str | None
     resolution_note: str | None
@@ -80,6 +95,13 @@ class IncidentActionRequest(ApiRequestModel):
     """
 
     note: str | None = Field(default=None, max_length=_NOTE_MAX_LEN)
+
+
+class IncidentAssigneeRequest(ApiRequestModel):
+    """The user to assign, or null to clear the assignment. Required, so an empty body is a 422
+    rather than a silent unassign."""
+
+    user_id: uuid.UUID | None
 
 
 class IncidentResolveRequest(IncidentActionRequest):
@@ -101,7 +123,9 @@ def _evidence_get(evidence: dict[str, Any] | None, *path: str) -> Any:
     return node
 
 
-def _summary_fields(incident: Incident) -> dict[str, Any]:
+def _summary_fields(
+    incident: Incident, assignee: incident_service.AssigneeView | None
+) -> dict[str, Any]:
     ev = incident.evidence
     return {
         "id": incident.id,
@@ -120,18 +144,29 @@ def _summary_fields(incident: Incident) -> dict[str, Any]:
         "asset_namespace": _evidence_get(ev, "asset", "namespace"),
         "asset_name": _evidence_get(ev, "asset", "name"),
         "latest_status": _evidence_get(ev, "failing_result", "status"),
+        "assignee": (
+            IncidentAssigneeRead(
+                id=assignee.user.id,
+                email=assignee.user.email,
+                display_name=assignee.user.display_name,
+            )
+            if assignee is not None
+            else None
+        ),
+        "assignee_has_access": assignee.has_access if assignee is not None else None,
+        "assigned_at": incident.assigned_at if assignee is not None else None,
     }
 
 
-def _to_summary(incident: Incident) -> IncidentRead:
-    return IncidentRead(**_summary_fields(incident))
-
-
-def _to_detail(incident: Incident, evidence: dict[str, Any] | None) -> IncidentDetailRead:
+def _to_detail(
+    db: Session, incident: Incident, evidence: dict[str, Any] | None
+) -> IncidentDetailRead:
+    assignee = incident_service.assignee_views(db, [incident]).get(incident.id)
     return IncidentDetailRead(
-        **_summary_fields(incident),
+        **_summary_fields(incident, assignee),
         acknowledged_by=incident.acknowledged_by,
         resolved_by_user_id=incident.resolved_by_user_id,
+        assigned_by=incident.assigned_by if assignee is not None else None,
         prior_incident_id=incident.prior_incident_id,
         acknowledge_note=incident.acknowledge_note,
         resolution_note=incident.resolution_note,
@@ -176,6 +211,14 @@ def list_incidents(
             "incident bumped past the cursor while you page can be missed, none repeats."
         ),
     ),
+    assignee: str | None = Query(
+        default=None,
+        description=(
+            "`me` (incidents assigned to you), `none` (nobody assigned) or a user id. A user's "
+            "incidents include any whose assignee has since lost `edit`; "
+            "`assignee_has_access` marks them."
+        ),
+    ),
 ) -> list[IncidentRead]:
     if state is not None and state not in INCIDENT_STATUSES:
         # A bogus state is a 422, not a silent empty list (the #570 clean-input rule).
@@ -185,6 +228,7 @@ def list_incidents(
             status_code=422,
             detail={"state": state, "allowed": list(INCIDENT_STATUSES)},
         )
+    assignee_filter = _assignee_filter(assignee, current_user)
     include_all = is_workspace_admin(current_user)
     after = read_cursor(INCIDENTS_LIST, cursor, offset)
     if cursor is None:  # a cursor page leaves the total to the first page (see `/runs`)
@@ -196,6 +240,7 @@ def list_incidents(
                 asset_id=asset_id,
                 suite_id=suite_id,
                 state=state,
+                assignee=assignee_filter,
             )
         )
     incidents = finish_page(
@@ -207,6 +252,7 @@ def list_incidents(
             asset_id=asset_id,
             suite_id=suite_id,
             state=state,
+            assignee=assignee_filter,
             limit=limit + 1,
             offset=offset,
             after=after,
@@ -214,7 +260,26 @@ def list_incidents(
         limit=limit,
         page_list=INCIDENTS_LIST,
     )
-    return [_to_summary(i) for i in incidents]
+    views = incident_service.assignee_views(db, incidents)
+    return [IncidentRead(**_summary_fields(i, views.get(i.id))) for i in incidents]
+
+
+def _assignee_filter(value: str | None, current_user: User) -> incident_service.AssigneeFilter:
+    if value is None:
+        return None
+    if value == "me":
+        return current_user.id
+    if value == "none":
+        return "none"
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise DataQError(
+            code="incident_assignee_filter_invalid",
+            message="assignee must be 'me', 'none' or a user id",
+            status_code=422,
+            detail={"assignee": value[:64]},
+        ) from None
 
 
 @router.get(
@@ -229,7 +294,7 @@ def get_incident(
         db, incident_id, user_id=current_user.id, for_action=False
     )
     evidence = incident_service.evidence_for_caller(db, incident, user_id=current_user.id)
-    return _to_detail(incident, evidence)
+    return _to_detail(db, incident, evidence)
 
 
 class IncidentNarrativeRead(ApiModel):
@@ -296,7 +361,7 @@ def acknowledge_incident(
         db, incident, user_id=current_user.id, note=payload.note
     )
     evidence = incident_service.evidence_for_caller(db, incident, user_id=current_user.id)
-    return _to_detail(incident, evidence)
+    return _to_detail(db, incident, evidence)
 
 
 @router.post(
@@ -317,4 +382,31 @@ def resolve_incident(
         db, incident, user_id=current_user.id, note=payload.note, resolution=payload.resolution
     )
     evidence = incident_service.evidence_for_caller(db, incident, user_id=current_user.id)
-    return _to_detail(incident, evidence)
+    return _to_detail(db, incident, evidence)
+
+
+@router.patch(
+    "/incidents/{incident_id}/assignee",
+    response_model=IncidentDetailRead,
+    summary="Assign or unassign an incident (requires edit on its suite)",
+    description=(
+        "Sets the assignee to `user_id`, or clears it when `user_id` is null. The caller needs "
+        "`edit` on the incident's suite, and so does the assignee (422 "
+        "`incident_assignee_cannot_act` otherwise). Self-assignment is allowed. A resolved "
+        "incident keeps who handled it: changing its assignee is a 409."
+    ),
+)
+def assign_incident(
+    incident_id: uuid.UUID,
+    payload: IncidentAssigneeRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> IncidentDetailRead:
+    incident = incident_service.load_visible_incident(
+        db, incident_id, user_id=current_user.id, for_action=True
+    )
+    incident = incident_service.assign_incident(
+        db, incident, user_id=current_user.id, assignee_id=payload.user_id
+    )
+    evidence = incident_service.evidence_for_caller(db, incident, user_id=current_user.id)
+    return _to_detail(db, incident, evidence)
