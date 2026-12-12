@@ -6068,6 +6068,14 @@ def test_assign_incident_refuses_an_assignee_without_edit(
     assert server.get_incident(str(incident.id))["assignee"] is None
 
 
+def test_assign_incident_names_an_unknown_assignee(db_session: Any, monkeypatch: Any) -> None:
+    owner, _, _, (incident, _) = _assignable(db_session)
+    _as(monkeypatch, db_session, owner)
+
+    with pytest.raises(ToolError, match="no user with id"):
+        server.assign_incident(str(incident.id), str(uuid.uuid4()))
+
+
 def test_assign_incident_requires_edit_from_the_caller(db_session: Any, monkeypatch: Any) -> None:
     _, suite, _, (incident, _) = _assignable(db_session)
     viewer = _user(db_session, "view-caller@acme.io")
@@ -6097,7 +6105,7 @@ def test_list_incidents_names_an_unknown_assignee_rather_than_an_empty_page(
     _as(monkeypatch, db_session, owner)
     with pytest.raises(ToolError, match="no user with id"):
         server.list_incidents(assignee=str(uuid.uuid4()))
-    with pytest.raises(ToolError):
+    with pytest.raises(ToolError, match='"me", "none" or a user id'):
         server.list_incidents(assignee="somebody")
 
 

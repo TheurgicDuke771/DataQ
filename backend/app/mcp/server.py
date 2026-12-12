@@ -4961,9 +4961,9 @@ def _incident_payload(
             if assignee is not None
             else None
         ),
-        # Whether the assignee still holds edit on the suite. False: the assignment is kept
-        # but they can no longer act on it, so report the incident as unowned. Null exactly
-        # when `assignee` is null.
+        # Whether the assignee still holds edit on the suite. False on an active incident: the
+        # assignment is kept but they can no longer act on it, so it is unowned. A resolved
+        # incident keeps its handler either way. Null exactly when `assignee` is null.
         "assignee_has_access": assignee.has_access if assignee is not None else None,
         "assigned_at": (
             incident.assigned_at.isoformat()
@@ -4990,7 +4990,10 @@ def _assignee_filter(
         return user.id  # type: ignore[no-any-return]
     if value == "none":
         return "none"
-    uid = _parse_uuid(value, field="assignee")
+    try:
+        uid = uuid.UUID(value)
+    except ValueError:
+        raise ToolError(f'assignee must be "me", "none" or a user id, got {value!r}') from None
     if session.get(User, uid) is None:
         # An unknown id would return an empty page that reads as "they have nothing assigned".
         raise ToolError(f"no user with id {value}")
@@ -5044,8 +5047,10 @@ def list_incidents(
     `"none"` (nobody assigned) or a user id. Each incident carries `assignee`
     (null means nobody is assigned, never "unknown") and `assignee_has_access`.
     `assignee_has_access: false` means the assignee has since lost edit on the
-    suite and cannot act on it: report that incident as unowned, not as being
-    handled. A user-id filter still returns those, and `"none"` does not.
+    suite and cannot act on it: report an open or acknowledged incident like that
+    as unowned, not as being handled (a resolved one simply keeps its handler). A
+    user-id filter still returns those, and `"none"` does not. An unknown user id
+    is an error, not an empty page.
 
     `since_hours`/`until_hours` filter on `last_seen_at` (the most recent
     breach, not when the incident first opened) and are relative offsets from
@@ -5240,7 +5245,8 @@ def get_incident(incident_id: str) -> dict[str, Any]:
 
     ``assignee`` is live too: null means nobody is assigned, never "unknown".
     ``assignee_has_access: false`` means the assignee has since lost edit on the
-    suite and cannot act on it, so report the incident as unowned. An
+    suite and cannot act on it, so report an open or acknowledged incident as
+    unowned; a resolved one keeps the handler it had. An
     acknowledgement is not an assignment: ``acknowledged_at`` says someone looked,
     ``assignee`` says who owns it.
 
@@ -5543,8 +5549,10 @@ def assign_incident(incident_id: str, user_id: str | None) -> dict[str, Any]:
 
     The assignee must hold edit on the incident's suite (so they can acknowledge
     and resolve it); anyone else is refused, which includes Viewers and users
-    with only view access. An admin grants edit first. Assigning yourself is
-    allowed. Assigning the current assignee again changes nothing.
+    with only view access, and an unknown user id is refused as such. An admin
+    grants edit first. Assigning yourself is allowed. Assigning the current
+    assignee again changes nothing and does not re-check their access, so read
+    ``assignee_has_access`` in the return.
 
     **Assigning changes nothing about the incident's status or the data.** It
     does not acknowledge the incident (use ``ack_incident``) and does not stop
