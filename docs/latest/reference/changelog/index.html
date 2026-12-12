@@ -3100,6 +3100,11 @@ section below.</p>
   assignee from the people who can act on it. An incident whose assignee has lost edit reads as
   unowned. The evidence drawer names the assignee and how many asset owners were told.
   <code>GET /incidents/{id}/assignable</code> lists who an incident can be assigned to.</li>
+<li><strong>The asset page names its owners, and the bell says why an incident reached you.</strong> Every
+  reader sees who owns an asset: the owner set on it, or the owners of the suites that check it,
+  with a count of owned suites they cannot see. Incident entries in the notification bell say
+  whether the asset is yours, upstream of yours, or the incident was assigned to you, and how many
+  incidents a folded entry holds.</li>
 <li><strong>Several dbt projects can share an environment.</strong> Register one dbt connection per project;
   an environment now holds one dbt connection per <code>project_name</code> instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
