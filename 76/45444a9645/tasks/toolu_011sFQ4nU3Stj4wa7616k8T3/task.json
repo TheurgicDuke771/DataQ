@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_011sFQ4nU3Stj4wa7616k8T3",
+  "agent_id": "a2fa626deb6821bdc",
+  "subagent_type": "orchestration-abstraction-guard",
+  "task_description": "Orchestration abstraction review PR 3050",
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 41402,
+    "cache_read_tokens": 188988,
+    "output_tokens": 2874,
+    "api_call_count": 6
+  },
+  "started_at": "2026-12-12T12:54:54.585921+05:30",
+  "completed_at": "2026-12-12T12:55:21.711823+05:30"
+}

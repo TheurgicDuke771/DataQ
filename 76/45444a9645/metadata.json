@@ -1,0 +1,57 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "7645444a9645",
+  "strategy": "manual-commit",
+  "branch": "feat/2979-read-test-results",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/lineage/dbt_manifest.py",
+    "backend/app/lineage/edges.py",
+    "backend/app/lineage/identity.py",
+    "backend/app/orchestration/base.py",
+    "backend/app/orchestration/dbt.py",
+    "backend/tests/fixtures/dbt_manifest_v12_postgres.json",
+    "backend/tests/fixtures/dbt_run_results_v6_outcomes.json",
+    "backend/tests/lineage/test_dbt_manifest.py",
+    "backend/tests/lineage/test_edges.py",
+    "backend/tests/orchestration/test_dbt_test_results.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/76/45444a9645/0/metadata.json",
+      "transcript": "/76/45444a9645/0/full.jsonl",
+      "compact_transcript": "/76/45444a9645/0/transcript.jsonl",
+      "content_hash": "/76/45444a9645/0/content_hash.txt",
+      "prompt": "/76/45444a9645/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 70,
+    "cache_creation_tokens": 53128,
+    "cache_read_tokens": 5089318,
+    "output_tokens": 24231,
+    "api_call_count": 35,
+    "subagent_tokens": {
+      "input_tokens": 32,
+      "cache_creation_tokens": 171876,
+      "cache_read_tokens": 624863,
+      "output_tokens": 9922,
+      "api_call_count": 16
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 192,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 108,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

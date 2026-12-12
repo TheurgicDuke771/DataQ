@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01DrUzb8KySYqu14jVzPTr9t",
+  "agent_id": "a47654b1beef0f3cd",
+  "subagent_type": "driver-boundary-guard",
+  "task_description": "Driver boundary review PR 3050",
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 50937,
+    "cache_read_tokens": 159667,
+    "output_tokens": 5757,
+    "api_call_count": 5
+  },
+  "started_at": "2026-12-12T12:54:54.586198+05:30",
+  "completed_at": "2026-12-12T12:55:44.298994+05:30"
+}
