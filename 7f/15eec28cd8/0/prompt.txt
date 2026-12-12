@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bdn1h6rrx</task-id>
+<tool-use-id>toolu_01X96e4i2V6HCgDvezrkykRf</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arijit-Coding-Python-DataQ/1ed57a31-e696-4ac5-bac2-a093dd57d300/tasks/bdn1h6rrx.output</output-file>
+<status>completed</status>
+<summary>Background command "Note review and wait to merge PR 3041" completed (exit code 0)</summary>
+</task-notification>
