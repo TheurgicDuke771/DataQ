@@ -57,7 +57,7 @@ class _World:
         return user
 
     def asset(self, name: str) -> Asset:
-        asset = Asset(namespace="snowflake://acct/RETAIL", name=f"{name}-{uuid.uuid4().hex[:4]}")
+        asset = Asset(namespace="snowflake://acct/RETAIL", name=f"{name}-{uuid.uuid4().hex}")
         self.db.add(asset)
         self.db.flush()
         return asset
