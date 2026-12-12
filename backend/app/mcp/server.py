@@ -5224,6 +5224,12 @@ def get_incident(incident_id: str) -> dict[str, Any]:
     check) — not that the check is passing. The lifecycle fields (``status``,
     ``occurrence_count``, ``last_seen_at``, the ack/resolve stamps) are live.
 
+    ``assignee`` is live too: null means nobody is assigned, never "unknown".
+    ``assignee_has_access: false`` means the assignee has since lost edit on the
+    suite and cannot act on it, so report the incident as unowned. An
+    acknowledgement is not an assignment: ``acknowledged_at`` says someone looked,
+    ``assignee`` says who owns it.
+
     A `null` layer inside `evidence` does **not** by itself mean something went
     wrong, and the distinction matters because each layer means a different thing
     by it:
@@ -5427,9 +5433,10 @@ def ack_incident(
     **Acknowledging changes nothing about the data and does not stop alerts.**
     A check that is switched on still runs, still fails, and still fires
     notifications on its own schedule; this only moves the incident from `open`
-    to `acknowledged` so the workspace can see it is owned. To stop the alerting
-    itself, use ``snooze_check``; to declare the problem over, use
-    ``resolve_incident``.
+    to `acknowledged` so the workspace can see someone is looking at it. It does
+    not set the assignee: to record who owns the incident, use
+    ``assign_incident``. To stop the alerting itself, use ``snooze_check``; to
+    declare the problem over, use ``resolve_incident``.
 
     The returned ``check_enabled`` says whether the incident's check is switched
     on now. When it is ``false`` the check no longer runs at all: nothing is

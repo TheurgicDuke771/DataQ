@@ -737,6 +737,7 @@ def _viewer_probe_args(tool_name: str, suite: Suite) -> dict[str, Any]:
         # incident:edit — same sentinel; the ladder is resolved through the
         # incident's suite, so `edit` is what separates these from get_incident.
         "ack_incident": {"incident_id": _REAL_INCIDENT},
+        "assign_incident": {"incident_id": _REAL_INCIDENT, "user_id": "me"},
         "resolve_incident": {"incident_id": _REAL_INCIDENT},
         # contract:view — the contract is visible through its linked suites only
         "get_contract": {"contract_id": _REAL_CONTRACT},
