@@ -729,9 +729,12 @@ def list_suites() -> list[dict[str, Any]]:
 
     ``origin`` is ``user`` for a suite a person made, ``auto`` for one automatic
     coverage made, or ``imported`` for one that only holds the results of tests an
-    orchestration provider already ran. **An imported suite is never run by DataQ:
-    do not offer to run, schedule or bind it.** Its check counts are of those
-    imported tests.
+    orchestration provider already ran (a suite made by ``import_suite`` is ``user``).
+    **A suite with ``origin: imported`` is never run by DataQ and only the import edits
+    it: do not offer to run, schedule, bind, export or dry-run it, to add, edit, delete
+    or restore its checks, or to change its target or column policy.** Its name,
+    description and tags can change, and its checks' dimension, tags, ``enabled`` and
+    snooze. Its check counts are of those imported tests.
 
     ``last_run.status`` is the **execution** status — a run is ``succeeded`` when
     DataQ managed to execute it, even if every check inside it failed. Never
@@ -1206,7 +1209,10 @@ def list_checks(
     check, to find its id. Returns, per check: its id, human name, kind
     (``expectation`` for a Great Expectations rule, or a monitor kind —
     ``freshness`` / ``volume`` / ``aggregate`` / ``schema_drift`` / ``anomaly`` /
-    ``pii_drift`` / ``comparison``),
+    ``pii_drift`` / ``comparison``, or ``imported`` for a provider's test whose
+    result is imported), ``origin`` (``user``, ``auto`` for automatic coverage,
+    ``suggestion``, ``contract`` for a data-contract clause, or ``imported``; only the
+    dimension, tags, ``enabled`` and snooze of an imported check can change),
     the expectation type, ``engine`` (ADR 0036 — ``gx`` unless it was authored
     against a platform-native engine like ``dmf``), its DQ dimension (accuracy /
     completeness / consistency / integrity / timeliness / uniqueness / validity,
@@ -2600,6 +2606,9 @@ def get_suite_performance() -> list[dict[str, Any]]:
 def export_suite(suite_id: str) -> dict[str, Any]:
     """Export a suite as a portable document you can review or re-create elsewhere.
 
+    An imported suite (``origin: imported`` in ``list_suites``) is refused: its checks mirror a
+    provider's tests, which no document can re-create.
+
     Use this for 'show me the whole orders suite', 'copy these checks to the QA
     suite', or to diff two suites' definitions against each other. Returns the
     suite's name and description plus every check in stable creation order, each
@@ -2804,6 +2813,10 @@ def create_check(
 ) -> dict[str, Any]:
     """Add a new check (a Great Expectations expectation, by default) to a
     suite. Requires edit access to the suite. Returns the created check's id.
+
+    It refuses a suite with ``origin: imported`` (see ``list_suites``; not the same as a suite
+    made by ``import_suite``): its checks mirror a provider's tests, and only the test-results
+    import changes them.
 
     Use this for 'add a null check on email to the customer suite'. ``name`` is a
     human label; ``expectation_type`` is a GX expectation (e.g.
@@ -3093,6 +3106,10 @@ def update_check(
 ) -> dict[str, Any]:
     """Change an existing check's definition, or switch it off or on — a partial update.
 
+    On an imported check (``origin: imported`` in ``list_checks``) only ``dimension``,
+    ``tags`` and ``enabled`` may change; any other field is refused, because the provider owns
+    the definition and the next import would overwrite it. ``snooze_check`` works as usual.
+
     Use this for 'loosen the null check on email to warn at 2%' or 'rename that
     check'. Omitted **arguments** are left as they were.
 
@@ -3241,6 +3258,8 @@ def restore_check_version(
 ) -> dict[str, Any]:
     """Put a check back to one of its earlier versions.
 
+    An imported check (``origin: imported``) is refused: the provider owns its definition.
+
     Use this for 'undo that threshold change' or 'restore the orders row-count
     check to how it was on Monday'. Get ``version_no`` from
     ``list_check_versions`` — do not guess it.
@@ -3299,6 +3318,9 @@ def restore_check_version(
 def delete_check(suite_id: str, check_id: str) -> dict[str, Any]:
     """Permanently delete a check from a suite — **and every result it ever
     recorded**.
+
+    An imported check (``origin: imported``) is refused: the next import would bring it back.
+    Switch it off with ``update_check`` instead.
 
     Use this for 'remove the row-count check from the orders suite', but read the
     scope first: the delete cascades. The check, its version history, its stored
@@ -3408,6 +3430,10 @@ def dryrun_check(
 ) -> dict[str, Any]:
     """Preview a check against live data WITHOUT saving it.
 
+    It refuses a suite with ``origin: imported`` (see ``list_suites``; not the same as a suite
+    made by ``import_suite``): its checks mirror a provider's tests, and only the test-results
+    import changes them.
+
     Use this before ``create_check`` — 'would a not-null check on email pass
     right now?' — to see what a rule would actually do against the suite's real
     target. Nothing is persisted: no check row, no run, no result. Takes the same
@@ -3460,6 +3486,7 @@ def dryrun_check(
     _reject_nul(name="", expectation_type=expectation_type, kind=kind, config=config or {})
     with _ctx() as (session, user), _service_errors():
         suite = require_permission(session, sid, user.id, minimum="edit")
+        import_guard.refuse_imported_suite(suite, action="dry-run a check")
         connection = session.get(Connection, suite.connection_id)
         if connection is None:
             raise ToolError("suite has no connection")
@@ -3567,6 +3594,8 @@ def create_schedule(
     enabled: bool = True,
 ) -> dict[str, Any]:
     """Schedule a suite to run automatically on a cron expression.
+
+    It refuses a suite with ``origin: imported`` (see ``list_suites``): DataQ never runs it.
 
     Use this for 'run the orders suite every night at 2am'. ``cron`` is a
     standard five-field expression (``0 2 * * *``) and ``timezone`` is an IANA
@@ -3745,6 +3774,9 @@ def create_trigger_binding(
 ) -> dict[str, Any]:
     """Run a suite automatically whenever an orchestrator pipeline — or another
     suite — succeeds.
+
+    It refuses a suite with ``origin: imported`` (see ``list_suites``), as the suite to run
+    and as the upstream suite: DataQ never runs it, so the binding would never fire.
 
     Use this for 'run the orders checks after the nightly load finishes'. Binds
     pipeline/DAG ``pipeline_or_dag_id`` on ``provider`` (adf / airflow / dbt) in
@@ -4180,6 +4212,9 @@ def import_suite(
 ) -> dict[str, Any]:
     """Create a whole suite in one call, from an exported suite document.
 
+    A suite made here has ``origin: user``: it is not an ``origin: imported`` suite,
+    which only the test-results import creates, and such a suite cannot be exported.
+
     Use this to copy a suite between environments — ``export_suite`` the source,
     then import the document onto a different connection ('recreate the orders
     suite against the QA warehouse'). ``checks`` is the exported document's check
@@ -4256,13 +4291,18 @@ def update_suite(
 ) -> dict[str, Any]:
     """Change a suite's name, description, tags, or **what it runs against**.
 
+    A suite with ``origin: imported`` (a provider's test results; see ``list_suites``)
+    refuses a change of ``target``; its name, description and tags can still change. That
+    is unrelated to a suite created with ``import_suite`` (``origin: user``), whose target
+    you set here.
+
     ``tags`` **replaces** the suite's workspace labels (lower-cased, trimmed; a new
     name creates the tag; ``[]`` clears them) — send the full list from
     ``list_suites`` plus the new name to add one.
 
     Use this for 'point the orders suite at ANALYTICS.ORDERS_V2', 'rename it', or
-    — most often — to give a newly imported suite a run target, since a suite
-    without one cannot be run at all.
+    — most often — to give a suite just created by ``import_suite`` a run target, since a
+    suite without one cannot be run at all.
 
     ``target`` says which dataset the suite's checks execute against, and its
     shape depends on the connection's type: ``{"table": ..., "schema": ...}`` for
@@ -4391,6 +4431,9 @@ def set_column_policy(
     identifier_column: Annotated[str, Field(max_length=255)] | None = None,
 ) -> dict[str, Any]:
     """Set which columns are masked in this suite's failing-sample rows.
+
+    It refuses a suite with ``origin: imported`` (see ``list_suites``): its results come
+    from a provider's import, not from a run, so the policy cannot be set on it.
 
     Use this to apply what ``suggest_column_policy`` proposed, or to act on 'mask
     the email column in failure samples'. ``pii_columns`` are always masked;

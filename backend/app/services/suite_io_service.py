@@ -28,6 +28,7 @@ from backend.app.services import (
     audit_service,
     check_service,
     coverage_settings_service,
+    import_guard,
     suite_service,
 )
 from backend.app.services.check_dimension import derive_dimension
@@ -71,7 +72,9 @@ def export_suite(
     session: Session, suite: Suite, *, checks: list[Check] | None = None
 ) -> dict[str, Any]:
     """Build a portable document from an already-loaded, authorised suite. ``checks`` — the
-    suite's checks in `CHECK_ORDER`, when the caller already loaded them."""
+    suite's checks in `CHECK_ORDER`, when the caller already loaded them. An imported suite
+    is refused: its checks are a provider's tests, which no document can recreate."""
+    import_guard.refuse_imported_suite(suite, action="export this suite")
     # The listing order (`CHECK_ORDER`), so an export reads like the checks list.
     if checks is None:
         checks = list(
@@ -438,6 +441,7 @@ def apply_document(
     change then goes through the same service call a UI edit uses, so it gets its own
     version and audit event.
     """
+    import_guard.refuse_imported_suite(suite, action="apply a document to this suite")
     if repeated := _duplicates([c["name"] for c in checks]):
         raise SuiteImportInvalidError(
             "checks are matched by name, and the document names some more than once: "

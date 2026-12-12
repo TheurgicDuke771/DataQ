@@ -35,7 +35,7 @@ from backend.app.db.models import (
     Schedule,
     Suite,
 )
-from backend.app.services import audit_service, cron, suite_authz
+from backend.app.services import audit_service, cron, import_guard, suite_authz
 from backend.app.services.asset_service import resolve_and_upsert_asset
 from backend.app.services.check_dimension import derive_dimension
 from backend.app.services.check_service import record_check_version
@@ -839,6 +839,8 @@ def link_suite(
         suite.contract_id = None
         suite.contract_object = None
         return
+    # A contract derives checks into its suites; an imported suite's checks are the provider's.
+    import_guard.refuse_imported_suite(suite, action="link a data contract")
     visible = get_contract(session, contract_id, actor_id)
     contract = visible.contract
     objects = {o.get("name") for o in contract.spec.get("schema") or () if isinstance(o, dict)}

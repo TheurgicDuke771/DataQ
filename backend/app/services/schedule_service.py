@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Schedule
-from backend.app.services import audit_service, cron, suite_service
+from backend.app.services import audit_service, cron, import_guard, suite_service
 from backend.app.services.suite_authz import require_permission
 
 log = get_logger(__name__)
@@ -32,7 +32,8 @@ def create_schedule(
 ) -> Schedule:
     """Create a schedule. Requires `edit` on the target suite (404/403 otherwise)."""
     # Proves the suite exists (404) and the caller may automate it (403).
-    require_permission(session, suite_id, user_id, minimum="edit")
+    suite = require_permission(session, suite_id, user_id, minimum="edit")
+    import_guard.refuse_imported_suite(suite, action="schedule this suite")
     next_run_at = cron.next_fire(cron_expr, timezone)  # validates cron + tz (422)
 
     schedule = Schedule(

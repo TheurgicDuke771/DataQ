@@ -29,7 +29,7 @@ from backend.app.db.models import (
     TriggerBinding,
     suite_tags,
 )
-from backend.app.services import audit_service, run_target, tag_service
+from backend.app.services import audit_service, import_guard, run_target, tag_service
 from backend.app.services.asset_service import resolve_and_upsert_asset
 from backend.app.services.column_classification import is_sensitive
 
@@ -216,6 +216,8 @@ def update_suite(
     transaction (so it shares the one `suite.update` audit event); the caller supplies it, which
     keeps the contract service out of this module's imports."""
     suite = get_suite(session, suite_id)
+    if target is not None:
+        import_guard.refuse_imported_suite(suite, action="change the run target")
     # Before ANY field is mutated — a snapshot taken later would record the new
     # state as the old one, which is worse than no `before` at all.
     audit_before = audit_service.snapshot("suite", suite)
@@ -268,6 +270,7 @@ def set_column_policy(
     ``identifier_column`` (a non-PII row locator) + the always-masked ``pii_columns``.
     """
     suite = get_suite(session, suite_id)
+    import_guard.refuse_imported_suite(suite, action="set a sample redaction policy")
     audit_before = audit_service.snapshot("suite", suite)
     #: The stored policy, read before it is replaced — the source for any field
     #: this call left unspecified (see the tri-state note below).
