@@ -30,6 +30,7 @@ lists which).
 - [Data contracts (ODCS)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/data-contracts/index.md): A data contract is a team's written promise about a dataset: its columns, the quality rules it
 - [Datasources & checks](https://theurgicduke771.github.io/DataQ/docs/latest/guides/datasources-checks/index.md): How to connect each datasource, point a suite at a target, and author each kind of check. For
 - [Features overview](https://theurgicduke771.github.io/DataQ/docs/latest/guides/features/index.md): A tour of what DataQ does, by area. Each section links to the guide that covers it in full.
+- [Incidents & ownership](https://theurgicduke771.github.io/DataQ/docs/latest/guides/incidents/index.md): An incident is DataQ's record of one check failing on one asset. It opens on the first failing
 - [AI assistants (MCP)](https://theurgicduke771.github.io/DataQ/docs/latest/guides/mcp-setup/index.md): DataQ ships a built-in [MCP](https://modelcontextprotocol.io) server so AI assistants — Claude Desktop, Claude.ai, VS Code / GitHub Copilot, Cursor — can answer
 - [Notifications & alerting](https://theurgicduke771.github.io/DataQ/docs/latest/guides/notifications/index.md): DataQ alerts on run outcomes over **Microsoft Teams**, **Slack**, **email** and generic
 - [Orchestration](https://theurgicduke771.github.io/DataQ/docs/latest/guides/orchestration/index.md): DataQ **observes** your pipelines and can **run check suites when they finish** — it does

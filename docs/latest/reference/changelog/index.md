@@ -56,6 +56,8 @@ section below.
   with a count of owned suites they cannot see. Incident entries in the notification bell say
   whether the asset is yours, upstream of yours, or the incident was assigned to you, and how many
   incidents a folded entry holds.
+- **A guide to incidents and ownership.** A new page covers the incident lifecycle, assigning
+  an incident, who owns an asset, and who is told when an incident opens.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per

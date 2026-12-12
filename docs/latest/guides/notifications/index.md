@@ -105,7 +105,8 @@ sees alerts from that point on, not the history.
 
 ### Incidents routed to asset owners
 
-When an incident opens, DataQ also tells the people who own the data. The entries go only to
+When an incident opens, DataQ also tells the people who own the data ([Incidents & ownership](incidents.md)
+covers who owns what). The entries go only to
 the in-app feed. Teams, Slack, email and webhook channels keep alerting per suite, as
 configured.
 
