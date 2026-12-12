@@ -1411,6 +1411,10 @@ def update_check(
         permitted_stored_type=check.expectation_type,
     )
 
+    # Labels first: `set_tags` queries, and its autoflush would clear the fields below from
+    # `is_modified`, so the definition change would get no version (#3047).
+    if tags is not None:
+        tag_service.set_tags(session, check, tags)
     if name is not None:
         check.name = name
     if expectation_type is not None:
@@ -1428,8 +1432,6 @@ def update_check(
         check.engine = engine
     if enabled is not None:
         check.enabled = enabled
-    if tags is not None:
-        tag_service.set_tags(session, check, tags)
     check = _record_version_and_commit(
         session, check, check_id, actor_id, audit_action="check.update", audit_before=audit_before
     )
