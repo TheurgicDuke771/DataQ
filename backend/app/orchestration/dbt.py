@@ -285,13 +285,12 @@ _TEST_STATUS_MAP = {
     "error": "error",
     "skipped": "skipped",
 }
-#: A result message is the adapter's error text; bounded so one test cannot bloat a result row.
-_TEST_MESSAGE_MAX = 2048
 
 
 def _test_result(test: ManifestTest, entry: dict[str, Any]) -> ExternalTestResult:
+    """dbt's free-text ``message`` is not read: it can quote compiled SQL and row values
+    (ADR 0057 §7)."""
     failures = entry.get("failures")
-    message = entry.get("message")
     elapsed = entry.get("execution_time")
     return ExternalTestResult(
         unique_id=test.unique_id,
@@ -302,7 +301,6 @@ def _test_result(test: ManifestTest, entry: dict[str, Any]) -> ExternalTestResul
         severity=test.severity,
         status=_TEST_STATUS_MAP.get(str(entry.get("status", "")).lower(), "error"),
         failures=failures if isinstance(failures, int) and not isinstance(failures, bool) else None,
-        message=message[:_TEST_MESSAGE_MAX] if isinstance(message, str) and message else None,
         execution_time_s=(
             float(elapsed)
             if isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ from backend.app.orchestration import dbt as dbt_mod
 from backend.app.orchestration.base import (
     EXTERNAL_TEST_STATUSES,
     ExternalTestBatch,
+    ExternalTestResult,
     ExternalTestsUnavailable,
 )
 from backend.app.orchestration.dbt import DbtProvider
@@ -89,7 +90,6 @@ def test_a_run_reads_back_its_tests_with_the_models_they_check(tmp_path: Path) -
     )
     assert result.attached_to in batch.datasets
     assert result.severity == "error"
-    assert result.message is None
     assert isinstance(result.execution_time_s, float)
 
 
@@ -198,17 +198,12 @@ def test_an_elapsed_time_that_is_not_a_number_is_unknown(tmp_path: Path, value: 
     assert result.execution_time_s is None
 
 
-def test_a_long_message_is_cut_to_the_bound(tmp_path: Path) -> None:
-    run_results = _with_result(_NOT_NULL, status="error", message="x" * 10_000)
-    result = _result(_read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST)))
-    assert result.message == "x" * dbt_mod._TEST_MESSAGE_MAX
-
-
-@pytest.mark.parametrize("value", ["", 42, None])
-def test_an_empty_or_non_text_message_is_none(tmp_path: Path, value: Any) -> None:
-    run_results = _with_result(_NOT_NULL, message=value)
-    result = _result(_read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST)))
-    assert result.message is None
+def test_the_message_never_leaves_the_artefact(tmp_path: Path) -> None:
+    """dbt's message can quote compiled SQL and the values it found (ADR 0057 §7)."""
+    run_results = _with_result(_NOT_NULL, status="fail", message="Got 1 result: ssn=078-05-1120")
+    batch = _read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST))
+    assert "078-05-1120" not in repr(batch)
+    assert "message" not in {f.name for f in fields(ExternalTestResult)}
 
 
 def test_entries_that_are_not_manifest_tests_are_left_out(tmp_path: Path) -> None:
@@ -266,10 +261,9 @@ def test_a_real_run_reads_every_outcome(tmp_path: Path) -> None:
     assert sorted({r.status for r in batch.results}) == sorted(EXTERNAL_TEST_STATUSES)
 
 
-def test_a_real_failing_test_carries_its_count_and_message(tmp_path: Path) -> None:
+def test_a_real_failing_test_carries_its_count(tmp_path: Path) -> None:
     failed = _by_name(_outcomes(tmp_path))["accepted_values_mart_order_revenue_line_count__1"]
     assert (failed.status, failed.failures, failed.severity) == ("fail", 11, "error")
-    assert failed.message == "Got 11 results, configured to fail if != 0"
     assert (failed.test_type, failed.column) == ("accepted_values", "line_count")
 
 
@@ -278,15 +272,14 @@ def test_a_real_warning_is_a_warn_severity_test(tmp_path: Path) -> None:
     assert (warned.status, warned.failures, warned.severity) == ("warn", 10, "warn")
 
 
-def test_a_real_error_has_no_count_and_keeps_the_adapters_text(tmp_path: Path) -> None:
+def test_a_real_error_has_no_count(tmp_path: Path) -> None:
     errored = _by_name(_outcomes(tmp_path))["assert_errors_at_run_time"]
     assert (errored.status, errored.failures, errored.test_type) == ("error", None, "singular")
-    assert errored.message is not None and errored.message.startswith("Database Error")
 
 
-def test_a_real_skipped_test_has_no_count_or_message(tmp_path: Path) -> None:
+def test_a_real_skipped_test_has_no_count(tmp_path: Path) -> None:
     skipped = _by_name(_outcomes(tmp_path))["not_null_broken_model_x"]
-    assert (skipped.status, skipped.failures, skipped.message) == ("skipped", None, None)
+    assert (skipped.status, skipped.failures) == ("skipped", None)
     assert skipped.execution_time_s == 0.0
 
 

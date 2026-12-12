@@ -55,7 +55,6 @@ class ExternalTestResult:
     severity: str | None
     status: str
     failures: int | None
-    message: str | None
     execution_time_s: float | None
 
 
