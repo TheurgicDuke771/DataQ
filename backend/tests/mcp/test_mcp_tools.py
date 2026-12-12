@@ -4515,6 +4515,30 @@ def test_get_asset_counts_the_suites_it_cannot_name(db_session: Any, monkeypatch
     assert out["restricted_suite_count"] == 1
 
 
+def test_get_asset_withholds_a_suite_owner_it_cannot_name_and_counts_the_suite(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    """`owners: []` alone would read as "unowned"; `owner_source` and the count say otherwise."""
+    owner = _user(db_session)
+    outsider = _user(db_session, email="outsider-own@acme.io")
+    asset = _asset(db_session)
+    suite = _suite(db_session, owner)
+    suite.asset_id = asset.id
+    db_session.commit()
+
+    _as(monkeypatch, db_session, outsider)
+    hidden = server.get_asset(str(asset.id))
+    _as(monkeypatch, db_session, owner)
+    shown = server.get_asset(str(asset.id))
+
+    assert (hidden["owners"], hidden["owner_source"], hidden["restricted_owner_suite_count"]) == (
+        [],
+        "suite",
+        1,
+    )
+    assert [o["id"] for o in shown["owners"]] == [str(owner.id)]
+
+
 def test_get_asset_qualifies_lineage_when_a_source_is_failing(
     db_session: Any, monkeypatch: Any
 ) -> None:

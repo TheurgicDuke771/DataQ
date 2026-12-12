@@ -1096,3 +1096,89 @@ def test_a_column_name_with_a_slash_can_be_dismissed(
     _as(admin)
     resp = _dismiss(client, world["asset_x"], "contact/email", True)
     assert resp.status_code == 200 and resp.json()["effect"] == "dismissed"
+
+
+# ── effective owners (ADR 0056 §3) ───────────────────────────────────────────
+
+
+def _owner_fields(client: TestClient, asset_id: Any) -> tuple[set[str], str, int]:
+    resp = client.get(f"/api/v1/assets/{asset_id}")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    return (
+        {o["email"] for o in body["owners"]},
+        body["owner_source"],
+        body["restricted_owner_suite_count"],
+    )
+
+
+def test_suite_owners_are_named_only_through_suites_the_reader_can_view(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    other = _user(db, "other-owner@example.com")
+    s4 = _suite(db, other, world["conn"], name="Orders other", table="ORDERS")
+    assert s4.asset_id == world["asset_x"]
+    reader = _user(db, "reader@example.com")
+    _share(db, world["s1"], reader, "view")
+
+    _as(world["owner"])
+    as_owner = _owner_fields(client, world["asset_x"])
+    _as(reader)
+    as_reader = _owner_fields(client, world["asset_x"])
+    _as(other)
+    as_other = _owner_fields(client, world["asset_x"])
+
+    # Withheld suites are counted, whoever owns them: the reader sees s1 only, so s2 (whose
+    # owner is still named through s1) and s4 both count.
+    assert as_owner == ({"owner@example.com"}, "suite", 1)
+    assert as_reader == ({"owner@example.com"}, "suite", 2)
+    assert as_other == ({"other-owner@example.com"}, "suite", 2)
+
+
+def test_a_workspace_admin_sees_every_suite_owner(
+    client: TestClient, world: dict[str, Any], make_workspace_admin: Any
+) -> None:
+    db = client_db(client)
+    other = _user(db, "other2@example.com")
+    _suite(db, other, world["conn"], name="Orders more", table="ORDERS")
+    admin = _user(db, _ADMIN_EMAIL)
+    make_workspace_admin(_ADMIN_EMAIL)
+    _as(admin)
+    assert _owner_fields(client, world["asset_x"]) == (
+        {"owner@example.com", "other2@example.com"},
+        "suite",
+        0,
+    )
+
+
+def test_an_explicit_owner_wins_and_is_workspace_visible(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    steward = _user(db, "steward@example.com")
+    asset = db.get(Asset, world["asset_x"])
+    asset.owner_user_id = steward.id
+    db.commit()
+    outsider = _user(db, "outsider-owner@example.com")
+    _as(outsider)
+    assert _owner_fields(client, world["asset_x"]) == ({"steward@example.com"}, "asset", 0)
+
+
+def test_owners_follow_a_suite_transfer_at_once(client: TestClient, world: dict[str, Any]) -> None:
+    db = client_db(client)
+    heir = _user(db, "heir-owner@example.com")
+    for suite in (world["s1"], world["s2"]):
+        suite.created_by = heir.id
+    db.commit()
+    _as(heir)
+    assert _owner_fields(client, world["asset_x"]) == ({"heir-owner@example.com"}, "suite", 0)
+
+
+def test_an_asset_nobody_owns_says_none(client: TestClient, world: dict[str, Any]) -> None:
+    db = client_db(client)
+    for suite in (world["s1"], world["s2"]):
+        suite.created_by = None
+    db.commit()
+    _as(world["owner"])
+    assert _owner_fields(client, world["asset_x"]) == (set(), "none", 0)
