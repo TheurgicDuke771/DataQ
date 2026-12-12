@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_016achX6BowDkRLmvY52RkXk",
+  "agent_id": "a89408b0984f3fb65",
+  "subagent_type": "mcp-honesty-reviewer",
+  "task_description": "MCP honesty review of run guard",
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 47564,
+    "cache_read_tokens": 116106,
+    "output_tokens": 3068,
+    "api_call_count": 4
+  },
+  "started_at": "2026-12-12T12:16:02.353617+05:30",
+  "completed_at": "2026-12-12T12:16:29.631748+05:30"
+}

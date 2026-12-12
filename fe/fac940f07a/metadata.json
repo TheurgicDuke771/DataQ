@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "fefac940f07a",
+  "strategy": "manual-commit",
+  "branch": "feat/2979-run-guard",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/tests/worker/test_tasks.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/fe/fac940f07a/0/metadata.json",
+      "transcript": "/fe/fac940f07a/0/full.jsonl",
+      "compact_transcript": "/fe/fac940f07a/0/transcript.jsonl",
+      "content_hash": "/fe/fac940f07a/0/content_hash.txt",
+      "prompt": "/fe/fac940f07a/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 50,
+    "cache_creation_tokens": 27412,
+    "cache_read_tokens": 5359293,
+    "output_tokens": 14024,
+    "api_call_count": 25,
+    "subagent_tokens": {
+      "input_tokens": 12,
+      "cache_creation_tokens": 115229,
+      "cache_read_tokens": 170985,
+      "output_tokens": 3290,
+      "api_call_count": 6
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 177,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 93,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
