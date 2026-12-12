@@ -6,8 +6,8 @@ run against), and the description is the opening of what an AI assistant is show
 
 | | Count |
 |---|---|
-| Tools | 60 |
-| Read-only | 35 |
+| Tools | 61 |
+| Read-only | 36 |
 | Changes state | 19 |
 | Live probe | 6 |
 
@@ -39,6 +39,7 @@ connection mutation, and a credential must never transit an LLM.
 | `get_suite_performance` | any signed-in user | Rank the suites by data-quality health, worst first. |
 | `get_suite_results` | `view` on the suite | Get the latest data-quality run results for one suite. |
 | `list_assets` | any signed-in user | List the data assets (tables, views, files) DataQ knows about, with health. |
+| `list_assignable_users` | `view` on the incident's suite | List who an incident can be assigned to: everyone with edit on its suite. |
 | `list_check_versions` | `view` on the suite | Get one check's edit history — how its definition has changed over time. |
 | `list_checks` | `view` on the suite | List the checks (rules and monitors) configured on one suite. |
 | `list_connections` | any signed-in user | List the configured datasource and orchestration connections, with health. |

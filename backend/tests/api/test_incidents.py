@@ -731,7 +731,7 @@ def test_the_assignable_users_are_exactly_those_with_edit(
     assert _assign(client, world["incident"], editor.id).status_code == 200
 
 
-def test_the_assignable_list_needs_edit_and_hides_from_outsiders(
+def test_the_assignable_list_needs_view_and_hides_from_outsiders(
     client: TestClient, world: dict[str, Any]
 ) -> None:
     db = client_db(client)
@@ -743,7 +743,8 @@ def test_the_assignable_list_needs_edit_and_hides_from_outsiders(
     as_viewer = client.get(url)
     _as(outsider)
     as_outsider = client.get(url)
-    assert (as_viewer.status_code, as_outsider.status_code) == (403, 404)
+    assert (as_viewer.status_code, as_outsider.status_code) == (200, 404)
+    assert str(viewer.id) not in {row["id"] for row in as_viewer.json()}
 
 
 def test_view_share_cannot_assign_403_and_outsider_404(
