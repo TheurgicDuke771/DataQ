@@ -1582,18 +1582,16 @@ class Incident(Base):
         # #1245: the `/incidents` page order — `last_seen_at`, not `created_at`, because the
         # list orders, filters and windows on the most recent breach (`list_incidents`).
         Index("ix_incidents_last_seen_id", text("last_seen_at DESC"), text("id DESC")),
-        # The "assigned to" filter over active incidents (ADR 0056).
+        # The "assigned to" filter (ADR 0056), in page order. Partial on IS NOT NULL only, which a
+        # bound `assignee_user_id = $1` implies, so a generic plan reaches it under any driver.
         Index(
             "ix_incidents_active_assignee",
             "assignee_user_id",
             text("last_seen_at DESC"),
             text("id DESC"),
-            postgresql_where=text(
-                "status IN ("
-                + ", ".join(f"'{s}'" for s in INCIDENT_ACTIVE_STATUSES)
-                + ") AND assignee_user_id IS NOT NULL"
-            ),
+            postgresql_where=text("assignee_user_id IS NOT NULL"),
         ),
+        Index("ix_incidents_assigned_by", "assigned_by"),
         # The dedup guarantee; the engine's ON CONFLICT index_where mirrors this predicate — keep
         # the two in sync.
         Index(

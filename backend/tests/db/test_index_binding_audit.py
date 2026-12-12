@@ -105,15 +105,9 @@ _GENERIC_PLANS = [
     ),
     (
         "ix_incidents_active_assignee",
-        "SELECT id FROM incidents WHERE status IN ('open', 'acknowledged') "
-        "AND assignee_user_id = $1 ORDER BY last_seen_at DESC, id DESC LIMIT $2",
+        "SELECT id FROM incidents WHERE assignee_user_id = $1 "
+        "ORDER BY last_seen_at DESC, id DESC LIMIT $2",
         True,
-    ),
-    (
-        "ix_incidents_active_assignee",
-        "SELECT id FROM incidents WHERE status IN ($1, $2) AND assignee_user_id = $3 "
-        "ORDER BY last_seen_at DESC, id DESC LIMIT $4",
-        False,
     ),
     # The retention sweeps send the JSON key, the type name and the `?` operand as parameters.
     (

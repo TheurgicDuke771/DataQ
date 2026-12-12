@@ -130,7 +130,9 @@ what a recipient who cannot see the failing suite may be told.
 
 10. **Migrations are additive and two-step** (rules 30–31). Nothing is dropped.
     - `incidents` gains `assignee_user_id`, `assigned_at` and `assigned_by` (nullable), with a
-      partial index on active incidents by assignee for the filter.
+      partial index on assigned incidents (`assignee_user_id IS NOT NULL`) for the filter. *As
+      shipped:* not limited to active incidents, because the filter matches any status and a
+      status predicate sent as a parameter would keep a generic plan off the index.
     - `notifications` gains `kind` (server default `run`), `asset_id` (the upstream asset of a
       downstream entry; nullable FK to `assets`, `ON DELETE CASCADE`), `occurrences` (default 1)
       and `last_occurred_at`, with an index on `(user_id, kind, asset_id, last_occurred_at)` for

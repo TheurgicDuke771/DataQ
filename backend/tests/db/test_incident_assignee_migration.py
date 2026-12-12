@@ -110,6 +110,7 @@ def test_down_then_up_keeps_old_rows_as_run_entries(
     assert _NOTIFICATION_COLUMNS <= _columns(db_session, "notifications")
     assert _indexes(db_session) == {
         "ix_incidents_active_assignee",
+        "ix_incidents_assigned_by",
         "ix_notifications_owner_fold",
         "ix_notifications_asset_id",
     }
@@ -135,9 +136,32 @@ def test_the_kind_vocabulary_is_closed(db_session: Any) -> None:
         )
 
 
-def test_the_assignee_index_covers_only_active_assigned_incidents(db_session: Any) -> None:
+def test_the_assignee_index_covers_only_assigned_incidents(db_session: Any) -> None:
     indexdef = db_session.scalar(
         text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_incidents_active_assignee'")
     )
-    assert "assignee_user_id IS NOT NULL" in indexdef
-    assert "'open'" in indexdef and "'acknowledged'" in indexdef
+    assert indexdef.endswith("WHERE (assignee_user_id IS NOT NULL)")
+
+
+def test_a_retry_after_a_partial_upgrade_completes(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The autocommit block commits the columns before the revision is stamped, so a failed
+    index build is retried against a schema that already has them."""
+    db_session.execute(text("DROP INDEX ix_notifications_owner_fold"))
+    db_session.execute(
+        text(
+            "UPDATE pg_index SET indisvalid = false "
+            "WHERE indexrelid = 'ix_incidents_active_assignee'::regclass"
+        )
+    )
+
+    _run(db_session, monkeypatch, "upgrade")
+
+    assert _indexes(db_session) >= {"ix_notifications_owner_fold", "ix_incidents_active_assignee"}
+    assert db_session.scalar(
+        text(
+            "SELECT indisvalid FROM pg_index "
+            "WHERE indexrelid = 'ix_incidents_active_assignee'::regclass"
+        )
+    )
