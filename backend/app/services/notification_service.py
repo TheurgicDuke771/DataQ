@@ -133,9 +133,23 @@ def _is_private_or_reserved(ip_str: str) -> bool:
     )
 
 
+class WebhookHostUnresolvedError(OSError):
+    """The webhook's host did not resolve, so whether it is allowed is unknown. Nothing is
+    sent to it; unlike a blocked host, it may resolve on the next attempt."""
+
+
 def is_safe_generic_webhook_url(url: str) -> bool:
+    """`check_generic_webhook_url`, failing closed: an unresolvable host is not safe."""
+    try:
+        return check_generic_webhook_url(url)
+    except WebhookHostUnresolvedError:
+        return False
+
+
+def check_generic_webhook_url(url: str) -> bool:
     """True iff ``url`` is https with a hostname that resolves to no private,
-    loopback, link-local, reserved, multicast, or unspecified address.
+    loopback, link-local, reserved, multicast, or unspecified address. Raises
+    `WebhookHostUnresolvedError` when the hostname does not resolve.
 
     A generic outbound webhook (#1662) has no fixed vendor allowlist — PagerDuty,
     Opsgenie, ServiceNow, Jira, and a self-hosted receiver are all legitimate
@@ -155,7 +169,9 @@ def is_safe_generic_webhook_url(url: str) -> bool:
         pass  # not a literal IP — resolve it below
     try:
         infos = socket.getaddrinfo(hostname, None)
-    except OSError:
+    except OSError as exc:
+        raise WebhookHostUnresolvedError("the webhook host did not resolve") from exc
+    except UnicodeError:  # a label IDNA cannot encode (over 63 characters): never valid
         return False
     # Every resolved address must be safe — a hostname resolving to even one
     # private/internal address is a DNS-rebinding-style SSRF vector.
@@ -164,7 +180,11 @@ def is_safe_generic_webhook_url(url: str) -> bool:
 
 def assert_safe_generic_webhook_url(url: str) -> None:
     """Raise ``InvalidWebhookError`` unless ``url`` passes the generic-webhook SSRF guard."""
-    if not is_safe_generic_webhook_url(url):
+    try:
+        safe = check_generic_webhook_url(url)
+    except WebhookHostUnresolvedError:
+        raise InvalidWebhookError("webhook host could not be resolved; check the URL") from None
+    if not safe:
         raise InvalidWebhookError(
             "webhook must be an https URL that does not resolve to a private, "
             "loopback, or otherwise internal network address"

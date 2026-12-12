@@ -315,3 +315,37 @@ def test_an_smtp_read_timeout_is_classified_as_a_timeout() -> None:
         timed_out = exc
     assert delivery.classify_delivery_error(timed_out)[0] == "timeout"
     assert delivery.classify_delivery_error(plain)[0] == "unreachable"
+
+
+def _unresolved() -> BaseException:
+    from backend.app.services.notification_service import WebhookHostUnresolvedError
+
+    return delivery.mark_not_delivered(
+        WebhookHostUnresolvedError("the webhook host did not resolve")
+    )
+
+
+def test_a_host_that_did_not_resolve_is_retried_and_never_sent_to_unchecked() -> None:
+    checks: list[str] = []
+
+    def _allowed(url: str) -> bool:
+        checks.append(url)
+        if len(checks) == 1:
+            raise _unresolved()  # DNS down for a moment
+        return True
+
+    receiver = _Receiver({})
+    waits: list[float] = []
+    (outcome,) = _send(receiver, ["a"], allowed=_allowed, sleep=waits.append)
+    assert (checks, receiver.calls, waits) == (["a", "a"], ["a"], [delivery.RETRY_BACKOFF_S])
+    assert outcome.status == "delivered"
+
+
+def test_a_host_that_never_resolves_fails_as_unreachable_not_blocked() -> None:
+    def _allowed(_url: str) -> bool:
+        raise _unresolved()
+
+    receiver = _Receiver({})
+    outcomes = _send(receiver, ["a", "b"], allowed=_allowed)
+    assert receiver.calls == []
+    assert {(o.status, o.reason) for o in outcomes} == {("failed", "unreachable")}
