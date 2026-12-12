@@ -89,6 +89,7 @@ from backend.app.services import (
     dashboard_service,
     delivery_service,
     dryrun_service,
+    import_guard,
     incident_service,
     live_probe,
     notification_service,
@@ -726,6 +727,12 @@ def list_suites() -> list[dict[str, Any]]:
     (null if it has never run). Scoped to suites the user owns or has a share on
     (a workspace-admin sees every suite).
 
+    ``origin`` is ``user`` for a suite a person made, ``auto`` for one automatic
+    coverage made, or ``imported`` for one that only holds the results of tests an
+    orchestration provider already ran. **An imported suite is never run by DataQ:
+    do not offer to run, schedule or bind it.** Its check counts are of those
+    imported tests.
+
     ``last_run.status`` is the **execution** status — a run is ``succeeded`` when
     DataQ managed to execute it, even if every check inside it failed. Never
     describe a suite as healthy from this field; use ``get_suite_results`` for
@@ -785,6 +792,7 @@ def list_suites() -> list[dict[str, Any]]:
                     "name": s.name,
                     "datasource": connection.type if connection else None,
                     "env": connection.env if connection else None,
+                    "origin": s.origin,
                     "check_count": int(check_count or 0),
                     # How many of those a run actually executes.
                     "enabled_check_count": int(enabled_counts.get(s.id, 0)),
@@ -2660,7 +2668,10 @@ def trigger_suite_run(suite_id: str) -> dict[str, Any]:
     Use this for 'run the orders suite'. Queues the suite and dispatches it to
     the worker, returning the new run's id and queued status — poll
     ``get_run_status`` with that id for progress. Requires edit access. Fails
-    fast if the suite has no valid run target configured.
+    fast if the suite has no valid run target configured. It refuses an imported
+    suite (``origin: imported`` in ``list_suites``) for everyone, editors included:
+    DataQ never runs it, so do not retry; its results arrive when the provider's
+    next build is imported.
 
     **You cannot choose the environment or the dataset here.** A run always uses
     the suite's own connection and run target, both fixed on the suite. If the
@@ -2685,6 +2696,7 @@ def trigger_suite_run(suite_id: str) -> dict[str, Any]:
     sid = _parse_uuid(suite_id, field="suite_id")
     with _ctx() as (session, user), _service_errors():
         suite = require_permission(session, sid, user.id, minimum="edit")
+        import_guard.ensure_runnable(suite)
         connection = session.get(Connection, suite.connection_id)
         if connection is None:
             raise ToolError("suite has no connection")

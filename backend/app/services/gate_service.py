@@ -15,8 +15,14 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
-from backend.app.db.models import ORCHESTRATION_PROVIDERS, SEVERITY_RANK, Run, TriggerBinding
-from backend.app.services import run_dispatch
+from backend.app.db.models import (
+    ORCHESTRATION_PROVIDERS,
+    SEVERITY_RANK,
+    Run,
+    Suite,
+    TriggerBinding,
+)
+from backend.app.services import import_guard, run_dispatch
 from backend.app.services.orchestration_service import insert_triggered_run, trigger_marker
 from backend.app.services.run_service import check_outcome_counts, operational_result_flags
 from backend.app.services.suite_authz import SuiteForbiddenError, require_permission
@@ -135,7 +141,8 @@ def _bound_suite_ids(
     env: str,
     trigger: bool,
 ) -> list[uuid.UUID]:
-    """The enabled bound suites, all of which the caller must be able to act on.
+    """The enabled bound suites, all of which the caller must be able to act on. An imported
+    suite (ADR 0057) is never run, so it has no verdict to wait for and is left out.
 
     A verdict that silently skipped a suite the caller can't see would pass a pipeline that
     one of its bound suites says to stop, so any such suite refuses the gate outright.
@@ -143,7 +150,10 @@ def _bound_suite_ids(
     suite_ids = sorted(
         set(
             session.scalars(
-                select(TriggerBinding.suite_id).where(
+                select(TriggerBinding.suite_id)
+                .join(Suite, Suite.id == TriggerBinding.suite_id)
+                .where(
+                    import_guard.RUNNABLE_SUITE,
                     TriggerBinding.provider == provider,
                     TriggerBinding.pipeline_or_dag_id == pipeline_or_dag_id,
                     TriggerBinding.env == env,

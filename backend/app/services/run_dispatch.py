@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from backend.app.core import platform_metrics, usage_telemetry
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Run, Suite
+from backend.app.services import import_guard
 from backend.app.worker.celery_app import (
     LLM_INVOKE_TASK_NAME,
     OTP_SEND_TASK_NAME,
@@ -30,7 +31,9 @@ _OTP_SEND_KWARGS_REPR = "{to: <redacted>, code: <redacted>}"
 
 
 def new_queued_run(suite: Suite, *, triggered_by: str) -> Run:
-    """A fresh ``queued`` `Run` for ``suite``, asset stamped at dispatch (ADR 0034)."""
+    """A fresh ``queued`` `Run` for ``suite``, asset stamped at dispatch (ADR 0034). Refuses
+    an imported suite (ADR 0057), which is never run."""
+    import_guard.ensure_runnable(suite)
     return Run(
         suite_id=suite.id,
         asset_id=suite.asset_id,

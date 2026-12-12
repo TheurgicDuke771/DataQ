@@ -51,6 +51,7 @@ from backend.app.db.models import (
     COMPARISON_KIND,
     FAILING_TIERS,
     GX_ENGINE,
+    IMPORTED_KIND,
     RESULT_OPERATIONAL_STATUSES,
     RESULT_STATUSES,
     RUN_STATUSES,
@@ -966,14 +967,21 @@ class RunProgress:
 
 
 def runnable_checks(session: Session, suite_id: uuid.UUID) -> list[Check]:
-    """The checks a run of this suite executes: every one that is switched on (#2369).
+    """The checks a run of this suite executes: every one that is switched on (#2369), and
+    never an imported one (ADR 0057), whose result comes from the provider.
 
     A switched-off check is not part of the run at all. It gets no result row, not even a
     ``skip``: a skip reads as "this data was not verified" on the asset and in the alert,
     which is a verdict about a check nobody asked to run.
     """
     return list(
-        session.scalars(select(Check).where(Check.suite_id == suite_id, Check.enabled.is_(True)))
+        session.scalars(
+            select(Check).where(
+                Check.suite_id == suite_id,
+                Check.enabled.is_(True),
+                Check.kind != IMPORTED_KIND,
+            )
+        )
     )
 
 

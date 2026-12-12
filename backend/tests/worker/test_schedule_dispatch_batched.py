@@ -143,6 +143,7 @@ def test_mixed_batch_disables_skips_and_fires(
         "due": 4,
         "dispatched": 2,
         "skipped_target": 1,
+        "skipped_imported": 0,
         "skipped_overlap": 0,
         "dispatch_failed": 0,
         "disabled": 1,

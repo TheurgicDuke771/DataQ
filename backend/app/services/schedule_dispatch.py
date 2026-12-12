@@ -34,7 +34,13 @@ from backend.app.core import platform_metrics, usage_telemetry
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.db.models import Connection, Run, Schedule, Suite
-from backend.app.services import cron, notification_feed_service, run_dispatch, run_target
+from backend.app.services import (
+    cron,
+    import_guard,
+    notification_feed_service,
+    run_dispatch,
+    run_target,
+)
 from backend.app.services.run_service import NON_TERMINAL_STATUSES
 
 log = get_logger(__name__)
@@ -309,7 +315,7 @@ def _dispatch_batch(
     suites = {
         row.id: row
         for row in session.execute(
-            select(Suite.id, Suite.target, Suite.asset_id, Connection.type)
+            select(Suite.id, Suite.target, Suite.asset_id, Suite.origin, Connection.type)
             .join(Connection, Connection.id == Suite.connection_id)
             .where(Suite.id.in_({c.suite_id for c in claimed}))
         )
@@ -318,6 +324,7 @@ def _dispatch_batch(
     outcomes = {
         "dispatched": 0,
         "skipped_target": 0,
+        "skipped_imported": 0,
         "skipped_overlap": 0,
         "dispatch_failed": 0,
         "disabled": 0,
@@ -345,6 +352,15 @@ def _dispatch_batch(
             continue
         # A schedule cascade-deletes with its suite, and the claim's row lock blocks that.
         suite = suites[suite_id]
+        if import_guard.is_imported(suite):
+            # Never run (ADR 0057). The schedule stays, so the refusal is visible in the log.
+            outcomes["skipped_imported"] += 1
+            log.warning(
+                "schedule_skipped_imported_suite",
+                schedule_id=str(schedule_id),
+                suite_id=str(suite_id),
+            )
+            continue
         if suite_id not in runnable:
             try:
                 run_target.resolve_target(suite.type, suite.target)
@@ -452,6 +468,7 @@ def dispatch_due_schedules(
         "due": 0,
         "dispatched": 0,
         "skipped_target": 0,
+        "skipped_imported": 0,
         "skipped_overlap": 0,
         "dispatch_failed": 0,
         "disabled": 0,
