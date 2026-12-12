@@ -237,7 +237,7 @@ URL); linking/unlinking a suite follows that suite's own `view`/`edit` grant.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/assets` · `/assets/{id}` | The monitored tables/files (ADR 0034/0037): health rollup, composing suites (grant-filtered), lineage. Paged, `X-Total-Count`. |
+| GET | `/assets` · `/assets/{id}` | The monitored tables/files (ADR 0034/0037): health rollup, composing suites (grant-filtered), lineage. Paged, `X-Total-Count`. The detail carries the effective `owners` and their `owner_source`: `asset` (set explicitly), `suite` (the owners of the suites on it) or `none`. Suite owners are named only through suites you can view, and `restricted_owner_suite_count` counts the rest. |
 | PATCH | `/assets/{id}` | Set owner / description (workspace-Admin-only). |
 | GET | `/assets/{id}/column-lineage` | Trace one column's lineage upstream or downstream. |
 | GET | `/incidents` · `/incidents/{id}` | Open/acknowledged/resolved incidents with the evidence card (suite-granted; 404-no-leak). Each carries `assignee` (null when nobody is assigned) and `assignee_has_access`; the list filters by `assignee=me\|none\|<user id>`. |

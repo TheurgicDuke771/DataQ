@@ -3230,7 +3230,7 @@ URL); linking/unlinking a suite follows that suite's own <code>view</code>/<code
 <tr>
 <td>GET</td>
 <td><code>/assets</code> · <code>/assets/{id}</code></td>
-<td>The monitored tables/files (ADR 0034/0037): health rollup, composing suites (grant-filtered), lineage. Paged, <code>X-Total-Count</code>.</td>
+<td>The monitored tables/files (ADR 0034/0037): health rollup, composing suites (grant-filtered), lineage. Paged, <code>X-Total-Count</code>. The detail carries the effective <code>owners</code> and their <code>owner_source</code>: <code>asset</code> (set explicitly), <code>suite</code> (the owners of the suites on it) or <code>none</code>. Suite owners are named only through suites you can view, and <code>restricted_owner_suite_count</code> counts the rest.</td>
 </tr>
 <tr>
 <td>PATCH</td>

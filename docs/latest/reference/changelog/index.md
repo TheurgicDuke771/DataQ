@@ -31,6 +31,10 @@ section below.
   assigned to them on the suites they hand over go to the new owner. Any other incident
   assigned to them is left unassigned. A resolved incident still shows who handled it. The
   receipt reports both counts.
+- **An asset says who owns it.** The asset detail, in the API and the assistant tools, lists
+  the asset's owners. Each owner is either the one an admin set on the asset, or the owners of
+  the suites that check it, and the detail says which. The owners of suites you cannot see
+  are counted rather than named.
 - **Several dbt projects can share an environment.** Register one dbt connection per project;
   an environment now holds one dbt connection per `project_name` instead of one in all (ADF and
   Airflow stay at one per environment). A job name can be listed on only one dbt connection per
