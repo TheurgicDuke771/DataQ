@@ -91,11 +91,11 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 ) -> Response[ErrorResponse | list[IncidentAssigneeRead]]:
-    """Who an incident can be assigned to (requires edit on its suite)
+    """Who an incident can be assigned to (requires view on its suite)
 
      The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees and
     workspace admins), sorted by name. These are exactly the users `PATCH /incidents/{id}/assignee`
-    accepts. The caller needs `edit` on the suite too.
+    accepts. The caller needs `view` on the suite, which already shows its shares.
 
     Args:
         incident_id (UUID):
@@ -124,11 +124,11 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 ) -> ErrorResponse | list[IncidentAssigneeRead] | None:
-    """Who an incident can be assigned to (requires edit on its suite)
+    """Who an incident can be assigned to (requires view on its suite)
 
      The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees and
     workspace admins), sorted by name. These are exactly the users `PATCH /incidents/{id}/assignee`
-    accepts. The caller needs `edit` on the suite too.
+    accepts. The caller needs `view` on the suite, which already shows its shares.
 
     Args:
         incident_id (UUID):
@@ -152,11 +152,11 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 ) -> Response[ErrorResponse | list[IncidentAssigneeRead]]:
-    """Who an incident can be assigned to (requires edit on its suite)
+    """Who an incident can be assigned to (requires view on its suite)
 
      The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees and
     workspace admins), sorted by name. These are exactly the users `PATCH /incidents/{id}/assignee`
-    accepts. The caller needs `edit` on the suite too.
+    accepts. The caller needs `view` on the suite, which already shows its shares.
 
     Args:
         incident_id (UUID):
@@ -183,11 +183,11 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 ) -> ErrorResponse | list[IncidentAssigneeRead] | None:
-    """Who an incident can be assigned to (requires edit on its suite)
+    """Who an incident can be assigned to (requires view on its suite)
 
      The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees and
     workspace admins), sorted by name. These are exactly the users `PATCH /incidents/{id}/assignee`
-    accepts. The caller needs `edit` on the suite too.
+    accepts. The caller needs `view` on the suite, which already shows its shares.
 
     Args:
         incident_id (UUID):

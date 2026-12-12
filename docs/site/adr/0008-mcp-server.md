@@ -328,3 +328,12 @@ like `ack_incident`, and refuses an assignee without `edit`. `list_incidents` an
 `assigned_at`. `list_incidents` also gains an `assignee` filter (`me`, `none` or a user id),
 which names an unknown user id instead of returning an empty page. The split becomes
 **60 tools: 35 read-only, 19 that change state, 6 live-probe**.
+
+## Amendment — who can be assigned, 60 → 61
+
+One read-only tool, so `assign_incident` can be used with a name. `list_assignable_users` takes
+an incident id and returns everyone `assign_incident` accepts: the suite's owner, users granted
+`edit` on it and workspace admins, never a workspace Viewer. It gates on `view` on the incident's
+suite, as its REST twin `GET /incidents/{id}/assignable` now does too, because a reader with
+`view` already sees the suite's shares. Without it no tool resolved a person to a user id. The
+split becomes **61 tools: 36 read-only, 19 that change state, 6 live-probe**.

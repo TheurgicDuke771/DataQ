@@ -6068,6 +6068,35 @@ def test_assign_incident_refuses_an_assignee_without_edit(
     assert server.get_incident(str(incident.id))["assignee"] is None
 
 
+def test_list_assignable_users_lists_who_assign_accepts(db_session: Any, monkeypatch: Any) -> None:
+    owner, suite, _, (incident, _) = _assignable(db_session)
+    editor = _user(db_session, "pick-me@acme.io")
+    viewer = _user(db_session, "watch-only@acme.io")
+    db_session.add(Share(suite_id=suite.id, user_id=editor.id, permission="edit"))
+    db_session.add(Share(suite_id=suite.id, user_id=viewer.id, permission="view"))
+    db_session.commit()
+    _as(monkeypatch, db_session, viewer)
+
+    out = server.list_assignable_users(str(incident.id))
+
+    ids = {u["id"] for u in out["users"]}
+    assert {str(owner.id), str(editor.id)} <= ids
+    assert str(viewer.id) not in ids
+    _as(monkeypatch, db_session, owner)
+    assert server.assign_incident(str(incident.id), str(editor.id))["assignee"]["id"] == str(
+        editor.id
+    )
+
+
+def test_list_assignable_users_hides_an_incident_from_an_outsider(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    _, _, _, (incident, _) = _assignable(db_session)
+    _as(monkeypatch, db_session, _user(db_session, "outsider-pick@acme.io"))
+    with pytest.raises(ToolError, match="not found"):
+        server.list_assignable_users(str(incident.id))
+
+
 def test_assign_incident_names_an_unknown_assignee(db_session: Any, monkeypatch: Any) -> None:
     owner, _, _, (incident, _) = _assignable(db_session)
     _as(monkeypatch, db_session, owner)

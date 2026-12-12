@@ -734,6 +734,7 @@ def _viewer_probe_args(tool_name: str, suite: Suite) -> dict[str, Any]:
         # incident:view — takes an incident id, so the sentinel is what makes the
         # sweep reach the gate rather than a 404.
         "get_incident": {"incident_id": _REAL_INCIDENT},
+        "list_assignable_users": {"incident_id": _REAL_INCIDENT},
         # incident:edit — same sentinel; the ladder is resolved through the
         # incident's suite, so `edit` is what separates these from get_incident.
         "ack_incident": {"incident_id": _REAL_INCIDENT},

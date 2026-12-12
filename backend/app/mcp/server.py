@@ -5580,7 +5580,8 @@ def assign_incident(incident_id: str, user_id: str | None) -> dict[str, Any]:
 
     Use this for 'assign the orders incident to Priya', 'I'll take that one' or
     'unassign it'. ``user_id`` is the assignee's user id, ``"me"`` for the caller,
-    or null to clear the assignment. It is required, so leaving it out is an
+    or null to clear the assignment. To turn a name into a user id, call
+    ``list_assignable_users`` first; never guess an id. It is required, so leaving it out is an
     error rather than an unassign.
 
     The assignee must hold edit on the incident's suite (so they can acknowledge
@@ -5614,6 +5615,39 @@ def assign_incident(incident_id: str, user_id: str | None) -> dict[str, Any]:
             session, incident, user_id=user.id, assignee_id=assignee_id
         )
         return _one_incident_payload(session, incident)
+
+
+@_tool("incident:view", READ_ONLY)
+def list_assignable_users(incident_id: str) -> dict[str, Any]:
+    """List who an incident can be assigned to: everyone with edit on its suite.
+
+    Use this before ``assign_incident`` to resolve 'assign it to Priya' to a user
+    id, or for 'who can handle this incident?'. The list is exactly the users
+    ``assign_incident`` accepts: the suite's owner, users granted edit on it and
+    workspace admins, by name. Workspace Viewers and users with only view are
+    never listed, whatever their grant. Match the person by ``display_name`` or
+    ``email``. If more than one matches, ask which; never choose. If nobody
+    matches, say so and ask the user to confirm the name: the person may lack
+    edit on this suite (a workspace admin can grant it) or may not be a DataQ
+    user. Never assign someone else instead.
+
+    The list is complete (nothing is paged or withheld) and live. It says who
+    may be assigned, not who is: ``get_incident`` reports the current assignee.
+
+    Requires view access to the incident's suite.
+    """
+    iid = _parse_uuid(incident_id, field="incident_id")
+    with _ctx() as (session, user), _service_errors():
+        incident = incident_service.load_visible_incident(
+            session, iid, user_id=user.id, for_action=False
+        )
+        users = incident_service.assignable_users(session, incident)
+        return {
+            "incident_id": str(incident.id),
+            "users": [
+                {"id": str(u.id), "email": u.email, "display_name": u.display_name} for u in users
+            ],
+        }
 
 
 @_tool("read:suite-optional", READ_ONLY)
