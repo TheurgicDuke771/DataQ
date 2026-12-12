@@ -322,15 +322,14 @@ def test_run_suite_refuses_an_imported_suite(monkeypatch: pytest.MonkeyPatch) ->
     suite.origin = "imported"
     session = FakeSession(run=run, suite=suite, connection=connection, checks=checks)
 
-    def _should_not_run(**_kw: Any) -> Any:
-        raise AssertionError("runner must not be built for an imported suite")
-
-    monkeypatch.setattr(tasks, "build_check_runner", _should_not_run)
+    built: list[Any] = []
+    monkeypatch.setattr(tasks, "build_check_runner", lambda **kw: built.append(kw))
 
     status = tasks._run_suite(_sess(session), run_id=run.id)
 
     assert status == "failed"
     assert run.status == "failed"
+    assert built == []  # the run path's own catch would hide a raise here
     assert session.added == []
 
 
