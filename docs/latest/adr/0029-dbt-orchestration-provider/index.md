@@ -5,6 +5,12 @@
 - **Deciders:** solo-dev
 - **Related:** [0004](0004-orchestration-abstraction.md) (orchestration seam), [0007](0007-airflow-callback-model.md) (the sibling callback model this mirrors), [0011](0011-extensibility-seams-for-deferred-integrations.md) (second-impl-deferred seams), [0010](0010-provider-agnostic-infrastructure-seams.md)/[0013](0013-marketplace-distribution-and-anti-lock-in.md) (anti-lock-in).
 
+> **Amendment (2026-12-12, [ADR 0057](0057-imported-dbt-test-results.md)):** the dbt provider
+> gains an optional test-results read. After a build, it imports the run's dbt test results as
+> read-only results on the tested assets, turned on per dbt connection and off by default. A
+> provider's responsibilities gain "import externally evaluated test results, where the provider
+> has them"; it still never triggers on a failure.
+
 ## Context
 
 ADR 0004 established one `OrchestrationProvider` seam with ADF as the reference impl and Airflow as the second. dbt is a **third** orchestration layer — a genuine second-generation test of the seam (not dbt clubbed under the already-proven Airflow provider). The harness dbt project produces the runs to observe.

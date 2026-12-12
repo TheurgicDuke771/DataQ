@@ -2571,6 +2571,12 @@
 <li><strong>Related:</strong> ADR <a href="../0012-monitor-kind-seam/">0012</a> (<code>metric_value</code> feeds the metrics facet), <a href="../0027-suite-permission-model-workspace-admin/">0027</a> / <a href="../0033-workspace-roles-rbac/">0033</a> (asset authz derives from the suite ladder; asset-metadata mutation is an Admin capability row), <a href="../0029-dbt-orchestration-provider/">0029</a> (the artifact reader the manifest parser extends), <a href="../0031-oss-byol-distribution-licensing/">0031</a> (rules out the OpenMetadata SDK)</li>
 <li><strong>Note:</strong> gap G-d design. The full design note is kept with the maintainers rather than published.</li>
 </ul>
+<blockquote>
+<p><strong>Amendment (2026-12-12, <a href="../0057-imported-dbt-test-results/">ADR 0057</a>):</strong> the manifest
+parser also reads dbt <strong>test</strong> nodes, for the test-results import only: a test's attached
+node, or its single model dependency, names the asset its result lands on. Decision 2's
+minimal field subset is extended for those nodes and nothing else.</p>
+</blockquote>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">¶</a></h2>
 <p>Gap G-d: DataQ has runs and alerts but no answer to "what broke downstream, who owns it, when was it resolved." Closing it needs lineage, incidents, an asset page, and (later) governance-catalog sync — and all four need the same missing primitive: today "the table" exists only implicitly inside <code>Suite.target</code> JSONB, so there is nothing for lineage edges, incidents, or catalog entities to reference. Separately, a lineage <em>source</em> already exists unconsumed: the ADR-0029 dbt provider polls <code>run_results.json</code>, and the sibling <code>manifest.json</code> (the model dependency graph) lands at the same artifacts URI every build.</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">¶</a></h2>

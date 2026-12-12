@@ -2553,6 +2553,13 @@
 <li><strong>Deciders:</strong> solo-dev</li>
 <li><strong>Related:</strong> <a href="../0004-orchestration-abstraction/">0004</a> (orchestration seam), <a href="../0007-airflow-callback-model/">0007</a> (the sibling callback model this mirrors), <a href="../0011-extensibility-seams-for-deferred-integrations/">0011</a> (second-impl-deferred seams), <a href="../0010-provider-agnostic-infrastructure-seams/">0010</a>/<a href="../0013-marketplace-distribution-and-anti-lock-in/">0013</a> (anti-lock-in).</li>
 </ul>
+<blockquote>
+<p><strong>Amendment (2026-12-12, <a href="../0057-imported-dbt-test-results/">ADR 0057</a>):</strong> the dbt provider
+gains an optional test-results read. After a build, it imports the run's dbt test results as
+read-only results on the tested assets, turned on per dbt connection and off by default. A
+provider's responsibilities gain "import externally evaluated test results, where the provider
+has them"; it still never triggers on a failure.</p>
+</blockquote>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">¶</a></h2>
 <p>ADR 0004 established one <code>OrchestrationProvider</code> seam with ADF as the reference impl and Airflow as the second. dbt is a <strong>third</strong> orchestration layer — a genuine second-generation test of the seam (not dbt clubbed under the already-proven Airflow provider). The harness dbt project produces the runs to observe.</p>
 <p>The problem: <strong>dbt Core has no runs API.</strong> dbt Cloud's free tier has no API/scheduler; dbt-on-Snowflake observes via Snowflake (dies with the trial); Databricks dbt tasks observe via the Jobs API. Binding to any of those couples DataQ to a host. What <em>every</em> dbt deployment produces, wherever it runs, is <strong>artifacts</strong> (<code>run_results.json</code>, <code>manifest.json</code>) and the ability to run a command after a build. So the provider must bind to that universal surface — neutrality by construction (ADR 0010/0013).</p>

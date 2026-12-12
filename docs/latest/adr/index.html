@@ -2742,7 +2742,7 @@
 <tr>
 <td><a href="0029-dbt-orchestration-provider/">0029</a></td>
 <td>dbt as a <strong>third</strong> <code>OrchestrationProvider</code> (mirrors the Airflow callback model 0007) — HMAC webhook + artifacts poll of <code>run_results.json</code> (adls/s3/file); binds to dbt's universal surface (no host API); job-level grain; migration widens the connection-type/provider/dedup value-sets</td>
-<td>Accepted (amended 2026-12-10 — several dbt connections per env, one per <code>project_name</code>; a job is listed on one of them)</td>
+<td>Accepted (amended 2026-12-10 — several dbt connections per env, one per <code>project_name</code>; a job is listed on one of them; amended by 0057 — an optional dbt test-results import)</td>
 </tr>
 <tr>
 <td><a href="0030-iceberg-native-read-path/">0030</a></td>
@@ -2767,7 +2767,7 @@
 <tr>
 <td><a href="0034-asset-entity-openlineage-identity-lineage-pull/">0034</a></td>
 <td>Assets &amp; lineage (gap G-d design) — first-class <strong>asset entity keyed by the OpenLineage dataset-naming spec</strong> (namespace+name adopted verbatim, dbt-ol/Spark byte-compatible; DEV/QA = distinct assets, UI groups over <code>env</code>); <strong>lineage emitted/pulled, never built</strong> — OL emission w/ quality facets → dbt <code>manifest.json</code> → <code>lineage_edges</code> cache → <code>LineageProvider</code> seam (Marquez reference; OpenMetadata SDK license-blocked per 0031); incidents anchor to assets (one open per asset+check, evidence-card payload); asset/incident authz derived from suite grants. <em>Amended 2026-09-27:</em> column grain stays a refinement on the table edge with a per-edge <code>column_coverage</code> reason; Snowflake column pairs come from <code>ACCESS_HISTORY</code> on every tier; placement/dedup advisory, classification propagation additive-only</td>
-<td>Accepted</td>
+<td>Accepted (amended by 0057 — the manifest parser reads test nodes for the test-results import)</td>
 </tr>
 <tr>
 <td><a href="0035-request-rate-limiting/">0035</a></td>
@@ -2877,6 +2877,11 @@
 <tr>
 <td><a href="0056-incident-ownership-and-owner-routing/">0056</a></td>
 <td>Incident ownership — <strong>one assignee per incident</strong> (set by <code>edit</code> on the suite; the assignee must hold <code>edit</code>; kept through resolve; offboarding reassigns or clears; a lost grant reads <code>assignee_has_access: false</code>); <strong>asset owners</strong> are the explicit owner, else the suite owners, <strong>derived at read time and never written</strong>, with <code>owner_source</code>, naming only owners of suites the caller can view; on an incident's <strong>open</strong> the asset's owners and the <strong>downstream</strong> owners (depth 3) are notified <strong>in the in-app feed only</strong>, deduped per user, <strong>capped</strong> (25 assets, 20 recipients, reported) and <strong>folded</strong> per upstream asset for 6 hours; a recipient without <code>view</code> on the suite sees only the workspace-visible asset facts; <code>assign_incident</code> MCP tool; additive migrations</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td><a href="0057-imported-dbt-test-results/">0057</a></td>
+<td>Imported dbt test results — through <strong>one optional <code>OrchestrationProvider</code> capability</strong> (<code>read_test_results</code>; dbt reads <code>run_results.json</code> + <code>manifest.json</code>, both matched on <code>invocation_id</code>, found by <code>getattr</code> like <code>read_manifest</code>); amends 0029 and 0034's manifest subset, <strong>off by default per dbt connection</strong>; each test maps to an <strong>asset via the manifest</strong> (unmapped tests are counted, never guessed); tests on a datasource-backed asset live in <strong>system-owned suites</strong> (<code>origin = 'imported'</code>, one per asset, the ADR 0047 shape) as <strong>read-only checks never executed</strong> (one guard on every run-creating path) (<code>kind = 'imported'</code>, <code>engine = 'external'</code>, keyed by <code>external_ref</code>); <strong>one idempotent run per suite per invocation</strong> (<code>import:</code> marker, apart from triggered runs) that fires no triggers; results keep dbt's status and <code>failures</code> count, <strong>never its message, SQL or failing rows</strong>; a closed test→dimension map, else unclassified; incidents, alerts and trends unchanged; capped at 20,000 tests per invocation; additive migrations</td>
 <td>Accepted</td>
 </tr>
 </tbody>

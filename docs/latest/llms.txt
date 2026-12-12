@@ -138,6 +138,7 @@ lists which).
 - [ADR 0054 — uv as the Python project and lock manager](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0054-uv-project-and-lock-manager/index.md): The backend's Python dependencies are pinned **directly** in `backend/requirements.txt` and
 - [ADR 0055 — Platform metrics over OTLP, with no scrape endpoint](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0055-platform-metrics-over-otlp/index.md): [0028](0028-cloud-neutral-image-runtime-config-generic-oidc.md) §5 (the frontend is the only
 - [ADR 0056 — Incident ownership: an assignee, asset owners and lineage-based notification](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0056-incident-ownership-and-owner-routing/index.md): [0034](0034-asset-entity-openlineage-identity-lineage-pull.md) (assets, lineage, incidents; its
+- [ADR 0057 — Imported external test results (dbt tests) as read-only results on assets](https://theurgicduke771.github.io/DataQ/docs/latest/adr/0057-imported-dbt-test-results/index.md): read) and [0034](0034-asset-entity-openlineage-identity-lineage-pull.md) (the manifest parser
 
 ## Optional
 
