@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "3053a5cd2600",
+  "strategy": "manual-commit",
+  "branch": "docs/2978-adr-incident-ownership",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "docs/site/adr/0056-incident-ownership-and-owner-routing.md",
+    "docs/site/adr/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/30/53a5cd2600/0/metadata.json",
+      "transcript": "/30/53a5cd2600/0/full.jsonl",
+      "compact_transcript": "/30/53a5cd2600/0/transcript.jsonl",
+      "content_hash": "/30/53a5cd2600/0/content_hash.txt",
+      "prompt": "/30/53a5cd2600/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 9851,
+    "cache_read_tokens": 3467277,
+    "output_tokens": 5474,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 144,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 66,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
