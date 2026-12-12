@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "aa8d34cfae81",
+  "strategy": "manual-commit",
+  "branch": "fix/2955-date-like-value-set",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/app/datasources/gx_metrics.py",
+    "backend/tests/datasources/test_gx_value_set_types.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/aa/8d34cfae81/0/metadata.json",
+      "transcript": "/aa/8d34cfae81/0/full.jsonl",
+      "compact_transcript": "/aa/8d34cfae81/0/transcript.jsonl",
+      "content_hash": "/aa/8d34cfae81/0/content_hash.txt",
+      "prompt": "/aa/8d34cfae81/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 9973,
+    "cache_read_tokens": 1792436,
+    "output_tokens": 5567,
+    "api_call_count": 7,
+    "subagent_tokens": {
+      "input_tokens": 28,
+      "cache_creation_tokens": 122189,
+      "cache_read_tokens": 524792,
+      "output_tokens": 6282,
+      "api_call_count": 14
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 143,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 66,
+      "credentialed_uri": 37,
+      "entropy": 5,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

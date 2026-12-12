@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01W8wJT1xirpKYoGWaSPjHRN",
+  "agent_id": "a4e113f7e2d90cc0c",
+  "subagent_type": "driver-boundary-guard",
+  "task_description": "Driver-boundary review of PR 3034",
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 45560,
+    "cache_read_tokens": 396451,
+    "output_tokens": 4902,
+    "api_call_count": 11
+  },
+  "started_at": "2026-12-12T07:11:32.952454+05:30",
+  "completed_at": "2026-12-12T07:12:17.679976+05:30"
+}
