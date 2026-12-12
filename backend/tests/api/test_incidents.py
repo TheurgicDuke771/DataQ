@@ -9,9 +9,10 @@ from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from backend.app.core.auth import get_current_user
-from backend.app.db.models import Check, Connection, Result, Run, Share, Suite, User
+from backend.app.db.models import AuditEvent, Check, Connection, Result, Run, Share, Suite, User
 from backend.app.db.session import get_db
 from backend.app.main import app
 from backend.app.services import incident_service, suite_service
@@ -582,3 +583,231 @@ def test_an_incident_bumped_past_the_cursor_is_missed_but_none_repeats(
     after_cursor = [i["id"] for i in second.json()]
     assert order[-1] not in after_cursor  # missed: it is now ahead of the cursor
     assert not set(after_cursor) & {i["id"] for i in first.json()}  # nothing repeats
+
+
+# ── assignee (ADR 0056) ───────────────────────────────────────────────────────
+
+
+def _incident_on(db: Any, suite: Suite) -> Any:
+    """`_incident` for a second suite: the newest-first pick ties inside one transaction."""
+    _incident(db, suite)
+    [incident] = incident_service.list_incidents(
+        db, user_id=_author(suite), include_all=True, suite_id=suite.id
+    )
+    return incident
+
+
+def _assign(client: TestClient, incident: Any, user_id: Any) -> Any:
+    body = {"user_id": str(user_id) if user_id is not None else None}
+    return client.patch(f"/api/v1/incidents/{incident.id}/assignee", json=body)
+
+
+def _assign_events(db: Any, incident: Any) -> list[AuditEvent]:
+    return list(
+        db.scalars(
+            select(AuditEvent).where(
+                AuditEvent.entity_id == incident.id, AuditEvent.action == "incident.assign"
+            )
+        )
+    )
+
+
+def test_owner_assigns_an_editor_and_every_read_shows_it(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    editor = _user(db, "assignee@example.com")
+    _share(db, world["suite"], editor, "edit")
+    _as(world["owner"])
+
+    resp = _assign(client, world["incident"], editor.id)
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["assignee"] == {
+        "id": str(editor.id),
+        "email": "assignee@example.com",
+        "display_name": None,
+    }
+    assert body["assignee_has_access"] is True
+    assert body["assigned_by"] == str(world["owner"].id)
+    assert body["assigned_at"] is not None
+    listed = client.get("/api/v1/incidents").json()[0]
+    assert listed["assignee"]["id"] == str(editor.id)
+    assert listed["assignee_has_access"] is True
+    [event] = _assign_events(db, world["incident"])
+    assert event.actor_user_id == world["owner"].id
+
+
+def test_an_editor_may_assign_themself(client: TestClient, world: dict[str, Any]) -> None:
+    editor = _user(client_db(client), "self@example.com")
+    _share(client_db(client), world["suite"], editor, "edit")
+    _as(editor)
+    resp = _assign(client, world["incident"], editor.id)
+    assert resp.status_code == 200
+    assert resp.json()["assignee"]["id"] == str(editor.id)
+
+
+@pytest.mark.parametrize("permission", ["view", None])
+def test_a_user_without_edit_cannot_be_assigned(
+    client: TestClient, world: dict[str, Any], permission: str | None
+) -> None:
+    db = client_db(client)
+    other = _user(db, f"no-edit-{permission}@example.com")
+    if permission is not None:
+        _share(db, world["suite"], other, permission)
+    _as(world["owner"])
+
+    resp = _assign(client, world["incident"], other.id)
+
+    detail = client.get(f"/api/v1/incidents/{world['incident'].id}").json()
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "incident_assignee_cannot_act"
+    assert detail["assignee"] is None
+    assert _assign_events(db, world["incident"]) == []
+
+
+def test_a_workspace_viewer_with_an_edit_share_cannot_be_assigned(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    viewer = _user(db, "ws-viewer@example.com")
+    viewer.role = "viewer"
+    db.add(Share(suite_id=world["suite"].id, user_id=viewer.id, permission="edit"))
+    db.commit()
+    _as(world["owner"])
+    resp = _assign(client, world["incident"], viewer.id)
+    assert resp.status_code == 422
+
+
+def test_an_unknown_user_cannot_be_assigned(client: TestClient, world: dict[str, Any]) -> None:
+    _as(world["owner"])
+    resp = _assign(client, world["incident"], uuid.uuid4())
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "incident_assignee_cannot_act"
+
+
+def test_a_workspace_admin_can_be_assigned_without_a_share(
+    client: TestClient, world: dict[str, Any], make_workspace_admin: Any
+) -> None:
+    admin = _user(client_db(client), _ADMIN_EMAIL)
+    make_workspace_admin(_ADMIN_EMAIL)
+    _as(world["owner"])
+    resp = _assign(client, world["incident"], admin.id)
+    assert resp.status_code == 200
+    assert resp.json()["assignee_has_access"] is True
+
+
+def test_view_share_cannot_assign_403_and_outsider_404(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    viewer = _user(db, "viewer-assign@example.com")
+    _share(db, world["suite"], viewer, "view")
+    outsider = _user(db, "outsider-assign@example.com")
+    _as(viewer)
+    as_viewer = _assign(client, world["incident"], viewer.id)
+    _as(outsider)
+    as_outsider = _assign(client, world["incident"], outsider.id)
+    assert (as_viewer.status_code, as_outsider.status_code) == (403, 404)
+
+
+def test_clearing_the_assignee(client: TestClient, world: dict[str, Any]) -> None:
+    _as(world["owner"])
+    assigned = _assign(client, world["incident"], world["owner"].id)
+    assert assigned.status_code == 200
+
+    body = _assign(client, world["incident"], None).json()
+
+    assert body["assignee"] is None
+    assert body["assignee_has_access"] is None
+    assert body["assigned_at"] is None
+    assert body["assigned_by"] is None
+    assert len(_assign_events(client_db(client), world["incident"])) == 2
+
+
+def test_assigning_the_current_assignee_again_records_nothing(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    _as(world["owner"])
+    first = _assign(client, world["incident"], world["owner"].id).json()
+    again = _assign(client, world["incident"], world["owner"].id)
+    assert again.status_code == 200
+    assert again.json()["assigned_at"] == first["assigned_at"]
+    assert len(_assign_events(client_db(client), world["incident"])) == 1
+
+
+def test_the_assignee_stays_through_resolve_and_cannot_then_change(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    _as(world["owner"])
+    _assign(client, world["incident"], world["owner"].id)
+    resolved = client.post(f"/api/v1/incidents/{world['incident'].id}/resolve", json={})
+    assert resolved.json()["assignee"]["id"] == str(world["owner"].id)
+
+    resp = _assign(client, world["incident"], None)
+
+    assert resp.status_code == 409
+    detail = client.get(f"/api/v1/incidents/{world['incident'].id}").json()
+    assert detail["assignee"]["id"] == str(world["owner"].id)
+
+
+def test_an_assignee_who_loses_edit_stays_assigned_without_access(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    editor = _user(db, "loses-edit@example.com")
+    _share(db, world["suite"], editor, "edit")
+    _as(world["owner"])
+    _assign(client, world["incident"], editor.id)
+    share = db.scalars(select(Share).where(Share.user_id == editor.id)).one()
+    share.permission = "view"
+    db.commit()
+
+    listed = client.get("/api/v1/incidents").json()[0]
+    detail = client.get(f"/api/v1/incidents/{world['incident'].id}").json()
+
+    for read in (listed, detail):
+        assert read["assignee"]["id"] == str(editor.id)
+        assert read["assignee_has_access"] is False
+
+
+def test_the_assignee_body_is_required(client: TestClient, world: dict[str, Any]) -> None:
+    _as(world["owner"])
+    url = f"/api/v1/incidents/{world['incident'].id}/assignee"
+    empty = client.patch(url, json={})
+    garbage = client.patch(url, json={"user_id": "not-a-uuid"})
+    assert (empty.status_code, garbage.status_code) == (422, 422)
+
+
+def test_list_filters_by_assignee_and_the_total_agrees(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    editor = _user(db, "filter-editor@example.com")
+    _share(db, world["suite"], editor, "edit")
+    mine = world["incident"]
+    theirs = _incident_on(db, _suite(db, world["owner"], world["conn"], table="T2"))
+    _share(db, db.get(Suite, theirs.suite_id), editor, "edit")
+    nobody = _incident_on(db, _suite(db, world["owner"], world["conn"], table="T3"))
+    _as(world["owner"])
+    _assign(client, mine, world["owner"].id)
+    _assign(client, theirs, editor.id)
+
+    def ids(query: str) -> tuple[set[str], str]:
+        resp = client.get(f"/api/v1/incidents?{query}")
+        assert resp.status_code == 200, resp.text
+        return {row["id"] for row in resp.json()}, resp.headers["X-Total-Count"]
+
+    assert ids("assignee=me") == ({str(mine.id)}, "1")
+    assert ids(f"assignee={editor.id}") == ({str(theirs.id)}, "1")
+    assert ids("assignee=none") == ({str(nobody.id)}, "1")
+    _as(editor)
+    assert ids("assignee=me") == ({str(theirs.id)}, "1")
+
+
+def test_a_garbage_assignee_filter_is_422(client: TestClient, world: dict[str, Any]) -> None:
+    _as(world["owner"])
+    resp = client.get("/api/v1/incidents?assignee=someone")
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "incident_assignee_filter_invalid"

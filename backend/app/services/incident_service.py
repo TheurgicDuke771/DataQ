@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -23,6 +25,7 @@ from backend.app.db.models import (
     Run,
     Suite,
     SuiteNotification,
+    User,
 )
 from backend.app.services import audit_service, paging, run_service, suite_service
 from backend.app.services.column_tags import effective_column_tags
@@ -37,6 +40,7 @@ from backend.app.services.suite_authz import (
     SuiteForbiddenError,
     effective_permission,
     effective_permissions,
+    levels_for_users,
 )
 from backend.app.services.value_set_redaction import (
     mask_check_values,
@@ -83,6 +87,14 @@ class IncidentNotActiveError(DataQError):
 
     status_code = 409
     code = "incident_not_active"
+
+
+class IncidentAssigneeCannotActError(DataQError):
+    """The chosen assignee does not hold `edit` on the incident's suite, so could neither
+    acknowledge nor resolve it (ADR 0056)."""
+
+    status_code = 422
+    code = "incident_assignee_cannot_act"
 
 
 class IncidentResolutionInvalidError(DataQError):
@@ -445,6 +457,106 @@ def resolve_incident(
     return incident
 
 
+def assign_incident(
+    session: Session, incident: Incident, *, user_id: uuid.UUID, assignee_id: uuid.UUID | None
+) -> Incident:
+    """Set, change or clear (``assignee_id=None``) an active incident's assignee (ADR 0056).
+
+    The caller's own `edit` is checked by `load_visible_incident(for_action=True)`; this checks
+    the assignee's. A resolved incident keeps the assignee who handled it, so changing it is a
+    409. Assigning the current assignee again changes nothing and records nothing.
+    """
+    session.refresh(incident, with_for_update=True)
+    if incident.status == "resolved":
+        session.rollback()  # release the lock; nothing to write
+        raise IncidentNotActiveError(
+            "cannot change the assignee of a resolved incident",
+            detail={"incident_id": str(incident.id)},
+        )
+    if assignee_id == incident.assignee_user_id:
+        session.rollback()
+        session.refresh(incident)
+        return incident
+    if assignee_id is not None:
+        suite = session.get(Suite, incident.suite_id)
+        assignee = session.get(User, assignee_id)
+        level = (
+            effective_permission(session, suite, assignee_id)
+            if suite is not None and assignee is not None
+            else None
+        )
+        if level not in ACTING_LEVELS:
+            session.rollback()
+            raise IncidentAssigneeCannotActError(
+                "the assignee needs 'edit' on the incident's suite to acknowledge or resolve it",
+                detail={"incident_id": str(incident.id), "user_id": str(assignee_id)},
+            )
+    audit_before = audit_service.snapshot("incident", incident)
+    incident.assignee_user_id = assignee_id
+    incident.assigned_at = _now() if assignee_id is not None else None
+    incident.assigned_by = user_id if assignee_id is not None else None
+    audit_service.record_entity_change(
+        session,
+        action="incident.assign",
+        entity_type="incident",
+        entity=incident,
+        actor=user_id,
+        before=audit_before,
+    )
+    session.commit()
+    session.refresh(incident)
+    log.info(
+        "incident_assigned",
+        incident_id=str(incident.id),
+        user_id=str(user_id),
+        assignee_id=str(assignee_id) if assignee_id is not None else None,
+    )
+    return incident
+
+
+@dataclass(frozen=True)
+class AssigneeView:
+    """An incident's assignee as a read shows it. ``has_access`` is whether they still hold
+    `edit` on the suite; an assignment that lost it stays stored but is shown as unowned."""
+
+    user: User
+    has_access: bool
+
+
+def assignee_views(
+    session: Session, incidents: Sequence[Incident]
+) -> dict[uuid.UUID, AssigneeView]:
+    """The assignee of each assigned incident, keyed by incident id, in a fixed number of
+    queries; an unassigned incident has no entry."""
+    assigned = [i for i in incidents if i.assignee_user_id is not None]
+    if not assigned:
+        return {}
+    users = {
+        u.id: u
+        for u in session.scalars(
+            select(User).where(User.id.in_({i.assignee_user_id for i in assigned}))
+        )
+    }
+    suites = {
+        s.id: s
+        for s in session.scalars(select(Suite).where(Suite.id.in_({i.suite_id for i in assigned})))
+    }
+    pairs = [
+        (suites[i.suite_id], i.assignee_user_id)
+        for i in assigned
+        if i.suite_id in suites and i.assignee_user_id is not None
+    ]
+    levels = levels_for_users(session, pairs)
+    views: dict[uuid.UUID, AssigneeView] = {}
+    for incident in assigned:
+        user = users.get(incident.assignee_user_id) if incident.assignee_user_id else None
+        if user is None:  # deleted between the two reads; the FK clears it
+            continue
+        level = levels.get((incident.suite_id, user.id))
+        views[incident.id] = AssigneeView(user=user, has_access=level in ACTING_LEVELS)
+    return views
+
+
 # ── config ────────────────────────────────────────────────────────────────────
 
 
@@ -536,7 +648,7 @@ def load_visible_incident(
         raise IncidentNotFoundError("incident not found", detail={"incident_id": str(incident_id)})
     if for_action and level not in ACTING_LEVELS:
         raise SuiteForbiddenError(
-            "acknowledging or resolving an incident requires 'edit' on its suite",
+            "acknowledging, resolving or assigning an incident requires 'edit' on its suite",
             detail={"incident_id": str(incident_id), "have": level, "need": "edit"},
         )
     return incident
@@ -694,6 +806,11 @@ def evidence_for_alert(incident: Incident, session: Session | None = None) -> di
     }
 
 
+#: ``None`` applies no filter; ``"none"`` keeps incidents nobody is assigned; a user id keeps that
+#: user's, including any whose assignee has since lost `edit`.
+AssigneeFilter = uuid.UUID | Literal["none"] | None
+
+
 def _incident_filters(
     *,
     user_id: uuid.UUID,
@@ -703,6 +820,7 @@ def _incident_filters(
     state: str | None,
     since_hours: float | None = None,
     until_hours: float | None = None,
+    assignee: AssigneeFilter = None,
 ) -> list[Any]:
     """The ONE `WHERE` chain shared by :func:`list_incidents` and
     :func:`count_incidents`. Derived once rather than hand-rolled twice, so a
@@ -722,6 +840,10 @@ def _incident_filters(
         conditions.append(Incident.last_seen_at >= _now() - timedelta(hours=since_hours))
     if until_hours is not None:
         conditions.append(Incident.last_seen_at <= _now() - timedelta(hours=until_hours))
+    if assignee == "none":
+        conditions.append(Incident.assignee_user_id.is_(None))
+    elif assignee is not None:
+        conditions.append(Incident.assignee_user_id == assignee)
     return conditions
 
 
@@ -754,6 +876,7 @@ def list_incidents(
     since_hours: float | None = None,
     until_hours: float | None = None,
     after: paging.Position | None = None,
+    assignee: AssigneeFilter = None,
 ) -> list[Incident]:
     """Incidents on suites the caller can view, most-recently-active first
     (``last_seen_at`` desc), paginated with ``limit``/``offset`` (the #772
@@ -785,6 +908,7 @@ def list_incidents(
                 state=state,
                 since_hours=since_hours,
                 until_hours=until_hours,
+                assignee=assignee,
             )
         )
         .order_by(Incident.last_seen_at.desc(), Incident.id.desc())
@@ -806,6 +930,7 @@ def count_incidents(
     state: str | None = None,
     since_hours: float | None = None,
     until_hours: float | None = None,
+    assignee: AssigneeFilter = None,
 ) -> int:
     """Total incidents matching the SAME visibility + filters as :func:`list_incidents`, unaffected
     by its `limit`/`offset` (#1108 — the `/assets` `X-Total-Count` shape). Grant-scoped like the
@@ -824,6 +949,7 @@ def count_incidents(
                 state=state,
                 since_hours=since_hours,
                 until_hours=until_hours,
+                assignee=assignee,
             )
         )
     )

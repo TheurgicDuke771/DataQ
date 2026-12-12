@@ -27,6 +27,7 @@ from backend.app.db.models import (
     DEFAULT_WORKSPACE_ROLE,
     WORKSPACE_ROLES,
     Connection,
+    Share,
     Suite,
     User,
 )
@@ -683,3 +684,42 @@ def test_me_dev_bypass_user_reports_admin(
     body = me_client.get("/api/v1/me").json()
     assert body["email"] == DEV_BYPASS_EMAIL
     assert body["role"] == ADMIN_ROLE
+
+
+def test_levels_for_users_agrees_with_effective_permission_on_every_case(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The batched resolver the incident reads use for `assignee_has_access` (ADR 0056)."""
+    allowlisted = f"al-{uuid.uuid4().hex[:8]}@example.com"
+    _allowlist(monkeypatch, allowlisted)
+    owner = _user(f"o-{uuid.uuid4().hex[:8]}@example.com")
+    viewer_owner = _user(f"vo-{uuid.uuid4().hex[:8]}@example.com", "viewer")
+    users = [
+        owner,
+        viewer_owner,
+        _user(f"a-{uuid.uuid4().hex[:8]}@example.com", ADMIN_ROLE),
+        _user(allowlisted),
+        _user(f"me-{uuid.uuid4().hex[:8]}@example.com"),
+        _user(f"mv-{uuid.uuid4().hex[:8]}@example.com"),
+        _user(f"ve-{uuid.uuid4().hex[:8]}@example.com", "viewer"),
+        _user(f"n-{uuid.uuid4().hex[:8]}@example.com"),
+    ]
+    db_session.add_all(users)
+    db_session.commit()
+    suites = [_suite_for(db_session, owner), _suite_for(db_session, viewer_owner)]
+    for suite in suites:
+        db_session.add(Share(suite_id=suite.id, user_id=users[4].id, permission="edit"))
+        db_session.add(Share(suite_id=suite.id, user_id=users[5].id, permission="view"))
+        db_session.add(Share(suite_id=suite.id, user_id=users[6].id, permission="edit"))
+    db_session.commit()
+    pairs = [(suite, user.id) for suite in suites for user in users]
+    pairs.append((suites[0], uuid.uuid4()))  # a user row that is gone
+
+    levels = suite_authz.levels_for_users(db_session, pairs)
+
+    expected = {
+        (suite.id, user_id): suite_authz.effective_permission(db_session, suite, user_id)
+        for suite, user_id in pairs
+    }
+    assert levels == expected
+    assert set(expected.values()) == {"owner", "admin", "edit", "view", None}
