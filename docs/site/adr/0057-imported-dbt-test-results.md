@@ -1,6 +1,6 @@
 # ADR 0057 — Imported external test results (dbt tests) as read-only results on assets
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** @TheurgicDuke771
 - **Amends:** ADR [0029](0029-dbt-orchestration-provider.md) (the dbt provider gains a test-results
