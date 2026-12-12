@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "55a7ade1cfca",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-owner-routing",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "changelog.d/2978-5.added.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/55/a7ade1cfca/0/metadata.json",
+      "transcript": "/55/a7ade1cfca/0/full.jsonl",
+      "compact_transcript": "/55/a7ade1cfca/0/transcript.jsonl",
+      "content_hash": "/55/a7ade1cfca/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 1478,
+    "cache_read_tokens": 321635,
+    "output_tokens": 537,
+    "api_call_count": 2
+  },
+  "redaction": {
+    "replacements": 165,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 81,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
