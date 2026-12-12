@@ -22654,6 +22654,104 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/assignable": {
+      "get": {
+        "description": "The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees and workspace admins), sorted by name. These are exactly the users `PATCH /incidents/{id}/assignee` accepts. The caller needs `edit` on the suite too.",
+        "operationId": "list_assignable_users",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentAssigneeRead"
+                  },
+                  "title": "Response List Assignable Users",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in, or the credential is not valid (`unauthenticated`)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller's role or access to this resource does not allow it (`forbidden`)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The resource does not exist, or the caller cannot see it (`not_found`)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request conflicts with the resource's current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many requests: retry after the `Retry-After` header (`rate_limited`)."
+          }
+        },
+        "summary": "Who an incident can be assigned to (requires edit on its suite)",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/assignee": {
       "patch": {
         "description": "Sets the assignee to `user_id`, or clears it when `user_id` is null. The caller needs `edit` on the incident's suite, and so does the assignee (422 `incident_assignee_cannot_act` otherwise). Self-assignment is allowed. A resolved incident keeps who handled it: changing its assignee is a 409.",

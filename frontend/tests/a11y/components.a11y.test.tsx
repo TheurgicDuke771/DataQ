@@ -64,6 +64,8 @@ import { CoverageSettingsForm } from '../../src/components/coverage-settings/Cov
 import { SeasonalResultSummary } from '../../src/components/results/SeasonalResultSummary';
 import { AdminCalendar } from '../../src/pages/admin/AdminCalendar';
 import { TelemetryPanel } from '../../src/pages/admin/TelemetryPanel';
+import { listIncidents } from '../../src/api/incidents';
+import { IncidentsPanel } from '../../src/components/assets/IncidentsPanel';
 import { WithMe } from '../support/me';
 import { setupUser } from '../support/user';
 
@@ -95,6 +97,11 @@ vi.mock('../../src/api/suites', async (importOriginal) => {
   };
 });
 
+vi.mock('../../src/api/incidents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/api/incidents')>()),
+  listIncidents: vi.fn(),
+  listAssignableUsers: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('../../src/api/notifications', () => ({
   getNotifications: vi.fn(),
   putNotifications: vi.fn(),
@@ -765,5 +772,48 @@ describe('component a11y floor — v1.3 surfaces (CONTRIBUTING rule 44)', () => 
     }
     expectNamedControls(dialog);
     await checkA11y('component:CompareRunPicker', document.body);
+  });
+});
+
+describe('component a11y floor — incident ownership (CONTRIBUTING rule 44)', () => {
+  it('the incidents panel names its assignee filter, column and picker', async () => {
+    const base = {
+      asset_id: 'a1',
+      check_id: 'c1',
+      suite_id: 's1',
+      status: 'open' as const,
+      resolved_by: null,
+      occurrence_count: 1,
+      created_at: '2026-12-01T08:00:00Z',
+      last_seen_at: '2026-12-01T09:00:00Z',
+      acknowledged_at: null,
+      resolved_at: null,
+      asset_namespace: 'snowflake://acct',
+      asset_name: 'ORDERS',
+      latest_status: 'fail',
+    };
+    vi.mocked(listIncidents).mockResolvedValue([
+      {
+        ...base,
+        id: 'i1',
+        check_name: 'id not null',
+        assignee: { id: 'u1', email: 'ada@acme.io', display_name: 'Ada' },
+        assignee_has_access: false,
+      },
+      { ...base, id: 'i2', check_name: 'total positive', assignee: null },
+    ]);
+    const { container } = render(
+      <WithMe>
+        <IncidentsPanel assetId="a1" permissionBySuite={{ s1: 'edit' }} />
+      </WithMe>,
+    );
+    await screen.findByText('Unowned: Ada no longer has edit');
+    expect(screen.getByRole('columnheader', { name: 'Assignee' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Show incidents' })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('combobox', { name: /^Assign (id not null|total positive), opened / }),
+    ).toHaveLength(2);
+    expectNamedControls(container);
+    await checkA11y('component:IncidentsPanel', container);
   });
 });

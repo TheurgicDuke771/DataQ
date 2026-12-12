@@ -12,6 +12,7 @@ import {
   type EvidencePipelineTrigger,
   type EvidenceUpstreamPipelineRun,
   getIncident,
+  type IncidentDetail,
   type IncidentEvidence,
 } from '../../api/incidents';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -19,6 +20,7 @@ import { AsyncBody } from '../AsyncBody';
 import { MetricValue } from '../results/MetricValue';
 import { formatDurationMs, formatScalar, formatTimestamp } from '../results/resultsFormat';
 import { AssetLink } from './AssetLink';
+import { AssigneeText } from './AssigneeText';
 import { IncidentNarrativeSection } from './IncidentNarrativeSection';
 import { ResultStatusTag } from '../shared/StatusTag';
 
@@ -71,14 +73,18 @@ function EvidenceBody({ incidentId }: { incidentId: string }) {
         const evidence = detail.evidence;
         if (!evidence) {
           return (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="No evidence card recorded for this incident."
-            />
+            <Flex vertical gap={20}>
+              <OwnershipSection detail={detail} />
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No evidence card recorded for this incident."
+              />
+            </Flex>
           );
         }
         return (
           <Flex vertical gap={20}>
+            <OwnershipSection detail={detail} />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               Captured {formatTimestamp(evidence.generated_at)}
             </Typography.Text>
@@ -97,6 +103,33 @@ function EvidenceBody({ incidentId }: { incidentId: string }) {
         );
       }}
     </AsyncBody>
+  );
+}
+
+/** Who owns the incident, and which owners routing told when it opened (ADR 0056). */
+function OwnershipSection({ detail }: { detail: IncidentDetail }) {
+  const sent = detail.owner_notifications_sent;
+  const capped = detail.owner_notifications_capped ?? 0;
+  let told: string;
+  if (sent == null) {
+    told =
+      'Owner routing did not run for it: its alert policy or a snooze held it back, it was ' +
+      'resolved first, it opened before owner routing existed, or routing failed.';
+  } else if (sent === 0) {
+    told = 'Nobody owns this asset or anything downstream of it, so no owner was notified.';
+  } else {
+    told = `${sent} asset owner${sent === 1 ? ' was' : 's were'} notified in the app`;
+    told += capped > 0 ? `; ${capped} more were left out by the notification limits.` : '.';
+  }
+  return (
+    <Section title="Ownership">
+      <Descriptions size="small" column={1} bordered styles={{ label: { width: 160 } }}>
+        <Descriptions.Item label="Assignee">
+          <AssigneeText incident={detail} />
+        </Descriptions.Item>
+        <Descriptions.Item label="Owners told">{told}</Descriptions.Item>
+      </Descriptions>
+    </Section>
   );
 }
 

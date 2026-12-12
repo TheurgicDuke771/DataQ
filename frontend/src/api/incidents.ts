@@ -32,6 +32,29 @@ export interface Incident {
   asset_name: string | null;
   /** Breaching tier of the most recent occurrence (warn|fail|critical). */
   latest_status: string | null;
+  /** Who owns it. Null means nobody is assigned, never "unknown". Absent on an older API. */
+  assignee?: IncidentAssignee | null;
+  /** Whether the assignee still holds edit on the suite. False: show the incident as
+   *  unowned, since they can no longer act on it. Null exactly when `assignee` is null. */
+  assignee_has_access?: boolean | null;
+  assigned_at?: string | null;
+}
+
+/** A person an incident is, or can be, assigned to. */
+export interface IncidentAssignee {
+  id: string;
+  email: string;
+  display_name: string | null;
+}
+
+/** What to call an assignee in the UI. */
+export function assigneeName(assignee: IncidentAssignee): string {
+  return assignee.display_name || assignee.email;
+}
+
+/** Whether an incident is effectively owned: assigned to someone who can still act on it. */
+export function isOwned(incident: Incident): boolean {
+  return incident.assignee != null && incident.assignee_has_access !== false;
 }
 
 /**
@@ -153,12 +176,19 @@ export interface IncidentDetail extends Incident {
   acknowledge_note: string | null;
   resolution_note: string | null;
   evidence: IncidentEvidence | null;
+  assigned_by?: string | null;
+  /** Owner routing when it opened: people told in the app, and people the caps left out.
+   *  Both null when it was not routed. */
+  owner_notifications_sent?: number | null;
+  owner_notifications_capped?: number | null;
 }
 
 export async function listIncidents(params?: {
   asset_id?: string;
   suite_id?: string;
   state?: IncidentStatus;
+  /** `me`, `none` (nobody assigned) or a user id. */
+  assignee?: string;
   limit?: number;
 }): Promise<Incident[]> {
   const { data } = await api.get<Incident[]>('/incidents', { params });
@@ -167,6 +197,24 @@ export async function listIncidents(params?: {
 
 export async function getIncident(incidentId: string): Promise<IncidentDetail> {
   const { data } = await api.get<IncidentDetail>(apiPath`/incidents/${incidentId}`);
+  return data;
+}
+
+/** Assign an incident, or clear its assignee with `null`. Needs edit on its suite, and the
+ *  assignee needs it too. */
+export async function assignIncident(
+  incidentId: string,
+  userId: string | null,
+): Promise<IncidentDetail> {
+  const { data } = await api.patch<IncidentDetail>(apiPath`/incidents/${incidentId}/assignee`, {
+    user_id: userId,
+  });
+  return data;
+}
+
+/** The people an incident can be assigned to: everyone with edit on its suite. */
+export async function listAssignableUsers(incidentId: string): Promise<IncidentAssignee[]> {
+  const { data } = await api.get<IncidentAssignee[]>(apiPath`/incidents/${incidentId}/assignable`);
   return data;
 }
 

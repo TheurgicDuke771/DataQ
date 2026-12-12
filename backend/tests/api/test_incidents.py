@@ -698,6 +698,54 @@ def test_a_workspace_admin_can_be_assigned_without_a_share(
     assert resp.json()["assignee_has_access"] is True
 
 
+def test_the_assignable_users_are_exactly_those_with_edit(
+    client: TestClient, world: dict[str, Any], make_workspace_admin: Any
+) -> None:
+    db = client_db(client)
+    editor = _user(db, "pick-editor@example.com")
+    _share(db, world["suite"], editor, "edit")
+    viewer = _user(db, "pick-viewer@example.com")
+    _share(db, world["suite"], viewer, "view")
+    ws_viewer = _user(db, "pick-ws-viewer@example.com")
+    ws_viewer.role = "viewer"
+    _share(db, world["suite"], ws_viewer, "edit")
+    stored_admin = _user(db, "pick-stored-admin@example.com")
+    stored_admin.role = "admin"
+    listed_admin = _user(db, _ADMIN_EMAIL)
+    make_workspace_admin(_ADMIN_EMAIL)
+    outsider = _user(db, "pick-outsider@example.com")
+    db.commit()
+    _as(editor)
+
+    resp = client.get(f"/api/v1/incidents/{world['incident'].id}/assignable")
+
+    assert resp.status_code == 200, resp.text
+    ids = [row["id"] for row in resp.json()]
+    expected = {world["owner"], editor, stored_admin, listed_admin}
+    assert {str(u.id) for u in expected} <= set(ids)
+    assert not {str(u.id) for u in (viewer, ws_viewer, outsider)} & set(ids)
+    names = [row["display_name"] or row["email"] for row in resp.json()]
+    assert names == sorted(names, key=str.lower)
+    # Everyone listed is accepted by the assignment itself.
+    _as(world["owner"])
+    assert _assign(client, world["incident"], editor.id).status_code == 200
+
+
+def test_the_assignable_list_needs_edit_and_hides_from_outsiders(
+    client: TestClient, world: dict[str, Any]
+) -> None:
+    db = client_db(client)
+    viewer = _user(db, "pick-gate-viewer@example.com")
+    _share(db, world["suite"], viewer, "view")
+    outsider = _user(db, "pick-gate-outsider@example.com")
+    url = f"/api/v1/incidents/{world['incident'].id}/assignable"
+    _as(viewer)
+    as_viewer = client.get(url)
+    _as(outsider)
+    as_outsider = client.get(url)
+    assert (as_viewer.status_code, as_outsider.status_code) == (403, 404)
+
+
 def test_view_share_cannot_assign_403_and_outsider_404(
     client: TestClient, world: dict[str, Any]
 ) -> None:

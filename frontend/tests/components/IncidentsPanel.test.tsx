@@ -6,11 +6,14 @@ import {
   type Incident,
   type IncidentDetail,
   acknowledgeIncident,
+  assignIncident,
   getIncident,
+  listAssignableUsers,
   listIncidents,
   resolveIncident,
 } from '../../src/api/incidents';
 import { IncidentsPanel } from '../../src/components/assets/IncidentsPanel';
+import { WithMe } from '../support/me';
 import { setupUser } from '../support/user';
 
 vi.mock('../../src/api/incidents', async (importOriginal) => ({
@@ -18,6 +21,8 @@ vi.mock('../../src/api/incidents', async (importOriginal) => ({
   listIncidents: vi.fn(),
   acknowledgeIncident: vi.fn(),
   resolveIncident: vi.fn(),
+  assignIncident: vi.fn(),
+  listAssignableUsers: vi.fn(),
   getIncident: vi.fn(),
   getIncidentNarrative: vi.fn().mockResolvedValue({
     narrative: null,
@@ -30,6 +35,8 @@ const mockList = vi.mocked(listIncidents);
 const mockAck = vi.mocked(acknowledgeIncident);
 const mockResolve = vi.mocked(resolveIncident);
 const mockGetIncident = vi.mocked(getIncident);
+const mockAssign = vi.mocked(assignIncident);
+const mockAssignable = vi.mocked(listAssignableUsers);
 
 function incident(over: Partial<Incident> = {}): Incident {
   return {
@@ -281,5 +288,116 @@ describe('IncidentsPanel deep link', () => {
     await waitFor(() => expect(mockGetIncident).toHaveBeenLastCalledWith('inc-2'));
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(onEvidenceClosed).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('IncidentsPanel assignees (ADR 0056)', () => {
+  const ada = { id: 'u-ada', email: 'ada@acme.io', display_name: 'Ada' };
+  const bo = { id: 'u-bo', email: 'bo@acme.io', display_name: null };
+  const me = { id: 'me-1', email: 'admin@dataq.local', display_name: 'Test User' };
+
+  function renderWithMe(permissionBySuite: Record<string, string>) {
+    return render(
+      <AntApp>
+        <WithMe>
+          <IncidentsPanel assetId="a1" permissionBySuite={permissionBySuite} />
+        </WithMe>
+      </AntApp>,
+    );
+  }
+
+  it('names the assignee, and an assignee who lost edit as unowned', async () => {
+    mockList.mockResolvedValue([
+      incident({ id: 'i1', check_name: 'owned', assignee: ada, assignee_has_access: true }),
+      incident({ id: 'i2', check_name: 'stale', assignee: bo, assignee_has_access: false }),
+      incident({ id: 'i3', check_name: 'free', assignee: null, assignee_has_access: null }),
+    ]);
+    renderWithMe({ s1: 'view' });
+    expect(await screen.findByText('Ada')).toBeInTheDocument();
+    expect(screen.getByText('Unowned: bo@acme.io no longer has edit')).toBeInTheDocument();
+    expect(screen.getByText('Unassigned')).toBeInTheDocument();
+  });
+
+  it('filters to mine and to unowned, counting a lost-access assignment as unowned', async () => {
+    mockList.mockResolvedValue([
+      incident({ id: 'i1', check_name: 'mine', assignee: me, assignee_has_access: true }),
+      incident({ id: 'i2', check_name: 'stale', assignee: bo, assignee_has_access: false }),
+      incident({ id: 'i3', check_name: 'free', assignee: null, assignee_has_access: null }),
+      incident({ id: 'i4', check_name: 'theirs', assignee: ada, assignee_has_access: true }),
+    ]);
+    renderWithMe({ s1: 'view' });
+    const user = setupUser();
+    await screen.findByText('mine');
+
+    await user.click(screen.getByText('Assigned to me'));
+    expect(screen.getByText('mine')).toBeInTheDocument();
+    expect(screen.queryByText('theirs')).not.toBeInTheDocument();
+    expect(screen.queryByText('free')).not.toBeInTheDocument();
+
+    await user.click(screen.getByText('Unowned'));
+    expect(screen.getByText('stale')).toBeInTheDocument();
+    expect(screen.getByText('free')).toBeInTheDocument();
+    expect(screen.queryByText('mine')).not.toBeInTheDocument();
+    expect(screen.queryByText('theirs')).not.toBeInTheDocument();
+  });
+
+  it('says so when the filter leaves nothing', async () => {
+    mockList.mockResolvedValue([incident({ assignee: ada, assignee_has_access: true })]);
+    renderWithMe({ s1: 'view' });
+    await screen.findByText('Ada');
+    await setupUser().click(screen.getByText('Unowned'));
+    expect(screen.getByText('Every open incident has an owner.')).toBeInTheDocument();
+  });
+
+  it('lets an editor pick an assignee from the users with edit, and reloads', async () => {
+    mockList.mockResolvedValue([incident()]);
+    mockAssignable.mockResolvedValue([ada, bo]);
+    mockAssign.mockResolvedValue(detail({ assignee: ada, assignee_has_access: true }));
+    renderWithMe({ s1: 'edit' });
+    const user = setupUser();
+
+    await user.click(
+      await screen.findByRole('combobox', { name: /^Assign orders not null, opened / }),
+    );
+    expect(mockAssignable).toHaveBeenCalledWith('inc-1');
+    await user.click(await screen.findByText('Ada (ada@acme.io)'));
+
+    await waitFor(() => expect(mockAssign).toHaveBeenCalledWith('inc-1', 'u-ada'));
+    expect(mockList.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('Unassign')).not.toBeInTheDocument();
+  });
+
+  it('offers to unassign an assigned incident, and not to reassign the same person', async () => {
+    mockList.mockResolvedValue([incident({ assignee: ada, assignee_has_access: true })]);
+    mockAssignable.mockResolvedValue([ada, bo]);
+    mockAssign.mockResolvedValue(detail());
+    renderWithMe({ s1: 'owner' });
+    const user = setupUser();
+
+    await user.click(await screen.findByRole('combobox', { name: /^Assign / }));
+    await screen.findByText('bo@acme.io');
+    expect(screen.queryByText('Ada (ada@acme.io)')).not.toBeInTheDocument();
+    await user.click(screen.getByText('Unassign'));
+
+    await waitFor(() => expect(mockAssign).toHaveBeenCalledWith('inc-1', null));
+  });
+
+  it('gives a view-only reader no picker', async () => {
+    mockList.mockResolvedValue([incident()]);
+    renderWithMe({ s1: 'view' });
+    await screen.findByText('View only');
+    expect(screen.queryByRole('combobox', { name: /^Assign / })).not.toBeInTheDocument();
+  });
+
+  it('surfaces a refused assignment without reloading', async () => {
+    mockList.mockResolvedValue([incident()]);
+    mockAssignable.mockResolvedValue([ada]);
+    mockAssign.mockRejectedValue(new Error('the assignee needs edit'));
+    renderWithMe({ s1: 'edit' });
+    const user = setupUser();
+    await user.click(await screen.findByRole('combobox', { name: /^Assign / }));
+    await user.click(await screen.findByText('Ada (ada@acme.io)'));
+    expect(await screen.findByText(/Action failed: the assignee needs edit/)).toBeInTheDocument();
+    expect(mockList).toHaveBeenCalledTimes(1);
   });
 });
