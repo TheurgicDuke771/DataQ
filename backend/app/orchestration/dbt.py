@@ -292,6 +292,7 @@ def _test_result(test: ManifestTest, entry: dict[str, Any]) -> ExternalTestResul
     (ADR 0057 §7)."""
     failures = entry.get("failures")
     elapsed = entry.get("execution_time")
+    started_at, completed_at = _execute_timing(entry)
     return ExternalTestResult(
         unique_id=test.unique_id,
         name=test.name,
@@ -306,7 +307,18 @@ def _test_result(test: ManifestTest, entry: dict[str, Any]) -> ExternalTestResul
             if isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool)
             else None
         ),
+        started_at=started_at,
+        completed_at=completed_at,
     )
+
+
+def _execute_timing(entry: dict[str, Any]) -> tuple[datetime | None, datetime | None]:
+    """The span of the test's ``execute`` step; compiling is not running the test."""
+    timing = entry.get("timing")
+    for step in timing if isinstance(timing, list) else []:
+        if isinstance(step, dict) and step.get("name") == "execute":
+            return _parse_dt(step.get("started_at")), _parse_dt(step.get("completed_at"))
+    return None, None
 
 
 class DbtConnectionAdapter:
@@ -473,6 +485,7 @@ class DbtProvider:
             datasets=graph.nodes,
             virtual_nodes=graph.ephemeral,
             results=results,
+            known_tests=frozenset(graph.tests),
         )
 
     def list_recent_runs(

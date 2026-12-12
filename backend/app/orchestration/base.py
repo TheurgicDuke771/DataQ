@@ -56,6 +56,9 @@ class ExternalTestResult:
     status: str
     failures: int | None
     execution_time_s: float | None
+    #: When the test's query ran; None when it never did (a skipped test).
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,9 @@ class ExternalTestBatch:
     #: asset.
     virtual_nodes: frozenset[str]
     results: tuple[ExternalTestResult, ...]
+    #: Every test the project defines at this run, ran or not: a test that was imported before
+    #: and is missing here has been removed, while one merely not selected is still in it.
+    known_tests: frozenset[str] = frozenset()
 
 
 class PipelineRunRef(Protocol):

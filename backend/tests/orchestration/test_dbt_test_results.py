@@ -299,3 +299,49 @@ def test_real_tests_attach_to_the_node_they_check(tmp_path: Path) -> None:
     }
     assert {name: tests[name].attached_to for name in expected} == expected
     assert all(tests[name].attached_to in batch.datasets for name in expected)
+
+
+def test_a_real_test_carries_the_span_of_its_execute_step(tmp_path: Path) -> None:
+    tests = _by_name(_outcomes(tmp_path))
+    failed = tests["accepted_values_mart_order_revenue_line_count__1"]
+    assert failed.started_at is not None and failed.completed_at is not None
+    assert failed.started_at.tzinfo is not None
+    assert failed.started_at <= failed.completed_at
+    skipped = tests["not_null_broken_model_x"]
+    assert (skipped.started_at, skipped.completed_at) == (None, None)
+
+
+def test_compiling_is_not_the_tests_span(tmp_path: Path) -> None:
+    timing = [
+        {
+            "name": "compile",
+            "started_at": "2026-12-12T07:00:00Z",
+            "completed_at": "2026-12-12T07:00:01Z",
+        },
+        {
+            "name": "execute",
+            "started_at": "2026-12-12T07:00:02Z",
+            "completed_at": "2026-12-12T07:00:05Z",
+        },
+    ]
+    run_results = _with_result(_NOT_NULL, timing=timing)
+    result = _result(_read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST)))
+    assert (result.started_at.second, result.completed_at.second) == (2, 5)
+
+
+@pytest.mark.parametrize("timing", [None, "x", [None, {"name": "execute"}], [{"name": "compile"}]])
+def test_hostile_timing_is_no_span(tmp_path: Path, timing: Any) -> None:
+    run_results = _with_result(_NOT_NULL, timing=timing)
+    result = _result(_read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST)))
+    assert (result.started_at, result.completed_at) == (None, None)
+
+
+def test_the_batch_knows_every_test_the_project_defines(tmp_path: Path) -> None:
+    """A run that selected only some tests still names the rest, so the import can tell a
+    removed test from one that did not run."""
+    run_results = copy.deepcopy(_RUN_RESULTS)
+    run_results["results"] = [e for e in run_results["results"] if e["unique_id"] == _NOT_NULL]
+    batch = _read(_store(tmp_path, run_results=run_results, manifest=_MANIFEST))
+    assert isinstance(batch, ExternalTestBatch)
+    assert [r.unique_id for r in batch.results] == [_NOT_NULL]
+    assert len(batch.known_tests) == 5 and _NOT_NULL in batch.known_tests
