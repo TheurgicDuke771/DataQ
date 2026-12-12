@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "dc5df3dd09d6",
+  "strategy": "manual-commit",
+  "branch": "feat/2978-ownership-schema",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "backend/alembic/versions/84d03ba37c54_add_incident_assignee_and_notification_kind.py",
+    "backend/app/db/models.py",
+    "backend/tests/db/test_incident_assignee_migration.py",
+    "backend/tests/db/test_index_binding_audit.py",
+    "docs/site/architecture/partial-indexes-and-the-driver.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/dc/5df3dd09d6/0/metadata.json",
+      "transcript": "/dc/5df3dd09d6/0/full.jsonl",
+      "compact_transcript": "/dc/5df3dd09d6/0/transcript.jsonl",
+      "content_hash": "/dc/5df3dd09d6/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 1856,
+    "cache_read_tokens": 627074,
+    "output_tokens": 1220,
+    "api_call_count": 3
+  },
+  "redaction": {
+    "replacements": 154,
+    "layers": {
+      "betterleaks": 40,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 70,
+      "credentialed_uri": 43,
+      "entropy": 5,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
