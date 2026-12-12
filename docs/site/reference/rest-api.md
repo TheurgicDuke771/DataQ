@@ -242,6 +242,7 @@ URL); linking/unlinking a suite follows that suite's own `view`/`edit` grant.
 | GET | `/assets/{id}/column-lineage` | Trace one column's lineage upstream or downstream. |
 | GET | `/incidents` · `/incidents/{id}` | Open/acknowledged/resolved incidents with the evidence card (suite-granted; 404-no-leak). Each carries `assignee` (null when nobody is assigned) and `assignee_has_access`; the list filters by `assignee=me\|none\|<user id>`. |
 | POST | `/incidents/{id}/ack` · `/incidents/{id}/resolve` | Lifecycle transitions (requires `edit` on the suite). |
+| GET | `/incidents/{id}/assignable` | Who the incident can be assigned to: everyone with `edit` or better on its suite (its owner, `edit` grantees, workspace admins; never a workspace Viewer), sorted by name. Needs `edit` on the suite. |
 | PATCH | `/incidents/{id}/assignee` | Assign (`{"user_id": …}`) or unassign (`{"user_id": null}`). The caller and the assignee both need `edit` on the suite; a resolved incident's assignee is fixed (409). |
 | GET | `/incidents/{id}/narrative` | The latest root-cause narrative for an incident (`view`). |
 

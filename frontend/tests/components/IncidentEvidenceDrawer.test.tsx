@@ -330,3 +330,38 @@ describe('IncidentEvidenceDrawer', () => {
     expect(mockGetIncident).toHaveBeenCalledWith('inc-2');
   });
 });
+
+describe('IncidentEvidenceDrawer ownership (ADR 0056)', () => {
+  it('names the assignee and how many owners were told, and how many were left out', async () => {
+    mockGetIncident.mockResolvedValue({
+      ...detail(fullEvidence()),
+      assignee: { id: 'u1', email: 'ada@acme.io', display_name: 'Ada' },
+      assignee_has_access: true,
+      owner_notifications_sent: 20,
+      owner_notifications_capped: 4,
+    });
+    renderDrawer('inc-1');
+    expect(await screen.findByText('Ada')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '20 asset owners were notified in the app; 4 more were left out by the notification limits.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('tells "nobody owns it" apart from "routing did not run"', async () => {
+    mockGetIncident.mockResolvedValue({
+      ...detail(null),
+      owner_notifications_sent: 0,
+      owner_notifications_capped: 0,
+    });
+    const { unmount } = renderDrawer('inc-1');
+    expect(await screen.findByText('Unassigned')).toBeInTheDocument();
+    expect(screen.getByText(/^Nobody owns this asset or anything downstream/)).toBeInTheDocument();
+    unmount();
+
+    mockGetIncident.mockResolvedValue(detail(null));
+    renderDrawer('inc-2');
+    expect(await screen.findByText(/^Owner routing did not run for it/)).toBeInTheDocument();
+  });
+});

@@ -393,6 +393,30 @@ def resolve_incident(
     return _to_detail(db, incident, evidence)
 
 
+@router.get(
+    "/incidents/{incident_id}/assignable",
+    response_model=list[IncidentAssigneeRead],
+    summary="Who an incident can be assigned to (requires edit on its suite)",
+    description=(
+        "The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees "
+        "and workspace admins), sorted by name. These are exactly the users "
+        "`PATCH /incidents/{id}/assignee` accepts. The caller needs `edit` on the suite too."
+    ),
+)
+def list_assignable_users(
+    incident_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[IncidentAssigneeRead]:
+    incident = incident_service.load_visible_incident(
+        db, incident_id, user_id=current_user.id, for_action=True
+    )
+    return [
+        IncidentAssigneeRead(id=u.id, email=u.email, display_name=u.display_name)
+        for u in incident_service.assignable_users(db, incident)
+    ]
+
+
 @router.patch(
     "/incidents/{incident_id}/assignee",
     response_model=IncidentDetailRead,

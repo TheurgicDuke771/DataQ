@@ -8,13 +8,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from backend.app.core.config import get_settings
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.db.models import (
+    ADMIN_ROLE,
     FAILING_TIERS,
     INCIDENT_ACTIVE_STATUSES,
     INCIDENT_RESOLUTIONS,
@@ -23,6 +25,7 @@ from backend.app.db.models import (
     Incident,
     Result,
     Run,
+    Share,
     Suite,
     SuiteNotification,
     User,
@@ -540,6 +543,27 @@ class AssigneeView:
 
     user: User
     has_access: bool
+
+
+def assignable_users(session: Session, incident: Incident) -> list[User]:
+    """Everyone who may be assigned ``incident``: the users holding `edit` or better on its
+    suite (its owner, `edit` grantees and workspace admins), Viewers excluded, by name."""
+    suite = session.get(Suite, incident.suite_id)
+    if suite is None:
+        return []
+    granted = select(Share.user_id).where(
+        Share.suite_id == suite.id, Share.permission.in_(ACTING_LEVELS)
+    )
+    candidates = [User.role == ADMIN_ROLE, User.id.in_(granted)]
+    if suite.created_by is not None:
+        candidates.append(User.id == suite.created_by)
+    allowlisted = get_settings().workspace_admin_email_set
+    if allowlisted:
+        candidates.append(func.lower(func.trim(User.email)).in_(allowlisted))
+    users = list(session.scalars(select(User).where(or_(*candidates))))
+    levels = levels_for_users(session, [(suite, u.id) for u in users])
+    acting = [u for u in users if levels.get((suite.id, u.id)) in ACTING_LEVELS]
+    return sorted(acting, key=lambda u: ((u.display_name or u.email).lower(), u.email))
 
 
 def assignee_views(

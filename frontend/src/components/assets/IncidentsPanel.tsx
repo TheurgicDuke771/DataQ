@@ -1,4 +1,4 @@
-import { App, Button, Card, Empty, Flex, Select, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Empty, Flex, Segmented, Select, Table, Tag, Typography } from 'antd';
 
 import { Popconfirm } from '../shared/Popconfirm';
 import type { ColumnsType } from 'antd/es/table';
@@ -7,11 +7,17 @@ import { useState } from 'react';
 import {
   INCIDENT_RESOLUTION_LABELS,
   type Incident,
+  type IncidentAssignee,
   type IncidentResolution,
   acknowledgeIncident,
+  assignIncident,
+  isOwned,
+  listAssignableUsers,
   listIncidents,
   resolveIncident,
 } from '../../api/incidents';
+import { useMe } from '../../auth/useMe';
+import { AssigneeText } from './AssigneeText';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { errorMessage } from '../../utils/errors';
 import { AsyncBody } from '../AsyncBody';
@@ -74,6 +80,65 @@ function ResolveButton({
   );
 }
 
+const UNASSIGN = '__unassign__';
+
+/**
+ * Pick who owns an incident. The options are fetched when the list first opens and are exactly
+ * the users the assignment accepts: everyone with edit on the incident's suite.
+ */
+function AssignPicker({
+  incident,
+  busy,
+  onAssign,
+}: {
+  incident: Incident;
+  busy: boolean;
+  onAssign: (userId: string | null) => void;
+}) {
+  const { message } = App.useApp();
+  const [users, setUsers] = useState<IncidentAssignee[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const load = async () => {
+    if (users !== null || loading) return;
+    setLoading(true);
+    try {
+      setUsers(await listAssignableUsers(incident.id));
+    } catch (err) {
+      message.error(`Could not load who can be assigned: ${errorMessage(err)}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const current = incident.assignee?.id;
+  const options = [
+    ...(incident.assignee ? [{ value: UNASSIGN, label: 'Unassign' }] : []),
+    ...(users ?? []).map((u) => ({
+      value: u.id,
+      label: u.display_name ? `${u.display_name} (${u.email})` : u.email,
+    })),
+  ];
+  return (
+    <Select<string>
+      size="small"
+      style={{ width: 200 }}
+      aria-label={`Assign ${incidentName(incident)}`}
+      placeholder={incident.assignee ? 'Reassign…' : 'Assign…'}
+      value={null}
+      loading={loading || busy}
+      disabled={busy}
+      showSearch={{ optionFilterProp: 'label' }}
+      notFoundContent={loading ? 'Loading…' : 'Nobody else has edit on this suite'}
+      onOpenChange={(open) => {
+        if (open) void load();
+      }}
+      options={options.filter((o) => o.value !== current)}
+      onChange={(value) => onAssign(value === UNASSIGN ? null : value)}
+    />
+  );
+}
+
+type AssigneeFilter = 'all' | 'mine' | 'unowned';
+
 /**
  * Incidents section on the asset page (ADR 0034 #761) — the *active* incidents (open /
  * acknowledged) on this asset, with occurrence count, edit-gated ack/resolve, and (#1634) an
@@ -96,6 +161,9 @@ export function IncidentsPanel({
   onEvidenceClosed?: () => void;
 }) {
   const { state, reload } = useAsyncData(() => listIncidents({ asset_id: assetId }));
+  const me = useMe();
+  const myId = me.status === 'ok' ? me.data.id : null;
+  const [filter, setFilter] = useState<AssigneeFilter>('all');
   const [evidenceIncidentId, setEvidenceIncidentId] = useState<string | null>(initialIncidentId);
   // A second deep link while this panel is mounted (following another feed entry for the same
   // asset) changes the prop, not the mount — so a changed prop re-opens the drawer (React's
@@ -118,8 +186,25 @@ export function IncidentsPanel({
       >
         {(incidents) => (
           <>
+            <Segmented<AssigneeFilter>
+              aria-label="Show incidents"
+              style={{ marginBottom: 8 }}
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'mine', label: 'Assigned to me', disabled: myId === null },
+                { value: 'unowned', label: 'Unowned' },
+              ]}
+            />
             <IncidentsTable
-              incidents={incidents.filter((i) => i.status !== 'resolved')}
+              filter={filter}
+              incidents={incidents.filter(
+                (i) =>
+                  i.status !== 'resolved' &&
+                  (filter === 'all' ||
+                    (filter === 'mine' ? isOwned(i) && i.assignee?.id === myId : !isOwned(i))),
+              )}
               permissionBySuite={permissionBySuite}
               onChanged={reload}
               onViewEvidence={setEvidenceIncidentId}
@@ -150,11 +235,13 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 function IncidentsTable({
+  filter,
   incidents,
   permissionBySuite,
   onChanged,
   onViewEvidence,
 }: {
+  filter: AssigneeFilter;
   incidents: Incident[];
   permissionBySuite: Record<string, string>;
   onChanged: () => void;
@@ -165,13 +252,19 @@ function IncidentsTable({
 
   const act = async (
     incident: Incident,
-    action: 'ack' | 'resolve',
+    action: 'ack' | 'resolve' | 'assign',
     fn: (id: string) => Promise<unknown>,
   ) => {
     setBusyId(incident.id);
     try {
       await fn(incident.id);
-      message.success(action === 'ack' ? 'Incident acknowledged' : 'Incident resolved');
+      message.success(
+        action === 'ack'
+          ? 'Incident acknowledged'
+          : action === 'resolve'
+            ? 'Incident resolved'
+            : 'Assignee updated',
+      );
       onChanged();
     } catch (err) {
       message.error(`Action failed: ${errorMessage(err)}`);
@@ -207,6 +300,12 @@ function IncidentsTable({
         ),
     },
     {
+      title: 'Assignee',
+      key: 'assignee',
+      width: 200,
+      render: (_: unknown, incident) => <AssigneeText incident={incident} />,
+    },
+    {
       title: 'Occurrences',
       dataIndex: 'occurrence_count',
       width: 110,
@@ -235,7 +334,7 @@ function IncidentsTable({
     {
       title: 'Actions',
       key: 'actions',
-      width: 190,
+      width: 400,
       render: (_: unknown, incident) => {
         const level = permissionBySuite[incident.suite_id];
         if (!level || !ACTING_LEVELS.has(level)) {
@@ -261,6 +360,13 @@ function IncidentsTable({
                 void act(incident, 'resolve', (id) => resolveIncident(id, undefined, resolution))
               }
             />
+            <AssignPicker
+              incident={incident}
+              busy={busy}
+              onAssign={(userId) =>
+                void act(incident, 'assign', (id) => assignIncident(id, userId))
+              }
+            />
           </Flex>
         );
       },
@@ -268,7 +374,12 @@ function IncidentsTable({
   ];
 
   if (incidents.length === 0) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No open incidents." />;
+    const description = {
+      all: 'No open incidents.',
+      mine: 'No open incidents assigned to you.',
+      unowned: 'Every open incident has an owner.',
+    }[filter];
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={description} />;
   }
   return (
     <Table<Incident>
