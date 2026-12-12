@@ -30,6 +30,15 @@ Task-shaped pages: each answers one "how do I…" question. If you are new, star
 
     [:octicons-arrow-right-24: Data contracts](data-contracts.md)
 
+-   :material-account-check:{ .lg .middle } **Own and handle incidents**
+
+    ---
+
+    Acknowledge, assign and resolve incidents, see who owns an asset, and who is told when
+    one breaks.
+
+    [:octicons-arrow-right-24: Incidents & ownership](incidents.md)
+
 -   :material-bell-ring:{ .lg .middle } **Alert the right people**
 
     ---
