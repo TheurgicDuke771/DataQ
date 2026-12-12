@@ -885,7 +885,7 @@ flowchart LR
 - **Worker memory is budgeted.** The worker runs two prefork children by default
   (`WORKER_CONCURRENCY`) and recycles a child past `WORKER_MAX_MEMORY_PER_CHILD_KB`. A run
   that would not fit waits as `awaiting_worker_memory` rather than failing.
-- **`/mcp` reuses the service layer.** Its 60 tools (35 read-only, 19 that change state, 6
+- **`/mcp` reuses the service layer.** Its 61 tools (36 read-only, 19 that change state, 6
   live-probe tools gated like writes) wrap the same services, role checks, suite
   authorization and redaction as REST. They add no logic of their own.
 - **Secrets come from the secret store** (Key Vault, Secrets Manager or OpenBao, ADR

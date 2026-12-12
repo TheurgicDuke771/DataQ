@@ -22656,7 +22656,7 @@
     },
     "/api/v1/incidents/{incident_id}/assignable": {
       "get": {
-        "description": "The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees and workspace admins), sorted by name. These are exactly the users `PATCH /incidents/{id}/assignee` accepts. The caller needs `edit` on the suite too.",
+        "description": "The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees and workspace admins), sorted by name. These are exactly the users `PATCH /incidents/{id}/assignee` accepts. The caller needs `view` on the suite, which already shows its shares.",
         "operationId": "list_assignable_users",
         "parameters": [
           {
@@ -22746,7 +22746,7 @@
             "description": "Too many requests: retry after the `Retry-After` header (`rate_limited`)."
           }
         },
-        "summary": "Who an incident can be assigned to (requires edit on its suite)",
+        "summary": "Who an incident can be assigned to (requires view on its suite)",
         "tags": [
           "incidents"
         ]

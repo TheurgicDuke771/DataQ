@@ -396,11 +396,12 @@ def resolve_incident(
 @router.get(
     "/incidents/{incident_id}/assignable",
     response_model=list[IncidentAssigneeRead],
-    summary="Who an incident can be assigned to (requires edit on its suite)",
+    summary="Who an incident can be assigned to (requires view on its suite)",
     description=(
         "The users who hold `edit` or better on the incident's suite (its owner, `edit` grantees "
         "and workspace admins), sorted by name. These are exactly the users "
-        "`PATCH /incidents/{id}/assignee` accepts. The caller needs `edit` on the suite too."
+        "`PATCH /incidents/{id}/assignee` accepts. The caller needs `view` on the suite, which "
+        "already shows its shares."
     ),
 )
 def list_assignable_users(
@@ -409,7 +410,7 @@ def list_assignable_users(
     db: Annotated[Session, Depends(get_db)],
 ) -> list[IncidentAssigneeRead]:
     incident = incident_service.load_visible_incident(
-        db, incident_id, user_id=current_user.id, for_action=True
+        db, incident_id, user_id=current_user.id, for_action=False
     )
     return [
         IncidentAssigneeRead(id=u.id, email=u.email, display_name=u.display_name)

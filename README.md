@@ -108,9 +108,9 @@ docker-compose up     # backend :8000 · frontend :3000 · mail :8025
 
 ## AI assistants (MCP)
 
-DataQ serves **60 curated MCP tools** at `https://<your-dataq-host>/mcp/`:
+DataQ serves **61 curated MCP tools** at `https://<your-dataq-host>/mcp/`:
 
-- 35 read-only
+- 36 read-only
 - 19 that change state
 - 6 that open a live datasource connection (gated like writes)
 
