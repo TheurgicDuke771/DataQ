@@ -70,6 +70,7 @@ from backend.app.db.models import (
     COMPARISON_KIND,
     DQ_DIMENSIONS,
     GX_ENGINE,
+    IMPORTED_ORIGIN,
     ORCHESTRATION_PROVIDERS,
     Check,
     CheckVersion,
@@ -82,6 +83,7 @@ from backend.app.services import (
     audit_scrub,
     audit_service,
     coverage_settings_service,
+    import_guard,
     result_rollup,
     suggestion_claims,
     tag_service,
@@ -970,6 +972,11 @@ def create_check(
     records deliberate acts by a principal only (ADR 0041 §2.1).
     """
     suite = get_suite(session, suite_id)  # 404 if the suite is missing
+    import_guard.refuse_imported_suite(suite, action="add a check")
+    if origin == IMPORTED_ORIGIN:
+        raise import_guard.ImportedReadOnlyError(
+            "only the test-results import creates imported checks", detail={"origin": origin}
+        )
     validate_kind(kind)
     reject_masked_value_set(config)
     try:
@@ -1319,6 +1326,33 @@ def update_check(
     definition_untouched = all(
         v is None for v in (name, expectation_type, config, source_connection_id, dimension, engine)
     ) and all(t is KEEP for t in (warn_threshold, fail_threshold, critical_threshold))
+    if import_guard.is_imported_check(check):
+        # The provider owns the definition (ADR 0057 §5): only the dimension override, the
+        # labels and the switch are a person's. Snoozing has its own path.
+        provider_owned = all(
+            v is None for v in (name, expectation_type, config, source_connection_id, engine)
+        ) and all(t is KEEP for t in (warn_threshold, fail_threshold, critical_threshold))
+        if not provider_owned:
+            import_guard.refuse_imported_checks([check], action="change this check's definition")
+        validate_dimension(dimension)
+        # Labels first: `set_tags` queries, and its autoflush would hide the fields below from
+        # the version snapshot's `is_modified` (#3047).
+        if tags is not None:
+            tag_service.set_tags(session, check, tags)
+        if dimension is not None:
+            check.dimension = dimension
+        if enabled is not None:
+            check.enabled = enabled
+        check = _record_version_and_commit(
+            session,
+            check,
+            check_id,
+            actor_id,
+            audit_action="check.update",
+            audit_before=audit_before,
+        )
+        log.info("imported_check_updated", check_id=str(check.id))
+        return check
     if definition_untouched and (enabled is not None or tags is not None):
         # Only the switch and/or the labels: nothing about the definition is re-validated, so a
         # check whose stored config today's validators refuse (and which is erroring every run for
@@ -1446,8 +1480,9 @@ def delete_check(
     *,
     actor_id: uuid.UUID | None = None,
 ) -> None:
-    """Delete a check."""
+    """Delete a check. An imported one is refused: the next import would bring it back."""
     check = get_check(session, suite_id, check_id)
+    import_guard.refuse_imported_checks([check], action="delete this check")
     audit_before = audit_service.snapshot("check", check)
     # Before the delete: it cascades to the results the summary counted.
     result_rollup.forget_checks(session, [check.id])
@@ -1647,6 +1682,7 @@ def bulk_delete_checks(
     Like the single delete, each check's results, versions and baseline go with it.
     """
     checks = _checks_for_bulk(session, suite_id, check_ids)
+    import_guard.refuse_imported_checks(checks, action="delete these checks")
     # Before the deletes: they cascade to the results the summary counted.
     result_rollup.forget_checks(session, [check.id for check in checks])
     for check in checks:
@@ -1688,6 +1724,7 @@ def bulk_set_thresholds(
     so a selection that mixes kinds is refused too rather than given one number.
     """
     checks = _checks_for_bulk(session, suite_id, check_ids)
+    import_guard.refuse_imported_checks(checks, action="set thresholds")
     kinds = sorted({c.kind for c in checks})
     if len(kinds) > 1:
         raise CheckConfigInvalidError(
@@ -1885,6 +1922,7 @@ def restore_check_version(
     `validate_threshold_ordering`, `_validate_kind_specific_config`) and then applying it.
     """
     check = get_check(session, suite_id, check_id)  # 404 / cross-suite guard
+    import_guard.refuse_imported_checks([check], action="restore a version")
     audit_before = audit_service.snapshot("check", check)
     # Locked: a redaction of this version committing mid-restore must not let its config through.
     version = _get_check_version(session, check_id, version_no, for_update=True)

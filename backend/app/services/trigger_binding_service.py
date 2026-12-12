@@ -20,7 +20,7 @@ from backend.app.db.models import (
     TriggerBinding,
 )
 from backend.app.orchestration.registry import get_orchestration_provider
-from backend.app.services import audit_service, connection_service, suite_service
+from backend.app.services import audit_service, connection_service, import_guard, suite_service
 from backend.app.services.suite_authz import require_permission
 
 log = get_logger(__name__)
@@ -112,6 +112,8 @@ def _resolve_suite_binding(
         )
     # `view` on the upstream: you cannot chain onto a suite you cannot see (404 when hidden).
     upstream = require_permission(session, upstream_id, user_id, minimum="view")
+    # An imported suite never runs, so a binding on it would never fire.
+    import_guard.refuse_imported_suite(upstream, action="trigger from this suite")
     # Held until this transaction commits (the insert below is in it).
     session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SUITE_BINDING_LOCK_KEY})
     path = suite_chain_path(session, downstream_suite_id=suite_id, upstream_suite_id=upstream_id)
@@ -237,7 +239,8 @@ def create_binding(
     """
     _validate_provider_env(provider, env)
     # Proves the suite exists (404) and the caller may automate it (403).
-    require_permission(session, suite_id, user_id, minimum="edit")
+    suite = require_permission(session, suite_id, user_id, minimum="edit")
+    import_guard.refuse_imported_suite(suite, action="bind this suite to a trigger")
     if provider == SUITE_TRIGGER_PROVIDER:
         pipeline_or_dag_id, env = _resolve_suite_binding(
             session, pipeline_or_dag_id=pipeline_or_dag_id, suite_id=suite_id, user_id=user_id

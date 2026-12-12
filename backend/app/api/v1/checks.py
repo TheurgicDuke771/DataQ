@@ -28,6 +28,7 @@ from backend.app.db.session import get_db
 from backend.app.services import (
     audit_service,
     coverage_settings_service,
+    import_guard,
     live_probe,
     monitor_baseline,
     run_service,
@@ -946,6 +947,7 @@ def dry_run_check(
 ) -> CheckDryRunResult:
     # sync def → threadpool; the datasource connect + GX run are blocking.
     suite = require_permission(db, suite_id, current_user.id, minimum="edit")
+    import_guard.refuse_imported_suite(suite, action="dry-run a check")
     connection = db.get(Connection, suite.connection_id)
     assert connection is not None
     outcome = dryrun.dry_run_check(
