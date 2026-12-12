@@ -86,8 +86,7 @@ REASON_TEXT: Final[dict[DeliveryReason, str]] = {
         "The secret store could not be reached, so nothing was sent."
     ),
     DeliveryReason.NOT_CONFIGURED: (
-        "Email has recipients but the workspace SMTP settings are incomplete, so nothing was "
-        "sent."
+        "Email has recipients but the workspace SMTP settings are incomplete, so nothing was sent."
     ),
     DeliveryReason.SMTP_AUTH: "The SMTP server rejected DataQ's login.",
     DeliveryReason.SMTP_REFUSED: "The SMTP server refused the message, sender or recipients.",
@@ -335,6 +334,7 @@ def send_to_each[T](
     A URL whose failure `is_retryable` is sent once more after every first attempt, behind
     one `RETRY_BACKOFF_S` wait, while the retry deadline has not passed; its host is checked
     again first. The outcome is the retry's, or the first attempt's when no retry started.
+    An `allowed` that raises fails the URL like a send that raised: nothing is sent.
     """
     context = log_context or {}
     deadline = _retry_deadline(clock)
@@ -352,10 +352,10 @@ def send_to_each[T](
             log.warning("alert_delivery_error_report_failed", exc_info=True)
 
     for target, destinations in by_url.values():
-        if not allowed(target):
-            outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
-            continue
         try:
+            if not allowed(target):
+                outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
+                continue
             send(target)
         except Exception as exc:
             if is_retryable(exc):
@@ -380,10 +380,10 @@ def send_to_each[T](
             _log_retry("alert_delivery_retry_skipped", first, context, why="budget")
             fail(destinations, first)
             continue
-        if not allowed(target):  # the host may resolve elsewhere now
-            outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
-            continue
         try:
+            if not allowed(target):  # the host may resolve elsewhere now
+                outcomes += [failed(d, DeliveryReason.NOT_ALLOWED) for d in destinations]
+                continue
             send(target)
         except Exception as exc:
             _log_retry("alert_delivery_retry_failed", exc, context)

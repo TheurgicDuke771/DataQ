@@ -222,8 +222,14 @@ class WebhookPublisher:
             # Re-checked at send time (not just at channel-config time): a
             # DNS-rebinding-style SSRF defends against the resolved address
             # changing after validation, same posture as Teams/Slack's
-            # send-time host re-check.
-            if notification_service.is_safe_generic_webhook_url(dest.url):
+            # send-time host re-check. A host that does not resolve raises instead: it
+            # fails as unreachable, retried in the run, never sent to.
+            try:
+                safe = notification_service.check_generic_webhook_url(dest.url)
+            except notification_service.WebhookHostUnresolvedError as exc:
+                delivery.mark_not_delivered(exc)
+                raise
+            if safe:
                 return True
             log.warning("webhook_destination_not_allowed", run_id=str(report.run_id))
             return False
