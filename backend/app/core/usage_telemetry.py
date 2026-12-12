@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import enum
 import json
+import os
 import threading
 import time
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -315,6 +317,7 @@ class _State:
     logger: Any
     counter: Any
     metric_readers: list[Any]
+    pid: int
 
 
 _state: _State | None = None
@@ -322,7 +325,15 @@ _rejected_warned: set[str] = set()
 
 
 def configured() -> bool:
-    return _state is not None
+    return _state is not None and _state.pid == os.getpid()
+
+
+def _owned_state() -> _State | None:
+    """This process's state. A forked child (a recycled Celery child) inherits its
+    parent's: it builds its own, so it never exports the parent's counts as its own."""
+    if _state is not None and _state.pid != os.getpid():
+        configure(_state.service_name)
+    return _state if configured() else None
 
 
 SIGN_IN_WINDOW_S: Final = 8 * 3600
@@ -333,7 +344,7 @@ _seen_lock = threading.Lock()
 def first_in_window(key: str, window_s: float = SIGN_IN_WINDOW_S) -> bool:
     """True the first time `key` is seen in this process within `window_s`. The key stays in
     memory and is never exported; it turns a per-request signal into a per-session one."""
-    if _state is None:
+    if _owned_state() is None:
         return False
     now = time.monotonic()
     with _seen_lock:
@@ -353,13 +364,16 @@ def configure(
     log_exporters: Sequence[Any] | None = None,
     metric_readers: Sequence[Any] | None = None,
 ) -> bool:
-    """Build the providers for the configured sink; no-op when `TELEMETRY_SINK=off` or
-    already configured. Explicit exporters/readers (tests) replace the sink's own. A sink
-    that cannot be built (unwritable path, SDK drift) logs and leaves telemetry OFF — the
-    same posture as the log bridge: observability never takes the process down."""
+    """Build this process's providers for the configured sink; no-op when
+    `TELEMETRY_SINK=off` or already configured here (a forked child builds its own).
+    Explicit exporters/readers (tests) replace the sink's own. A sink that cannot be built
+    (unwritable path, SDK drift) logs and leaves telemetry OFF — the same posture as the log
+    bridge: observability never takes the process down."""
     global _state
-    if _state is not None:
+    if configured():
         return True
+    _state = None  # inherited from the parent: never exported, never shut down here
+    _rejected_warned.clear()
     settings = settings or get_settings()
     sink = settings.telemetry_sink
     if sink == "off" and log_exporters is None and metric_readers is None:
@@ -373,27 +387,38 @@ def configure(
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 
-        resource = otel.build_resource(service_name)
+        pid = os.getpid()
+        resource = otel.build_resource(service_name, instance_id=uuid.uuid4().hex)
         processors: list[Any] = []
         readers: list[Any] = list(metric_readers or ())
         if log_exporters is not None:
-            processors = [SimpleLogRecordProcessor(e) for e in log_exporters]
+            processors = [
+                SimpleLogRecordProcessor(otel.owned_log_exporter(pid, e)) for e in log_exporters
+            ]
         elif sink == "file":
             file_sink = JsonlFileSink(Path(settings.telemetry_file_path))
-            processors = [SimpleLogRecordProcessor(_jsonl_log_exporter(file_sink))]
+            processors = [
+                SimpleLogRecordProcessor(
+                    otel.owned_log_exporter(pid, _jsonl_log_exporter(file_sink))
+                )
+            ]
             if metric_readers is None:
                 readers = [
                     PeriodicExportingMetricReader(
-                        _jsonl_metric_exporter(file_sink),
+                        otel.owned_metric_exporter(pid, _jsonl_metric_exporter(file_sink)),
                         export_interval_millis=settings.telemetry_export_interval_s * 1000,
                     )
                 ]
         elif sink == "otlp":
-            processors = [BatchLogRecordProcessor(e) for e in otel.build_log_exporters(settings)]
+            processors = [
+                BatchLogRecordProcessor(otel.owned_log_exporter(pid, e))
+                for e in otel.build_log_exporters(settings)
+            ]
             if metric_readers is None:
                 readers = [
                     PeriodicExportingMetricReader(
-                        e, export_interval_millis=settings.telemetry_export_interval_s * 1000
+                        otel.owned_metric_exporter(pid, e),
+                        export_interval_millis=settings.telemetry_export_interval_s * 1000,
                     )
                     for e in otel.build_metric_exporters(settings)
                 ]
@@ -411,6 +436,7 @@ def configure(
             logger=logger_provider.get_logger(METER_NAME),
             counter=counter,
             metric_readers=readers,
+            pid=pid,
         )
         log.info("usage_telemetry_configured", service_name=service_name, sink=sink)
         return True
@@ -420,10 +446,11 @@ def configure(
 
 
 def flush() -> None:
-    if _state is None:
+    state = _owned_state()
+    if state is None:
         return
-    _state.logger_provider.force_flush()
-    _state.meter_provider.force_flush()
+    state.logger_provider.force_flush()
+    state.meter_provider.force_flush()
 
 
 def reset() -> None:
@@ -444,7 +471,8 @@ def reset() -> None:
 def emit(event: UsageEvent, *, session: Session | None = None, **attributes: Any) -> bool:
     """Record one occurrence; True when it reached the providers. Never raises: a telemetry
     fault must not fail the request, run or tool call it rides on."""
-    if _state is None:
+    state = _owned_state()
+    if state is None:
         return False
     try:
         attrs = validate(event, attributes)
@@ -459,8 +487,8 @@ def emit(event: UsageEvent, *, session: Session | None = None, **attributes: Any
         if not telemetry_settings_service.opt_in(session):
             return False
         exported = {"event": event.value, **attrs}
-        _state.counter.add(1, attributes=exported)
-        _state.logger.emit(
+        state.counter.add(1, attributes=exported)
+        state.logger.emit(
             event_name=EVENT_NAME_PREFIX + event.value, body=event.value, attributes=exported
         )
         return True
