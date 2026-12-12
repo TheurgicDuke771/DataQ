@@ -92,37 +92,6 @@ def failure_recovered(kind: str) -> None:
     _warned.pop(kind, None)
 
 
-def _owned_by(pid: int, exporter: Any) -> Any:
-    """Wrap `exporter` so only process `pid` exports through it. The SDK restarts an
-    inherited reader's thread in a forked child, which would send the parent's counts again.
-    """
-    from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult
-
-    class _Owned(MetricExporter):  # type: ignore[misc]  # untyped SDK base
-        def __init__(self) -> None:
-            super().__init__(
-                preferred_temporality=exporter._preferred_temporality,
-                preferred_aggregation=exporter._preferred_aggregation,
-            )
-
-        def export(self, metrics_data: Any, timeout_millis: float = 10_000, **kwargs: Any) -> Any:
-            if os.getpid() != pid:
-                return MetricExportResult.SUCCESS
-            return exporter.export(metrics_data, timeout_millis=timeout_millis, **kwargs)
-
-        def force_flush(self, timeout_millis: float = 10_000) -> bool:
-            if os.getpid() != pid:
-                return True
-            return bool(exporter.force_flush(timeout_millis=timeout_millis))
-
-        def shutdown(self, timeout_millis: float = 30_000, **kwargs: Any) -> None:
-            if os.getpid() != pid:
-                return
-            exporter.shutdown(timeout_millis=timeout_millis, **kwargs)
-
-    return _Owned()
-
-
 def configured() -> bool:
     return _state is not None and _state.pid == os.getpid()
 
@@ -165,7 +134,7 @@ def configure(
             pid = os.getpid()
             readers = [
                 PeriodicExportingMetricReader(
-                    _owned_by(pid, e), export_interval_millis=interval_s * 1000
+                    otel.owned_metric_exporter(pid, e), export_interval_millis=interval_s * 1000
                 )
                 for e in exporters
             ]
