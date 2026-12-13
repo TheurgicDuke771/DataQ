@@ -37,3 +37,9 @@ def get_orchestration_provider(provider: str) -> OrchestrationProvider:
     if impl is None:
         raise UnsupportedProviderError(f"No orchestration provider registered for {provider!r}")
     return impl
+
+
+def lineage_providers() -> frozenset[str]:
+    """The providers whose connections feed the lineage graph: those that can read a manifest,
+    the same optional capability the lineage refresh is dispatched on."""
+    return frozenset(value for value, impl in _PROVIDERS.items() if hasattr(impl, "read_manifest"))
