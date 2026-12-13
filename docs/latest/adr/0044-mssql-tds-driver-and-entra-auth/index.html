@@ -2446,6 +2446,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives considered
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2618,12 +2629,11 @@
 <li>Adapter work is more than the <code>ConnectionAdapter</code> alone. It also touches: the <code>CheckRunner</code> on the shared <code>gx_runner</code>; <code>monitors.py</code>, where Core <code>Select</code> quoting is already dialect-driven; the <code>tsql</code> dialect in the custom-SQL validator; sampling; <code>enumerate_tables</code> (ADR 0040) over <code>INFORMATION_SCHEMA</code>; the profiler; the connection-spec UI; and the per-connection-type value sets in a migration. It should be split into issues once the spike passes.</li>
 <li>Supply-chain risk moves to two single-maintainer packages. Mitigations: exact pins, the rule-39 quarterly audit, and the option to vendor the dialect.</li>
 <li>Pure-Python TDS is slower than ODBC on large row transfers. DataQ pushes aggregates down and caps samples, so the spike should measure this but it is not expected to decide anything.</li>
-<li>
-<p>**Test harness:*- <strong>Testing:</strong> SQL Server Developer and Express images carry a proprietary EULA, so they stay out of the test tooling. A hosted Azure SQL database runs no licensed binary on our side. For Azure-free CI of the SQL-auth path, <strong>Babelfish for PostgreSQL</strong> (Apache-2.0, speaks TDS on 1433) is a possible stand-in; it cannot stand in for Entra or Fabric.considered</p>
-</li>
-<li>
-<p><strong>(a) <code>pyodbc</code> + msodbcsql18 in the published image.</strong> The most proven path, first-class in GX, and the one Microsoft documents for Fabric. Rejected as the <em>default</em> for the licence reasons above. It remains the documented fallback if the spike fails, under its own ADR.</p>
-</li>
+<li><strong>Testing:</strong> SQL Server Developer and Express images carry a proprietary EULA, so they stay out of the test tooling. A hosted Azure SQL database runs no licensed binary on our side. For the SQL-login and T-SQL path without Azure, a local <strong>Babelfish for PostgreSQL</strong> (Apache-2.0, speaks TDS) runs the live lane (<code>backend/tests/integration/babelfish/</code>). It diverges from SQL Server in recorded ways, and it cannot stand in for Entra or Fabric.</li>
+</ul>
+<h2 id="alternatives-considered">Alternatives considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">¶</a></h2>
+<ul>
+<li><strong>(a) <code>pyodbc</code> + msodbcsql18 in the published image.</strong> The most proven path, first-class in GX, and the one Microsoft documents for Fabric. Rejected as the <em>default</em> for the licence reasons above. It remains the documented fallback if the spike fails, under its own ADR.</li>
 <li><strong>(a′) Keep <code>pyodbc</code> but make msodbcsql18 bring-your-own</strong>, installed in a derived image the operator builds. <strong>Adopted as the optional Fabric lane (Decision 1a)</strong>, not as the only path: python-tds keeps the type working in the image we publish for SQL Server and Azure SQL.</li>
 <li><strong>(b) <code>pymssql</code>.</strong> Its licence is acceptable, but it has no Entra token support, so it cannot reach Fabric at all. Rejected.</li>
 <li><strong>(c) <code>mssql-python</code>.</strong> Microsoft's modern driver, GA, and handles Entra natively. Its hard dependency on the proprietary <code>mssql-python-odbc</code> gives it the same licence problem as (a), delivered through pip, where the rule-40 licence sweep would flag it as <em>Other/Proprietary</em>. Its SQLAlchemy dialect also needs SQLAlchemy 2.1. Rejected for now. It is the preferred successor to (a) if a proprietary driver is ever accepted.</li>
