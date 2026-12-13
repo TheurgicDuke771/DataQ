@@ -2732,6 +2732,35 @@ alert beside DataQ's own checks. Users see two disconnected quality pictures.</p
     so it changes only through an admin's connection edit. It lands with the worker wiring.</li>
 <li>The project guide's list of provider responsibilities is updated in the PR that adds
     <code>read_test_results</code>, since that is the first code to carry the responsibility.</li>
+<li><em>As shipped (importer):</em></li>
+<li><code>external_ref</code> also records the orchestration <code>connection_id</code> and the <code>job</code> that
+    imported the test.<ul>
+<li>A test is disabled as removed only by a later run of the same job on the same
+  connection, whose manifest lists every test that project defines.</li>
+<li>A test that lands in another suite because its model moved is disabled in the old one.</li>
+<li>A run that selected only some tests disables nothing, and neither does a batch that
+  names no tests.</li>
+<li>Only checks still enabled are disabled and marked <code>removed</code>, and only those are enabled
+  again when the test returns. A check a person disabled stays disabled.</li>
+</ul>
+</li>
+<li>Unplaced tests are reported under more reasons:<ul>
+<li><code>unknown_node</code> and <code>unnamed_node</code>, apart from <code>no_attachment</code>, when the node is not
+  among the batch's datasets or has no name;</li>
+<li><code>no_asset</code>, apart from <code>no_datasource_connection</code>.</li>
+</ul>
+</li>
+<li>Each suite commits on its own and runs its post-run hooks straight away, with a rollback
+    between hooks. A suite that fails is counted in the report's <code>failed</code> and does not stop
+    the others.</li>
+<li>A test sent twice is imported once and counted under <code>duplicates</code>.</li>
+<li>A replayed invocation changes nothing, not even the checks.</li>
+<li>A person's dimension override and switch survive every later import. A disabled check's
+    result is not recorded, since the run path skips a disabled check, and is counted under
+    <code>not_recorded_disabled</code>. A suite whose checks are all disabled gets no run.</li>
+<li>The provider supplies each test's dimension, so the dbt table lives with the dbt provider
+    and the importer names no provider.</li>
+<li>dbt's free-text <code>message</code> never leaves the provider: the batch has no field for it.</li>
 </ul>
 </li>
 </ol>
