@@ -1364,6 +1364,13 @@ def _tamper_anchor_transfer(settings: Any) -> ExternalTransfer:
     )
 
 
+_OPENLINEAGE_CONTENT = (
+    "dataset, job, check and column names, statuses, the checks' numeric limits, and what each "
+    "check measured as a count, percentage, age or score. Never a failing-row sample, a column's "
+    "value or an aggregate of one, or custom SQL."
+)
+
+
 def _openlineage_transfer() -> ExternalTransfer:
     """OpenLineage emission (ADR 0034) as a transfer vector (#2397)."""
     configured = is_emission_configured()
@@ -1374,19 +1381,16 @@ def _openlineage_transfer() -> ExternalTransfer:
             (
                 "Every suite run emits a START and a terminal OpenLineage RunEvent to the "
                 "configured OpenLineage endpoint (OPENLINEAGE_URL or the library's own "
-                "transport env), with DQ facets: dataset and job names, check names, "
-                "statuses and aggregate counts. Never a failing-row sample or an "
-                "observed value. The catalog behind that endpoint is operator-chosen."
+                f"transport env), with DQ facets: {_OPENLINEAGE_CONTENT} "
+                "The catalog behind that endpoint is operator-chosen."
             )
             if configured
             else (
                 "OpenLineage emission is not configured: no run event leaves this "
                 "deployment. When enabled (OPENLINEAGE_URL, or the library's transport "
                 "env, with OPENLINEAGE_DISABLED unset) every suite run emits a START and "
-                "a terminal RunEvent carrying dataset and job names, check names, "
-                "statuses and aggregate counts — never a failing-row sample — to an "
-                "operator-chosen catalog. Listed while absent so an auditor sees it was "
-                "considered."
+                f"a terminal RunEvent to an operator-chosen catalog: {_OPENLINEAGE_CONTENT} "
+                "Listed while absent so an auditor sees it was considered."
             )
         ),
     )
