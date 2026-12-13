@@ -29,6 +29,7 @@ from backend.app.db.models import (
     PIPELINE_RUN_STATUSES,
     RUN_STATUSES,
     Check,
+    PipelineRun,
     Run,
     User,
 )
@@ -825,6 +826,15 @@ def list_pipeline_runs(
         limit=limit,
         page_list=PIPELINE_RUNS_LIST,
     )
+    return _pipeline_run_reads(db, current_user, pipeline_runs)
+
+
+def _pipeline_run_reads(
+    db: Session, current_user: User, pipeline_runs: Sequence[PipelineRun]
+) -> list[PipelineRunRead]:
+    """Pipeline runs with the DQ runs they triggered and the runs their test-results import
+    wrote, both scoped to the suites the caller can see. One builder for every route that
+    returns `PipelineRunRead`, so no route ships the fields empty."""
     triggered = markers.triggered_runs(db, pipeline_runs).by_pipeline_run
     accessible = suite_service.accessible_suite_ids(
         current_user.id, include_all=is_workspace_admin(current_user)
@@ -868,7 +878,7 @@ def list_pipelines(
     """
     orchestration_service.validate_read_filters(provider=provider, env=env)
     pipelines = orchestration_service.list_pipelines(db, provider=provider, env=env, limit=limit)
-    return [PipelineRunRead.model_validate(p) for p in pipelines]
+    return _pipeline_run_reads(db, current_user, pipelines)
 
 
 class GateRequest(ApiRequestModel):

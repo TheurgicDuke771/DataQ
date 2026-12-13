@@ -342,6 +342,9 @@ def test_get_pipeline_status_reports_imported_dbt_tests_apart_from_dq_run(
         suite_id=suite.id,
         status="succeeded",
         triggered_by="import:dbt:nightly:inv-1",
+        recorded_results_total=4,
+        recorded_checks_total=3,
+        recorded_checks_passed=2,
         recorded_worst_severity="fail",
     )
     db_session.add_all(
@@ -357,18 +360,97 @@ def test_get_pipeline_status_reports_imported_dbt_tests_apart_from_dq_run(
 
     (row,) = server.get_pipeline_status(provider="dbt")["pipeline_runs"]
     assert row["dq_run"] is None
+    assert row["test_results_enabled"] is False  # this connection is not a dbt one
     assert row["test_results"] == {
         "status": "imported",
         "reason": None,
         "last_reason": None,
+        "at": None,
         "imported": 12,
-        "failed": 0,
-        "unmapped": None,
+        "not_recorded": 0,
+        "not_recorded_disabled": None,
+        "over_cap": None,
+        "duplicates": None,
+        "unmapped_by_reason": {},
+        "all_recorded": True,
     }
     assert row["imported_runs"] == [
-        {"run_id": str(mine.id), "status": "succeeded", "worst_severity": "fail"}
+        {
+            "run_id": str(mine.id),
+            "checks_total": 3,
+            "checks_passed": 2,
+            "results_total": 4,
+            "worst_severity": "fail",
+        }
     ]
+    assert row["imported_runs_truncated"] is False
     assert row["imported_runs_restricted"] is True
+
+
+@pytest.mark.parametrize(
+    ("state", "all_recorded"),
+    [
+        ({"status": "queued"}, None),
+        ({"status": "pending", "reason": "missing"}, None),
+        ({"status": "imported", "imported": 3, "failed": 0, "over_cap": 2}, False),
+        ({"status": "imported", "imported": 3, "not_recorded_disabled": 1}, False),
+        ({"status": "imported", "imported": 3, "unmapped": {"ephemeral": 1}}, False),
+        ({"status": "partial", "imported": 3, "failed": 1}, False),
+        ({"status": "unavailable", "reason": "timed_out"}, False),
+    ],
+)
+def test_get_pipeline_status_says_when_an_import_is_incomplete(
+    state: dict[str, Any], all_recorded: bool | None
+) -> None:
+    out = server._test_results_state(state)
+    assert out is not None and out["all_recorded"] is all_recorded
+
+
+def test_get_pipeline_status_says_the_import_is_on_and_caps_the_runs(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    user = _user(db_session)
+    dbt = Connection(
+        name=f"dbt-{uuid.uuid4().hex[:8]}",
+        type="dbt",
+        env="dev",
+        config={
+            "project_name": "shop",
+            "artifacts_uri": "file:///tmp/x",
+            "jobs": ["nightly"],
+            "import_test_results": True,
+        },
+        created_by=user.id,
+    )
+    db_session.add(dbt)
+    db_session.flush()
+    db_session.add(
+        PipelineRun(
+            provider="dbt",
+            connection_id=dbt.id,
+            provider_run_id="inv-7",
+            pipeline_or_dag_id="nightly",
+            env="dev",
+            status="succeeded",
+            test_results_import={"status": "imported", "imported": 2},
+        )
+    )
+    for _ in range(2):  # one import run per asset suite
+        db_session.add(
+            Run(
+                suite_id=_suite(db_session, user).id,
+                status="succeeded",
+                triggered_by="import:dbt:nightly:inv-7",
+            )
+        )
+    db_session.commit()
+    monkeypatch.setattr(server, "_IMPORTED_RUNS_CAP", 1)
+    _as(monkeypatch, db_session, user)
+
+    (row,) = server.get_pipeline_status(provider="dbt")["pipeline_runs"]
+    assert row["test_results_enabled"] is True
+    assert len(row["imported_runs"]) == 1
+    assert row["imported_runs_truncated"] is True
 
 
 def test_get_pipeline_status_without_an_import_says_so(db_session: Any, monkeypatch: Any) -> None:
@@ -380,6 +462,7 @@ def test_get_pipeline_status_without_an_import_says_so(db_session: Any, monkeypa
         [],
         False,
     )
+    assert row["test_results_enabled"] is False
 
 
 def test_trigger_suite_run_queues_and_dispatches(db_session: Any, monkeypatch: Any) -> None:

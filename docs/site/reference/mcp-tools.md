@@ -33,7 +33,7 @@ connection mutation, and a credential must never transit an LLM.
 | `get_incident` | `view` on the incident's suite | Get one incident with its evidence card — why it opened and what else broke. |
 | `get_near_misses` | any signed-in user; suite-scoped when a suite is named | Find orchestration triggers that are silently never firing. |
 | `get_notification_config` | `view` on the suite | Get a suite's alert notification settings. |
-| `get_pipeline_status` | any signed-in user | Get recent orchestration pipeline/DAG runs with their correlated DQ result. |
+| `get_pipeline_status` | any signed-in user | Get recent orchestration pipeline/DAG runs with their correlated DQ result and, for dbt, the outcome of importing the build's own dbt tests. |
 | `get_run_results` | `view` on the suite | Get the per-check results of one specific run, by run id. |
 | `get_run_status` | `view` on the suite | Poll the live, check-by-check progress of a suite run. |
 | `get_suite_performance` | any signed-in user | Rank the suites by data-quality health, worst first. |

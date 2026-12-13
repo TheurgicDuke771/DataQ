@@ -978,14 +978,42 @@ def get_health_score(window_days: int = 7) -> dict[str, Any]:
         }
 
 
-_TEST_RESULTS_FIELDS = ("status", "reason", "last_reason", "imported", "failed", "unmapped")
+#: Import runs listed per pipeline run; one per asset, so a large project is capped.
+_IMPORTED_RUNS_CAP = 20
+_IMPORT_FINAL = frozenset({"imported", "partial", "unavailable", "failed"})
 
 
 def _test_results_state(state: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The stored import outcome, without its run ids (visibility-scoped separately)."""
+    """The stored import outcome for an LLM, without its run ids (scoped separately).
+    ``not_recorded`` is the importer's ``failed``: renamed, because it counts tests the import
+    could not record, never tests that failed."""
     if not state:
         return None
-    return {key: state.get(key) for key in _TEST_RESULTS_FIELDS}
+    status = state.get("status")
+    unmapped = state.get("unmapped") or {}
+    counts = {
+        "imported": state.get("imported"),
+        "not_recorded": state.get("failed"),
+        "not_recorded_disabled": state.get("not_recorded_disabled"),
+        "over_cap": state.get("over_cap"),
+        "duplicates": state.get("duplicates"),
+    }
+    complete: bool | None = None
+    if status in _IMPORT_FINAL:
+        complete = (
+            status == "imported"
+            and not any(counts[k] for k in ("not_recorded", "not_recorded_disabled", "over_cap"))
+            and not any(unmapped.values())
+        )
+    return {
+        "status": status,
+        "reason": state.get("reason"),
+        "last_reason": state.get("last_reason"),
+        "at": state.get("at"),
+        **counts,
+        "unmapped_by_reason": unmapped,
+        "all_recorded": complete,
+    }
 
 
 @_tool("read", READ_ONLY)
@@ -995,7 +1023,8 @@ def get_pipeline_status(
     limit: Annotated[int, Field(ge=1, le=200)] = 20,
     offset: Annotated[int, Field(ge=0)] = 0,
 ) -> dict[str, Any]:
-    """Get recent orchestration pipeline/DAG runs with their correlated DQ result.
+    """Get recent orchestration pipeline/DAG runs with their correlated DQ result and, for
+    dbt, the outcome of importing the build's own dbt tests.
 
     Use this for 'why did the customer pipeline fail?'. Returns the most recent
     ADF / Airflow / dbt pipeline runs —
@@ -1031,17 +1060,31 @@ def get_pipeline_status(
     run exists but cannot be attributed to either row, so do not report "no
     suite was triggered" for it.
 
-    ``test_results`` is set when the connection imports the run's own dbt test
-    results (ADR 0057), else ``null``: ``status`` is ``queued``, ``pending``
-    (retried for up to 24 hours), ``imported``, ``partial``, ``unavailable`` or
-    ``failed``, with ``reason`` and the counts (``imported``, ``failed`` —
-    tests that could not be recorded, not failing tests — and ``unmapped``,
-    tests placed on no asset). Those tests were evaluated by dbt, not by DataQ,
-    and are not ``dq_run``: their runs are ``imported_runs`` (one per asset,
-    visible ones only; ``imported_runs_restricted`` says others exist). So
-    ``dq_run: null`` does not mean no checks ran on that build — read
-    ``imported_runs`` for the dbt tests that failed it, and say they were
-    dbt's own tests.
+    **dbt's own tests (ADR 0057).** A dbt build's tests can be imported: dbt
+    evaluated them, DataQ records them, one imported suite per asset. They are
+    never ``dq_run``, so ``dq_run: null`` does not mean nothing checked the build.
+    ``test_results_enabled`` says whether the connection imports them.
+    ``test_results`` is the import's outcome, or null when there is none yet: the
+    import is off (check ``test_results_enabled``), the run is still running, or it
+    was recorded before the import was switched on. Null never means "no tests".
+    Its ``status`` is ``queued`` or ``pending`` (retried for up to 24 hours: no
+    verdict yet), or final ``imported``, ``partial``, ``unavailable`` or
+    ``failed``, with ``reason`` / ``last_reason`` and ``at`` (when it was
+    recorded). Its counts cover **every** asset, including suites you cannot see;
+    a count that is null was not reported (a queued import), never zero.
+    ``not_recorded`` counts tests the import could not write (not failing tests);
+    ``not_recorded_disabled`` tests whose check is switched off; ``over_cap``
+    tests past the 20,000-per-build cap; ``unmapped_by_reason`` tests placed on
+    no asset, keyed by reason. ``all_recorded`` is true only when every test was
+    recorded, false when some were not, null while there is no final outcome.
+
+    ``imported_runs`` are the runs the import wrote that you can see, newest
+    first, at most 20 (``imported_runs_truncated``), each with ``checks_total``,
+    ``checks_passed`` and ``worst_severity`` over dbt's pass / warn / fail, and
+    ``results_total`` including tests that errored or were skipped (no verdict).
+    ``imported_runs_restricted`` says runs you cannot see exist. An empty list is
+    an all-clear only when ``all_recorded`` is true; otherwise some or all of the
+    build's tests are missing. When you report them, say they are dbt's tests.
     """
     # All three orchestration providers (ADR 0029 added dbt), from the shared
     # vocabulary. The old two-name literal rejected `dbt` — the obvious next call
@@ -1066,15 +1109,12 @@ def get_pipeline_status(
         # yields NO run rather than another row's run.
         triggered = markers.triggered_runs(session, runs)
         imported = test_results_import.imported_runs(session, runs, visible_suite_ids=accessible)
-        connection_names = dict(
-            session.execute(
-                select(Connection.id, Connection.name).where(
-                    Connection.id.in_({pr.connection_id for pr in runs})
-                )
+        connections = {
+            c.id: c
+            for c in session.scalars(
+                select(Connection).where(Connection.id.in_({pr.connection_id for pr in runs}))
             )
-            .tuples()
-            .all()
-        )
+        }
         out: list[dict[str, Any]] = []
         for pr in runs:
             dq_runs = [session.get(Run, rid) for rid in triggered.by_pipeline_run.get(pr.id, [])]
@@ -1088,7 +1128,7 @@ def get_pipeline_status(
                     "pipeline": pr.pipeline_or_dag_id,
                     "env": pr.env,
                     # Several dbt projects can share an env; this names the one that ran.
-                    "connection": connection_names.get(pr.connection_id),
+                    "connection": getattr(connections.get(pr.connection_id), "name", None),
                     "status": pr.status,
                     "started_at": pr.started_at.isoformat() if pr.started_at else None,
                     "finished_at": pr.finished_at.isoformat() if pr.finished_at else None,
@@ -1100,15 +1140,23 @@ def get_pipeline_status(
                     # True when another stored pipeline run reconstructs to the same
                     # trigger marker, so no DQ run can be attributed to either.
                     "dq_run_ambiguous": triggered.is_ambiguous(pr),
+                    "test_results_enabled": (
+                        pr.connection_id in connections
+                        and test_results_import.import_reader(connections[pr.connection_id])
+                        is not None
+                    ),
                     "test_results": _test_results_state(pr.test_results_import),
                     "imported_runs": [
                         {
                             "run_id": str(r.id),
-                            "status": r.status,
+                            "checks_total": r.recorded_checks_total,
+                            "checks_passed": r.recorded_checks_passed,
+                            "results_total": r.recorded_results_total,
                             "worst_severity": r.recorded_worst_severity,
                         }
-                        for r in imported[pr.id][0]
+                        for r in imported[pr.id][0][:_IMPORTED_RUNS_CAP]
                     ],
+                    "imported_runs_truncated": len(imported[pr.id][0]) > _IMPORTED_RUNS_CAP,
                     "imported_runs_restricted": imported[pr.id][1],
                 }
             )
@@ -1693,6 +1741,9 @@ def list_runs(
 
     Those two statuses answer different questions and should not be merged: a run
     is ``succeeded`` when DataQ executed it, even if every check inside it failed.
+    An imported run (``triggered_by`` ``import:…``, label ``dbt test import — <job>:
+    <invocation>``) was not executed by DataQ: it records the outcomes dbt itself
+    evaluated, and ``succeeded`` means the import worked.
 
     The outcome is the one recorded when the run finished, so deleting a check later
     does not change it. ``results_removed`` counts the result rows deleted with their
@@ -1708,7 +1759,8 @@ def list_runs(
 
     ``triggered_by`` is the stored marker (``manual:<user id>``,
     ``mcp:<user id>``, ``schedule:<schedule id>``, ``suite:<suite id>:<run id>``,
-    ``<provider>:<pipeline>:<provider run id>``) and ``triggered_by_label`` the
+    ``<provider>:<pipeline>:<provider run id>``,
+    ``import:<provider>:<job>:<invocation>``) and ``triggered_by_label`` the
     readable form of it — use the label to answer "who or what started this
     run?". ``Manual — <name>`` / ``MCP — <name>`` name the person by display name,
     or email when they have none; the bare word (``Manual``, ``MCP``, ``Suite``)
@@ -2593,7 +2645,8 @@ def get_suite_performance() -> list[dict[str, Any]]:
     the top of the list is where attention belongs.
 
     Each suite is scored from its **latest run, and only if that run completed**
-    (run status ``succeeded``: DataQ executed it, whatever the checks found).
+    (run status ``succeeded``: DataQ executed it, whatever the checks found, or,
+    for an imported suite, recorded the outcomes dbt evaluated).
     There is **no fallback to an earlier completed run**. This is a current-state
     ranking, not a trend, and it takes no time window: a suite that last ran
     months ago is still ranked from that run, so read ``run_finished_at`` before

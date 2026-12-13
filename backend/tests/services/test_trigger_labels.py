@@ -60,6 +60,16 @@ def test_orchestration_marker_keeps_the_remainder_whole(db_session: Any) -> None
     }
 
 
+def test_import_marker_names_the_provider_and_keeps_job_and_invocation(db_session: Any) -> None:
+    # ADR 0057: the results were evaluated by the provider; DataQ only recorded them.
+    marker = "import:dbt:nightly:a438bada-a5dd-4a98-ac5c-4c3513e03948"
+    unknown = "import:nope:nightly:inv"
+
+    assert trigger_labels(db_session, [marker, unknown, "import:dbt"]) == {
+        marker: "dbt test import — nightly:a438bada-a5dd-4a98-ac5c-4c3513e03948"
+    }
+
+
 def test_suite_marker_names_the_upstream_suite(db_session: Any) -> None:
     # ADR 0051: the one marker that splits — the upstream suite is named, the run id is not shown.
     from backend.app.db.models import Connection, Suite, User

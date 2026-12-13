@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.db.models import SUITE_TRIGGER_PROVIDER, Suite, User
+from backend.app.db.models import IMPORT_RUN_PREFIX, SUITE_TRIGGER_PROVIDER, Suite, User
 from backend.app.orchestration.markers import parse_suite_marker
 from backend.app.orchestration.registry import provider_display_names
 from backend.app.orchestration.trigger_kind import USER_KINDS, trigger_kind_label
@@ -75,6 +75,9 @@ def trigger_labels(
             # ADR 0051: `suite:<upstream suite>:<upstream run>` — the one marker that splits.
             sid = _suite_id(marker)
             name = suite_names.get(sid) if sid is not None else None
+        elif kind == IMPORT_RUN_PREFIX:
+            # `import:<provider>:<job>:<invocation>`: the job and invocation, whole.
+            name = rest.partition(":")[2]
         elif kind in providers:
             # The pipeline id and the provider's run id cannot be split apart (see
             # `orchestration.markers`), so the remainder is shown whole.
