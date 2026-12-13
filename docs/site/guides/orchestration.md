@@ -505,7 +505,7 @@ The pipeline calls `POST /api/v1/orchestration/gate` with its `provider`, pipeli
 - **Imported dbt tests are not part of a gate.** An imported suite never runs, so it has no
   verdict to wait for, and it cannot be bound to a trigger. A pipeline with no other bound
   suite gets `404` (no enabled trigger binding). To stop a dbt build on its own failing
-  tests, let `dbt build` fail it, through each test's `severity`. Gate on DataQ suites for the
+  tests, give them `severity: error`, which fails `dbt build` (`warn` does not). Gate on DataQ suites for the
   checks dbt does not run.
 
 Ready-made clients, all fail-closed (`failed` and `error` both stop the pipeline):

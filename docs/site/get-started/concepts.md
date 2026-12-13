@@ -59,7 +59,8 @@ flowchart LR
 - **Imported suite** — a suite DataQ never runs. It records tests an orchestrator already
   evaluated: with **Import dbt test results** on a dbt connection, each build's data tests
   land on their models' assets, one imported suite per asset. Their results, incidents,
-  alerts and trends work like any suite's, but only the import adds or changes their checks.
+  alerts and trends work like any suite's. Only the import adds, removes or rewrites their
+  checks; you can still set a check's dimension, tags and alert snooze, or switch it off.
   See [Import dbt's own test results](../guides/orchestration.md#import-dbts-own-test-results-adr-0057).
 - **Run** — one execution of a suite. Each check produces a **result** with a status:
   **pass / warn / fail / critical** (plus *skip* / *error* for operational outcomes).
