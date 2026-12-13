@@ -222,6 +222,9 @@ Constraints already in force:
         committed. After the window they end as `unavailable` (`timed_out`), `failed` or
         `partial`.
       - Malformed artefacts, and a connection config that no longer validates, are final at once.
+        Stale artefacts written after the run finished come from a newer build: they are
+        re-read for an hour, since an overlapping older build may still upload its own, then
+        recorded as `unavailable` (`superseded`).
       - Once recorded, a final outcome is never re-attempted or overwritten. Turning the import off
         turns a pending run into `unavailable` (`turned_off`). A run that keeps raising is given up
         once its window has passed.

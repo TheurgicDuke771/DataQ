@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 from dataclasses import dataclass, fields
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -107,7 +108,8 @@ def test_no_manifest_is_missing(tmp_path: Path) -> None:
 def test_run_results_from_another_invocation_are_stale(tmp_path: Path) -> None:
     config = _store(tmp_path, run_results=_RUN_RESULTS, manifest=_MANIFEST)
     unavailable = _read(config, _Run(provider_run_id="a-later-invocation"))
-    assert unavailable == ExternalTestsUnavailable("stale", "run_results.json")
+    written = datetime(2026, 12, 12, 4, 37, 19, 665233, tzinfo=UTC)
+    assert unavailable == ExternalTestsUnavailable("stale", "run_results.json", written)
 
 
 def test_a_manifest_rewritten_by_another_invocation_is_stale(tmp_path: Path) -> None:

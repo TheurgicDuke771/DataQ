@@ -39,6 +39,11 @@ describe('ImportedTestsCell', () => {
       'gave up after 24 hours · artefacts belong to another build',
     ],
     [
+      { status: 'unavailable', reason: 'superseded', last_reason: 'stale' },
+      'Not imported',
+      'a newer build replaced its artefacts · artefacts belong to another build',
+    ],
+    [
       { status: 'partial', reason: 'timed_out', last_reason: 'partial', imported: 3, failed: 1 },
       'Partly imported',
       '3 recorded · 1 not recorded · gave up after 24 hours · some tests could not be recorded',
