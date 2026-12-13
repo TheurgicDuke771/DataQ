@@ -9,6 +9,7 @@ import {
   type Schedule,
   updateSchedule,
 } from '../../src/api/schedules';
+import { formatTimestamp } from '../../src/components/results/resultsFormat';
 import { SchedulesPanel } from '../../src/components/suites/SchedulesPanel';
 import { setupUser } from '../support/user';
 
@@ -36,6 +37,8 @@ const SCHEDULE: Schedule = {
   enabled: true,
   next_run_at: '2026-06-21T09:00:00Z',
   last_run_at: null,
+  last_skipped_at: null,
+  last_skip_reason: null,
 };
 
 function renderPanel(props: Partial<Parameters<typeof SchedulesPanel>[0]> = {}) {
@@ -57,6 +60,22 @@ describe('SchedulesPanel', () => {
     // An enabled schedule offers a Pause toggle, labelled by cron + timezone
     // (cron alone isn't unique — the same cron can run in two timezones).
     expect(screen.getByRole('switch', { name: 'Pause 0 9 * * 1-5 (UTC)' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['run_in_flight', 'A run was already queued or running'],
+    ['invalid_target', 'The run target does not resolve'],
+    ['imported_suite', 'DataQ does not run imported results'],
+  ] as const)('says when and why a tick was skipped: %s', async (reason, text) => {
+    const skippedAt = '2026-06-20T09:00:00Z';
+    mockList.mockResolvedValue([
+      { ...SCHEDULE, last_skipped_at: skippedAt, last_skip_reason: reason },
+    ]);
+    renderPanel({ canManage: false });
+
+    const cell = (await screen.findByText(text)).closest('td');
+    expect(cell).toHaveTextContent(formatTimestamp(skippedAt));
+    expect(screen.getByRole('columnheader', { name: 'Last skipped' })).toBeInTheDocument();
   });
 
   it('shows an empty state when there are no schedules', async () => {

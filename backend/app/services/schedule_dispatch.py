@@ -12,6 +12,9 @@ counted as ``skipped_overlap`` and the schedule advances. Schedules are locked p
 but a suite can have several, so the batch also takes a transaction-scoped advisory lock
 per suite before it reads the in-flight runs; a second dispatcher waits there and then
 sees the first one's committed run.
+
+The latest skip of any kind is kept on the schedule (``last_skipped_at``,
+``last_skip_reason``) and leaves ``last_run_at`` alone.
 """
 
 from __future__ import annotations
@@ -79,13 +82,16 @@ _ADVANCE_SQL = text("""
     UPDATE schedules AS s
     SET last_run_at = COALESCE(u.last_run_at, s.last_run_at),
         next_run_at = COALESCE(u.next_run_at, s.next_run_at),
+        last_skipped_at = CASE WHEN u.skip_reason IS NULL THEN s.last_skipped_at ELSE :now END,
+        last_skip_reason = COALESCE(u.skip_reason, s.last_skip_reason),
         enabled = u.next_run_at IS NOT NULL,
         updated_at = now()
     FROM unnest(
         CAST(:ids AS uuid[]),
         CAST(:next_run_ats AS timestamptz[]),
-        CAST(:last_run_ats AS timestamptz[])
-    ) AS u(id, next_run_at, last_run_at)
+        CAST(:last_run_ats AS timestamptz[]),
+        CAST(:skip_reasons AS text[])
+    ) AS u(id, next_run_at, last_run_at, skip_reason)
     WHERE s.id = u.id
     """)
 
@@ -330,8 +336,9 @@ def _dispatch_batch(
         "disabled": 0,
     }
     next_run_ats: list[datetime | None] = []
-    # `now` for every claimed schedule but one skipped for overlap: that one did not fire.
+    # Per claimed schedule: `now` when it fires, or why it was skipped. A disabled one has neither.
     last_run_ats: list[datetime | None] = []
+    skip_reasons: list[str | None] = []
     run_rows: list[dict[str, Any]] = []
     queued: list[_Queued] = []
 
@@ -339,7 +346,8 @@ def _dispatch_batch(
     for schedule_id, suite_id, expression, timezone in claimed:
         nxt = _next_fire(fires, expression, timezone, now)
         next_run_ats.append(nxt)
-        last_run_ats.append(now)
+        last_run_ats.append(None)
+        skip_reasons.append(None)
         if nxt is None:
             outcomes["disabled"] += 1
             disabled.setdefault(suite_id, []).append((expression, timezone))
@@ -355,6 +363,7 @@ def _dispatch_batch(
         if import_guard.is_imported(suite):
             # Never run (ADR 0057). The schedule stays, so the refusal is visible in the log.
             outcomes["skipped_imported"] += 1
+            skip_reasons[-1] = "imported_suite"
             log.warning(
                 "schedule_skipped_imported_suite",
                 schedule_id=str(schedule_id),
@@ -369,6 +378,7 @@ def _dispatch_batch(
                 runnable[suite_id] = False
         if not runnable[suite_id]:
             outcomes["skipped_target"] += 1
+            skip_reasons[-1] = "invalid_target"
             log.warning(
                 "schedule_skipped_invalid_target",
                 schedule_id=str(schedule_id),
@@ -377,7 +387,7 @@ def _dispatch_batch(
             continue
         if suite_id in in_flight:
             outcomes["skipped_overlap"] += 1
-            last_run_ats[-1] = None
+            skip_reasons[-1] = "run_in_flight"
             log.info(
                 "schedule_skipped_overlap",
                 schedule_id=str(schedule_id),
@@ -385,6 +395,7 @@ def _dispatch_batch(
                 in_flight_run_id=str(in_flight[suite_id]),
             )
             continue
+        last_run_ats[-1] = now
         run_id = uuid.uuid4()
         in_flight[suite_id] = run_id
         run_rows.append(
@@ -405,6 +416,7 @@ def _dispatch_batch(
             "ids": [str(c.id) for c in claimed],
             "next_run_ats": next_run_ats,
             "last_run_ats": last_run_ats,
+            "skip_reasons": skip_reasons,
         },
     )
     if run_rows:

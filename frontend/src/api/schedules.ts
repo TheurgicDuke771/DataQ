@@ -3,6 +3,8 @@ import { apiPath } from './path';
 
 /** Schedules — cron-driven suite runs (A7). */
 
+export type ScheduleSkipReason = 'run_in_flight' | 'invalid_target' | 'imported_suite';
+
 /** Mirrors the backend `ScheduleRead`. */
 export interface Schedule {
   id: string;
@@ -11,7 +13,11 @@ export interface Schedule {
   timezone: string;
   enabled: boolean;
   next_run_at: string;
+  /** When the schedule last started a run; a skipped tick does not change it. */
   last_run_at: string | null;
+  /** The latest due tick that started nothing. Kept after a later run. */
+  last_skipped_at: string | null;
+  last_skip_reason: ScheduleSkipReason | null;
 }
 
 /** Mirrors `ScheduleCreate`. */

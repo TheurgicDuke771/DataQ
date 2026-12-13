@@ -9,6 +9,9 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 from typing_extensions import Self
 
+from ..models.schedule_read_last_skip_reason_type_0 import ScheduleReadLastSkipReasonType0
+from ..types import UNSET, Unset
+
 T = TypeVar("T", bound="ScheduleRead")
 
 
@@ -19,10 +22,15 @@ class ScheduleRead:
         cron (str):
         enabled (bool):
         id (UUID):
-        last_run_at (datetime.datetime | None):
+        last_run_at (datetime.datetime | None): When the schedule last started a run. A skipped tick does not change it.
         next_run_at (datetime.datetime):
         suite_id (UUID):
         timezone (str):
+        last_skip_reason (None | ScheduleReadLastSkipReasonType0 | Unset): Why that tick was skipped: the suite already
+            had a run queued or running (`run_in_flight`), its run target does not resolve (`invalid_target`), or it holds
+            imported results, which DataQ never runs (`imported_suite`).
+        last_skipped_at (datetime.datetime | None | Unset): When a due tick last started nothing. Only the latest skip
+            is kept, and a later run does not clear it: compare it with `last_run_at`.
     """
 
     cron: str
@@ -32,6 +40,8 @@ class ScheduleRead:
     next_run_at: datetime.datetime
     suite_id: UUID
     timezone: str
+    last_skip_reason: None | ScheduleReadLastSkipReasonType0 | Unset = UNSET
+    last_skipped_at: datetime.datetime | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -53,6 +63,22 @@ class ScheduleRead:
 
         timezone = self.timezone
 
+        last_skip_reason: None | str | Unset
+        if isinstance(self.last_skip_reason, Unset):
+            last_skip_reason = UNSET
+        elif isinstance(self.last_skip_reason, ScheduleReadLastSkipReasonType0):
+            last_skip_reason = self.last_skip_reason.value
+        else:
+            last_skip_reason = self.last_skip_reason
+
+        last_skipped_at: None | str | Unset
+        if isinstance(self.last_skipped_at, Unset):
+            last_skipped_at = UNSET
+        elif isinstance(self.last_skipped_at, datetime.datetime):
+            last_skipped_at = self.last_skipped_at.isoformat()
+        else:
+            last_skipped_at = self.last_skipped_at
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -66,6 +92,10 @@ class ScheduleRead:
                 "timezone": timezone,
             }
         )
+        if last_skip_reason is not UNSET:
+            field_dict["last_skip_reason"] = last_skip_reason
+        if last_skipped_at is not UNSET:
+            field_dict["last_skipped_at"] = last_skipped_at
 
         return field_dict
 
@@ -99,6 +129,40 @@ class ScheduleRead:
 
         timezone = d.pop("timezone")
 
+        def _parse_last_skip_reason(data: object) -> None | ScheduleReadLastSkipReasonType0 | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                last_skip_reason_type_0 = ScheduleReadLastSkipReasonType0(data)
+
+                return last_skip_reason_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | ScheduleReadLastSkipReasonType0 | Unset, data)
+
+        last_skip_reason = _parse_last_skip_reason(d.pop("last_skip_reason", UNSET))
+
+        def _parse_last_skipped_at(data: object) -> datetime.datetime | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                last_skipped_at_type_0 = datetime.datetime.fromisoformat(data)
+
+                return last_skipped_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None | Unset, data)
+
+        last_skipped_at = _parse_last_skipped_at(d.pop("last_skipped_at", UNSET))
+
         schedule_read = cls(
             cron=cron,
             enabled=enabled,
@@ -107,6 +171,8 @@ class ScheduleRead:
             next_run_at=next_run_at,
             suite_id=suite_id,
             timezone=timezone,
+            last_skip_reason=last_skip_reason,
+            last_skipped_at=last_skipped_at,
         )
 
         schedule_read.additional_properties = d

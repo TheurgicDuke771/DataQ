@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, status
 from pydantic import ConfigDict, Field
@@ -18,6 +18,10 @@ from backend.app.db.session import get_db
 from backend.app.services import schedule_service as svc
 
 router = APIRouter(tags=["schedules"])
+
+
+#: Mirrors `SCHEDULE_SKIP_REASONS` (a test holds them equal).
+ScheduleSkipReason = Literal["run_in_flight", "invalid_target", "imported_suite"]
 
 
 class ScheduleCreate(ApiRequestModel):
@@ -47,7 +51,20 @@ class ScheduleRead(ApiModel):
     timezone: str
     enabled: bool
     next_run_at: datetime
-    last_run_at: datetime | None
+    last_run_at: datetime | None = Field(
+        description="When the schedule last started a run. A skipped tick does not change it."
+    )
+    last_skipped_at: datetime | None = Field(
+        default=None,
+        description="When a due tick last started nothing. Only the latest skip is kept, and a "
+        "later run does not clear it: compare it with `last_run_at`.",
+    )
+    last_skip_reason: ScheduleSkipReason | None = Field(
+        default=None,
+        description="Why that tick was skipped: the suite already had a run queued or running "
+        "(`run_in_flight`), its run target does not resolve (`invalid_target`), or it holds "
+        "imported results, which DataQ never runs (`imported_suite`).",
+    )
 
 
 @router.post(

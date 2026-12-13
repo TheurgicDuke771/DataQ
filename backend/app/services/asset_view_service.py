@@ -33,6 +33,7 @@ from backend.app.lineage.warehouse import (
     WAREHOUSE_LINEAGE_CONNECTION_TYPES,
     snapshot_lineage_connection_types,
 )
+from backend.app.orchestration.registry import lineage_providers
 from backend.app.services import (
     asset_owners,
     audit_service,
@@ -901,7 +902,7 @@ def failing_lineage_sources(session: Session) -> list[LineageSourceHealth]:
     """Lineage-feeding connections whose poll is currently failing (#828)."""
     rows = session.scalars(
         select(Connection).where(
-            Connection.type == "dbt",
+            Connection.type.in_(lineage_providers()),
             Connection.consecutive_poll_failures > 0,
         )
     ).all()

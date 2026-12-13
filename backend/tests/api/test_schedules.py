@@ -3,14 +3,22 @@
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
+from backend.app.api.v1.schedules import ScheduleSkipReason
 from backend.app.core.auth import DEV_BYPASS_EMAIL
-from backend.app.db.models import Connection, Schedule, Share, Suite, User
+from backend.app.db.models import (
+    SCHEDULE_SKIP_REASONS,
+    Connection,
+    Schedule,
+    Share,
+    Suite,
+    User,
+)
 from backend.app.db.session import get_db
 from backend.app.main import app
 
@@ -80,6 +88,25 @@ def test_create_then_get_schedule(client: TestClient, db_session: Any) -> None:
     got = client.get(f"/api/v1/schedules/{body['id']}")
     assert got.status_code == 200
     assert got.json()["suite_id"] == suite_id
+
+
+def test_a_skipped_tick_reads_back_with_its_reason(client: TestClient, db_session: Any) -> None:
+    suite_id = _owned_suite(client, _connection(db_session).id)
+    created = client.post("/api/v1/schedules", json=_payload(suite_id)).json()
+    assert created["last_skipped_at"] is None and created["last_skip_reason"] is None
+    at = datetime(2026, 6, 15, 9, 0, tzinfo=UTC)
+    for reason in SCHEDULE_SKIP_REASONS:
+        row = db_session.get(Schedule, uuid.UUID(created["id"]))
+        row.last_skipped_at, row.last_skip_reason = at, reason
+        db_session.commit()
+        body = client.get(f"/api/v1/schedules/{created['id']}").json()
+        assert datetime.fromisoformat(body["last_skipped_at"]) == at
+        assert body["last_skip_reason"] == reason
+        assert body["last_run_at"] is None
+
+
+def test_the_api_and_the_schema_agree_on_the_skip_reasons() -> None:
+    assert get_args(ScheduleSkipReason) == SCHEDULE_SKIP_REASONS
 
 
 def test_create_rejects_bad_cron(client: TestClient, db_session: Any) -> None:

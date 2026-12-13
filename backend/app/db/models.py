@@ -1313,6 +1313,11 @@ class TriggerBinding(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
+#: Why a schedule's due tick started nothing: the suite had a run queued or running, its run
+#: target does not resolve, or DataQ never runs it (imported results, ADR 0057).
+SCHEDULE_SKIP_REASONS = ("run_in_flight", "invalid_target", "imported_suite")
+
+
 class Schedule(Base):
     """A cron schedule that fires a suite run (A7). The beat dispatcher scans
     `enabled AND next_run_at <= now()` (indexed; cron parsed only on fire).
@@ -1322,6 +1327,7 @@ class Schedule(Base):
 
     __tablename__ = "schedules"
     __table_args__ = (
+        _in_check("last_skip_reason", SCHEDULE_SKIP_REASONS, "last_skip_reason_valid"),
         Index("ix_schedules_suite_id", "suite_id"),
         # The dispatcher's hot path.
         Index("ix_schedules_enabled_next_run_at", "enabled", "next_run_at"),
@@ -1337,7 +1343,11 @@ class Schedule(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     # Precomputed next fire (UTC); the dispatcher never parses cron on the scan.
     next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    #: The last tick that started a run; a skipped tick leaves it alone.
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The last tick that was due and started nothing. Kept when a later tick fires.
+    last_skipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_skip_reason: Mapped[str | None] = mapped_column(String(32))
     #: Provenance, not lifecycle ownership — SET NULL; RESTRICT would make a user un-erasable (GDPR
     #: Art 17, #432/#1319).
     created_by: Mapped[uuid.UUID | None] = mapped_column(
