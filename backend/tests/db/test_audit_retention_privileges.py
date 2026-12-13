@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from structlog.testing import capture_logs
 
 from backend.app.db.models import AuditChainCheckpoint, AuditChainState, AuditEvent, Base, User
-from backend.app.services import audit_read_service
+from backend.app.services import audit_chain, audit_read_service
 from backend.tests.conftest import TEST_DATABASE_URL
 
 _MIGRATION_PATH = (
@@ -227,6 +227,7 @@ def test_an_unknown_rowcount_terminates_instead_of_spinning(
     owner_session: Session, monkeypatch: Any
 ) -> None:
     """Some DB-API drivers return -1 for "unknown rowcount", which is TRUTHY."""
+    _seed(owner_session, age_days=500)
 
     class _UnknownRowcount:
         rowcount = -1
@@ -291,16 +292,21 @@ def test_the_sweep_writes_a_checkpoint_before_deleting(owner_session: Session) -
     _seed(owner_session, age_days=1)
     owner_session.execute(text(_revoke_statement(_ROLE)))
     owner_session.commit()
-    oldest_batch = owner_session.scalars(
-        select(AuditEvent)
-        .where(AuditEvent.occurred_at < datetime.now(UTC) - timedelta(days=365))
-        .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
-        .limit(1)
-    ).first()
-    assert oldest_batch is not None
-    # Captured now: the row itself is about to be deleted, and subsequent commits
-    # inside the sweep expire ORM attributes that would then need a refresh.
-    oldest_id, oldest_hash = oldest_batch.id, oldest_batch.row_hash
+    old = {
+        e.row_hash: e.id
+        for e in owner_session.scalars(
+            select(AuditEvent).where(
+                AuditEvent.occurred_at < datetime.now(UTC) - timedelta(days=365)
+            )
+        )
+    }
+    # The link the purge cuts: a recent row chained onto an old one.
+    survivor = owner_session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.prev_hash.in_(old), AuditEvent.id.not_in(list(old.values()))
+        )
+    ).one()
+    survivor_id, cut_hash = survivor.id, survivor.prev_hash
 
     audit_read_service.purge_expired_events(owner_session, retention_days=365)
 
@@ -308,8 +314,71 @@ def test_the_sweep_writes_a_checkpoint_before_deleting(owner_session: Session) -
     assert len(checkpoints) == 1
     checkpoint = checkpoints[0]
     assert checkpoint.deleted_count == 3
-    assert checkpoint.last_deleted_event_id == oldest_id
-    assert checkpoint.last_deleted_row_hash == oldest_hash
+    assert checkpoint.first_surviving_event_id == survivor_id
+    assert checkpoint.last_deleted_row_hash == cut_hash
+    assert checkpoint.last_deleted_event_id == old[cut_hash]
+
+
+def _events_at(session: Session, *ages_days: float) -> list[AuditEvent]:
+    """One committed event per age, chained in the order given."""
+    now = datetime.now(UTC)
+    events = [
+        AuditEvent(
+            occurred_at=now - timedelta(days=age),
+            action_class="config",
+            action=f"check.update.{i}",
+            entity_type="check",
+            entity_id=uuid.uuid4(),
+            actor_kind="user",
+        )
+        for i, age in enumerate(ages_days)
+    ]
+    for event in events:
+        session.add(event)
+        session.commit()
+    return events
+
+
+def test_the_chain_verifies_after_a_purge_between_commits_of_several_events(
+    owner_session: Session,
+) -> None:
+    """#3070: events of one commit share an `occurred_at` and have random ids, so the pair either
+    side of the cutoff by time is usually not the pair the chain links."""
+    for _ in range(12):
+        _seed(owner_session, age_days=500)
+        _seed(owner_session, age_days=1)
+        assert audit_read_service.purge_expired_events(owner_session, retention_days=365) == 3
+        result = audit_chain.verify_chain(owner_session)
+        assert result.ok, result.first_break
+        assert result.verified_count == 3
+        audit_read_service._set_delete_privilege(owner_session, granted=True)
+        owner_session.execute(text("DELETE FROM audit_events"))
+        owner_session.execute(text("DELETE FROM audit_chain_checkpoints"))
+        owner_session.execute(text("UPDATE audit_chain_state SET head_hash=NULL"))
+        owner_session.commit()
+
+
+def test_a_purge_never_strands_a_row_when_transactions_overlapped_the_cutoff(
+    owner_session: Session,
+) -> None:
+    """The chain runs 366d, 364.99d, 365.01d, 364d: the third commit began first. Deleting it
+    alone would leave the second row behind a gap, so it waits for the next purge."""
+    events = _events_at(owner_session, 366, 364.99, 365.01, 364)
+    kept = [e.id for e in events[1:]]
+
+    assert audit_read_service.purge_expired_events(owner_session, retention_days=365) == 1
+
+    result = audit_chain.verify_chain(owner_session)
+    assert result.ok, result.first_break
+    assert result.verified_count == 3
+    assert set(owner_session.scalars(select(AuditEvent.id))) == set(kept)
+
+
+def test_an_old_row_chained_onto_a_recent_one_does_not_stop_retention(
+    owner_session: Session,
+) -> None:
+    _events_at(owner_session, 500, 1, 400)
+    assert audit_read_service.purge_expired_events(owner_session, retention_days=365) == 2
 
 
 def test_a_no_op_sweep_writes_no_checkpoint(owner_session: Session) -> None:
