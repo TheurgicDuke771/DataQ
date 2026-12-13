@@ -101,7 +101,8 @@ class ExternalTestsUnavailable:
     ``stale`` (the artifacts belong to another run) or ``malformed`` (unreadable or over
     the size limit). The first two can change on a later read; ``malformed`` will not.
     ``generated_at`` is when the ``stale`` artefacts were written, where the provider knows it:
-    written after the run finished, they come from a newer build and the run's own are gone."""
+    written after the run finished, they come from a newer build, which has replaced the run's
+    own unless an overlapping run's upload is still to land."""
 
     reason: Literal["missing", "stale", "malformed"]
     detail: str = ""

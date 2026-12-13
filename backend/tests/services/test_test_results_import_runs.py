@@ -3,6 +3,7 @@ read-and-record step, the pending retry and the 24-hour give-up."""
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -310,16 +311,27 @@ def test_another_invocations_artefacts_are_pending_as_stale(world: _World, tmp_p
     assert stored is not None and (stored.test_results_import or {})["reason"] == "stale"
 
 
-# The outcomes fixture's run_results.json was generated at 2026-12-12T07:30:49Z.
+# The outcomes fixture's run_results.json was generated at 2026-12-12T07:30:49.97Z.
 _FIXTURE_WRITTEN = datetime(2026, 12, 12, 7, 30, 49, tzinfo=UTC)
+_EARLIER = "an-earlier-invocation"
 
 
-def test_a_newer_builds_artefacts_are_final_at_once(world: _World, tmp_path: Path) -> None:
+def _rewrite_invocation(tmp_path: Path, name: str, invocation_id: str) -> None:
+    path = tmp_path / _JOB / "latest" / name
+    doc = json.loads(path.read_bytes())
+    doc["metadata"]["invocation_id"] = invocation_id
+    path.write_bytes(json.dumps(doc).encode())
+
+
+def test_a_newer_builds_artefacts_end_the_import_after_the_grace(
+    world: _World, tmp_path: Path
+) -> None:
     _opt_in(world, tmp_path)
-    run = _pipeline_run(
-        world, run_id="an-earlier-invocation", finished_at=_FIXTURE_WRITTEN - timedelta(hours=1)
-    )
-    assert _import(world, run) == "unavailable"
+    run = _pipeline_run(world, run_id=_EARLIER, finished_at=_FIXTURE_WRITTEN - timedelta(hours=1))
+    assert _import(world, run) == "pending"
+    almost = NOW + importer.SUPERSEDED_GRACE - timedelta(minutes=1)
+    assert _import(world, run, now=almost) == "pending"
+    assert _import(world, run, now=NOW + importer.SUPERSEDED_GRACE) == "unavailable"
     stored = world.db.get(PipelineRun, run.id)
     assert stored is not None and stored.test_results_pending_since is None
     state = stored.test_results_import or {}
@@ -328,6 +340,29 @@ def test_a_newer_builds_artefacts_are_final_at_once(world: _World, tmp_path: Pat
         "superseded",
         "stale",
     )
+
+
+def test_an_overlapping_runs_late_upload_inside_the_grace_is_imported(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world, run_id=_EARLIER, finished_at=_FIXTURE_WRITTEN - timedelta(hours=1))
+    assert _import(world, run) == "pending"  # a newer build's artefacts uploaded first
+    for name in ("run_results.json", "manifest.json"):
+        _rewrite_invocation(tmp_path, name, _EARLIER)  # then the run's own land
+    assert _import(world, run, now=NOW + timedelta(minutes=30)) == "imported"
+
+
+def test_a_manifest_from_another_invocation_is_never_superseded(
+    world: _World, tmp_path: Path
+) -> None:
+    _opt_in(world, tmp_path)
+    _rewrite_invocation(tmp_path, "manifest.json", "a-dbt-ls-afterwards")
+    run = _pipeline_run(world, finished_at=_FIXTURE_WRITTEN - timedelta(hours=1))
+    assert _import(world, run) == "pending"
+    assert _import(world, run, now=NOW + importer.SUPERSEDED_GRACE * 2) == "pending"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and (stored.test_results_import or {})["reason"] == "stale"
 
 
 @pytest.mark.parametrize(
