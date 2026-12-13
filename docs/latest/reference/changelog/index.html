@@ -3094,7 +3094,7 @@ section below.</p>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
 <ul>
-<li>Four advisories against <code>orjson</code> 3.13.0, which the Trino client installs, have no fixed release yet: PYSEC-2026-4403, 4404, 4405 and 4406. The dependency audit accepts them until a fix ships. DataQ reaches <code>orjson</code> only through the Trino client, which parses the Trino server's responses with <code>loads()</code>. The two <code>dumps()</code> overflows and the <code>memoryview</code> use-after-free are not reachable. The key-collision advisory needs crafted keys in a Trino server's response. The fixed version will be pinned as soon as it is released.</li>
+<li><code>orjson</code> is no longer installed. Its 3.13.0 release has four advisories with no fixed release (PYSEC-2026-4403, 4404, 4405 and 4406), and DataQ reached it only through the Trino client, which now parses the Trino server's responses with Python's own <code>json</code> module. The dependency audit ignores no advisories.</li>
 </ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">¶</a></h3>
 <ul>
