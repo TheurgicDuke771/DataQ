@@ -2657,6 +2657,12 @@
   <strong>schema drift</strong> (did the shape change?), <strong>anomaly</strong> (is this value abnormal for this
   dataset?), <strong>PII drift</strong> (did a column start to look like personal data nobody classified?)
   and <strong>comparison</strong> (does it reconcile against a baseline dataset?).</li>
+<li><strong>Imported suite</strong> — a suite DataQ never runs. It records tests an orchestrator already
+  evaluated: with <strong>Import dbt test results</strong> on a dbt connection, each build's data tests
+  land on their models' assets, one imported suite per asset. Their results, incidents,
+  alerts and trends work like any suite's. Only the import adds, removes or rewrites their
+  checks; you can still set a check's dimension, tags and alert snooze, or switch it off.
+  See <a href="../../guides/orchestration/#import-dbts-own-test-results-adr-0057">Import dbt's own test results</a>.</li>
 <li><strong>Run</strong> — one execution of a suite. Each check produces a <strong>result</strong> with a status:
   <strong>pass / warn / fail / critical</strong> (plus <em>skip</em> / <em>error</em> for operational outcomes).</li>
 <li><strong>Severity &amp; health score</strong> — warn/fail/critical are weighted into a workspace <strong>health

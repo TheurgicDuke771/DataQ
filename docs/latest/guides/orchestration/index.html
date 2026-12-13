@@ -3342,6 +3342,11 @@ DataQ's verdict <em>between</em> its own stages, so bad data never reaches the s
   its success event triggered. This needs <strong>view</strong>.</li>
 <li>A bound suite the caller can't see refuses the gate rather than being skipped, since
   skipping it could pass a pipeline that suite says to stop.</li>
+<li><strong>Imported dbt tests are not part of a gate.</strong> An imported suite never runs, so it has no
+  verdict to wait for, and it cannot be bound to a trigger. A pipeline with no other bound
+  suite gets <code>404</code> (no enabled trigger binding). To stop a dbt build on its own failing
+  tests, give them <code>severity: error</code>, which fails <code>dbt build</code> (<code>warn</code> does not). Gate on DataQ suites for the
+  checks dbt does not run.</li>
 </ul>
 <p>Ready-made clients, all fail-closed (<code>failed</code> and <code>error</code> both stop the pipeline):</p>
 <ul>
