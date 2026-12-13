@@ -228,7 +228,9 @@ by `occurred_at`, but the events of one commit share a timestamp, so an
 ordinary purge often named an unlinked pair and the next verification reported
 a break. Where overlapping transactions put a row past the cutoff before one
 older than it in the chain, the older row waits for the next purge, so a purge
-never strands a row.
+strands no row. That wait is capped at one day. A row further out of order than
+that (a server clock set back by days, or a forged row) is still deleted on
+time, and verification may then report the gap as a break.
 `verify_chain` treats a surviving row's `prev_hash` as legitimate if it
 matches either a live prior row or a checkpoint's recorded hash — anything
 else is a break. An anchor-publish failure logs loudly but never blocks the

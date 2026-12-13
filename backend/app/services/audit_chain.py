@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, func, or_, select, text
+from sqlalchemy import event, exists, func, or_, select, text
 from sqlalchemy.orm import Session, aliased
 
 from backend.app.db.models import (
@@ -515,7 +515,9 @@ def _chain_closed_cutoff(session: Session, cutoff: datetime) -> datetime:
     """``cutoff``, lowered until no row it keeps comes before a row it deletes in the chain.
 
     ``occurred_at`` is a transaction's start, so where two transactions overlapped the chain can
-    run against it. The rows spared go with the next purge.
+    run against it. The rows spared go with the next purge. A row out of order by more than
+    ``_MAX_CUTOFF_LOWERING`` (a clock set back by days, or a forged row) is deleted on time all the
+    same, and verification may then report the gap it leaves.
     """
     newer, older = aliased(AuditEvent), aliased(AuditEvent)
     lowered = cutoff
@@ -523,12 +525,14 @@ def _chain_closed_cutoff(session: Session, cutoff: datetime) -> datetime:
         earliest = session.scalar(
             select(func.min(newer.occurred_at))
             .join(older, newer.prev_hash == older.row_hash)
-            .where(newer.occurred_at < lowered, older.occurred_at >= lowered)
+            .where(
+                newer.occurred_at < lowered,
+                newer.occurred_at >= cutoff - _MAX_CUTOFF_LOWERING,
+                older.occurred_at >= lowered,
+            )
         )
         if earliest is None:
             return lowered
-        if cutoff - earliest > _MAX_CUTOFF_LOWERING:
-            return cutoff
         lowered = earliest
 
 
@@ -560,9 +564,10 @@ def write_purge_checkpoint(session: Session, *, cutoff: datetime) -> AuditChainC
     events of one commit share an ``occurred_at``, so time order cannot say which is linked
     (#3070).
 
-    When the purge deletes the chain head itself (an idle workspace, or a lowered
-    ``AUDIT_RETENTION_DAYS``), the head is reset, so the chain restarts at genesis on the next
-    write.
+    When no chained event survives (an idle workspace, or a lowered ``AUDIT_RETENTION_DAYS``),
+    the head is reset, so the chain restarts at genesis on the next write. If the head goes while
+    chained events survive, it is left alone: those events are then unreachable, and that must
+    read as a break, not as an empty chain.
     """
     cutoff = _chain_closed_cutoff(session, cutoff)
     deleted_count = (
@@ -585,7 +590,12 @@ def write_purge_checkpoint(session: Session, *, cutoff: datetime) -> AuditChainC
         first_surviving_id, last_deleted_id, last_deleted_hash = boundary
     else:
         head = session.get(AuditEvent, state.head_event_id) if state.head_event_id else None
-        if head is not None and head.occurred_at < cutoff:
+        survivors = session.scalar(
+            select(
+                exists().where(AuditEvent.occurred_at >= cutoff, AuditEvent.row_hash.isnot(None))
+            )
+        )
+        if head is not None and not survivors:
             last_deleted_id, last_deleted_hash = head.id, head.row_hash
             state.head_hash = None
             state.head_event_id = None

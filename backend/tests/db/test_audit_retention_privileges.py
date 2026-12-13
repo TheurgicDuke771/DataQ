@@ -379,6 +379,34 @@ def test_an_old_row_chained_onto_a_recent_one_does_not_stop_retention(
 ) -> None:
     _events_at(owner_session, 500, 1, 400)
     assert audit_read_service.purge_expired_events(owner_session, retention_days=365) == 2
+    assert not audit_chain.verify_chain(owner_session).ok  # the head is gone; the 1-day row is not
+
+
+def test_deleting_the_head_while_chained_rows_survive_is_not_an_empty_chain(
+    owner_session: Session,
+) -> None:
+    _events_at(owner_session, 1, 400)
+    assert audit_read_service.purge_expired_events(owner_session, retention_days=365) == 1
+    result = audit_chain.verify_chain(owner_session)
+    assert result.first_break is not None
+    assert result.chain_head_hash is not None
+
+
+def test_a_row_far_out_of_order_does_not_stop_the_wait_for_an_overlap(
+    owner_session: Session,
+) -> None:
+    """The 500-day row goes although it is chained after a recent one; the 365.01-day row, out of
+    order by minutes, still waits."""
+    _events_at(owner_session, 500, 366.5, 364.995, 365.005, 364)
+    stray = _events_at(owner_session, 450)[0]
+    stray_id = stray.id
+    assert audit_read_service.purge_expired_events(owner_session, retention_days=365) == 3
+    ages = {
+        (datetime.now(UTC) - at).total_seconds() / 86400
+        for at in owner_session.scalars(select(AuditEvent.occurred_at))
+    }
+    assert sorted(round(a, 3) for a in ages) == [364.0, 364.995, 365.005]
+    assert owner_session.get(AuditEvent, stray_id) is None
 
 
 def test_a_no_op_sweep_writes_no_checkpoint(owner_session: Session) -> None:
