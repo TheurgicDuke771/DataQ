@@ -62,6 +62,8 @@ export function AuditChainCard() {
 }
 
 function ChainResult({ result }: { result: AuditChainStatus }) {
+  const unreached = result.unreached_count ?? 0;
+  const unreachedIds = result.unreached_event_ids ?? [];
   return (
     <Flex vertical gap={12}>
       {result.status === 'broken' && result.first_break && (
@@ -87,6 +89,31 @@ function ChainResult({ result }: { result: AuditChainStatus }) {
                 , found{' '}
                 <Typography.Text code>{result.first_break.actual_prev_hash ?? '—'}</Typography.Text>
               </Typography.Text>
+            </Flex>
+          }
+        />
+      )}
+      {unreached > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          title={`${unreached} event(s) are not part of the chain`}
+          description={
+            <Flex vertical gap={4}>
+              <span>
+                Every link in the chain holds, but these hashed events are not linked into it. They
+                were not written through DataQ, so do not rely on what they say.
+              </span>
+              {unreachedIds.length > 0 && (
+                <span>
+                  The last event of each separate branch:{' '}
+                  {unreachedIds.map((id) => (
+                    <Typography.Text key={id} code>
+                      {id}
+                    </Typography.Text>
+                  ))}
+                </span>
+              )}
             </Flex>
           }
         />

@@ -367,6 +367,29 @@ def test_verify_reports_a_break_with_its_location(
     assert body["first_break"]["actual_prev_hash"] == "actual"
 
 
+def test_verify_is_broken_when_hashed_events_are_not_in_the_chain(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2969: every link holds, so there is no break to name, but the log is not intact."""
+    from backend.app.services import audit_chain
+
+    stray = uuid.uuid4()
+    monkeypatch.setattr(
+        audit_chain,
+        "verify_chain",
+        lambda _session: _chain_verification(
+            verified_count=3, unreached_count=1, unreached_event_ids=(stray,)
+        ),
+    )
+
+    body = client.get("/api/v1/admin/audit-events/verify").json()
+
+    assert body["status"] == "broken"
+    assert body["first_break"] is None
+    assert body["unreached_count"] == 1
+    assert body["unreached_event_ids"] == [str(stray)]
+
+
 # ───────────────────── anchor read-back (#2310) ─────────────────────
 
 

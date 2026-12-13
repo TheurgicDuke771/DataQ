@@ -662,7 +662,10 @@ the privileges back, and the retention sweep does so by necessity.
 first break, and a daily task runs the same check. A copy of an event filed under the
 original's hash, or links that loop back on each other, also count as a break. Each retention
 purge checkpoints the boundary first, so a purge reads as clean. The check walks back from the
-newest event, so it does not examine an event that no link reaches.
+newest event and then compares what it reached with every hashed event in the table. Events
+outside the chain (a fork, or a row inserted directly) are counted, named and reported as
+**broken**. An event dated before the last purge's cutoff is left out of that comparison: the
+next purge deletes it.
 
 **External anchor.** Someone who can write the whole table could recompute the chain from
 their edit onward. The defence is to publish the chain head outside the database, daily and

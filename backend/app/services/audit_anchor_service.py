@@ -10,13 +10,12 @@ this check exists only for anchors that can.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.core.config import get_settings
 from backend.app.core.tamper_anchor import (
     AnchorReadResult,
     AnchorRecord,
@@ -92,23 +91,6 @@ def _match(record: AnchorRecord, known: set[str], purge_cutoff: datetime | None)
     return "missing"
 
 
-def _legitimate_purge_cutoff(session: Session) -> datetime | None:
-    """The latest checkpoint cutoff a real retention sweep could have written.
-
-    A sweep's cutoff is ``now - AUDIT_RETENTION_DAYS`` at the time it ran, so it can
-    never be later than that today. A checkpoint row claiming a later cutoff is not a
-    purge but a forgery, and trusting it would reclassify every missing anchor as
-    purged — hiding exactly what this check exists to find.
-    """
-    retention = get_settings().audit_retention_days
-    if retention <= 0:
-        return None
-    ceiling = datetime.now(UTC) - timedelta(days=retention)
-    return session.scalar(
-        select(func.max(AuditChainCheckpoint.cutoff)).where(AuditChainCheckpoint.cutoff <= ceiling)
-    )
-
-
 def verify_anchors(
     session: Session, anchor: TamperAnchor | None = None
 ) -> AnchorVerification | None:
@@ -147,7 +129,7 @@ def _verify_read_back(
     read: AnchorReadResult,
     receipts: ScrubReceiptReadResult,
 ) -> AnchorVerification:
-    purge_cutoff = _legitimate_purge_cutoff(session)
+    purge_cutoff = audit_chain.legitimate_purge_cutoff(session)
     scrubs = _check_scrubs(session, chain, read.records, receipts, purge_cutoff)
     if not read.records and not scrubs.unanchored:
         return _with_scrubs(AnchorVerification(status="empty", truncated=read.truncated), scrubs)

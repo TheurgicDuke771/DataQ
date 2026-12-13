@@ -315,7 +315,7 @@ chain. **Verify now** walks that chain and reports one of four answers:
 | Answer | What it means |
 |---|---|
 | Intact | Every hashed row verified against its predecessor. |
-| Broken | A mismatch was found. The card names the first blamed event, when it was recorded, and both hashes; rows after that point cannot be shown to be untampered. |
+| Broken | Either a mismatch was found, or hashed events exist that the chain does not link to. For a mismatch the card names the first blamed event, when it was recorded, and both hashes; rows after that point cannot be shown to be untampered. For events beside the chain it gives their number and names the last event of each branch: they were added to the table directly, not through DataQ. |
 | Nothing to verify | No hashed row exists yet. This is **not** a clean bill of health — nothing was checked. |
 | Not verified — the check failed | The verification itself did not complete. It says nothing about whether the chain is intact. |
 

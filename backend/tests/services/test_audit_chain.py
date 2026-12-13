@@ -246,6 +246,8 @@ def test_purge_checkpoint_resets_the_head_when_nothing_survives(
     assert state is not None
     assert state.head_hash is None
     assert state.head_event_id is None
+    scratch_session.execute(delete(AuditEvent))  # the purge this checkpoint announces
+    scratch_session.commit()
 
     result = audit_chain.verify_chain(scratch_session)
     assert result.ok, result.first_break
@@ -687,3 +689,133 @@ def test_positions_are_kept_for_the_tracked_hashes_only(scratch_session: Session
     result = audit_chain.verify_chain(scratch_session, track={events[1].row_hash, "f" * 64})
 
     assert result.positions == {events[1].row_hash: 3}
+
+
+# ── hashed rows the walk never reaches (#2969) ───────────────────────────────
+
+
+def _forge(session: Session, *, prev_hash: str | None, age_days: float = 0) -> AuditEvent:
+    """A row written beside the chain by someone with write access: its hash is self-consistent,
+    but the head does not move."""
+    forged = AuditEvent(
+        id=uuid.uuid4(),
+        occurred_at=datetime.now(UTC) - timedelta(days=age_days),
+        action_class="config",
+        action="check.update",
+        entity_type="check",
+        entity_id=uuid.uuid4(),
+        actor_kind="user",
+    )
+    forged.prev_hash = prev_hash
+    forged.row_hash = audit_chain.compute_row_hash(forged, prev_hash)
+    session.add(forged)
+    session.commit()
+    return forged
+
+
+def _chain_of(session: Session, count: int) -> list[AuditEvent]:
+    events = [_record(session) for _ in range(count)]
+    session.commit()
+    return events
+
+
+def test_a_forked_row_is_reported(scratch_session: Session) -> None:
+    events = _chain_of(scratch_session, 4)
+    forged = _forge(scratch_session, prev_hash=events[1].row_hash)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert not result.ok
+    assert result.first_break is None
+    assert (result.verified_count, result.unreached_count) == (4, 1)
+    assert result.unreached_event_ids == (forged.id,)
+
+
+def test_a_branch_is_counted_whole_and_named_by_its_last_row(scratch_session: Session) -> None:
+    _chain_of(scratch_session, 3)
+    root = _forge(scratch_session, prev_hash="0" * 64)
+    tip = _forge(scratch_session, prev_hash=root.row_hash)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.unreached_count == 2
+    assert result.unreached_event_ids == (tip.id,)
+
+
+def test_the_count_is_exact_when_the_named_rows_are_capped(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audit_chain, "MAX_UNREACHED_REPORTED", 2)
+    _chain_of(scratch_session, 2)
+    for _ in range(3):
+        _forge(scratch_session, prev_hash=None)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.unreached_count == 3
+    assert len(result.unreached_event_ids) == 2
+
+
+def test_hashed_rows_without_a_head_are_not_an_empty_chain(scratch_session: Session) -> None:
+    _chain_of(scratch_session, 2)
+    state = scratch_session.get(AuditChainState, 1)
+    assert state is not None
+    state.head_hash = None
+    state.head_event_id = None
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert not result.ok
+    assert (result.verified_count, result.unreached_count) == (0, 2)
+
+
+def test_after_a_break_the_unreached_count_is_unknown(scratch_session: Session) -> None:
+    events = _chain_of(scratch_session, 4)
+    scratch_session.execute(delete(AuditEvent).where(AuditEvent.id == events[1].id))
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.first_break is not None
+    assert result.unreached_count is None
+    assert result.unreached_event_ids == ()
+
+
+def test_rows_a_started_purge_has_yet_to_delete_are_not_unreached(
+    scratch_session: Session,
+) -> None:
+    """The checkpoint commits first and the rows go in chunks, so a verification can run between."""
+    for age in (500, 400, 1):
+        event = _record(scratch_session)
+        event.occurred_at = datetime.now(UTC) - timedelta(days=age)
+        scratch_session.commit()
+    cutoff = datetime.now(UTC) - timedelta(days=365)
+    assert audit_chain.write_purge_checkpoint(scratch_session, cutoff=cutoff) is not None
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.ok, (result.first_break, result.unreached_event_ids)
+    assert result.verified_count == 1
+
+
+def test_a_boundary_that_hides_live_rows_is_reported(scratch_session: Session) -> None:
+    """A forged checkpoint ends the walk early; the rows behind it are still there."""
+    events = _chain_of(scratch_session, 5)
+    scratch_session.add(
+        AuditChainCheckpoint(
+            cutoff=datetime.now(UTC) + timedelta(days=1),
+            deleted_count=3,
+            last_deleted_event_id=events[2].id,
+            last_deleted_row_hash=events[2].row_hash,
+            first_surviving_event_id=events[3].id,
+            anchored=False,
+        )
+    )
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.unreached_count == 3
+    assert result.unreached_event_ids == (events[2].id,)

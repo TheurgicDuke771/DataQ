@@ -14,13 +14,14 @@ import heapq
 import json
 import uuid
 from collections.abc import Collection, Iterator, Mapping
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, exists, func, or_, select, text
+from sqlalchemy import event, exists, func, or_, select, text, true
 from sqlalchemy.orm import Session, aliased
 
+from backend.app.core.config import get_settings
 from backend.app.db.models import (
     AUDIT_ACTION_CLASSES,
     AuditChainCheckpoint,
@@ -231,10 +232,37 @@ class ChainVerification:
     #: row_hash -> chain position (0 at the head), for the verified rows `verify_chain` was asked
     #: to track.
     positions: dict[str, int] = field(default_factory=dict)
+    #: Hashed rows no link from the head leads to: a fork, or a row inserted beside the chain.
+    #: ``None`` after a break, where the walk stopped before it could tell. Rows already past the
+    #: last purge's cutoff are left out: that purge, or the next, deletes them.
+    unreached_count: int | None = None
+    #: Where the unreached rows are: up to `MAX_UNREACHED_REPORTED` of those nothing in the chain
+    #: follows, newest first. The rest are found by going back along their ``prev_hash``.
+    unreached_event_ids: tuple[uuid.UUID, ...] = ()
 
     @property
     def ok(self) -> bool:
-        return self.first_break is None
+        return self.first_break is None and not self.unreached_count
+
+
+MAX_UNREACHED_REPORTED = 20
+
+
+def legitimate_purge_cutoff(session: Session) -> datetime | None:
+    """The latest checkpoint cutoff a real retention sweep could have written.
+
+    A sweep's cutoff is ``now - AUDIT_RETENTION_DAYS`` at the time it ran, so it can
+    never be later than that today. A checkpoint row claiming a later cutoff is not a
+    purge but a forgery, and trusting it would reclassify every missing anchor as
+    purged — hiding exactly what this check exists to find.
+    """
+    retention = get_settings().audit_retention_days
+    if retention <= 0:
+        return None
+    ceiling = datetime.now(UTC) - timedelta(days=retention)
+    return session.scalar(
+        select(func.max(AuditChainCheckpoint.cutoff)).where(AuditChainCheckpoint.cutoff <= ceiling)
+    )
 
 
 #: Rows `verify_chain` reads per query while it walks the chain.
@@ -358,16 +386,48 @@ def verify_chain(session: Session, *, track: Collection[str] = ()) -> ChainVerif
     A walk of a long chain takes a while and reads in several queries, so a purge, a scrub or a
     new event that commits in the middle of it can make a healthy chain look broken for that one
     pass: a row it expected has gone, or a scrubbed payload is read before its scrub event is.
-    A break is therefore believed only if a second walk, on the state as it is then, finds it
-    too. Tampering is still there the second time; a race is not.
+    A break, or a row no link reaches, is therefore believed only if a second walk, on the state
+    as it is then, finds it too. Tampering is still there the second time; a race is not.
     """
     tracked = frozenset(track)
-    first = _verify_chain_once(session, track=tracked)
-    if first.first_break is None:
-        return first
-    # No rollback: the caller may hold pending work, and each statement of the second walk
-    # already reads what has committed by then (READ COMMITTED).
-    return _verify_chain_once(session, track=tracked)
+    result = _verify_chain_once(session, track=tracked)
+    if not result.ok:
+        # No rollback: the caller may hold pending work, and each statement of the second walk
+        # already reads what has committed by then (READ COMMITTED).
+        result = _verify_chain_once(session, track=tracked)
+    if result.unreached_count:
+        result = replace(result, unreached_event_ids=_unreached_tips(session))
+    return result
+
+
+def _unreached_tips(session: Session) -> tuple[uuid.UUID, ...]:
+    """The hashed rows that end a branch the head does not lead to.
+
+    A row the head does not lead to is followed by another such row, or by nothing, or by the row
+    a purge boundary stops at; hashes cannot loop, so every branch has an end. One statement, so
+    an event committed meanwhile cannot look like one.
+    """
+    follower = aliased(AuditEvent)
+    cutoff = legitimate_purge_cutoff(session)
+    boundary = select(AuditChainCheckpoint.first_surviving_event_id).where(
+        AuditChainCheckpoint.first_surviving_event_id.isnot(None)
+    )
+    head = select(AuditChainState.head_event_id).where(AuditChainState.id == _STATE_ROW_ID)
+    query = (
+        select(AuditEvent.id)
+        .where(
+            AuditEvent.row_hash.isnot(None),
+            AuditEvent.id.is_distinct_from(head.scalar_subquery()),
+            ~exists().where(
+                follower.prev_hash == AuditEvent.row_hash, follower.id.not_in(boundary)
+            ),
+        )
+        .order_by(*_NEWEST_FIRST)
+        .limit(MAX_UNREACHED_REPORTED)
+    )
+    if cutoff is not None:
+        query = query.where(AuditEvent.occurred_at >= cutoff)
+    return tuple(session.scalars(query))
 
 
 def _holds(link: _Link, claims: Mapping[uuid.UUID, tuple[str | None, str | None]]) -> bool:
@@ -402,14 +462,23 @@ def _verify_chain_once(
     Two hashed rows sharing a `row_hash` cannot both be genuine (the id is hashed), so reaching
     one is a break on the copy. A walk longer than the hashed rows counted when it began is going
     round a loop, and stops there as a break.
+
+    A walk that ends without a break has reached every hashed row there was when it began, or the
+    difference is `unreached_count`.
     """
-    state = session.get(AuditChainState, _STATE_ROW_ID)
-    head_hash = state.head_hash if state else None
-    # Counted after the head is read, so every row the walk can reach from that head is counted.
-    legacy_count, hashed_count = session.execute(
+    purge_cutoff = legitimate_purge_cutoff(session)
+    current = AuditEvent.occurred_at >= purge_cutoff if purge_cutoff is not None else true()
+    # One statement, so the rows counted are exactly those committed with or before this head.
+    state_column = (
+        select(column).where(AuditChainState.id == _STATE_ROW_ID).scalar_subquery()
+        for column in (AuditChainState.head_hash, AuditChainState.head_event_id)
+    )
+    head_hash, head_event_id, legacy_count, hashed_count, current_count = session.execute(
         select(
+            *state_column,
             func.count().filter(AuditEvent.row_hash.is_(None)),
             func.count().filter(AuditEvent.row_hash.isnot(None)),
+            func.count().filter(AuditEvent.row_hash.isnot(None), current),
         ).select_from(AuditEvent)
     ).one()
     found_duplicates = list(
@@ -431,6 +500,7 @@ def _verify_chain_once(
     }
 
     verified = 0
+    verified_current = 0
     scrubbed = 0
     # Target id -> (its row_hash, its content's hash after the scrub), from the newest verified
     # scrub event. The walk runs newest-first and a scrub is always chained after its target, so
@@ -440,7 +510,7 @@ def _verify_chain_once(
     positions: dict[str, int] = {}
     first_break: ChainBreak | None = None
     # What a dangling pointer should be blamed on: initially the head itself.
-    blame_id = state.head_event_id if state else None
+    blame_id = head_event_id
     current_hash = head_hash
     while current_hash is not None:
         if duplicates_overflow or current_hash in duplicated:
@@ -476,6 +546,7 @@ def _verify_chain_once(
         if link.row_hash in track:
             positions[link.row_hash] = verified
         verified += 1
+        verified_current += purge_cutoff is None or link.occurred_at >= purge_cutoff
         blame_id = link.id
         prev = link.prev_hash
         if prev is None or boundary.get(link.id) == prev:
@@ -492,6 +563,7 @@ def _verify_chain_once(
         scrub_claims=scrub_claims,
         verified_scrubs=tuple(verified_scrubs),
         positions=positions,
+        unreached_count=current_count - verified_current if first_break is None else None,
     )
 
 
