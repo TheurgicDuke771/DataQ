@@ -65,6 +65,8 @@ def certificate_matches(cert: Any, host: str) -> bool:
         san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
     except x509.ExtensionNotFound:
         return False  # no SAN: the subject CN is deliberately not consulted
+    except ValueError:
+        return False  # an empty or malformed SAN names no host
     address = _ip(host)
     if address is not None:
         return address in san.get_values_for_type(x509.IPAddress)
