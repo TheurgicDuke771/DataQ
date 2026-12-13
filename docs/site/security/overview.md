@@ -663,9 +663,10 @@ first break, and a daily task runs the same check. A copy of an event filed unde
 original's hash, or links that loop back on each other, also count as a break. Each retention
 purge checkpoints the boundary first, so a purge reads as clean. The check walks back from the
 newest event and then compares what it reached with every hashed event in the table. Events
-outside the chain (a fork, or a row inserted directly) are counted, named and reported as
-**broken**. An event dated before the last purge's cutoff is left out of that comparison: the
-next purge deletes it.
+outside the chain (a fork, or a hashed row inserted directly) are counted, listed and reported
+as **broken**. An event dated before the last purge's cutoff is left out of that comparison: the
+next purge deletes it. An event with **no hash** is counted as written before hashing shipped,
+whatever its date, so a row inserted without one does not make the chain read as broken.
 
 **External anchor.** Someone who can write the whole table could recompute the chain from
 their edit onward. The defence is to publish the chain head outside the database, daily and

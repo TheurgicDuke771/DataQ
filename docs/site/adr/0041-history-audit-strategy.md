@@ -242,10 +242,12 @@ row it reaches and says nothing about the others. The row hash is unkeyed, so
 anyone with write access can insert a self-consistent row that no link reaches.
 `verify_chain` therefore compares the rows it reached with all hashed rows, and
 any left over makes the status `broken`: since a purge strands no row, DataQ
-itself leaves none behind. Two exceptions are left out of the count: rows older
-than the last purge's cutoff, which a purge in progress or the next one deletes,
-and the result after a break, where the walk stopped early and the number is
-unknown.
+itself leaves none behind. Rows older than the last purge's cutoff are left out
+of the count, because a purge in progress or the next one deletes them. After a
+break the number is unknown, since the walk stopped early. The walk also no
+longer ends at a checkpoint while the older rows are still there: it goes on
+through them, so an unfinished purge verifies and a forged checkpoint hides no
+edit behind it.
 
 **Verification tooling.** `GET /admin/audit-events/verify` (workspace-admin
 gated) reports chain status, plus two daily beat tasks: `anchor_audit_chain_head`

@@ -101,18 +101,24 @@ function ChainResult({ result }: { result: AuditChainStatus }) {
           description={
             <Flex vertical gap={4}>
               <span>
-                Every link in the chain holds, but these hashed events are not linked into it. They
-                were not written through DataQ, so do not rely on what they say.
+                No link from the newest event leads to them. Either they were added to the table
+                directly, or the record of which event is newest was altered and they are the real
+                history. Compare them with a backup or a published chain head before you rely on
+                either.
               </span>
               {unreachedIds.length > 0 && (
-                <span>
-                  The last event of each separate branch:{' '}
+                <ul style={{ margin: 0, paddingInlineStart: 20 }}>
                   {unreachedIds.map((id) => (
-                    <Typography.Text key={id} code>
-                      {id}
-                    </Typography.Text>
+                    <li key={id}>
+                      <Typography.Text code>{id}</Typography.Text>
+                    </li>
                   ))}
-                </span>
+                </ul>
+              )}
+              {unreached > unreachedIds.length && (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {unreachedIds.length} of {unreached} listed.
+                </Typography.Text>
               )}
             </Flex>
           }

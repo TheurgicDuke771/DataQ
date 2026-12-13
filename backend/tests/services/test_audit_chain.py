@@ -731,7 +731,7 @@ def test_a_forked_row_is_reported(scratch_session: Session) -> None:
     assert result.unreached_event_ids == (forged.id,)
 
 
-def test_a_branch_is_counted_whole_and_named_by_its_last_row(scratch_session: Session) -> None:
+def test_every_row_of_a_branch_is_named_newest_first(scratch_session: Session) -> None:
     _chain_of(scratch_session, 3)
     root = _forge(scratch_session, prev_hash="0" * 64)
     tip = _forge(scratch_session, prev_hash=root.row_hash)
@@ -739,7 +739,88 @@ def test_a_branch_is_counted_whole_and_named_by_its_last_row(scratch_session: Se
     result = audit_chain.verify_chain(scratch_session)
 
     assert result.unreached_count == 2
-    assert result.unreached_event_ids == (tip.id,)
+    assert result.unreached_event_ids == (tip.id, root.id)
+
+
+@pytest.mark.parametrize("hashes", [{"a": "a"}, {"a": "b", "b": "a"}], ids=["self", "pair"])
+def test_unreached_rows_that_loop_are_still_named(
+    scratch_session: Session, hashes: dict[str, str]
+) -> None:
+    _chain_of(scratch_session, 2)
+    forged = set()
+    for row_hash, prev_hash in hashes.items():
+        row = _forge(scratch_session, prev_hash=prev_hash * 64)
+        scratch_session.execute(
+            update(AuditEvent).where(AuditEvent.id == row.id).values(row_hash=row_hash * 64)
+        )
+        forged.add(row.id)
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.unreached_count == len(forged)
+    assert set(result.unreached_event_ids) == forged
+
+
+def test_an_unhashed_row_after_a_stray_one_does_not_hide_it(scratch_session: Session) -> None:
+    _chain_of(scratch_session, 2)
+    stray = _forge(scratch_session, prev_hash=None)
+    cover = _forge(scratch_session, prev_hash=stray.row_hash)
+    scratch_session.execute(
+        update(AuditEvent).where(AuditEvent.id == cover.id).values(row_hash=None)
+    )
+    scratch_session.commit()
+
+    assert audit_chain.verify_chain(scratch_session).unreached_event_ids == (stray.id,)
+
+
+def test_a_row_reached_by_lookup_is_not_named_when_the_stream_gets_to_it(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The late commit's `occurred_at` is the oldest, so it is looked up, then read again."""
+    monkeypatch.setattr(audit_chain, "_WALK_BATCH", 2)
+    monkeypatch.setattr(audit_chain, "_WALK_WINDOW", 2)
+    slow = _second_session(scratch_session)
+    try:
+        slow.execute(select(1))
+        _chain_of(scratch_session, 6)
+        _record(slow)
+        slow.commit()
+    finally:
+        slow.close()
+    stray = _forge(scratch_session, prev_hash=None)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert (result.verified_count, result.unreached_count) == (7, 1)
+    assert result.unreached_event_ids == (stray.id,)
+
+
+def test_an_event_committed_during_the_walk_is_not_named_as_unreached(
+    scratch_session: Session,
+) -> None:
+    events = _chain_of(scratch_session, 3)
+    stray = _forge(scratch_session, prev_hash=events[0].row_hash)
+    other = _second_session(scratch_session)
+    added: list[uuid.UUID] = []
+
+    def append_after_the_count(_c: Any, _cur: Any, statement: str, *_rest: Any) -> None:
+        if "count(" in statement and "head_hash" in statement:
+            event = _record(other)
+            other.commit()
+            added.append(event.id)
+
+    bind = scratch_session.get_bind()
+    sa_event.listen(bind, "after_cursor_execute", append_after_the_count)
+    try:
+        result = audit_chain.verify_chain(scratch_session)
+    finally:
+        sa_event.remove(bind, "after_cursor_execute", append_after_the_count)
+        other.close()
+
+    assert len(added) == 2  # one per walk
+    assert result.unreached_count == 1
+    assert result.unreached_event_ids == (stray.id,)
 
 
 def test_the_count_is_exact_when_the_named_rows_are_capped(
@@ -797,11 +878,35 @@ def test_rows_a_started_purge_has_yet_to_delete_are_not_unreached(
     result = audit_chain.verify_chain(scratch_session)
 
     assert result.ok, (result.first_break, result.unreached_event_ids)
-    assert result.verified_count == 1
+    assert result.verified_count == 3
+    assert result.unreached_count == 0
 
 
-def test_a_boundary_that_hides_live_rows_is_reported(scratch_session: Session) -> None:
-    """A forged checkpoint ends the walk early; the rows behind it are still there."""
+def test_a_purge_left_unfinished_still_verifies_after_retention_is_turned_off(
+    scratch_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for age in (500, 450, 400, 1):
+        event = _record(scratch_session)
+        event.occurred_at = datetime.now(UTC) - timedelta(days=age)
+        scratch_session.commit()
+    now = datetime.now(UTC)
+    audit_chain.write_purge_checkpoint(scratch_session, cutoff=now - timedelta(days=365))
+    scratch_session.execute(
+        delete(AuditEvent).where(AuditEvent.occurred_at < now - timedelta(days=460))
+    )
+    scratch_session.commit()
+    monkeypatch.setattr(audit_chain, "legitimate_purge_cutoff", lambda _session: None)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.ok, (result.first_break, result.unreached_event_ids)
+    assert result.verified_count == 3
+
+
+def test_a_checkpoint_does_not_end_the_walk_while_older_rows_are_there(
+    scratch_session: Session,
+) -> None:
+    """Otherwise a forged checkpoint would hide an edit to any row behind it."""
     events = _chain_of(scratch_session, 5)
     scratch_session.add(
         AuditChainCheckpoint(
@@ -814,8 +919,11 @@ def test_a_boundary_that_hides_live_rows_is_reported(scratch_session: Session) -
         )
     )
     scratch_session.commit()
+    assert audit_chain.verify_chain(scratch_session).verified_count == 5
 
+    scratch_session.execute(
+        update(AuditEvent).where(AuditEvent.id == events[1].id).values(action="edited")
+    )
+    scratch_session.commit()
     result = audit_chain.verify_chain(scratch_session)
-
-    assert result.unreached_count == 3
-    assert result.unreached_event_ids == (events[2].id,)
+    assert result.first_break is not None and result.first_break.event_id == events[1].id

@@ -855,10 +855,11 @@ class AuditChainStatus(ApiModel):
     anchor_mode: Literal["none", "webhook", "object_lock"]
     #: Null with status "broken" when every link holds but `unreached_count` is not zero.
     first_break: dict[str, Any] | None
-    #: Hashed events that no link from the chain head leads to: inserted beside the chain, not
-    #: through DataQ. Null when the chain is broken, because the walk stops at the break.
+    #: Hashed events that no link from the chain head leads to: either they were inserted beside
+    #: the chain, or the recorded head was altered and they are the genuine ones. Null after a
+    #: break, where the walk stopped.
     unreached_count: int | None = None
-    #: Up to 20 of them, newest first: the last event of each branch beside the chain.
+    #: Up to 20 of them, newest first.
     unreached_event_ids: list[UUID] = Field(default_factory=list)
     #: The published heads read back from the anchor and matched against the local
     #: chain (#2310) — only an anchor DataQ can read (object_lock) fills this; null

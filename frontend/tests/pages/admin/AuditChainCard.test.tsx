@@ -82,7 +82,8 @@ describe('AuditChainCard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Verify now/ }));
 
     expect(await screen.findByText('3 event(s) are not part of the chain')).toBeInTheDocument();
-    expect(screen.getByText('ev-stray')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['ev-stray']);
+    expect(screen.getByText('1 of 3 listed.')).toBeInTheDocument();
     expect(screen.getByText('Broken')).toBeInTheDocument();
     expect(screen.queryByText('The audit chain is broken')).not.toBeInTheDocument();
   });
