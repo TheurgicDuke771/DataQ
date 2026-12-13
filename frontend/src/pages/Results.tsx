@@ -56,6 +56,7 @@ import { PageError } from '../components/feedback/PageError';
 import { WINDOW_PRESETS } from '../components/shared/windowPresets';
 import { RunChecksCell, RunStatusTag } from '../components/shared/StatusTag';
 import { RowLink } from '../components/shared/RowLink';
+import { ImportedTestsCell } from '../components/runs/ImportedTestsCell';
 
 const LIST_LIMIT = 200;
 
@@ -475,6 +476,19 @@ function PipelineRunsTab({
           </Flex>
         );
       },
+    },
+    {
+      // ADR 0057: a dbt build's own tests, evaluated by dbt and recorded by DataQ. Their runs are
+      // not "DQ runs" the pipeline triggered, so they get their own column.
+      title: 'Imported tests',
+      width: 200,
+      render: (_: unknown, p: PipelineRun) => (
+        <ImportedTestsCell
+          state={p.test_results_import}
+          runIds={p.imported_run_ids ?? []}
+          runsById={runsById}
+        />
+      ),
     },
     {
       title: 'Started',
