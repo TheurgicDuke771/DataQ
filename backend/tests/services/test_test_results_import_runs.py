@@ -1,0 +1,370 @@
+"""The test-results import's worker wiring (ADR 0057 §1, §2): dispatch on a finished run, the
+read-and-record step, the pending retry and the 24-hour give-up."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+
+from backend.app.db.models import PipelineRun, Run
+from backend.app.orchestration.base import RunUpdate
+from backend.app.orchestration.dbt import DbtConfig, DbtProvider
+from backend.app.services import orchestration_service
+from backend.app.services import test_results_import as importer
+from backend.app.worker import tasks
+from backend.app.worker.celery_app import celery_app
+from backend.tests.services import test_test_results_import as _base
+from backend.tests.services.test_test_results_import import _FIXTURES, _INVOCATION, _JOB, _World
+from backend.tests.support.fake_secret_store import FakeSecretStore
+
+world = _base.world
+hooks = _base.hooks
+
+NOW = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
+
+
+def _secrets(*, raises: bool = False) -> FakeSecretStore:
+    if raises:
+        return FakeSecretStore(
+            raise_on_get=RuntimeError("vault at https://kv.example/secret?sig=s3cr3t is down")
+        )
+    return FakeSecretStore(default="unused-for-file")
+
+
+class _Spy:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, list[Any]]] = []
+
+    def __call__(self, name: str, *, args: list[Any] | None = None, **_: Any) -> None:
+        self.calls.append((name, args or []))
+
+
+@pytest.fixture
+def spy(monkeypatch: pytest.MonkeyPatch) -> _Spy:
+    spy = _Spy()
+    monkeypatch.setattr(celery_app, "send_task", spy)
+    return spy
+
+
+def _store(tmp_path: Path, *, artefacts: bool = True, manifest: bytes | None = None) -> str:
+    latest = tmp_path / _JOB / "latest"
+    latest.mkdir(parents=True, exist_ok=True)
+    if artefacts:
+        (latest / "run_results.json").write_bytes(
+            (_FIXTURES / "dbt_run_results_v6_outcomes.json").read_bytes()
+        )
+        (latest / "manifest.json").write_bytes(
+            manifest or (_FIXTURES / "dbt_manifest_v12_postgres.json").read_bytes()
+        )
+    return f"file://{tmp_path}"
+
+
+def _opt_in(world: _World, tmp_path: Path, **store: Any) -> None:
+    world.dbt.config = {
+        **world.dbt.config,
+        "artifacts_uri": _store(tmp_path, **store),
+        "import_test_results": True,
+    }
+    world.db.commit()
+
+
+def _pipeline_run(
+    world: _World, *, run_id: str = _INVOCATION, status: str = "failed"
+) -> PipelineRun:
+    run = PipelineRun(
+        provider="dbt",
+        connection_id=world.dbt.id,
+        provider_run_id=run_id,
+        pipeline_or_dag_id=_JOB,
+        env="dev",
+        status=status,
+    )
+    world.db.add(run)
+    world.db.commit()
+    return run
+
+
+def _import(world: _World, run: PipelineRun, *, now: datetime = NOW, **secrets: Any) -> str:
+    outcome = importer.import_pipeline_run(
+        world.db, pipeline_run_id=run.id, secret_store=_secrets(**secrets), now=now
+    )
+    world.db.expire_all()
+    return outcome
+
+
+# ── the setting ───────────────────────────────────────────────────────────────
+
+
+def test_the_import_is_off_by_default() -> None:
+    config = DbtConfig.model_validate(
+        {"project_name": "p", "artifacts_uri": "file:///d", "jobs": ["j"]}
+    )
+    assert config.import_test_results is False
+    on = DbtConfig.model_validate(
+        {
+            "project_name": "p",
+            "artifacts_uri": "file:///d",
+            "jobs": ["j"],
+            "import_test_results": True,
+        }
+    )
+    assert on.import_test_results is True
+
+
+# ── dispatch ──────────────────────────────────────────────────────────────────
+
+
+def _update(status: str) -> RunUpdate:
+    return RunUpdate(
+        provider_run_id=f"inv-{uuid.uuid4().hex[:6]}",
+        pipeline_or_dag_id=_JOB,
+        resource_name="shop",
+        status=status,
+    )
+
+
+@pytest.mark.parametrize("status", ["succeeded", "failed"])
+def test_a_finished_run_queues_its_import_when_opted_in(
+    world: _World, tmp_path: Path, spy: _Spy, status: str
+) -> None:
+    _opt_in(world, tmp_path)
+    result = orchestration_service.ingest_event(
+        world.db, provider_impl=DbtProvider(), update=_update(status), secret_store=_secrets()
+    )
+    assert result.pipeline_run is not None
+    assert ("import_test_results", [str(result.pipeline_run.id)]) in spy.calls
+
+
+def test_a_running_run_queues_nothing(world: _World, tmp_path: Path, spy: _Spy) -> None:
+    _opt_in(world, tmp_path)
+    orchestration_service.ingest_event(
+        world.db, provider_impl=DbtProvider(), update=_update("running"), secret_store=_secrets()
+    )
+    assert not [c for c in spy.calls if c[0] == "import_test_results"]
+
+
+def test_a_connection_that_did_not_opt_in_queues_nothing(world: _World, spy: _Spy) -> None:
+    orchestration_service.ingest_event(
+        world.db, provider_impl=DbtProvider(), update=_update("succeeded"), secret_store=_secrets()
+    )
+    assert not [c for c in spy.calls if c[0] == "import_test_results"]
+
+
+def test_a_provider_without_the_capability_queues_nothing(
+    world: _World, tmp_path: Path, spy: _Spy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _opt_in(world, tmp_path)
+    monkeypatch.delattr(DbtProvider, "read_test_results")
+    orchestration_service.ingest_event(
+        world.db, provider_impl=DbtProvider(), update=_update("succeeded"), secret_store=_secrets()
+    )
+    assert not [c for c in spy.calls if c[0] == "import_test_results"]
+
+
+def test_the_poll_path_queues_each_finished_run(world: _World, tmp_path: Path, spy: _Spy) -> None:
+    _opt_in(world, tmp_path)
+    result = orchestration_service.ingest_polled_runs(
+        world.db,
+        provider_impl=DbtProvider(),
+        connection=world.dbt,
+        updates=[_update("succeeded"), _update("failed"), _update("running")],
+        skip_updated_since=NOW,
+    )
+    queued = [args for name, args in spy.calls if name == "import_test_results"]
+    finished = [str(r.id) for r in result.pipeline_runs if r.status != "running"]
+    assert sorted(a[0] for a in queued) == sorted(finished)
+
+
+def test_a_broker_failure_does_not_fail_ingestion(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _opt_in(world, tmp_path)
+
+    def down(name: str, **_: Any) -> None:
+        raise ConnectionError("broker down")
+
+    monkeypatch.setattr(celery_app, "send_task", down)
+    result = orchestration_service.ingest_event(
+        world.db, provider_impl=DbtProvider(), update=_update("failed"), secret_store=_secrets()
+    )
+    assert result.pipeline_run is not None
+
+
+# ── read and record ───────────────────────────────────────────────────────────
+
+
+def test_a_run_whose_artefacts_match_is_imported(world: _World, tmp_path: Path, hooks: Any) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world)
+    assert _import(world, run) == "imported"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    state = stored.test_results_import or {}
+    assert (state["status"], state["imported"]) == ("imported", 10)
+    assert world.db.scalars(select(Run).where(Run.triggered_by.like("import:%"))).all()
+
+
+def test_missing_artefacts_stay_pending_then_give_up_after_a_day(
+    world: _World, tmp_path: Path
+) -> None:
+    _opt_in(world, tmp_path, artefacts=False)
+    run = _pipeline_run(world)
+
+    assert _import(world, run) == "pending"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since == NOW
+    assert (stored.test_results_import or {})["reason"] == "missing"
+
+    assert _import(world, run, now=NOW + timedelta(hours=6)) == "pending"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since == NOW  # the first miss
+
+    assert _import(world, run, now=NOW + importer.PENDING_WINDOW) == "unavailable"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    state = stored.test_results_import or {}
+    assert (state["status"], state["reason"], state["last_reason"]) == (
+        "unavailable",
+        "timed_out",
+        "missing",
+    )
+
+
+def test_artefacts_that_arrive_late_are_imported(world: _World, tmp_path: Path, hooks: Any) -> None:
+    _opt_in(world, tmp_path, artefacts=False)
+    run = _pipeline_run(world)
+    assert _import(world, run) == "pending"
+    _store(tmp_path)
+    assert _import(world, run, now=NOW + timedelta(minutes=10)) == "imported"
+
+
+def test_another_invocations_artefacts_are_pending_as_stale(world: _World, tmp_path: Path) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world, run_id="a-later-invocation")
+    assert _import(world, run) == "pending"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and (stored.test_results_import or {})["reason"] == "stale"
+
+
+def test_malformed_artefacts_are_final(world: _World, tmp_path: Path) -> None:
+    _opt_in(world, tmp_path, manifest=b"{not json")
+    run = _pipeline_run(world)
+    assert _import(world, run) == "unavailable"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    assert (stored.test_results_import or {})["reason"] == "malformed"
+
+
+def test_a_failed_read_is_retried_and_stores_no_error_text(world: _World, tmp_path: Path) -> None:
+    _opt_in(world, tmp_path)
+    world.dbt.secret_ref = "kv-dbt"
+    world.db.commit()
+    run = _pipeline_run(world)
+    assert _import(world, run, raises=True) == "pending"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None
+    assert (stored.test_results_import or {})["detail"] == "read_failed"
+    assert "s3cr3t" not in str(stored.test_results_import)
+
+
+def test_turning_the_import_off_stops_the_retries_and_keeps_what_was_recorded(
+    world: _World, tmp_path: Path
+) -> None:
+    _opt_in(world, tmp_path, artefacts=False)
+    run = _pipeline_run(world)
+    _import(world, run)
+    world.dbt.config = {**world.dbt.config, "import_test_results": False}
+    world.db.commit()
+    assert _import(world, run) == "off"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    assert (stored.test_results_import or {})["status"] == "pending"  # the last word, kept
+
+
+def test_an_import_that_raises_is_recorded_not_left_unretried(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world)
+
+    def broken(*_: Any, **__: Any) -> None:
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(importer, "import_batch", broken)
+    assert _import(world, run) == "failed"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    assert (stored.test_results_import or {})["status"] == "failed"
+
+
+def test_an_unknown_run_is_not_found(world: _World) -> None:
+    assert (
+        importer.import_pipeline_run(
+            world.db, pipeline_run_id=uuid.uuid4(), secret_store=_secrets(), now=NOW
+        )
+        == "not_found"
+    )
+
+
+# ── the retry sweep ───────────────────────────────────────────────────────────
+
+
+def test_the_sweep_retries_pending_runs_oldest_first_in_batches(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _opt_in(world, tmp_path, artefacts=False)
+    older, newer = _pipeline_run(world, run_id="inv-a"), _pipeline_run(world, run_id="inv-b")
+    _import(world, older, now=NOW - timedelta(hours=2))
+    _import(world, newer, now=NOW - timedelta(hours=1))
+    monkeypatch.setattr(importer, "RETRY_BATCH", 1)
+    seen: list[uuid.UUID] = []
+    real = importer.import_pipeline_run
+
+    def recording(session: Any, *, pipeline_run_id: uuid.UUID, **kwargs: Any) -> str:
+        seen.append(pipeline_run_id)
+        return real(session, pipeline_run_id=pipeline_run_id, **kwargs)
+
+    monkeypatch.setattr(importer, "import_pipeline_run", recording)
+    assert importer.retry_pending(world.db, secret_store=_secrets(), now=NOW) == {"pending": 1}
+    assert seen == [older.id]
+
+
+def test_one_runs_failure_does_not_stop_the_sweep(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _opt_in(world, tmp_path, artefacts=False)
+    first, second = _pipeline_run(world, run_id="inv-a"), _pipeline_run(world, run_id="inv-b")
+    _import(world, first, now=NOW - timedelta(hours=2))
+    _import(world, second, now=NOW - timedelta(hours=1))
+    real = importer.import_pipeline_run
+
+    def flaky(session: Any, *, pipeline_run_id: uuid.UUID, **kwargs: Any) -> str:
+        if pipeline_run_id == first.id:
+            raise RuntimeError("boom")
+        return real(session, pipeline_run_id=pipeline_run_id, **kwargs)
+
+    monkeypatch.setattr(importer, "import_pipeline_run", flaky)
+    assert importer.retry_pending(world.db, secret_store=_secrets(), now=NOW) == {
+        "error": 1,
+        "pending": 1,
+    }
+
+
+def test_the_sweep_is_on_the_beat_schedule() -> None:
+    entry = celery_app.conf.beat_schedule["retry-pending-test-results"]
+    assert entry["task"] == "retry_pending_test_results"
+    assert "retry_pending_test_results" in celery_app.tasks
+    assert "import_test_results" in celery_app.tasks
+
+
+def test_the_import_task_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*_: Any, **__: Any) -> str:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(importer, "import_pipeline_run", broken)
+    assert tasks.import_test_results(str(uuid.uuid4())) == "error"

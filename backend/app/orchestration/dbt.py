@@ -85,6 +85,9 @@ class DbtConfig(BaseModel):
     # Optional operator override for the lineage anchor namespace (ADR 0034, #759): dbt's manifest
     # has no namespace, so DataQ normally infers it from existing assets.
     lineage_namespace: str | None = None
+    # ADR 0057: import the job's data-test results as read-only results on their assets. Off by
+    # default; only an admin edits a connection.
+    import_test_results: bool = False
 
     @field_validator("project_name")
     @classmethod
