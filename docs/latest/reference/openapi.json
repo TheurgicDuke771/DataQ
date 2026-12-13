@@ -11197,7 +11197,38 @@
                 "type": "null"
               }
             ],
+            "description": "When the schedule last started a run. A skipped tick does not change it.",
             "title": "Last Run At"
+          },
+          "last_skip_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "run_in_flight",
+                  "invalid_target",
+                  "imported_suite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why that tick was skipped: the suite already had a run queued or running (`run_in_flight`), its run target does not resolve (`invalid_target`), or it holds imported results, which DataQ never runs (`imported_suite`).",
+            "title": "Last Skip Reason"
+          },
+          "last_skipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a due tick last started nothing. Only the latest skip is kept, and a later run does not clear it: compare it with `last_run_at`.",
+            "title": "Last Skipped At"
           },
           "next_run_at": {
             "format": "date-time",

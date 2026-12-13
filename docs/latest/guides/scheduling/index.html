@@ -2604,32 +2604,61 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
   different — those have gap recovery.)</li>
 <li><strong>One scheduled run of a suite at a time.</strong> If the suite still has a run queued or
   running when a schedule comes due, from any trigger, that tick is skipped: no second run
-  is queued, the schedule moves on to its next occurrence, and the dispatcher logs
-  <code>schedule_skipped_overlap</code> with the run in flight. Two schedules of one suite due in the
+  is queued and the schedule moves on to its next occurrence. Two schedules of one suite due in the
   same minute fire one run. A run you start by hand, and runs triggered by a pipeline or
   another suite, are never held back. A run lost with the broker stays <code>queued</code>, and holds
   the suite's schedules, until the stuck-run reaper fails it.</li>
-<li><strong>Very large due sets spill over.</strong> Schedules are fired in batches of up to 500;
+<li><strong>A skipped tick says why.</strong> The panel's <strong>Last skipped</strong> column, the API
+  (<code>last_skipped_at</code>, <code>last_skip_reason</code>) and the MCP schedule tools show the latest tick that
+  came due and started nothing:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_in_flight</code></td>
+<td>The suite already had a run queued or running.</td>
+</tr>
+<tr>
+<td><code>invalid_target</code></td>
+<td>The suite's run target does not resolve. Every tick is skipped until you fix it.</td>
+</tr>
+<tr>
+<td><code>imported_suite</code></td>
+<td>The suite holds imported test results, which DataQ never runs.</td>
+</tr>
+</tbody>
+</table>
+<p>A skip leaves <strong>Last run</strong> unchanged. Only the latest skip is kept, and a later run does not
+  clear it, so compare the two times. The dispatcher's log has every skip
+  (<code>schedule_skipped_overlap</code>, with the run in flight, <code>schedule_skipped_invalid_target</code> and
+  <code>schedule_skipped_imported_suite</code>). Occurrences missed while a schedule was paused or the
+  platform was down are not skips and are not recorded.
+- <strong>Very large due sets spill over.</strong> Schedules are fired in batches of up to 500;
   once a tick has run 45 s it claims no further batch and logs
   <code>schedules_dispatch_budget_exhausted</code> with the number of schedules still due; the
   next tick fires them. Nothing is dropped or fired twice — the late ones are a minute
   late. See the <a href="../../architecture/perf-baseline/">performance baseline</a> for how many
-  schedules fit in a tick at a given database latency.</li>
-<li><strong>A down broker ends the tick.</strong> After three publishes in a row fail, the rest of
+  schedules fit in a tick at a given database latency.
+- <strong>A down broker ends the tick.</strong> After three publishes in a row fail, the rest of
   that batch's runs are marked failed without another attempt, the tick stops, and
   <code>schedules_dispatch_stopped_broker_down</code> is logged; schedules not yet claimed stay
-  due for the next tick.</li>
-<li><strong>Pause / resume</strong> with the status switch — the schedule and its cadence are kept,
-  delivery stops.</li>
-<li><strong>A schedule that can no longer fire is turned off, and you are told.</strong> If a stored
+  due for the next tick.
+- <strong>Pause / resume</strong> with the status switch — the schedule and its cadence are kept,
+  delivery stops.
+- <strong>A schedule that can no longer fire is turned off, and you are told.</strong> If a stored
   cron expression stops giving a next run time (an expression a newer cron library reads
   differently, or one written straight to the database), the dispatcher turns the schedule
   off instead of retrying it every tick, and posts an in-app notification to everyone who
   can see the suite, naming the expression. Fix it on the suite's schedules and turn the
-  schedule back on.</li>
-<li><strong>Stuck-run safety net.</strong> A run orphaned in <code>queued</code>/<code>running</code> (dead worker, broker
-  hiccup) is failed by a reaper after a threshold, so a schedule can't wedge the suite.</li>
-</ul>
+  schedule back on.
+- <strong>Stuck-run safety net.</strong> A run orphaned in <code>queued</code>/<code>running</code> (dead worker, broker
+  hiccup) is failed by a reaper after a threshold, so a schedule can't wedge the suite.</p>
 <h2 id="where-results-land">Where results land<a class="headerlink" href="#where-results-land" title="Permanent link">¶</a></h2>
 <p>Scheduled runs appear on <strong>Results</strong> and the <strong>Dashboard</strong> like any other run, with
 <strong>Schedule</strong> in the <strong>Triggered by</strong> column. Alerting applies per the suite's
