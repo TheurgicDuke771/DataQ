@@ -141,6 +141,7 @@ def purge_expired_events(session: Session, *, retention_days: int) -> int:
     # than cutoff) writes none.
     checkpoint = audit_chain.write_purge_checkpoint(session, cutoff=cutoff)
     if checkpoint is not None:
+        cutoff = checkpoint.cutoff
         session.commit()
         if checkpoint.last_deleted_row_hash is not None:
             anchor = get_tamper_anchor()
@@ -157,7 +158,7 @@ def purge_expired_events(session: Session, *, retention_days: int) -> int:
         # phase-2 reads not being fail-closed applies here too).
 
     total = 0
-    while True:
+    while checkpoint is not None:
         try:
             _set_delete_privilege(session, granted=True)
             result = session.execute(

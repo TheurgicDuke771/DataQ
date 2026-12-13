@@ -195,13 +195,9 @@ def test_verify_chain_accepts_a_documented_checkpoint_boundary(db_session: Any) 
     real commit, not one this test controls.
 
     `write_purge_checkpoint`'s OWN row-selection (picking the right
-    `last_deleted`/`first_surviving` pair by `occurred_at`) is covered
-    precisely, and safely, on an isolated throwaway database by
-    `test_the_sweep_writes_a_checkpoint_before_deleting` in
-    `tests/db/test_audit_retention_privileges.py` — constructing that pairing
-    by hand here, from a synthetic `occurred_at` (see that function's own
-    accepted-limitation note), previously made THIS test flaky under ambient
-    pollution rather than testing what it says it tests.
+    `last_deleted`/`first_surviving` pair by chain link) is covered on an
+    isolated throwaway database in `tests/db/test_audit_retention_privileges.py`;
+    ambient events in the shared one would make it flaky here.
     """
     survivor = _record(db_session, suffix=".survivor")
     db_session.commit()

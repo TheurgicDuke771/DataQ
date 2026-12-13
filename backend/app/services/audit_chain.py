@@ -15,11 +15,11 @@ import json
 import uuid
 from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, func, or_, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import event, exists, func, or_, select, text
+from sqlalchemy.orm import Session, aliased
 
 from backend.app.db.models import (
     AUDIT_ACTION_CLASSES,
@@ -506,70 +506,105 @@ def _scrub_claim(row: Any) -> tuple[uuid.UUID, tuple[str | None, str | None]] | 
     return row.entity_id, (row.after.get("target_row_hash"), row.after.get("residual_hash"))
 
 
-def write_purge_checkpoint(session: Session, *, cutoff: datetime) -> AuditChainCheckpoint | None:
-    """Snapshot the chain boundary a retention purge is about to create.
+#: How far a purge may lower its cutoff to keep the deleted rows a prefix of the chain. Overlapping
+#: transactions need seconds; past this the row is broken or forged and must not stop retention.
+_MAX_CUTOFF_LOWERING = timedelta(days=1)
 
-    MUST be called (and its transaction committed) before any row older than
-    `cutoff` is deleted. Returns `None` — writing nothing — when there is
-    nothing to purge; a no-op sweep gets no checkpoint. Aggregates rather than
-    loading every about-to-be-deleted row, since a large backlog is exactly the
-    case `purge_expired_events` already chunks to avoid.
 
-    Selects `last_deleted`/`first_surviving` by `occurred_at`, which is what
-    retention is actually about (wall-clock age) — NOT by walking the chain's
-    real `prev_hash` links (`verify_chain`'s approach, needed because it must
-    detect tampering regardless of clock skew). Accepted residual risk: under
-    genuinely overlapping transactions near the exact cutoff moment, chain
-    (commit) order and `occurred_at` order can disagree by the width of that
-    overlap (milliseconds), which could make this checkpoint name the wrong
-    row pair. The failure mode is a false-positive `verify_chain` break at that
-    one boundary — never a missed real tamper elsewhere in the chain — and the
-    window is negligible next to a retention period measured in days.
+def _chain_closed_cutoff(session: Session, cutoff: datetime) -> datetime:
+    """``cutoff``, lowered until no row it keeps comes before a row it deletes in the chain.
 
-    When NOTHING survives the cutoff (an idle workspace, or a lowered
-    `AUDIT_RETENTION_DAYS`), the purge is about to delete the current chain
-    head too — resets `AuditChainState` so the chain cleanly restarts at
-    genesis on the next write, instead of leaving the head pointing at a row
-    that no longer exists (a review-caught defect: `verify_chain` reported
-    every such ordinary purge as tampering).
+    ``occurred_at`` is a transaction's start, so where two transactions overlapped the chain can
+    run against it. The rows spared go with the next purge. A row out of order by more than
+    ``_MAX_CUTOFF_LOWERING`` (a clock set back by days, or a forged row) is deleted on time all the
+    same, and verification may then report the gap it leaves.
     """
-    last_deleted = session.scalars(
-        select(AuditEvent)
-        .where(AuditEvent.occurred_at < cutoff)
-        .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+    newer, older = aliased(AuditEvent), aliased(AuditEvent)
+    lowered = cutoff
+    while True:
+        earliest = session.scalar(
+            select(func.min(newer.occurred_at))
+            .join(older, newer.prev_hash == older.row_hash)
+            .where(
+                newer.occurred_at < lowered,
+                newer.occurred_at >= cutoff - _MAX_CUTOFF_LOWERING,
+                older.occurred_at >= lowered,
+            )
+        )
+        if earliest is None:
+            return lowered
+        lowered = earliest
+
+
+def _linked_boundary(
+    session: Session, cutoff: datetime
+) -> tuple[uuid.UUID, uuid.UUID, str | None] | None:
+    """``(first surviving id, last deleted id, last deleted row_hash)``: the link a purge at
+    ``cutoff`` cuts, or ``None`` when no surviving row is chained onto a deleted one."""
+    survivor, deleted = aliased(AuditEvent), aliased(AuditEvent)
+    row = session.execute(
+        select(survivor.id, deleted.id, deleted.row_hash)
+        .join(deleted, survivor.prev_hash == deleted.row_hash)
+        .where(survivor.occurred_at >= cutoff, deleted.occurred_at < cutoff)
+        .order_by(survivor.occurred_at, survivor.id)
         .limit(1)
     ).first()
-    if last_deleted is None:
-        return None
+    return None if row is None else (row[0], row[1], row[2])
+
+
+def write_purge_checkpoint(session: Session, *, cutoff: datetime) -> AuditChainCheckpoint | None:
+    """Record the chain boundary a retention purge is about to create.
+
+    MUST be called, and its transaction committed, before any row is deleted, and the purge must
+    then delete rows older than the **checkpoint's** ``cutoff``, which can be slightly earlier
+    than the one asked for (`_chain_closed_cutoff`). ``None``, writing nothing, when there is
+    nothing to purge.
+
+    The boundary is the link the purge cuts, not the rows either side of the cutoff by time:
+    events of one commit share an ``occurred_at``, so time order cannot say which is linked
+    (#3070).
+
+    When no chained event survives (an idle workspace, or a lowered ``AUDIT_RETENTION_DAYS``),
+    the head is reset, so the chain restarts at genesis on the next write. If the head goes while
+    chained events survive, it is left alone: those events are then unreachable, and that must
+    read as a break, not as an empty chain.
+    """
+    cutoff = _chain_closed_cutoff(session, cutoff)
     deleted_count = (
         session.scalar(
             select(func.count()).select_from(AuditEvent).where(AuditEvent.occurred_at < cutoff)
         )
         or 0
     )
-    first_surviving = session.scalars(
-        select(AuditEvent)
-        .where(AuditEvent.occurred_at >= cutoff)
-        .order_by(AuditEvent.occurred_at, AuditEvent.id)
-        .limit(1)
-    ).first()
-    if first_surviving is None:
-        # Nothing survives the cutoff — the purge is about to delete the current
-        # chain head too. Left alone, `AuditChainState` would keep pointing at a
-        # row that no longer exists, and every `verify_chain` call afterward
-        # would report a dangling-pointer break for an ordinary, documented
-        # purge. Reset the head so the chain cleanly restarts at genesis on the
-        # next write — the honest state, since nothing hashed survives to link
-        # onto.
+    if not deleted_count:
+        return None
+    boundary = _linked_boundary(session, cutoff)
+    if boundary is None:
+        # Under the lock no event can be chained onto a head this purge is about to delete.
         state = _lock_chain_state(session)
-        state.head_hash = None
-        state.head_event_id = None
+        boundary = _linked_boundary(session, cutoff)
+    last_deleted_id: uuid.UUID | None = None
+    last_deleted_hash: str | None = None
+    first_surviving_id: uuid.UUID | None = None
+    if boundary is not None:
+        first_surviving_id, last_deleted_id, last_deleted_hash = boundary
+    else:
+        head = session.get(AuditEvent, state.head_event_id) if state.head_event_id else None
+        survivors = session.scalar(
+            select(
+                exists().where(AuditEvent.occurred_at >= cutoff, AuditEvent.row_hash.isnot(None))
+            )
+        )
+        if head is not None and not survivors:
+            last_deleted_id, last_deleted_hash = head.id, head.row_hash
+            state.head_hash = None
+            state.head_event_id = None
     checkpoint = AuditChainCheckpoint(
         cutoff=cutoff,
         deleted_count=deleted_count,
-        last_deleted_event_id=last_deleted.id,
-        last_deleted_row_hash=last_deleted.row_hash,
-        first_surviving_event_id=first_surviving.id if first_surviving else None,
+        last_deleted_event_id=last_deleted_id,
+        last_deleted_row_hash=last_deleted_hash,
+        first_surviving_event_id=first_surviving_id,
         anchored=False,
     )
     session.add(checkpoint)

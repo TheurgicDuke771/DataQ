@@ -315,7 +315,7 @@ erDiagram
         int deleted_count
         uuid last_deleted_event_id "no FK — about to be deleted"
         string last_deleted_row_hash
-        uuid first_surviving_event_id "no FK; NULL if the purge deleted everything"
+        uuid first_surviving_event_id "no FK; NULL if no surviving row is chained onto a deleted one"
         boolean anchored "whether the external anchor publish succeeded"
     }
     runs {
