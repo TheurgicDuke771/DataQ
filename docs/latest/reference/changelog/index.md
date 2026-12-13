@@ -104,6 +104,7 @@ section below.
 
 ### Fixed
 
+- **A SQL Server column profile no longer fails when a column name is typed in a different case.** On the default, case-insensitive collation, asking for `isgift` when the column is `IsGift` made the whole profile fail for a `bit`, `xml`, `text` or spatial column.
 - **A check edit that also changes its tags now records a version.** Renaming a check, or changing its definition in any other way, in the same request that set its tags left no entry in the check's version history, so the change could not be seen there or restored. The edit itself and its audit event were always saved.
 - A generic webhook whose host briefly fails to resolve now reads *unreachable* instead of *blocked*, and is retried once in the same run; nothing is ever sent to a host that does not resolve.
 - Usage telemetry no longer counts a worker's events twice: a recycled worker child builds its own counters instead of re-sending its parent's, and each process's series carries its own `service.instance.id`.
