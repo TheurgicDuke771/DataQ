@@ -399,6 +399,8 @@ from .telemetry_settings_read import TelemetrySettingsRead
 from .telemetry_settings_read_sink import TelemetrySettingsReadSink
 from .telemetry_settings_write import TelemetrySettingsWrite
 from .telemetry_status_read import TelemetryStatusRead
+from .test_results_import_read import TestResultsImportRead
+from .test_results_import_read_unmapped import TestResultsImportReadUnmapped
 from .top_value import TopValue
 from .trace_direction import TraceDirection
 from .trend_point_read import TrendPointRead
@@ -800,6 +802,8 @@ __all__ = (
     "TelemetrySettingsReadSink",
     "TelemetrySettingsWrite",
     "TelemetryStatusRead",
+    "TestResultsImportRead",
+    "TestResultsImportReadUnmapped",
     "TopValue",
     "TraceDirection",
     "TrendPointRead",

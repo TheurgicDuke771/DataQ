@@ -29,6 +29,7 @@ from backend.app.db.models import (
     PIPELINE_RUN_STATUSES,
     RUN_STATUSES,
     Check,
+    PipelineRun,
     Run,
     User,
 )
@@ -42,6 +43,7 @@ from backend.app.services import (
     run_comparison,
     run_dispatch,
     suite_service,
+    test_results_import,
     trigger_labels,
 )
 from backend.app.services import run_service as svc
@@ -232,6 +234,34 @@ class RunProgressRead(ApiModel):
     batched_pending: bool = False
 
 
+class TestResultsImportRead(ApiModel):
+    """What importing the run's own test results did (ADR 0057).
+
+    ``status`` is ``queued``, ``pending`` (retried for up to 24 hours after the first attempt),
+    or a final ``imported``, ``partial``, ``unavailable`` or ``failed``. ``reason`` says why it is
+    pending or gave up: ``missing``, ``stale``, ``malformed``, ``config_invalid``,
+    ``import_error``, ``partial``, ``timed_out``, ``turned_off`` or ``retry_error``.
+    ``last_reason`` is the reason a run that gave up was last pending, and ``detail`` says more
+    (``read_failed`` when the artefacts could not be read). The counts are the last attempt's;
+    ``unmapped`` counts, by reason, the tests that could not be placed on an asset."""
+
+    model_config = ConfigDict(extra="ignore")
+    __test__ = False  # not a pytest class, despite its name
+
+    status: str
+    reason: str | None = None
+    last_reason: str | None = None
+    detail: str | None = None
+    at: datetime | None = None
+    imported: int | None = None
+    already_imported: int | None = None
+    not_recorded_disabled: int | None = None
+    failed: int | None = None
+    duplicates: int | None = None
+    over_cap: int | None = None
+    unmapped: dict[str, int] = Field(default_factory=dict)
+
+
 class PipelineRunRead(ApiModel):
     """A monitored orchestrator pipeline/DAG run (`pipeline_runs` ≠ `runs`)."""
 
@@ -252,6 +282,12 @@ class PipelineRunRead(ApiModel):
     #: colliding `triggered_by` marker fails closed to `[]` instead of claiming another
     #: row's run (#1728). Visibility-scoped like `/runs`.
     triggered_run_ids: list[uuid.UUID] = Field(default_factory=list)
+    #: Set when the connection imports the run's own test results (ADR 0057); null otherwise.
+    test_results_import: TestResultsImportRead | None = None
+    #: The runs that import wrote, one per asset suite, newest first, visibility-scoped like
+    #: `triggered_run_ids`. Kept apart from it: an import run records results the orchestrator
+    #: already evaluated, it is not a suite the pipeline run triggered.
+    imported_run_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
 class ComparisonSideRead(ApiModel):
@@ -790,22 +826,34 @@ def list_pipeline_runs(
         limit=limit,
         page_list=PIPELINE_RUNS_LIST,
     )
+    return _pipeline_run_reads(db, current_user, pipeline_runs)
+
+
+def _pipeline_run_reads(
+    db: Session, current_user: User, pipeline_runs: Sequence[PipelineRun]
+) -> list[PipelineRunRead]:
+    """Pipeline runs with the DQ runs they triggered and the runs their test-results import
+    wrote, both scoped to the suites the caller can see. One builder for every route that
+    returns `PipelineRunRead`, so no route ships the fields empty."""
     triggered = markers.triggered_runs(db, pipeline_runs).by_pipeline_run
+    accessible = suite_service.accessible_suite_ids(
+        current_user.id, include_all=is_workspace_admin(current_user)
+    )
     visible = set(
         db.scalars(
             select(Run.id).where(
                 Run.id.in_({rid for ids in triggered.values() for rid in ids}),
-                Run.suite_id.in_(
-                    suite_service.accessible_suite_ids(
-                        current_user.id, include_all=is_workspace_admin(current_user)
-                    )
-                ),
+                Run.suite_id.in_(accessible),
             )
         )
     )
+    imported = test_results_import.imported_runs(db, pipeline_runs, visible_suite_ids=accessible)
     return [
         PipelineRunRead.model_validate(p).model_copy(
-            update={"triggered_run_ids": [r for r in triggered.get(p.id, []) if r in visible]}
+            update={
+                "triggered_run_ids": [r for r in triggered.get(p.id, []) if r in visible],
+                "imported_run_ids": [r.id for r in imported[p.id][0]],
+            }
         )
         for p in pipeline_runs
     ]
@@ -830,7 +878,7 @@ def list_pipelines(
     """
     orchestration_service.validate_read_filters(provider=provider, env=env)
     pipelines = orchestration_service.list_pipelines(db, provider=provider, env=env, limit=limit)
-    return [PipelineRunRead.model_validate(p) for p in pipelines]
+    return _pipeline_run_reads(db, current_user, pipelines)
 
 
 class GateRequest(ApiRequestModel):

@@ -8,7 +8,7 @@ layer. The one mapping from a marker to a label, shared by the runs table
 
 from __future__ import annotations
 
-from backend.app.db.models import SUITE_TRIGGER_PROVIDER
+from backend.app.db.models import IMPORT_RUN_PREFIX, SUITE_TRIGGER_PROVIDER
 from backend.app.orchestration.registry import provider_display_names
 
 #: Markers whose remainder is a user id: the kinds a person, or the probe, starts.
@@ -18,7 +18,8 @@ SCHEDULE_LABEL = "Schedule"
 
 
 def trigger_kind_label(marker: str) -> str | None:
-    """``Schedule`` / ``Manual`` / ``MCP`` / ``Probe`` / ``Suite`` / a provider's display name,
+    """``Schedule`` / ``Manual`` / ``MCP`` / ``Probe`` / ``Suite`` / a provider's display name /
+    ``<provider> test import``,
     from the marker's prefix alone, or ``None`` for a prefix that is none of these. A
     provider's name is read from the registry on each call, not copied at import.
     """
@@ -29,4 +30,9 @@ def trigger_kind_label(marker: str) -> str | None:
         return SCHEDULE_LABEL
     if kind == SUITE_TRIGGER_PROVIDER:
         return SUITE_LABEL
+    if kind == IMPORT_RUN_PREFIX:
+        # `import:<provider>:<job>:<invocation>` (ADR 0057): results the provider evaluated.
+        provider = marker.split(":", 2)[1] if marker.count(":") >= 2 else ""
+        display = provider_display_names().get(provider)
+        return f"{display} test import" if display else None
     return provider_display_names().get(kind)

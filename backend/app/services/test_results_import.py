@@ -160,8 +160,7 @@ def import_batch(
         provider=connection.type,
         connection_id=str(connection.id),
         job=batch.pipeline_or_dag_id,
-        marker=f"{IMPORT_RUN_PREFIX}:{connection.type}:{batch.pipeline_or_dag_id}:"
-        f"{batch.provider_run_id}",
+        marker=import_marker(connection.type, batch.pipeline_or_dag_id, batch.provider_run_id),
     )
     report = ImportReport()
     distinct = tuple({r.unique_id: r for r in batch.results}.values())  # the last one wins
@@ -553,6 +552,38 @@ def _after_run(session: Session, run_id: uuid.UUID) -> None:
     alert_dispatch.publish_run_outcome(session, run_id=run_id)
     session.rollback()
     owner_routing.route_opened_incidents(session, opened)
+
+
+def import_marker(provider: str, job: str, provider_run_id: str) -> str:
+    """The ``triggered_by`` of every run one invocation's import wrote (ADR 0057 §6)."""
+    return f"{IMPORT_RUN_PREFIX}:{provider}:{job}:{provider_run_id}"
+
+
+def imported_runs(
+    session: Session, pipeline_runs: Sequence[PipelineRun], *, visible_suite_ids: Any
+) -> dict[uuid.UUID, tuple[list[Run], bool]]:
+    """Each pipeline run's import runs the caller can see, newest first, and whether any it
+    cannot see exist. ``visible_suite_ids`` is a suite-id select or collection."""
+    by_marker = {
+        import_marker(pr.provider, pr.pipeline_or_dag_id, pr.provider_run_id): pr.id
+        for pr in pipeline_runs
+    }
+    out: dict[uuid.UUID, tuple[list[Run], bool]] = {pr.id: ([], False) for pr in pipeline_runs}
+    if not by_marker:
+        return out
+    rows = session.execute(
+        select(Run, Run.suite_id.in_(visible_suite_ids))
+        .where(Run.triggered_by.in_(list(by_marker)))
+        .order_by(Run.created_at.desc(), Run.id)
+    ).tuples()
+    for run, visible in rows:
+        pipeline_run_id = by_marker[str(run.triggered_by)]
+        shown, _ = out[pipeline_run_id]
+        if visible:
+            shown.append(run)
+        else:
+            out[pipeline_run_id] = (shown, True)
+    return out
 
 
 def import_reader(connection: Connection) -> Callable[..., Any] | None:

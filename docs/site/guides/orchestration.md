@@ -205,6 +205,12 @@ Admin can change it, like any connection setting.
   partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
   longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
   replaced by a later attempt.
+- **Where to see it.** Each dbt pipeline run reports `test_results_import`: its outcome, the reason
+  it is pending or gave up, and the counts (imported, not recorded, placed on no asset by reason).
+  `imported_run_ids` lists the runs the import wrote, one per asset suite, and only those you can
+  see. They are kept apart from `triggered_run_ids`, which are the suites the pipeline run
+  triggered. The MCP `get_pipeline_status` tool reports the same, so an assistant asked why a build
+  failed finds the dbt tests that failed it.
 - **Turning it off** stops future imports and retries. What was imported stays, with its
   history. A test removed from the project is disabled on the next import, not deleted.
 
