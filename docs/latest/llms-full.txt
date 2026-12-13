@@ -4551,6 +4551,35 @@ store, and DataQ will not read them.
 > the graph repopulates. Re-running the producer is currently the only way to recover a lineage
 > gap.
 
+### Import dbt's own test results (ADR 0057)
+
+dbt already evaluates its data tests (`not_null`, `unique`, `relationships`, singular tests and
+package tests) on every build. Set **`import_test_results: true`** on a dbt connection's config
+to record those outcomes in DataQ instead of re-running them. It is off by default, and only an
+Admin can change it, like any connection setting.
+
+- **When.** After each finished dbt run, **succeeded or failed** (a failing test is what fails
+  a build), a worker task reads that job's `run_results.json` and `manifest.json` from
+  `<artifacts_uri>/<job>/latest/`. Both artefacts must carry the run's own `invocation_id`, so
+  results are never attributed to another build.
+- **Where they land.** Each test is placed on its model's asset, found the way
+  [lineage from `manifest.json`](#lineage-from-manifestjson-adr-0034) finds it, in one
+  **imported suite per asset** on that asset's datasource connection. DataQ never runs these
+  suites, and only the import adds or changes their checks. A test with no asset it can be placed on (an ephemeral
+  model, a model whose namespace cannot be resolved, or one on no datasource connection) is
+  counted by reason and not imported, never placed on a guessed asset.
+- **Results.** dbt's own `pass`, `warn` and `fail` are kept, with the failing-row count as the
+  result's metric; a test that errored or was skipped is recorded as an error or a skip. The
+  test's message is never stored.
+- **Retries.** If the artefacts are not there yet or belong to a different build, if they could
+  not be read, or if some tests could not be recorded, the run is retried on the 10-minute poll
+  cycle for up to **24 hours** after its first attempt, then recorded as unavailable (or as
+  partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
+  longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
+  replaced by a later attempt.
+- **Turning it off** stops future imports and retries. What was imported stays, with its
+  history. A test removed from the project is disabled on the next import, not deleted.
+
 ### Lineage from a catalog — the `LineageProvider` seam (ADR 0034)
 
 The dbt slice above sees only what the dbt manifest models. A **governance catalog** sees
@@ -5214,6 +5243,7 @@ section below.
 
 - **A suite's own failed alert destination shows on its Notifications panel.** When the last run alert to a suite's own Teams, Slack or email destination (its older per-suite value or the workspace default) failed, the panel names it with the reason, so anyone who can view the suite sees it without Admin → Overview. The suite's notification config in the REST API gains `deliveries`, the delivery state of each of those destinations, `never_attempted` included.
 - **A run alert whose delivery provably reached nothing is retried once in the same run.** When a Teams, Slack or webhook receiver could not be reached or answered 408, 429 or 503, or an SMTP server failed before taking the message or refused it for now (4xx), DataQ tries that destination again two seconds later and records the second attempt's outcome. A gateway error (500, 502, 504) or a timeout after the request went out is not retried, so a receiver that already posted the alert never posts it twice; nor are refusals, certificate failures, blocked hosts or missing secrets. No retry starts more than 20 seconds after the alert began sending, across all its channels. A destination that still fails is retried on the next run of the same failure, as before.
+- **dbt test results can be imported instead of re-run.** Set `import_test_results: true` on a dbt connection and, after each finished build, DataQ reads the build's own `run_results.json` and `manifest.json` and records every dbt data test's outcome on its model's asset, in one imported suite per asset that DataQ never runs. Artefacts that arrive late are retried for 24 hours. It is off by default.
 - **Incidents can be assigned.** `PATCH /api/v1/incidents/{id}/assignee` sets or clears an
   incident's assignee. The caller and the assignee both need `edit` on the incident's suite.
   Incident reads carry `assignee` and `assignee_has_access`, and the list filters by

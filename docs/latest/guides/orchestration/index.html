@@ -1051,6 +1051,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#import-dbts-own-test-results-adr-0057" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Import dbt's own test results (ADR 0057)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2689,6 +2700,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#import-dbts-own-test-results-adr-0057" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Import dbt's own test results (ADR 0057)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2958,6 +2980,34 @@ lands inside the poll window. The next poll ingests it, dispatches <code>refresh
 the graph repopulates. Re-running the producer is currently the only way to recover a lineage
 gap.</p>
 </blockquote>
+<h3 id="import-dbts-own-test-results-adr-0057">Import dbt's own test results (ADR 0057)<a class="headerlink" href="#import-dbts-own-test-results-adr-0057" title="Permanent link">¶</a></h3>
+<p>dbt already evaluates its data tests (<code>not_null</code>, <code>unique</code>, <code>relationships</code>, singular tests and
+package tests) on every build. Set <strong><code>import_test_results: true</code></strong> on a dbt connection's config
+to record those outcomes in DataQ instead of re-running them. It is off by default, and only an
+Admin can change it, like any connection setting.</p>
+<ul>
+<li><strong>When.</strong> After each finished dbt run, <strong>succeeded or failed</strong> (a failing test is what fails
+  a build), a worker task reads that job's <code>run_results.json</code> and <code>manifest.json</code> from
+  <code>&lt;artifacts_uri&gt;/&lt;job&gt;/latest/</code>. Both artefacts must carry the run's own <code>invocation_id</code>, so
+  results are never attributed to another build.</li>
+<li><strong>Where they land.</strong> Each test is placed on its model's asset, found the way
+  <a href="#lineage-from-manifestjson-adr-0034">lineage from <code>manifest.json</code></a> finds it, in one
+  <strong>imported suite per asset</strong> on that asset's datasource connection. DataQ never runs these
+  suites, and only the import adds or changes their checks. A test with no asset it can be placed on (an ephemeral
+  model, a model whose namespace cannot be resolved, or one on no datasource connection) is
+  counted by reason and not imported, never placed on a guessed asset.</li>
+<li><strong>Results.</strong> dbt's own <code>pass</code>, <code>warn</code> and <code>fail</code> are kept, with the failing-row count as the
+  result's metric; a test that errored or was skipped is recorded as an error or a skip. The
+  test's message is never stored.</li>
+<li><strong>Retries.</strong> If the artefacts are not there yet or belong to a different build, if they could
+  not be read, or if some tests could not be recorded, the run is retried on the 10-minute poll
+  cycle for up to <strong>24 hours</strong> after its first attempt, then recorded as unavailable (or as
+  partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
+  longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
+  replaced by a later attempt.</li>
+<li><strong>Turning it off</strong> stops future imports and retries. What was imported stays, with its
+  history. A test removed from the project is disabled on the next import, not deleted.</li>
+</ul>
 <h3 id="lineage-from-a-catalog-the-lineageprovider-seam-adr-0034">Lineage from a catalog — the <code>LineageProvider</code> seam (ADR 0034)<a class="headerlink" href="#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034" title="Permanent link">¶</a></h3>
 <p>The dbt slice above sees only what the dbt manifest models. A <strong>governance catalog</strong> sees
 more — including consumers that emit no OpenLineage themselves (a Power BI report now sitting

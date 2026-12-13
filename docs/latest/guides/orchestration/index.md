@@ -179,6 +179,35 @@ store, and DataQ will not read them.
 > the graph repopulates. Re-running the producer is currently the only way to recover a lineage
 > gap.
 
+### Import dbt's own test results (ADR 0057)
+
+dbt already evaluates its data tests (`not_null`, `unique`, `relationships`, singular tests and
+package tests) on every build. Set **`import_test_results: true`** on a dbt connection's config
+to record those outcomes in DataQ instead of re-running them. It is off by default, and only an
+Admin can change it, like any connection setting.
+
+- **When.** After each finished dbt run, **succeeded or failed** (a failing test is what fails
+  a build), a worker task reads that job's `run_results.json` and `manifest.json` from
+  `<artifacts_uri>/<job>/latest/`. Both artefacts must carry the run's own `invocation_id`, so
+  results are never attributed to another build.
+- **Where they land.** Each test is placed on its model's asset, found the way
+  [lineage from `manifest.json`](#lineage-from-manifestjson-adr-0034) finds it, in one
+  **imported suite per asset** on that asset's datasource connection. DataQ never runs these
+  suites, and only the import adds or changes their checks. A test with no asset it can be placed on (an ephemeral
+  model, a model whose namespace cannot be resolved, or one on no datasource connection) is
+  counted by reason and not imported, never placed on a guessed asset.
+- **Results.** dbt's own `pass`, `warn` and `fail` are kept, with the failing-row count as the
+  result's metric; a test that errored or was skipped is recorded as an error or a skip. The
+  test's message is never stored.
+- **Retries.** If the artefacts are not there yet or belong to a different build, if they could
+  not be read, or if some tests could not be recorded, the run is retried on the 10-minute poll
+  cycle for up to **24 hours** after its first attempt, then recorded as unavailable (or as
+  partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
+  longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
+  replaced by a later attempt.
+- **Turning it off** stops future imports and retries. What was imported stays, with its
+  history. A test removed from the project is disabled on the next import, not deleted.
+
 ### Lineage from a catalog — the `LineageProvider` seam (ADR 0034)
 
 The dbt slice above sees only what the dbt manifest models. A **governance catalog** sees
