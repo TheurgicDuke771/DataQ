@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, ClassVar, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, StrictBool, field_validator, model_validator
 
 from backend.app.core.artifacts import ArtifactTooLargeError, load_json_artifact
 from backend.app.core.credential_expiry import azure_sas_expiry
@@ -85,6 +85,10 @@ class DbtConfig(BaseModel):
     # Optional operator override for the lineage anchor namespace (ADR 0034, #759): dbt's manifest
     # has no namespace, so DataQ normally infers it from existing assets.
     lineage_namespace: str | None = None
+    # ADR 0057: import the job's data-test results as read-only results on their assets. Off by
+    # default; only an admin edits a connection. Strict: the stored config is read by key, so a
+    # "true" string would otherwise validate here and still read as off.
+    import_test_results: StrictBool = False
 
     @field_validator("project_name")
     @classmethod

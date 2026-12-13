@@ -9,17 +9,20 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import case, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from backend.app.alerting import dispatch as alert_dispatch
 from backend.app.core.logging import get_logger
+from backend.app.core.secrets import SecretStore
 from backend.app.db.literals import sql_constant
 from backend.app.db.models import (
     DQ_DIMENSIONS,
@@ -32,17 +35,31 @@ from backend.app.db.models import (
     Asset,
     Check,
     Connection,
+    PipelineRun,
     Result,
     Run,
     Suite,
 )
 from backend.app.lineage.edges import canonical_name, resolve_namespace
-from backend.app.orchestration.base import ExternalTestBatch, ExternalTestResult
+from backend.app.orchestration.base import (
+    ExternalTestBatch,
+    ExternalTestResult,
+    ExternalTestsUnavailable,
+)
+from backend.app.orchestration.registry import UnsupportedProviderError, get_orchestration_provider
 from backend.app.services import incident_service, owner_routing, result_rollup
 from backend.app.services.coverage_service import target_for_asset
 from backend.app.services.run_service import recorded_outcome_values
 
 log = get_logger(__name__)
+
+#: How long a run's artefacts may take to arrive before the miss is final (ADR 0057 §1).
+PENDING_WINDOW = timedelta(hours=24)
+#: Outcomes a later attempt never changes.
+FINAL_STATUSES = frozenset({"imported", "partial", "unavailable", "failed"})
+#: Pending runs retried per sweep, oldest first.
+RETRY_BATCH = 100
+_DETAIL_MAX = 300
 
 #: Tests imported per invocation, across all its suites (ADR 0057 §10); the rest are reported.
 MAX_IMPORTED_TESTS = 20_000
@@ -536,3 +553,231 @@ def _after_run(session: Session, run_id: uuid.UUID) -> None:
     alert_dispatch.publish_run_outcome(session, run_id=run_id)
     session.rollback()
     owner_routing.route_opened_incidents(session, opened)
+
+
+def import_reader(connection: Connection) -> Callable[..., Any] | None:
+    """The provider's ``read_test_results`` when the connection opted in, else None. The one
+    place the capability and the ``import_test_results`` setting are checked (ADR 0057 §1-2)."""
+    if (connection.config or {}).get("import_test_results") is not True:
+        return None
+    try:
+        provider_impl = get_orchestration_provider(connection.type)
+    except UnsupportedProviderError:
+        return None
+    reader = getattr(provider_impl, "read_test_results", None)
+    return reader if callable(reader) else None
+
+
+def mark_queued(session: Session, pipeline_run: PipelineRun) -> None:
+    """Mark a finished run as awaiting its import before the task is queued, so the retry
+    sweep recovers it if the broker, the worker or the first attempt loses it."""
+    session.execute(
+        update(PipelineRun)
+        .where(PipelineRun.id == pipeline_run.id, PipelineRun.test_results_import.is_(None))
+        .values(
+            test_results_pending_since=func.now(),
+            test_results_import={"status": "queued"},
+        )
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+
+
+def import_pipeline_run(
+    session: Session, *, pipeline_run_id: uuid.UUID, secret_store: SecretStore, now: datetime
+) -> str:
+    """Read one finished pipeline run's test results and import them, recording the outcome on
+    the run (ADR 0057 §1). Missing or stale artefacts, a failed read and an import that failed
+    in whole or in part leave the run pending, retried until `PENDING_WINDOW` has passed since
+    the first attempt; malformed artefacts and an invalid config are final at once. Returns the
+    outcome: ``imported``, ``pending``, ``unavailable``, ``partial``, ``failed``, ``off`` or
+    ``not_found``."""
+    pipeline_run = session.get(PipelineRun, pipeline_run_id)
+    if pipeline_run is None:
+        return "not_found"
+    state = pipeline_run.test_results_import or {}
+    if state.get("status") in FINAL_STATUSES:
+        # Queued again (a redelivered callback, a poll after the callback): the first outcome
+        # stands, and a replay never overwrites its report.
+        return str(state["status"])
+    connection = session.get(Connection, pipeline_run.connection_id)
+    reader = import_reader(connection) if connection is not None else None
+    if connection is None or reader is None:
+        # Turned off since it was queued: what was imported stays, and nothing is retried.
+        _record(
+            session,
+            pipeline_run,
+            pending_since=None,
+            state=(
+                {
+                    **state,
+                    "status": "unavailable",
+                    "reason": "turned_off",
+                    "last_reason": state.get("reason"),
+                    "at": now.isoformat(),
+                }
+                if state
+                else None
+            ),
+        )
+        return "off"
+    try:
+        secret = secret_store.get(connection.secret_ref) if connection.secret_ref else None
+        outcome = reader(dict(connection.config), secret, pipeline_run)
+    except ValidationError:
+        session.rollback()
+        log.warning("test_results_config_invalid", pipeline_run_id=str(pipeline_run_id))
+        return _retry_or_final(
+            session,
+            pipeline_run,
+            now=now,
+            reason="config_invalid",
+            final_status="unavailable",
+            final_reason="config_invalid",
+            final_now=True,
+        )
+    except Exception:
+        session.rollback()
+        # The exception text can carry a store URL or credential fragment: logged, not stored.
+        log.warning("test_results_read_failed", pipeline_run_id=str(pipeline_run_id), exc_info=True)
+        outcome = ExternalTestsUnavailable("missing", "read_failed")
+    if isinstance(outcome, ExternalTestsUnavailable):
+        malformed = outcome.reason == "malformed"
+        return _retry_or_final(
+            session,
+            pipeline_run,
+            now=now,
+            reason=outcome.reason,
+            detail=outcome.detail,
+            final_status="unavailable",
+            final_reason="malformed" if malformed else "timed_out",
+            final_now=malformed,
+        )
+    try:
+        report = import_batch(session, connection=connection, batch=outcome)
+    except Exception:
+        session.rollback()
+        log.exception("test_results_import_failed", pipeline_run_id=str(pipeline_run_id))
+        return _retry_or_final(
+            session, pipeline_run, now=now, reason="import_error", final_status="failed"
+        )
+    if report.failed:
+        # Each suite commits alone and a replay skips the ones that did, so a retry is safe.
+        return _retry_or_final(
+            session,
+            pipeline_run,
+            now=now,
+            reason="partial",
+            final_status="partial",
+            extra=report.as_dict(),
+        )
+    _record(
+        session,
+        pipeline_run,
+        pending_since=None,
+        state={"status": "imported", "at": now.isoformat(), **report.as_dict()},
+    )
+    return "imported"
+
+
+def _retry_or_final(
+    session: Session,
+    pipeline_run: PipelineRun,
+    *,
+    now: datetime,
+    reason: str,
+    final_status: str,
+    detail: str = "",
+    final_reason: str = "timed_out",
+    final_now: bool = False,
+    extra: dict[str, Any] | None = None,
+) -> str:
+    previous = (pipeline_run.test_results_import or {}).get("status")
+    since = pipeline_run.test_results_pending_since or now
+    state = {
+        "reason": reason,
+        "detail": detail[:_DETAIL_MAX],
+        "at": now.isoformat(),
+        **(extra or {}),
+    }
+    if final_now or now - since >= PENDING_WINDOW:
+        _record(
+            session,
+            pipeline_run,
+            pending_since=None,
+            state={**state, "status": final_status, "reason": final_reason, "last_reason": reason},
+        )
+        log.warning(
+            "test_results_import_given_up",
+            pipeline_run_id=str(pipeline_run.id),
+            status=final_status,
+            reason=final_reason,
+            last_reason=reason,
+            detail=state["detail"],
+        )
+        return final_status
+    _record(session, pipeline_run, pending_since=since, state={**state, "status": "pending"})
+    if previous != "pending":
+        log.info("test_results_pending", pipeline_run_id=str(pipeline_run.id), reason=reason)
+    return "pending"
+
+
+def _record(
+    session: Session,
+    pipeline_run: PipelineRun,
+    *,
+    pending_since: datetime | None,
+    state: dict[str, Any] | None,
+) -> None:
+    # Never over a final outcome: a slower overlapping attempt (the task and the sweep, two
+    # sweeps) must not turn an imported run back into a pending one.
+    status = func.coalesce(PipelineRun.test_results_import["status"].astext, "")
+    session.execute(
+        update(PipelineRun)
+        .where(PipelineRun.id == pipeline_run.id, status.not_in(sorted(FINAL_STATUSES)))
+        .values(test_results_pending_since=pending_since, test_results_import=state)
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+
+
+def retry_pending(session: Session, *, secret_store: SecretStore, now: datetime) -> dict[str, int]:
+    """Retry the pipeline runs whose test results have not arrived, oldest first."""
+    pending = session.execute(
+        select(PipelineRun.id, PipelineRun.test_results_pending_since)
+        .where(PipelineRun.test_results_pending_since.is_not(None))
+        .order_by(PipelineRun.test_results_pending_since)
+        .limit(RETRY_BATCH)
+    ).all()
+    outcomes: Counter[str] = Counter()
+    for pipeline_run_id, since in pending:
+        try:
+            outcomes[
+                import_pipeline_run(
+                    session, pipeline_run_id=pipeline_run_id, secret_store=secret_store, now=now
+                )
+            ] += 1
+        except Exception:
+            session.rollback()
+            outcomes["error"] += 1
+            log.exception("test_results_retry_failed", pipeline_run_id=str(pipeline_run_id))
+            if since is not None and now - since >= PENDING_WINDOW:
+                # A run that keeps raising is given up like any other, so it cannot hold the
+                # head of the queue for ever.
+                _give_up_after_errors(session, pipeline_run_id, now=now)
+    return dict(outcomes)
+
+
+def _give_up_after_errors(session: Session, pipeline_run_id: uuid.UUID, *, now: datetime) -> None:
+    try:
+        pipeline_run = session.get(PipelineRun, pipeline_run_id)
+        if pipeline_run is not None:
+            _record(
+                session,
+                pipeline_run,
+                pending_since=None,
+                state={"status": "failed", "reason": "retry_error", "at": now.isoformat()},
+            )
+    except Exception:
+        session.rollback()
+        log.exception("test_results_give_up_failed", pipeline_run_id=str(pipeline_run_id))

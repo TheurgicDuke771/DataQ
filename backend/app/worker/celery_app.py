@@ -130,6 +130,11 @@ def create_celery_app() -> Celery:
                 "task": "check_pipeline_baselines",
                 "schedule": POLL_ORCHESTRATION_INTERVAL_S,
             },
+            # Test results whose artefacts had not arrived (ADR 0057), on the poll's cadence.
+            "retry-pending-test-results": {
+                "task": "retry_pending_test_results",
+                "schedule": POLL_ORCHESTRATION_INTERVAL_S,
+            },
             "recover-orchestration-gaps": {
                 "task": "recover_orchestration_gaps",
                 "schedule": 1800.0,  # 30 minutes

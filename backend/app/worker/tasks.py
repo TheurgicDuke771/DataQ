@@ -65,6 +65,7 @@ from backend.app.services import (
     stateful_monitors,
     suite_service,
     suite_trigger_service,
+    test_results_import,
     workspace_health_service,
 )
 from backend.app.services.failure_classifier import (
@@ -770,6 +771,38 @@ def refresh_dbt_lineage(connection_id: str, job: str) -> str:
             connection_id=uuid.UUID(connection_id),
             job=job,
             secret_store=get_secret_store(),
+        )
+    finally:
+        session.close()
+
+
+@celery_app.task(name="import_test_results")  # type: ignore[untyped-decorator]  # celery task decorator is unannotated
+def import_test_results(pipeline_run_id: str) -> str:
+    """Import a finished pipeline run's externally evaluated test results (ADR 0057), off the
+    ingest path like the lineage refresh; never raises."""
+    session = get_session()
+    try:
+        return test_results_import.import_pipeline_run(
+            session,
+            pipeline_run_id=uuid.UUID(pipeline_run_id),
+            secret_store=get_secret_store(),
+            now=datetime.now(UTC),
+        )
+    except Exception:
+        session.rollback()
+        log.exception("test_results_import_task_failed", pipeline_run_id=pipeline_run_id)
+        return "error"
+    finally:
+        session.close()
+
+
+@celery_app.task(name="retry_pending_test_results")  # type: ignore[untyped-decorator]  # celery task decorator is unannotated
+def retry_pending_test_results() -> dict[str, int]:
+    """Retry the runs whose test-result artefacts had not arrived (ADR 0057 §1)."""
+    session = get_session()
+    try:
+        return test_results_import.retry_pending(
+            session, secret_store=get_secret_store(), now=datetime.now(UTC)
         )
     finally:
         session.close()
