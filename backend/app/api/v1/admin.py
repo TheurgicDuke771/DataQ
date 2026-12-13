@@ -838,8 +838,8 @@ class AuditChainStatus(ApiModel):
     boolean, so an admin can see WHAT is or isn't covered.
     """
 
-    #: "ok" (every hashed row verified) | "broken" (a mismatch was found) |
-    #: "empty" (no hashed rows exist yet — nothing to verify, not the same as "ok").
+    #: "ok" (every hashed row verified) | "broken" (a mismatch was found, or a hashed row is not
+    #: in the chain) | "empty" (no hashed rows exist yet — nothing to verify, not the same as "ok").
     status: Literal["ok", "broken", "empty"]
     verified_count: int
     #: Rows written before the chain shipped — real audit history, just not covered
@@ -853,7 +853,14 @@ class AuditChainStatus(ApiModel):
     #: chain is internally consistent but NOT independently verifiable by anyone
     #: who could also rewrite the whole table — see ADR 0041 §9.
     anchor_mode: Literal["none", "webhook", "object_lock"]
+    #: Null with status "broken" when every link holds but `unreached_count` is not zero.
     first_break: dict[str, Any] | None
+    #: Hashed events that no link from the chain head leads to: either they were inserted beside
+    #: the chain, or the recorded head was altered and they are the genuine ones. Null after a
+    #: break, where the walk stopped.
+    unreached_count: int | None = None
+    #: Up to 20 of them, newest first.
+    unreached_event_ids: list[UUID] = Field(default_factory=list)
     #: The published heads read back from the anchor and matched against the local
     #: chain (#2310) — only an anchor DataQ can read (object_lock) fills this; null
     #: for none/webhook. "unavailable" is a store outage, never folded into "empty".
@@ -928,7 +935,7 @@ def scrub_audit_event(
 def verify_audit_chain(db: Annotated[Session, Depends(get_db)]) -> AuditChainStatus:
     """The verification tooling for the tamper-evidence hash chain (#1460)."""
     result, anchors = audit_anchor_service.verify_chain_and_anchors(db)
-    if result.first_break is not None:
+    if not result.ok:
         status: Literal["ok", "broken", "empty"] = "broken"
     elif result.verified_count == 0:
         status = "empty"
@@ -957,6 +964,8 @@ def verify_audit_chain(db: Annotated[Session, Depends(get_db)]) -> AuditChainSta
         scrubbed_count=result.scrubbed_count,
         anchor_mode=settings.tamper_anchor,
         first_break=break_info,
+        unreached_count=result.unreached_count,
+        unreached_event_ids=list(result.unreached_event_ids),
         anchors=(
             None
             if anchors is None

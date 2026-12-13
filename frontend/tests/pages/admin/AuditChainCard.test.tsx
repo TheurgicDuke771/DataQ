@@ -71,6 +71,23 @@ describe('AuditChainCard', () => {
     expect(screen.getByText(/3 event\(s\) written before the chain shipped/)).toBeInTheDocument();
   });
 
+  it('names the events that sit beside an otherwise intact chain', async () => {
+    mockVerify.mockResolvedValue({
+      ...CHAIN_OK,
+      status: 'broken',
+      unreached_count: 3,
+      unreached_event_ids: ['ev-stray'],
+    });
+    renderSubPage(<AuditChainCard />);
+    fireEvent.click(screen.getByRole('button', { name: /Verify now/ }));
+
+    expect(await screen.findByText('3 event(s) are not part of the chain')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['ev-stray']);
+    expect(screen.getByText('1 of 3 listed.')).toBeInTheDocument();
+    expect(screen.getByText('Broken')).toBeInTheDocument();
+    expect(screen.queryByText('The audit chain is broken')).not.toBeInTheDocument();
+  });
+
   it('an empty chain is not reported as intact', async () => {
     mockVerify.mockResolvedValue({
       status: 'empty',

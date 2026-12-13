@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 import pytest
@@ -61,6 +62,29 @@ def _anchors(monkeypatch: pytest.MonkeyPatch, result: AnchorVerification | None)
 def test_a_clean_chain_with_no_readable_anchor_verifies(monkeypatch: pytest.MonkeyPatch) -> None:
     _anchors(monkeypatch, None)
     assert tasks.verify_audit_chain() is True
+
+
+def test_events_outside_the_chain_are_logged_and_fail_the_task(
+    monkeypatch: pytest.MonkeyPatch, logs: _Log
+) -> None:
+    stray = uuid.uuid4()
+    monkeypatch.setattr(
+        audit_chain,
+        "verify_chain",
+        lambda _s: ChainVerification(
+            verified_count=3,
+            unverifiable_legacy_count=0,
+            chain_head_hash="h",
+            first_break=None,
+            unreached_count=1,
+            unreached_event_ids=(stray,),
+        ),
+    )
+    _anchors(monkeypatch, None)
+    assert tasks.verify_audit_chain() is False
+    assert logs.errors == [
+        {"event": "audit_chain_unreached_events", "count": 1, "event_ids": [str(stray)]}
+    ]
 
 
 def test_an_anchor_mismatch_is_logged_and_fails_the_task(

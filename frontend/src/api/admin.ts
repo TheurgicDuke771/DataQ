@@ -390,7 +390,12 @@ export interface AuditChainStatus {
   scrubbed_count?: number;
   /** `none` = internally consistent, but not independently verifiable (ADR 0041 §9). */
   anchor_mode: 'none' | 'webhook' | 'object_lock';
+  /** Null on a `broken` chain whose every link holds but that has events beside it. */
   first_break: AuditChainBreak | null;
+  /** Hashed events no link leads to; null after a break, where the walk stopped. */
+  unreached_count?: number | null;
+  /** Some of them, newest first, capped by the server. */
+  unreached_event_ids?: string[];
   /** Published heads read back from the anchor — only an `object_lock` anchor can be read. */
   anchors?: AnchorVerification | null;
 }

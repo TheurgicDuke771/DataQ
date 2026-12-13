@@ -62,6 +62,8 @@ export function AuditChainCard() {
 }
 
 function ChainResult({ result }: { result: AuditChainStatus }) {
+  const unreached = result.unreached_count ?? 0;
+  const unreachedIds = result.unreached_event_ids ?? [];
   return (
     <Flex vertical gap={12}>
       {result.status === 'broken' && result.first_break && (
@@ -87,6 +89,37 @@ function ChainResult({ result }: { result: AuditChainStatus }) {
                 , found{' '}
                 <Typography.Text code>{result.first_break.actual_prev_hash ?? '—'}</Typography.Text>
               </Typography.Text>
+            </Flex>
+          }
+        />
+      )}
+      {unreached > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          title={`${unreached} event(s) are not part of the chain`}
+          description={
+            <Flex vertical gap={4}>
+              <span>
+                No link from the newest event leads to them. Either they were added to the table
+                directly, or the record of which event is newest was altered and they are the real
+                history. Compare them with a backup or a published chain head before you rely on
+                either.
+              </span>
+              {unreachedIds.length > 0 && (
+                <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+                  {unreachedIds.map((id) => (
+                    <li key={id}>
+                      <Typography.Text code>{id}</Typography.Text>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {unreached > unreachedIds.length && (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {unreachedIds.length} of {unreached} listed.
+                </Typography.Text>
+              )}
             </Flex>
           }
         />
