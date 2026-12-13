@@ -4582,7 +4582,9 @@ Admin can change it, like any connection setting.
   not be read, or if some tests could not be recorded, the run is retried on the 10-minute poll
   cycle for up to **24 hours** after its first attempt, then recorded as unavailable (or as
   partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
-  longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
+  longer validates, are recorded as unavailable at once. Artefacts a newer build wrote after the
+  run finished are retried for an hour, in case an overlapping run's upload is still to land,
+  then recorded as unavailable (`superseded`). A run's outcome, once recorded, is never
   replaced by a later attempt.
 - **Where to see it.** **Results → Pipeline runs** has an **Imported tests** column: the
   outcome, what was recorded or missed, and links to the import runs. Over the API, each dbt
@@ -5331,6 +5333,7 @@ section below.
 
 ### Changed
 
+- A dbt test-results import whose artefacts a newer build has already replaced is recorded as not imported (`superseded`) after an hour, instead of being retried for 24 hours. The hour covers an overlapping run whose upload lands after the newer one's.
 - **Feed entries carry a kind, and an owner entry can omit its suite.** `GET /notifications`
   entries gain `kind`, `asset_id`, `occurrences` and `last_occurred_at`. `suite_id` and
   `incident_id` are null on an incident entry whose suite you cannot view, and its text and link
@@ -21702,6 +21705,9 @@ Constraints already in force:
         committed. After the window they end as `unavailable` (`timed_out`), `failed` or
         `partial`.
       - Malformed artefacts, and a connection config that no longer validates, are final at once.
+        Stale artefacts written after the run finished come from a newer build: they are
+        re-read for an hour, since an overlapping older build may still upload its own, then
+        recorded as `unavailable` (`superseded`).
       - Once recorded, a final outcome is never re-attempted or overwritten. Turning the import off
         turns a pending run into `unavailable` (`turned_off`). A run that keeps raising is given up
         once its window has passed.

@@ -2768,7 +2768,10 @@ alert beside DataQ's own checks. Users see two disconnected quality pictures.</p
     retried within the 24-hour window, because a replay skips the suites that already
     committed. After the window they end as <code>unavailable</code> (<code>timed_out</code>), <code>failed</code> or
     <code>partial</code>.</li>
-<li>Malformed artefacts, and a connection config that no longer validates, are final at once.</li>
+<li>Malformed artefacts, and a connection config that no longer validates, are final at once.
+    Stale artefacts written after the run finished come from a newer build: they are
+    re-read for an hour, since an overlapping older build may still upload its own, then
+    recorded as <code>unavailable</code> (<code>superseded</code>).</li>
 <li>Once recorded, a final outcome is never re-attempted or overwritten. Turning the import off
     turns a pending run into <code>unavailable</code> (<code>turned_off</code>). A run that keeps raising is given up
     once its window has passed.</li>

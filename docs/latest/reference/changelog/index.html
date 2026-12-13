@@ -3168,6 +3168,7 @@ section below.</p>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">¶</a></h3>
 <ul>
+<li>A dbt test-results import whose artefacts a newer build has already replaced is recorded as not imported (<code>superseded</code>) after an hour, instead of being retried for 24 hours. The hour covers an overlapping run whose upload lands after the newer one's.</li>
 <li><strong>Feed entries carry a kind, and an owner entry can omit its suite.</strong> <code>GET /notifications</code>
   entries gain <code>kind</code>, <code>asset_id</code>, <code>occurrences</code> and <code>last_occurred_at</code>. <code>suite_id</code> and
   <code>incident_id</code> are null on an incident entry whose suite you cannot view, and its text and link

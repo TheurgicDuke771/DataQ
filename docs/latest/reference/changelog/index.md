@@ -86,6 +86,7 @@ section below.
 
 ### Changed
 
+- A dbt test-results import whose artefacts a newer build has already replaced is recorded as not imported (`superseded`) after an hour, instead of being retried for 24 hours. The hour covers an overlapping run whose upload lands after the newer one's.
 - **Feed entries carry a kind, and an owner entry can omit its suite.** `GET /notifications`
   entries gain `kind`, `asset_id`, `occurrences` and `last_occurred_at`. `suite_id` and
   `incident_id` are null on an incident entry whose suite you cannot view, and its text and link

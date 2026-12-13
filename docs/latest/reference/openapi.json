@@ -13961,7 +13961,7 @@
         "type": "object"
       },
       "TestResultsImportRead": {
-        "description": "What importing the run's own test results did (ADR 0057).\n\n``status`` is ``queued``, ``pending`` (retried for up to 24 hours after the first attempt),\nor a final ``imported``, ``partial``, ``unavailable`` or ``failed``. ``reason`` says why it is\npending or gave up: ``missing``, ``stale``, ``malformed``, ``config_invalid``,\n``import_error``, ``partial``, ``timed_out``, ``turned_off`` or ``retry_error``.\n``last_reason`` is the reason a run that gave up was last pending, and ``detail`` says more\n(``read_failed`` when the artefacts could not be read). The counts are the last attempt's;\n``unmapped`` counts, by reason, the tests that could not be placed on an asset.",
+        "description": "What importing the run's own test results did (ADR 0057).\n\n``status`` is ``queued``, ``pending`` (retried for up to 24 hours after the first attempt),\nor a final ``imported``, ``partial``, ``unavailable`` or ``failed``. ``reason`` says why it is\npending or gave up: ``missing``, ``stale``, ``malformed``, ``config_invalid``,\n``import_error``, ``partial``, ``superseded``, ``timed_out``, ``turned_off`` or\n``retry_error``.\n``last_reason`` is the reason a run that gave up was last pending, and ``detail`` says more\n(``read_failed`` when the artefacts could not be read). The counts are the last attempt's;\n``unmapped`` counts, by reason, the tests that could not be placed on an asset.",
         "properties": {
           "already_imported": {
             "anyOf": [

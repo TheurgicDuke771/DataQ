@@ -3004,7 +3004,9 @@ Admin can change it, like any connection setting.</p>
   not be read, or if some tests could not be recorded, the run is retried on the 10-minute poll
   cycle for up to <strong>24 hours</strong> after its first attempt, then recorded as unavailable (or as
   partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
-  longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
+  longer validates, are recorded as unavailable at once. Artefacts a newer build wrote after the
+  run finished are retried for an hour, in case an overlapping run's upload is still to land,
+  then recorded as unavailable (<code>superseded</code>). A run's outcome, once recorded, is never
   replaced by a later attempt.</li>
 <li><strong>Where to see it.</strong> <strong>Results → Pipeline runs</strong> has an <strong>Imported tests</strong> column: the
   outcome, what was recorded or missed, and links to the import runs. Over the API, each dbt
