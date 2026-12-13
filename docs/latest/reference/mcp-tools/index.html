@@ -2693,7 +2693,7 @@ connection mutation, and a credential must never transit an LLM.</p>
 <tr>
 <td><code>get_pipeline_status</code></td>
 <td>any signed-in user</td>
-<td>Get recent orchestration pipeline/DAG runs with their correlated DQ result.</td>
+<td>Get recent orchestration pipeline/DAG runs with their correlated DQ result and, for dbt, the outcome of importing the build's own dbt tests.</td>
 </tr>
 <tr>
 <td><code>get_run_results</code></td>

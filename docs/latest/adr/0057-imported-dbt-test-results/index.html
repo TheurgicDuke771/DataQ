@@ -2761,6 +2761,21 @@ alert beside DataQ's own checks. Users see two disconnected quality pictures.</p
 <li>The provider supplies each test's dimension, so the dbt table lives with the dbt provider
     and the importer names no provider.</li>
 <li>dbt's free-text <code>message</code> never leaves the provider: the batch has no field for it.</li>
+<li><em>As shipped (worker wiring):</em></li>
+<li>A finished run is marked <code>queued</code> (pending) before its task is sent, so the retry sweep
+    recovers a task that the broker, a dead worker or a failed first attempt lost.</li>
+<li>Missing or stale artefacts, a failed read, an import error and a partial import are all
+    retried within the 24-hour window, because a replay skips the suites that already
+    committed. After the window they end as <code>unavailable</code> (<code>timed_out</code>), <code>failed</code> or
+    <code>partial</code>.</li>
+<li>Malformed artefacts, and a connection config that no longer validates, are final at once.</li>
+<li>Once recorded, a final outcome is never re-attempted or overwritten. Turning the import off
+    turns a pending run into <code>unavailable</code> (<code>turned_off</code>). A run that keeps raising is given up
+    once its window has passed.</li>
+<li><code>import_test_results</code> is a strict boolean, because the stored config is read by key.</li>
+<li><em>As shipped (reporting):</em> the outcome is shown on the pipeline run, not on the connection.
+  REST and MCP carry <code>test_results_import</code> and the runs the import wrote, scoped to the
+  suites the caller can see and kept apart from the suites the pipeline run triggered.</li>
 </ul>
 </li>
 </ol>

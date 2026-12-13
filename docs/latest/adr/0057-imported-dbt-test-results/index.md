@@ -214,6 +214,21 @@ Constraints already in force:
       - The provider supplies each test's dimension, so the dbt table lives with the dbt provider
         and the importer names no provider.
       - dbt's free-text `message` never leaves the provider: the batch has no field for it.
+    - *As shipped (worker wiring):*
+      - A finished run is marked `queued` (pending) before its task is sent, so the retry sweep
+        recovers a task that the broker, a dead worker or a failed first attempt lost.
+      - Missing or stale artefacts, a failed read, an import error and a partial import are all
+        retried within the 24-hour window, because a replay skips the suites that already
+        committed. After the window they end as `unavailable` (`timed_out`), `failed` or
+        `partial`.
+      - Malformed artefacts, and a connection config that no longer validates, are final at once.
+      - Once recorded, a final outcome is never re-attempted or overwritten. Turning the import off
+        turns a pending run into `unavailable` (`turned_off`). A run that keeps raising is given up
+        once its window has passed.
+      - `import_test_results` is a strict boolean, because the stored config is read by key.
+    - *As shipped (reporting):* the outcome is shown on the pipeline run, not on the connection.
+      REST and MCP carry `test_results_import` and the runs the import wrote, scoped to the
+      suites the caller can see and kept apart from the suites the pipeline run triggered.
 
 ## Consequences
 
