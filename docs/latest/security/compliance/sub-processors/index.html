@@ -2679,7 +2679,7 @@ a third-party endpoint.</p>
 <td>10</td>
 <td><strong>Lineage provider</strong> — Marquez / OpenLineage-compatible catalog</td>
 <td>Pull of lineage graph metadata; and, separately, OpenLineage emission of a START + terminal RunEvent per suite run with DQ facets (never sample rows)</td>
-<td>No — table/job names and check outcomes, not row data</td>
+<td>No — table, column, job and check names, check limits and outcomes, row and null counts; not row data</td>
 <td>Pull: when <code>LINEAGE_PROVIDER</code> is configured. Emission: when <code>OPENLINEAGE_URL</code> (or the library's own transport config) is set</td>
 </tr>
 <tr>

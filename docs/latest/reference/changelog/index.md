@@ -91,6 +91,7 @@ section below.
 ### Changed
 
 - A dbt test-results import whose artefacts a newer build has already replaced is recorded as not imported (`superseded`) after an hour, instead of being retried for 24 hours. The hour covers an overlapping run whose upload lands after the newer one's.
+- **OpenLineage events say more about each check.** They now carry every check's name and `status` (`pass`, `fail`, `error` or `skip`; errored and skipped checks used to be left out), the number it measured and its thresholds, and null counts per column beside the row count. No data values are sent: an aggregate such as a sum or a maximum is left out. A receiver that reads only `success` sees an errored or skipped check as `false`, as the OpenLineage standard requires. The [orchestration guide](../guides/orchestration.md#sending-dataqs-results-to-a-catalog-openlineage-emission) shows how to send them to Marquez and DataHub.
 - **Feed entries carry a kind, and an owner entry can omit its suite.** `GET /notifications`
   entries gain `kind`, `asset_id`, `occurrences` and `last_occurred_at`. `suite_id` and
   `incident_id` are null on an incident entry whose suite you cannot view, and its text and link
@@ -105,10 +106,12 @@ section below.
 
 ### Fixed
 
+- **A retention purge no longer makes a healthy audit chain read as broken.** When the events either side of the retention cutoff were written several at a time, the purge could record the wrong boundary, and verification then reported tampering that had not happened. The boundary now comes from the chain itself. A chain that reads as broken for this reason reads as intact after the next purge.
 - **A SQL Server column profile no longer fails when a column name is typed in a different case.** On the default, case-insensitive collation, asking for `isgift` when the column is `IsGift` made the whole profile fail for a `bit`, `xml`, `text` or spatial column.
 - **A check edit that also changes its tags now records a version.** Renaming a check, or changing its definition in any other way, in the same request that set its tags left no entry in the check's version history, so the change could not be seen there or restored. The edit itself and its audit event were always saved.
 - A generic webhook whose host briefly fails to resolve now reads *unreachable* instead of *blocked*, and is retried once in the same run; nothing is ever sent to a host that does not resolve.
 - Usage telemetry no longer counts a worker's events twice: a recycled worker child builds its own counters instead of re-sending its parent's, and each process's series carries its own `service.instance.id`.
+- `OPENLINEAGE_URL` set to the full endpoint (`…/api/v1/lineage`), as the sample environment file showed it, sent every event to a path that does not exist. Both forms now work.
 - **The pipeline status view lists the runs each pipeline run triggered.** `GET /api/v1/orchestration/pipelines` returned every pipeline's latest run with `triggered_run_ids` always empty. It now fills them, scoped to the suites you can see, as `GET /api/v1/pipeline_runs` does, along with the runs its test-results import wrote.
 - **A dbt connection change no longer silences a trigger binding.** Adding a second dbt connection to an environment, editing a dbt connection's `jobs` or deleting one is now refused with `409 connection_conflict` when afterwards no dbt connection there would take the runs of a job an enabled binding names; the error lists those jobs. Before, the binding simply stopped firing. Deleting the environment's last dbt connection is not refused.
 - The distinct-values set checks (contain, be in, equal set) no longer error on a text column whose codes look like dates, such as `2026-01-01`: on SQL engines a value_set string is compared as a date only when the column is a date or timestamp.

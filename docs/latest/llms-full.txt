@@ -4597,6 +4597,43 @@ Admin can change it, like any connection setting.
 - **Turning it off** stops future imports and retries. What was imported stays, with its
   history. A test removed from the project is disabled on the next import, not deleted.
 
+### Sending DataQ's results to a catalog: OpenLineage emission
+
+DataQ can send each suite run to any OpenLineage receiver. It is off until you set a receiver, and
+a receiver that is down never fails a run.
+
+```bash
+# Marquez
+OPENLINEAGE_URL=http://marquez:5000
+
+# DataHub, without authentication
+OPENLINEAGE_URL=http://datahub-gms:8080/openapi/openlineage/
+
+# DataHub with a token: leave OPENLINEAGE_URL unset and use the client's own variables
+OPENLINEAGE__TRANSPORT__TYPE=http
+OPENLINEAGE__TRANSPORT__URL=http://datahub-gms:8080
+OPENLINEAGE__TRANSPORT__ENDPOINT=openapi/openlineage/api/v1/lineage
+OPENLINEAGE__TRANSPORT__AUTH={"type":"api_key","apiKey":"<token>"}
+```
+
+Set it on the **worker**, which sends the events. The client adds `api/v1/lineage` to
+`OPENLINEAGE_URL`.
+
+Each run sends a start event and an end event. The suite is the job, and the table or path it
+checks is the job's input dataset. The end event carries two facets:
+
+| Facet | What DataQ puts in it |
+|---|---|
+| `dataQualityAssertions` | One entry per check: its name, type, column and `status` (`pass`, `fail`, `error` or `skip`). A failing check has a `severity`: `warn` for the warn tier, `error` for fail and critical. `actual` is the measured number, `expected` the check's thresholds or row-count limits, and `params.measures` says what the number means. |
+| `dataQualityMetrics` | The row count, and null counts per column, when a check measured them over the whole table. |
+
+- **Read `status`, not `success`.** A check that errored or was skipped has `success: false`, as the
+  OpenLineage standard requires, although nothing is known to be wrong with the data.
+- **No data values are sent.** `actual` is only ever a count, a percentage, an age or a score. A
+  minimum, maximum, sum, mean or custom metric is left out, and so are sample rows and custom SQL.
+- **DataHub keeps only part of it.** It stores the metrics facet as a dataset profile, and does not
+  store the assertions facet. Marquez stores both.
+
 ### Lineage from a catalog — the `LineageProvider` seam (ADR 0034)
 
 The dbt slice above sees only what the dbt manifest models. A **governance catalog** sees
@@ -4670,7 +4707,7 @@ curl -X POST http://localhost:5002/api/v1/lineage -H 'Content-Type: application/
 # 3. point the pull at Marquez (dark until you do) and refresh. In .env.app:
 #      LINEAGE_PROVIDER=marquez
 #      MARQUEZ_URL=http://marquez:5000        # in-network; :5002 is host-side only
-#    (add OPENLINEAGE_URL=http://marquez:5000/api/v1/lineage too if you also want
+#    (add OPENLINEAGE_URL=http://marquez:5000 too if you also want
 #     DataQ's own DQ-job events in the catalog — they add no edges, see the note above)
 docker compose exec worker python -c \
   "from backend.app.worker.tasks import refresh_lineage_pull; print(refresh_lineage_pull())"
@@ -5352,6 +5389,7 @@ section below.
 ### Changed
 
 - A dbt test-results import whose artefacts a newer build has already replaced is recorded as not imported (`superseded`) after an hour, instead of being retried for 24 hours. The hour covers an overlapping run whose upload lands after the newer one's.
+- **OpenLineage events say more about each check.** They now carry every check's name and `status` (`pass`, `fail`, `error` or `skip`; errored and skipped checks used to be left out), the number it measured and its thresholds, and null counts per column beside the row count. No data values are sent: an aggregate such as a sum or a maximum is left out. A receiver that reads only `success` sees an errored or skipped check as `false`, as the OpenLineage standard requires. The [orchestration guide](../guides/orchestration.md#sending-dataqs-results-to-a-catalog-openlineage-emission) shows how to send them to Marquez and DataHub.
 - **Feed entries carry a kind, and an owner entry can omit its suite.** `GET /notifications`
   entries gain `kind`, `asset_id`, `occurrences` and `last_occurred_at`. `suite_id` and
   `incident_id` are null on an incident entry whose suite you cannot view, and its text and link
@@ -5366,10 +5404,12 @@ section below.
 
 ### Fixed
 
+- **A retention purge no longer makes a healthy audit chain read as broken.** When the events either side of the retention cutoff were written several at a time, the purge could record the wrong boundary, and verification then reported tampering that had not happened. The boundary now comes from the chain itself. A chain that reads as broken for this reason reads as intact after the next purge.
 - **A SQL Server column profile no longer fails when a column name is typed in a different case.** On the default, case-insensitive collation, asking for `isgift` when the column is `IsGift` made the whole profile fail for a `bit`, `xml`, `text` or spatial column.
 - **A check edit that also changes its tags now records a version.** Renaming a check, or changing its definition in any other way, in the same request that set its tags left no entry in the check's version history, so the change could not be seen there or restored. The edit itself and its audit event were always saved.
 - A generic webhook whose host briefly fails to resolve now reads *unreachable* instead of *blocked*, and is retried once in the same run; nothing is ever sent to a host that does not resolve.
 - Usage telemetry no longer counts a worker's events twice: a recycled worker child builds its own counters instead of re-sending its parent's, and each process's series carries its own `service.instance.id`.
+- `OPENLINEAGE_URL` set to the full endpoint (`…/api/v1/lineage`), as the sample environment file showed it, sent every event to a path that does not exist. Both forms now work.
 - **The pipeline status view lists the runs each pipeline run triggered.** `GET /api/v1/orchestration/pipelines` returned every pipeline's latest run with `triggered_run_ids` always empty. It now fills them, scoped to the suites you can see, as `GET /api/v1/pipeline_runs` does, along with the runs its test-results import wrote.
 - **A dbt connection change no longer silences a trigger binding.** Adding a second dbt connection to an environment, editing a dbt connection's `jobs` or deleting one is now refused with `409 connection_conflict` when afterwards no dbt connection there would take the runs of a job an enabled binding names; the error lists those jobs. Before, the binding simply stopped firing. Deleting the environment's last dbt connection is not refused.
 - The distinct-values set checks (contain, be in, equal set) no longer error on a text column whose codes look like dates, such as `2026-01-01`: on SQL engines a value_set string is compared as a date only when the column is a date or timestamp.
@@ -7578,7 +7618,8 @@ inferred, and arrive through five mechanisms:
 2. **dbt `manifest.json`**, read on each successful dbt build
    ([details](../guides/orchestration.md#lineage-from-manifestjson-adr-0034)).
 3. **OpenLineage emission.** DataQ sends RunEvents with data-quality facets to `OPENLINEAGE_URL`
-   (off by default).
+   (off by default,
+   [details](../guides/orchestration.md#sending-dataqs-results-to-a-catalog-openlineage-emission)).
 4. **Catalog pull** from a governance catalog through the `LineageProvider` seam; Marquez is the
    implemented provider (off by default,
    [details](../guides/orchestration.md#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034)).
@@ -9082,7 +9123,7 @@ erDiagram
         int deleted_count
         uuid last_deleted_event_id "no FK — about to be deleted"
         string last_deleted_row_hash
-        uuid first_surviving_event_id "no FK; NULL if the purge deleted everything"
+        uuid first_surviving_event_id "no FK; NULL if no surviving row is chained onto a deleted one"
         boolean anchored "whether the external anchor publish succeeded"
     }
     runs {
@@ -11690,8 +11731,9 @@ reviewer can see each was considered:
 - **Secret store:** credentials in Key Vault, Secrets Manager or OpenBao. Not customer
   data, but it unlocks the systems that hold it.
 - **OpenLineage emission:** when configured, a start and an end event per suite run to an
-  operator-chosen endpoint: dataset and job names, check names, statuses and counts. Never a
-  sample or an observed value.
+  operator-chosen endpoint: dataset, job, check and column names, statuses, the checks' numeric
+  limits, and what each check measured as a count, percentage, age or score. Never a sample, a
+  column's value or an aggregate of one (such as a sum or a maximum), or custom SQL.
 - **Tamper anchor:** when configured, the audit chain head (a SHA-256 hash, a label, a count
   and a timestamp) and scrub receipts, to an operator-chosen webhook or object store. Never
   an event's actor, action or payload.
@@ -12349,7 +12391,7 @@ a third-party endpoint.
 | 7 | **Telemetry** — Azure Application Insights, AWS X-Ray/CloudWatch, any OTLP sink | Traces + structured logs, **PII-redacted at the logger** | Operational metadata; request ids, not warehouse values | When an exporter is configured |
 | 8 | **MCP AI clients** — whatever model provider stands behind a client holding a valid PAT | Run results, redacted failing samples, check configuration, via the 61 `/mcp` tools | Potentially, in redacted samples — the model provider and its jurisdiction are **chosen by the token holder** | When PATs are issued and `/mcp` is reachable |
 | 9 | **Outbound LLM intelligence** — DataQ calling a model on its own behalf | Schema + masked profiler statistics for SQL generation and check suggestions; RCA narratives additionally send the triggering check's own observed value, routed through that same column-policy/warehouse-tag masking floor, and its expected value (the check's configuration, with a sensitive column's values withheld by the same floor). Never raw sample rows | Potentially — profiler statistics or an observed value, both subject to the masking floor; model provider and jurisdiction are admin-chosen | **Live, off by default** — an admin must configure a provider + credential before any call leaves |
-| 10 | **Lineage provider** — Marquez / OpenLineage-compatible catalog | Pull of lineage graph metadata; and, separately, OpenLineage emission of a START + terminal RunEvent per suite run with DQ facets (never sample rows) | No — table/job names and check outcomes, not row data | Pull: when `LINEAGE_PROVIDER` is configured. Emission: when `OPENLINEAGE_URL` (or the library's own transport config) is set |
+| 10 | **Lineage provider** — Marquez / OpenLineage-compatible catalog | Pull of lineage graph metadata; and, separately, OpenLineage emission of a START + terminal RunEvent per suite run with DQ facets (never sample rows) | No — table, column, job and check names, check limits and outcomes, row and null counts; not row data | Pull: when `LINEAGE_PROVIDER` is configured. Emission: when `OPENLINEAGE_URL` (or the library's own transport config) is set |
 | 11 | **Audit tamper anchor** — an HMAC-signed webhook, or an immutable object store (S3 Object Lock / S3-compatible, Azure immutable blob) | The audit hash-chain head: a SHA-256 hash, a label, the hashed-event count and a timestamp — daily and before every retention purge | No — never an audit event's actor, action or payload | `TAMPER_ANCHOR=webhook` or `object_lock` (off by default) |
 
 Cloud-platform services that *host* a deployment (the managed Postgres, Redis,
@@ -18708,11 +18750,15 @@ control an operator is meant to trust.**
 **Retention interaction.** The sweep deletes the tail (oldest rows), never the
 head, so the chain's most recent link is never at risk. Before each purge:
 `write_purge_checkpoint` records the last-deleted row's hash and the first
-surviving row's id (by `occurred_at`, which retention is actually about —
-accepted residual risk noted in that function's own docstring: overlapping
-transactions right at the cutoff moment could name the wrong pair, whose only
-failure mode is a false-positive break at that one boundary, never a missed
-real tamper elsewhere), publishes that hash to the anchor, **then** deletes.
+surviving row's id, publishes that hash to the anchor, **then** deletes. The
+pair is the chain link the purge cuts (amended 2026-12-13). It was first chosen
+by `occurred_at`, but the events of one commit share a timestamp, so an
+ordinary purge often named an unlinked pair and the next verification reported
+a break. Where overlapping transactions put a row past the cutoff before one
+older than it in the chain, the older row waits for the next purge, so a purge
+strands no row. That wait is capped at one day. A row further out of order than
+that (a server clock set back by days, or a forged row) is still deleted on
+time, and verification may then report the gap as a break.
 `verify_chain` treats a surviving row's `prev_hash` as legitimate if it
 matches either a live prior row or a checkpoint's recorded hash — anything
 else is a break. An anchor-publish failure logs loudly but never blocks the

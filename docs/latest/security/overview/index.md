@@ -592,8 +592,9 @@ reviewer can see each was considered:
 - **Secret store:** credentials in Key Vault, Secrets Manager or OpenBao. Not customer
   data, but it unlocks the systems that hold it.
 - **OpenLineage emission:** when configured, a start and an end event per suite run to an
-  operator-chosen endpoint: dataset and job names, check names, statuses and counts. Never a
-  sample or an observed value.
+  operator-chosen endpoint: dataset, job, check and column names, statuses, the checks' numeric
+  limits, and what each check measured as a count, percentage, age or score. Never a sample, a
+  column's value or an aggregate of one (such as a sum or a maximum), or custom SQL.
 - **Tamper anchor:** when configured, the audit chain head (a SHA-256 hash, a label, a count
   and a timestamp) and scrub receipts, to an operator-chosen webhook or object store. Never
   an event's actor, action or payload.

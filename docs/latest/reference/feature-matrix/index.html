@@ -3096,7 +3096,8 @@ inferred, and arrive through five mechanisms:</p>
 <li><strong>dbt <code>manifest.json</code></strong>, read on each successful dbt build
    (<a href="../../guides/orchestration/#lineage-from-manifestjson-adr-0034">details</a>).</li>
 <li><strong>OpenLineage emission.</strong> DataQ sends RunEvents with data-quality facets to <code>OPENLINEAGE_URL</code>
-   (off by default).</li>
+   (off by default,
+   <a href="../../guides/orchestration/#sending-dataqs-results-to-a-catalog-openlineage-emission">details</a>).</li>
 <li><strong>Catalog pull</strong> from a governance catalog through the <code>LineageProvider</code> seam; Marquez is the
    implemented provider (off by default,
    <a href="../../guides/orchestration/#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034">details</a>).</li>

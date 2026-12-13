@@ -1062,6 +1062,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sending-dataqs-results-to-a-catalog-openlineage-emission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sending DataQ's results to a catalog: OpenLineage emission
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2711,6 +2722,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sending-dataqs-results-to-a-catalog-openlineage-emission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sending DataQ's results to a catalog: OpenLineage emission
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3019,6 +3041,51 @@ Admin can change it, like any connection setting.</p>
 <li><strong>Turning it off</strong> stops future imports and retries. What was imported stays, with its
   history. A test removed from the project is disabled on the next import, not deleted.</li>
 </ul>
+<h3 id="sending-dataqs-results-to-a-catalog-openlineage-emission">Sending DataQ's results to a catalog: OpenLineage emission<a class="headerlink" href="#sending-dataqs-results-to-a-catalog-openlineage-emission" title="Permanent link">¶</a></h3>
+<p>DataQ can send each suite run to any OpenLineage receiver. It is off until you set a receiver, and
+a receiver that is down never fails a run.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Marquez</span>
+<span class="nv">OPENLINEAGE_URL</span><span class="o">=</span>http://marquez:5000
+
+<span class="c1"># DataHub, without authentication</span>
+<span class="nv">OPENLINEAGE_URL</span><span class="o">=</span>http://datahub-gms:8080/openapi/openlineage/
+
+<span class="c1"># DataHub with a token: leave OPENLINEAGE_URL unset and use the client's own variables</span>
+<span class="nv">OPENLINEAGE__TRANSPORT__TYPE</span><span class="o">=</span>http
+<span class="nv">OPENLINEAGE__TRANSPORT__URL</span><span class="o">=</span>http://datahub-gms:8080
+<span class="nv">OPENLINEAGE__TRANSPORT__ENDPOINT</span><span class="o">=</span>openapi/openlineage/api/v1/lineage
+<span class="nv">OPENLINEAGE__TRANSPORT__AUTH</span><span class="o">={</span><span class="s2">"type"</span>:<span class="s2">"api_key"</span>,<span class="s2">"apiKey"</span>:<span class="s2">"&lt;token&gt;"</span><span class="o">}</span>
+</code></pre></div>
+<p>Set it on the <strong>worker</strong>, which sends the events. The client adds <code>api/v1/lineage</code> to
+<code>OPENLINEAGE_URL</code>.</p>
+<p>Each run sends a start event and an end event. The suite is the job, and the table or path it
+checks is the job's input dataset. The end event carries two facets:</p>
+<table>
+<thead>
+<tr>
+<th>Facet</th>
+<th>What DataQ puts in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dataQualityAssertions</code></td>
+<td>One entry per check: its name, type, column and <code>status</code> (<code>pass</code>, <code>fail</code>, <code>error</code> or <code>skip</code>). A failing check has a <code>severity</code>: <code>warn</code> for the warn tier, <code>error</code> for fail and critical. <code>actual</code> is the measured number, <code>expected</code> the check's thresholds or row-count limits, and <code>params.measures</code> says what the number means.</td>
+</tr>
+<tr>
+<td><code>dataQualityMetrics</code></td>
+<td>The row count, and null counts per column, when a check measured them over the whole table.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Read <code>status</code>, not <code>success</code>.</strong> A check that errored or was skipped has <code>success: false</code>, as the
+  OpenLineage standard requires, although nothing is known to be wrong with the data.</li>
+<li><strong>No data values are sent.</strong> <code>actual</code> is only ever a count, a percentage, an age or a score. A
+  minimum, maximum, sum, mean or custom metric is left out, and so are sample rows and custom SQL.</li>
+<li><strong>DataHub keeps only part of it.</strong> It stores the metrics facet as a dataset profile, and does not
+  store the assertions facet. Marquez stores both.</li>
+</ul>
 <h3 id="lineage-from-a-catalog-the-lineageprovider-seam-adr-0034">Lineage from a catalog — the <code>LineageProvider</code> seam (ADR 0034)<a class="headerlink" href="#lineage-from-a-catalog-the-lineageprovider-seam-adr-0034" title="Permanent link">¶</a></h3>
 <p>The dbt slice above sees only what the dbt manifest models. A <strong>governance catalog</strong> sees
 more — including consumers that emit no OpenLineage themselves (a Power BI report now sitting
@@ -3090,7 +3157,7 @@ curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </spa
 <span class="c1"># 3. point the pull at Marquez (dark until you do) and refresh. In .env.app:</span>
 <span class="c1">#      LINEAGE_PROVIDER=marquez</span>
 <span class="c1">#      MARQUEZ_URL=http://marquez:5000        # in-network; :5002 is host-side only</span>
-<span class="c1">#    (add OPENLINEAGE_URL=http://marquez:5000/api/v1/lineage too if you also want</span>
+<span class="c1">#    (add OPENLINEAGE_URL=http://marquez:5000 too if you also want</span>
 <span class="c1">#     DataQ's own DQ-job events in the catalog — they add no edges, see the note above)</span>
 docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>worker<span class="w"> </span>python<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="s2">"from backend.app.worker.tasks import refresh_lineage_pull; print(refresh_lineage_pull())"</span>
