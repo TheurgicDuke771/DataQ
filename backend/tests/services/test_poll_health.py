@@ -14,14 +14,22 @@ from backend.tests.support.fake_secret_store import FakeSecretStore
 
 
 def _dbt_connection(db_session: Any) -> Connection:
+    return _connection(
+        db_session,
+        "dbt",
+        {"project_name": "p", "artifacts_uri": "adls://a/raw", "jobs": ["dbt"]},
+    )
+
+
+def _connection(db_session: Any, type_: str, config: dict[str, Any]) -> Connection:
     user = User(aad_object_id=uuid.uuid4().hex, email=f"u-{uuid.uuid4().hex[:8]}@ex")
     db_session.add(user)
     db_session.flush()
     conn = Connection(
-        name=f"dbt-{uuid.uuid4().hex[:8]}",
-        type="dbt",
+        name=f"{type_}-{uuid.uuid4().hex[:8]}",
+        type=type_,
         env="dev",
-        config={"project_name": "p", "artifacts_uri": "adls://a/raw", "jobs": ["dbt"]},
+        config=config,
         secret_ref="conn-x",
         created_by=user.id,
     )
@@ -131,6 +139,25 @@ class TestTheLineageEmptyStateStopsLying:
         assert failing[0].connection_id == conn.id
         assert failing[0].consecutive_failures == 1
         # This is what stops the UI rendering "No lineage recorded" over a broken pipe.
+
+    @pytest.mark.parametrize("reads_manifests", [False, True])
+    def test_a_provider_is_a_lineage_source_exactly_when_it_can_read_a_manifest(
+        self, db_session: Any, monkeypatch: pytest.MonkeyPatch, reads_manifests: bool
+    ) -> None:
+        from backend.app.orchestration.airflow import AirflowProvider
+        from backend.app.services.asset_view_service import failing_lineage_sources
+
+        if reads_manifests:
+            monkeypatch.setattr(
+                AirflowProvider, "read_manifest", lambda *_args: None, raising=False
+            )
+        conn = _connection(db_session, "airflow", {"base_url": "https://airflow.example.com"})
+        orchestration_service.record_poll_failure(
+            db_session, connection_id=conn.id, exc=RuntimeError("boom")
+        )
+
+        reported = [source.connection_id for source in failing_lineage_sources(db_session)]
+        assert reported == ([conn.id] if reads_manifests else [])
 
     def test_a_recovered_source_stops_being_reported(self, db_session: Any) -> None:
         from backend.app.services.asset_view_service import failing_lineage_sources
