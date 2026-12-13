@@ -60,6 +60,7 @@ from backend.app.db.models import (
     Connection,
     NotificationChannel,
     Run,
+    Schedule,
     Suite,
     User,
 )
@@ -2102,6 +2103,15 @@ def list_connections(type: str | None = None, env: str | None = None) -> list[di
         return out
 
 
+def _schedule_skip(schedule: Schedule) -> dict[str, str | None]:
+    return {
+        "last_skipped_at": (
+            schedule.last_skipped_at.isoformat() if schedule.last_skipped_at else None
+        ),
+        "last_skip_reason": schedule.last_skip_reason,
+    }
+
+
 @_tool("read:suite-optional", READ_ONLY)
 def list_schedules(
     suite_id: str | None = None, enabled: bool | None = None
@@ -2128,8 +2138,22 @@ def list_schedules(
     past time as the next fire. (Pausing leaves the stored value untouched, which
     is why a disabled schedule's is masked rather than shown as overdue.)
 
-    ``last_run_at`` is when the schedule fired, not
-    whether the run succeeded (see ``list_runs``).
+    ``last_run_at`` is when the schedule last started a run, not
+    whether the run succeeded or even reached a worker: one the queue refused is a
+    failed run in ``list_runs``, not a skip.
+
+    For 'why didn't it run at 09:00?', read ``last_skipped_at`` and
+    ``last_skip_reason``: a due tick that started nothing. ``run_in_flight`` means
+    the suite already had a run queued or running from any trigger;
+    ``invalid_target`` means its run target does not resolve, so every tick is
+    skipped until it is fixed; ``imported_suite`` means DataQ never runs that
+    suite. Both stay after a later run, so the latest tick was the skipped one
+    only when ``last_skipped_at`` is newer than ``last_run_at``. **Only the most
+    recent skip is kept**: it is not a count, and it says nothing about earlier
+    ones. Ticks missed while the schedule was disabled or the dispatcher was down
+    are not skips and are not recorded, so ``null`` does not prove every
+    occurrence ran. Nor is a schedule DataQ turned off because its cron can no
+    longer fire: that one reads ``enabled: false`` with no reason here.
 
     A disabled schedule still exists and still reads back here — it simply does
     not fire, so do not describe a suite as unscheduled on the strength of a row
@@ -2161,6 +2185,7 @@ def list_schedules(
                 "timezone": s.timezone,
                 "enabled": s.enabled,
                 "last_run_at": s.last_run_at.isoformat() if s.last_run_at else None,
+                **_schedule_skip(s),
                 # Precomputed by the scheduler in the schedule's own timezone, so
                 # it is already DST-correct — which re-deriving it from `cron` +
                 # `timezone` downstream is not.
@@ -3699,7 +3724,8 @@ def create_schedule(
     ``enabled=true`` starts it firing and reports the resolved fire time then.
 
     A suite may be scheduled before its run target is configured; the dispatcher
-    re-checks at fire time and skips if it is still unset. Requires edit access.
+    re-checks at fire time and skips if it is still unset, which ``list_schedules``
+    shows as ``last_skip_reason: invalid_target``. Requires edit access.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
     # The same screen `update_schedule` applies to the same two columns. Cron and
@@ -3765,7 +3791,8 @@ def update_schedule(
     interpretation and the cron is only the input. When it is ``null`` the
     schedule is paused: say that instead of naming a time, and note that
     retiming a paused schedule stores the new cadence without scheduling
-    anything until it is re-enabled.
+    anything until it is re-enabled. ``last_run_at``, ``last_skipped_at`` and
+    ``last_skip_reason`` come back too and mean what they do in ``list_schedules``.
 
     **Resuming a paused schedule re-bases it; it does not backfill.** Runs that
     would have happened while it was paused do not happen retroactively — the
@@ -3808,6 +3835,7 @@ def update_schedule(
             "timezone": schedule.timezone,
             "enabled": schedule.enabled,
             "last_run_at": schedule.last_run_at.isoformat() if schedule.last_run_at else None,
+            **_schedule_skip(schedule),
             # `null` when disabled, not the stored timestamp — the column always
             # holds a computed next fire, but the dispatcher filters on `enabled`
             # and never reaches it. Same rule as `create_schedule` and

@@ -20,6 +20,7 @@ import {
   deleteSchedule,
   listSchedules,
   type Schedule,
+  type ScheduleSkipReason,
   timezoneOptions,
   updateSchedule,
 } from '../../api/schedules';
@@ -28,6 +29,12 @@ import { AsyncBody } from '../AsyncBody';
 import { formatTimestamp } from '../results/resultsFormat';
 import { errorMessage } from '../../utils/errors';
 import { useAppModal } from '../../hooks/useAppModal';
+
+const SKIP_REASONS: Record<ScheduleSkipReason, string> = {
+  run_in_flight: 'A run was already queued or running',
+  invalid_target: 'The run target does not resolve',
+  imported_suite: 'DataQ does not run imported results',
+};
 
 /** Suite-detail panel for cron-driven run schedules (A7). */
 export function SchedulesPanel({ suiteId, canManage }: { suiteId: string; canManage: boolean }) {
@@ -150,6 +157,20 @@ function ScheduleTable({
       title: 'Last run',
       dataIndex: 'last_run_at',
       render: (t: string | null) => formatTimestamp(t),
+    },
+    {
+      title: 'Last skipped',
+      dataIndex: 'last_skipped_at',
+      render: (t: string | null, s) => (
+        <Flex vertical>
+          {formatTimestamp(t)}
+          {s.last_skip_reason && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {SKIP_REASONS[s.last_skip_reason]}
+            </Typography.Text>
+          )}
+        </Flex>
+      ),
     },
     {
       title: 'Status',

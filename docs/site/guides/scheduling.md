@@ -32,11 +32,25 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
   different — those have gap recovery.)
 - **One scheduled run of a suite at a time.** If the suite still has a run queued or
   running when a schedule comes due, from any trigger, that tick is skipped: no second run
-  is queued, the schedule moves on to its next occurrence, and the dispatcher logs
-  `schedule_skipped_overlap` with the run in flight. Two schedules of one suite due in the
+  is queued and the schedule moves on to its next occurrence. Two schedules of one suite due in the
   same minute fire one run. A run you start by hand, and runs triggered by a pipeline or
   another suite, are never held back. A run lost with the broker stays `queued`, and holds
   the suite's schedules, until the stuck-run reaper fails it.
+- **A skipped tick says why.** The panel's **Last skipped** column, the API
+  (`last_skipped_at`, `last_skip_reason`) and the MCP schedule tools show the latest tick that
+  came due and started nothing:
+
+  | Reason | Meaning |
+  |---|---|
+  | `run_in_flight` | The suite already had a run queued or running. |
+  | `invalid_target` | The suite's run target does not resolve. Every tick is skipped until you fix it. |
+  | `imported_suite` | The suite holds imported test results, which DataQ never runs. |
+
+  A skip leaves **Last run** unchanged. Only the latest skip is kept, and a later run does not
+  clear it, so compare the two times. The dispatcher's log has every skip
+  (`schedule_skipped_overlap`, with the run in flight, `schedule_skipped_invalid_target` and
+  `schedule_skipped_imported_suite`). Occurrences missed while a schedule was paused or the
+  platform was down are not skips and are not recorded.
 - **Very large due sets spill over.** Schedules are fired in batches of up to 500;
   once a tick has run 45 s it claims no further batch and logs
   `schedules_dispatch_budget_exhausted` with the number of schedules still due; the

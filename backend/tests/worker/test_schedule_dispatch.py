@@ -7,7 +7,15 @@ from typing import Any
 import pytest
 from sqlalchemy import func, select
 
-from backend.app.db.models import Connection, Notification, Run, Schedule, Suite, User
+from backend.app.db.models import (
+    IMPORTED_ORIGIN,
+    Connection,
+    Notification,
+    Run,
+    Schedule,
+    Suite,
+    User,
+)
 from backend.app.worker import tasks
 
 NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
@@ -71,7 +79,8 @@ def test_due_schedule_fires_run_and_advances(db_session: Any, stub_run_dispatch:
     assert runs[0].triggered_by == f"schedule:{sched.id}"
     assert str(runs[0].id) in stub_run_dispatch  # handed to the worker
     db_session.refresh(sched)
-    assert sched.last_run_at is not None
+    assert sched.last_run_at == NOW
+    assert sched.last_skipped_at is None and sched.last_skip_reason is None
     assert sched.next_run_at > NOW  # rolled forward out of the due window
 
 
@@ -111,7 +120,49 @@ def test_invalid_target_skips_run_but_advances(
     assert stub_run_dispatch == []
     db_session.refresh(sched)
     assert sched.next_run_at > NOW
-    assert sched.last_run_at == NOW
+    assert sched.last_run_at is None  # nothing ran
+    assert (sched.last_skipped_at, sched.last_skip_reason) == (NOW, "invalid_target")
+
+
+def test_an_imported_suite_s_tick_is_recorded_as_skipped(
+    db_session: Any, stub_run_dispatch: list[str]
+) -> None:
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    sched = _schedule(db_session, suite, next_run_at=NOW - timedelta(minutes=1))
+    suite.origin = IMPORTED_ORIGIN
+    db_session.commit()
+
+    summary = tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    assert summary["skipped_imported"] == 1 and stub_run_dispatch == []
+    db_session.refresh(sched)
+    assert sched.last_run_at is None
+    assert (sched.last_skipped_at, sched.last_skip_reason) == (NOW, "imported_suite")
+
+
+def test_a_later_run_keeps_the_last_skip_and_a_later_skip_keeps_the_last_run(
+    db_session: Any, stub_run_dispatch: list[str]
+) -> None:
+    suite = _suite(db_session, target={"table": "ORDERS"})
+    sched = _schedule(db_session, suite, cron="0 * * * *", next_run_at=NOW)
+    earlier = _inflight(db_session, suite, status="running", triggered_by="manual:x")
+    tasks._dispatch_due_schedules(db_session, now=NOW)
+
+    earlier.status = "succeeded"
+    db_session.commit()
+    fired = NOW + timedelta(hours=1)
+    assert tasks._dispatch_due_schedules(db_session, now=fired)["dispatched"] == 1
+    db_session.refresh(sched)
+    assert sched.last_run_at == fired
+    assert (sched.last_skipped_at, sched.last_skip_reason) == (NOW, "run_in_flight")
+
+    suite.target = {}
+    db_session.commit()
+    broken = NOW + timedelta(hours=2)
+    assert tasks._dispatch_due_schedules(db_session, now=broken)["skipped_target"] == 1
+    db_session.refresh(sched)
+    assert sched.last_run_at == fired
+    assert (sched.last_skipped_at, sched.last_skip_reason) == (broken, "invalid_target")
 
 
 def test_no_backfill_fires_once_for_long_gap(db_session: Any, stub_run_dispatch: list[str]) -> None:
@@ -149,6 +200,7 @@ def test_impossible_cron_disables_schedule_without_crashing(
     assert stub_run_dispatch == []
     db_session.refresh(sched)
     assert sched.enabled is False  # taken out of the due set so it can't hot-loop
+    assert sched.last_run_at is None and sched.last_skipped_at is None  # turned off, not skipped
 
 
 def test_a_disabled_schedule_tells_the_suite_s_audience(
@@ -271,6 +323,7 @@ def test_a_tick_skips_a_suite_whose_earlier_run_is_still_in_flight(
     db_session.refresh(sched)
     assert sched.next_run_at > NOW  # still advanced: the tick is spent, not deferred
     assert sched.last_run_at is None  # it did not fire
+    assert (sched.last_skipped_at, sched.last_skip_reason) == (NOW, "run_in_flight")
 
 
 @pytest.mark.parametrize("status", ["succeeded", "failed", "cancelled"])
