@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 from uuid import UUID
 
 from attrs import define as _attrs_define
@@ -10,6 +10,10 @@ from attrs import field as _attrs_field
 from typing_extensions import Self
 
 from ..types import UNSET, Unset
+
+if TYPE_CHECKING:
+    from ..models.test_results_import_read import TestResultsImportRead
+
 
 T = TypeVar("T", bound="PipelineRunRead")
 
@@ -30,6 +34,8 @@ class PipelineRunRead:
         provider_run_id (str):
         started_at (datetime.datetime | None):
         status (str):
+        imported_run_ids (list[UUID] | Unset):
+        test_results_import (None | TestResultsImportRead | Unset):
         triggered_run_ids (list[UUID] | Unset):
     """
 
@@ -44,10 +50,14 @@ class PipelineRunRead:
     provider_run_id: str
     started_at: datetime.datetime | None
     status: str
+    imported_run_ids: list[UUID] | Unset = UNSET
+    test_results_import: None | TestResultsImportRead | Unset = UNSET
     triggered_run_ids: list[UUID] | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.test_results_import_read import TestResultsImportRead
+
         connection_id = str(self.connection_id)
 
         created_at = self.created_at.isoformat()
@@ -79,6 +89,21 @@ class PipelineRunRead:
 
         status = self.status
 
+        imported_run_ids: list[str] | Unset = UNSET
+        if not isinstance(self.imported_run_ids, Unset):
+            imported_run_ids = []
+            for imported_run_ids_item_data in self.imported_run_ids:
+                imported_run_ids_item = str(imported_run_ids_item_data)
+                imported_run_ids.append(imported_run_ids_item)
+
+        test_results_import: dict[str, Any] | None | Unset
+        if isinstance(self.test_results_import, Unset):
+            test_results_import = UNSET
+        elif isinstance(self.test_results_import, TestResultsImportRead):
+            test_results_import = self.test_results_import.to_dict()
+        else:
+            test_results_import = self.test_results_import
+
         triggered_run_ids: list[str] | Unset = UNSET
         if not isinstance(self.triggered_run_ids, Unset):
             triggered_run_ids = []
@@ -103,6 +128,10 @@ class PipelineRunRead:
                 "status": status,
             }
         )
+        if imported_run_ids is not UNSET:
+            field_dict["imported_run_ids"] = imported_run_ids
+        if test_results_import is not UNSET:
+            field_dict["test_results_import"] = test_results_import
         if triggered_run_ids is not UNSET:
             field_dict["triggered_run_ids"] = triggered_run_ids
 
@@ -110,6 +139,8 @@ class PipelineRunRead:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.test_results_import_read import TestResultsImportRead
+
         d = dict(src_dict)
         connection_id = UUID(d.pop("connection_id"))
 
@@ -164,6 +195,32 @@ class PipelineRunRead:
 
         status = d.pop("status")
 
+        _imported_run_ids = d.pop("imported_run_ids", UNSET)
+        imported_run_ids: list[UUID] | Unset = UNSET
+        if _imported_run_ids is not UNSET:
+            imported_run_ids = []
+            for imported_run_ids_item_data in _imported_run_ids:
+                imported_run_ids_item = UUID(imported_run_ids_item_data)
+
+                imported_run_ids.append(imported_run_ids_item)
+
+        def _parse_test_results_import(data: object) -> None | TestResultsImportRead | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                test_results_import_type_0 = TestResultsImportRead.from_dict(data)
+
+                return test_results_import_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | TestResultsImportRead | Unset, data)
+
+        test_results_import = _parse_test_results_import(d.pop("test_results_import", UNSET))
+
         _triggered_run_ids = d.pop("triggered_run_ids", UNSET)
         triggered_run_ids: list[UUID] | Unset = UNSET
         if _triggered_run_ids is not UNSET:
@@ -185,6 +242,8 @@ class PipelineRunRead:
             provider_run_id=provider_run_id,
             started_at=started_at,
             status=status,
+            imported_run_ids=imported_run_ids,
+            test_results_import=test_results_import,
             triggered_run_ids=triggered_run_ids,
         )
 

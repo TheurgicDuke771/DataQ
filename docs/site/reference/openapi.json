@@ -9931,6 +9931,14 @@
             "title": "Id",
             "type": "string"
           },
+          "imported_run_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Imported Run Ids",
+            "type": "array"
+          },
           "pipeline_or_dag_id": {
             "title": "Pipeline Or Dag Id",
             "type": "string"
@@ -9958,6 +9966,16 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "test_results_import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestResultsImportRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "triggered_run_ids": {
             "items": {
@@ -13940,6 +13958,138 @@
           "events"
         ],
         "title": "TelemetryStatusRead",
+        "type": "object"
+      },
+      "TestResultsImportRead": {
+        "description": "What importing the run's own test results did (ADR 0057).\n\n``status`` is ``queued``, ``pending`` (retried for up to 24 hours after the first attempt),\nor a final ``imported``, ``partial``, ``unavailable`` or ``failed``. ``reason`` says why it is\npending or gave up: ``missing``, ``stale``, ``malformed``, ``config_invalid``,\n``import_error``, ``partial``, ``timed_out``, ``turned_off`` or ``retry_error``.\n``last_reason`` is the reason a run that gave up was last pending, and ``detail`` says more\n(``read_failed`` when the artefacts could not be read). The counts are the last attempt's;\n``unmapped`` counts, by reason, the tests that could not be placed on an asset.",
+        "properties": {
+          "already_imported": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Already Imported"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "duplicates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicates"
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed"
+          },
+          "imported": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported"
+          },
+          "last_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reason"
+          },
+          "not_recorded_disabled": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Recorded Disabled"
+          },
+          "over_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over Cap"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unmapped": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unmapped",
+            "type": "object"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "TestResultsImportRead",
         "type": "object"
       },
       "TopValue": {

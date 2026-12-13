@@ -1380,6 +1380,71 @@ def test_list_pipeline_runs_correlates_triggered_runs_server_side(
     assert body[str(rows[2].id)]["triggered_run_ids"] == []
 
 
+def test_list_pipeline_runs_reports_the_test_results_import(
+    client: TestClient, db_session: Any
+) -> None:
+    """ADR 0057: the run's import outcome, and the runs the import wrote, kept apart from the
+    runs the pipeline run triggered and visibility-scoped like them."""
+    owner = _user(db_session, "owner@ex")
+    suite = _suite(db_session, owner, type_="dbt")
+    imported = PipelineRun(
+        provider="dbt",
+        connection_id=suite.connection_id,
+        provider_run_id="inv-1",
+        pipeline_or_dag_id="nightly",
+        env="dev",
+        status="failed",
+        started_at=datetime.now(UTC),
+        test_results_import={
+            "status": "partial",
+            "reason": "timed_out",
+            "last_reason": "partial",
+            "at": "2026-12-13T09:00:00+00:00",
+            "imported": 7,
+            "failed": 2,
+            "unmapped": {"ephemeral": 1},
+            "runs": ["kept out of the payload"],
+        },
+    )
+    plain = PipelineRun(
+        provider="dbt",
+        connection_id=suite.connection_id,
+        provider_run_id="inv-2",
+        pipeline_or_dag_id="nightly",
+        env="dev",
+        status="succeeded",
+        started_at=datetime.now(UTC),
+    )
+    db_session.add_all([imported, plain])
+    db_session.commit()
+    seen = _run(db_session, suite, triggered_by="import:dbt:nightly:inv-1")
+    other = _user(db_session, "other@ex")
+    hidden = _run(db_session, _suite(db_session, other), triggered_by="import:dbt:nightly:inv-1")
+
+    _as(owner)
+    body = {p["id"]: p for p in client.get("/api/v1/pipeline_runs?provider=dbt").json()}
+    row = body[str(imported.id)]
+    assert row["test_results_import"] == {
+        "status": "partial",
+        "reason": "timed_out",
+        "last_reason": "partial",
+        "detail": None,
+        "at": "2026-12-13T09:00:00Z",
+        "imported": 7,
+        "already_imported": None,
+        "not_recorded_disabled": None,
+        "failed": 2,
+        "duplicates": None,
+        "over_cap": None,
+        "unmapped": {"ephemeral": 1},
+    }
+    assert row["imported_run_ids"] == [str(seen.id)]
+    assert str(hidden.id) not in row["imported_run_ids"]
+    assert row["triggered_run_ids"] == []
+    assert body[str(plain.id)]["test_results_import"] is None
+    assert body[str(plain.id)]["imported_run_ids"] == []
+
+
 def _pipeline_runs_on_one_connection(
     db_session: Any, owner: User, *, count: int, provider: str = "adf"
 ) -> list[PipelineRun]:

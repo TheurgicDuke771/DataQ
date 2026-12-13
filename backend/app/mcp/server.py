@@ -106,6 +106,7 @@ from backend.app.services import (
     suggestion_service,
     suite_io_service,
     suite_service,
+    test_results_import,
     trigger_binding_service,
     trigger_labels,
 )
@@ -977,6 +978,16 @@ def get_health_score(window_days: int = 7) -> dict[str, Any]:
         }
 
 
+_TEST_RESULTS_FIELDS = ("status", "reason", "last_reason", "imported", "failed", "unmapped")
+
+
+def _test_results_state(state: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The stored import outcome, without its run ids (visibility-scoped separately)."""
+    if not state:
+        return None
+    return {key: state.get(key) for key in _TEST_RESULTS_FIELDS}
+
+
 @_tool("read", READ_ONLY)
 def get_pipeline_status(
     provider: str | None = None,
@@ -1019,6 +1030,18 @@ def get_pipeline_status(
     share one trigger marker (a colon inside a dbt job name or run id) — the DQ
     run exists but cannot be attributed to either row, so do not report "no
     suite was triggered" for it.
+
+    ``test_results`` is set when the connection imports the run's own dbt test
+    results (ADR 0057), else ``null``: ``status`` is ``queued``, ``pending``
+    (retried for up to 24 hours), ``imported``, ``partial``, ``unavailable`` or
+    ``failed``, with ``reason`` and the counts (``imported``, ``failed`` —
+    tests that could not be recorded, not failing tests — and ``unmapped``,
+    tests placed on no asset). Those tests were evaluated by dbt, not by DataQ,
+    and are not ``dq_run``: their runs are ``imported_runs`` (one per asset,
+    visible ones only; ``imported_runs_restricted`` says others exist). So
+    ``dq_run: null`` does not mean no checks ran on that build — read
+    ``imported_runs`` for the dbt tests that failed it, and say they were
+    dbt's own tests.
     """
     # All three orchestration providers (ADR 0029 added dbt), from the shared
     # vocabulary. The old two-name literal rejected `dbt` — the obvious next call
@@ -1042,6 +1065,7 @@ def get_pipeline_status(
         # Shared reconstruct-and-compare correlation (#1728): a colliding marker
         # yields NO run rather than another row's run.
         triggered = markers.triggered_runs(session, runs)
+        imported = test_results_import.imported_runs(session, runs, visible_suite_ids=accessible)
         connection_names = dict(
             session.execute(
                 select(Connection.id, Connection.name).where(
@@ -1076,6 +1100,16 @@ def get_pipeline_status(
                     # True when another stored pipeline run reconstructs to the same
                     # trigger marker, so no DQ run can be attributed to either.
                     "dq_run_ambiguous": triggered.is_ambiguous(pr),
+                    "test_results": _test_results_state(pr.test_results_import),
+                    "imported_runs": [
+                        {
+                            "run_id": str(r.id),
+                            "status": r.status,
+                            "worst_severity": r.recorded_worst_severity,
+                        }
+                        for r in imported[pr.id][0]
+                    ],
+                    "imported_runs_restricted": imported[pr.id][1],
                 }
             )
         return {
