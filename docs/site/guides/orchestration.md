@@ -219,6 +219,43 @@ Admin can change it, like any connection setting.
 - **Turning it off** stops future imports and retries. What was imported stays, with its
   history. A test removed from the project is disabled on the next import, not deleted.
 
+### Sending DataQ's results to a catalog: OpenLineage emission
+
+DataQ can send each suite run to any OpenLineage receiver. It is off until you set a receiver, and
+a receiver that is down never fails a run.
+
+```bash
+# Marquez
+OPENLINEAGE_URL=http://marquez:5000
+
+# DataHub, without authentication
+OPENLINEAGE_URL=http://datahub-gms:8080/openapi/openlineage/
+
+# DataHub with a token: leave OPENLINEAGE_URL unset and use the client's own variables
+OPENLINEAGE__TRANSPORT__TYPE=http
+OPENLINEAGE__TRANSPORT__URL=http://datahub-gms:8080
+OPENLINEAGE__TRANSPORT__ENDPOINT=openapi/openlineage/api/v1/lineage
+OPENLINEAGE__TRANSPORT__AUTH={"type":"api_key","apiKey":"<token>"}
+```
+
+Set it on the **worker**, which sends the events. The client adds `api/v1/lineage` to
+`OPENLINEAGE_URL`.
+
+Each run sends a start event and an end event. The suite is the job, and the table or path it
+checks is the job's input dataset. The end event carries two facets:
+
+| Facet | What DataQ puts in it |
+|---|---|
+| `dataQualityAssertions` | One entry per check: its name, type, column and `status` (`pass`, `fail`, `error` or `skip`). A failing check has a `severity`: `warn` for the warn tier, `error` for fail and critical. `actual` is the measured number, `expected` the check's thresholds or row-count limits, and `params.measures` says what the number means. |
+| `dataQualityMetrics` | The row count, and null counts per column, when a check measured them over the whole table. |
+
+- **Read `status`, not `success`.** A check that errored or was skipped has `success: false`, as the
+  OpenLineage standard requires, although nothing is known to be wrong with the data.
+- **No data values are sent.** `actual` is only ever a count, a percentage, an age or a score. A
+  minimum, maximum, sum, mean or custom metric is left out, and so are sample rows and custom SQL.
+- **DataHub keeps only part of it.** It stores the metrics facet as a dataset profile, and does not
+  store the assertions facet. Marquez stores both.
+
 ### Lineage from a catalog — the `LineageProvider` seam (ADR 0034)
 
 The dbt slice above sees only what the dbt manifest models. A **governance catalog** sees
@@ -292,7 +329,7 @@ curl -X POST http://localhost:5002/api/v1/lineage -H 'Content-Type: application/
 # 3. point the pull at Marquez (dark until you do) and refresh. In .env.app:
 #      LINEAGE_PROVIDER=marquez
 #      MARQUEZ_URL=http://marquez:5000        # in-network; :5002 is host-side only
-#    (add OPENLINEAGE_URL=http://marquez:5000/api/v1/lineage too if you also want
+#    (add OPENLINEAGE_URL=http://marquez:5000 too if you also want
 #     DataQ's own DQ-job events in the catalog — they add no edges, see the note above)
 docker compose exec worker python -c \
   "from backend.app.worker.tasks import refresh_lineage_pull; print(refresh_lineage_pull())"

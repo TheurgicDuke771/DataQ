@@ -40,12 +40,6 @@ updates:
       - dependency-name: pyathena
         update-types:
           - version-update:semver-major
-      # cryptography 51 cannot resolve while msal (via azure-identity) caps it below 51; it then
-      # moves with pyOpenSSL and an mssql TLS re-check — #2907; delete this entry there. A CVE in
-      # the 50.x pin still fails pip-audit.
-      - dependency-name: cryptography
-        update-types:
-          - version-update:semver-major
     groups:
       # The OTel SDK and its instrumentations pin each other exactly (sdk 1.N needs
       # semantic-conventions 0.Nb0, which instrumentation 0.Nb0 also pins), so a lone bump is
