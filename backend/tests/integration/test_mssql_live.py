@@ -3,7 +3,9 @@
 SQL Server's own images are proprietary, so nothing in CI can stand one up (the harness rule: no
 commercial licence, even in a test harness). This lane runs against a hosted database the
 operator points it at — the ADR's Azure SQL free offer — and is skipped unless
-``DATAQ_MSSQL_LIVE_HOST`` is set. Every statement it issues is a read. It expects this seed,
+``DATAQ_MSSQL_LIVE_HOST`` is set. ``babelfish/run.sh`` runs it against a local Babelfish for
+PostgreSQL, which stands in for the SQL-login and T-SQL path only (``babelfish/README.md``).
+Every statement it issues is a read. It expects this seed,
 read by a ``db_datareader``-only SQL login — note the three different datetimeoffset offsets::
 
     CREATE TABLE dbo.Orders (
@@ -27,6 +29,7 @@ The aggregate-monitor tests (#1602) also read, with the same login::
     CREATE TABLE dbo.AmountsEmpty (Amount decimal(9, 2));
 
 Environment: ``DATAQ_MSSQL_LIVE_HOST`` / ``_DATABASE`` / ``_USER`` / ``_PASSWORD`` (SQL login);
+optionally ``_PORT``, ``_CA_FILE`` (a private CA) and ``_SERVER=babelfish``;
 optionally ``_TENANT_ID`` / ``_CLIENT_ID`` / ``_CLIENT_SECRET`` (a service principal that is a
 ``db_datareader`` contained user) and ``_FABRIC_HOST`` / ``_FABRIC_DATABASE`` (a Fabric
 warehouse the same principal can reach). ``_CS_DATABASE`` names a database on the same server
@@ -50,6 +53,7 @@ import socket
 import time
 import uuid
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -95,11 +99,24 @@ def _env(name: str) -> str | None:
 
 DRIVER = _env("DRIVER") or "python-tds"
 ODBC = DRIVER == "odbc"
+#: A Babelfish server is not SQL Server: what it does differently is asserted as it is, at each
+#: use below, and listed in `babelfish/README.md`.
+BABELFISH = _env("SERVER") == "babelfish"
 _pytds_only = pytest.mark.skipif(ODBC, reason="python-tds lane behaviour")
 
 
 def _sql_config() -> dict[str, Any]:
-    return {"host": HOST, "database": _env("DATABASE"), "user": _env("USER"), "driver": DRIVER}
+    config: dict[str, Any] = {
+        "host": HOST,
+        "database": _env("DATABASE"),
+        "user": _env("USER"),
+        "driver": DRIVER,
+    }
+    if port := _env("PORT"):
+        config["port"] = int(port)
+    if ca_file := _env("CA_FILE"):
+        config["ca_bundle"] = Path(ca_file).read_text()
+    return config
 
 
 def _sp_config() -> dict[str, Any]:
@@ -304,7 +321,12 @@ _CASES: list[tuple[str, dict[str, Any], bool | None]] = [
         {"column": "OrderTsTz", "type_list": ["DATETIMEOFFSET"]},
         True,
     ),
-    ("expect_compound_columns_to_be_unique", {"column_list": ["OrderId", "Channel"]}, True),
+    (
+        "expect_compound_columns_to_be_unique",
+        # GX looks these up by exact name, and Babelfish's catalog folds names to lower case.
+        {"column_list": ["orderid", "channel"] if BABELFISH else ["OrderId", "Channel"]},
+        True,
+    ),
     (
         "expect_select_column_values_to_be_unique_within_record",
         {"column_list": ["CustomerEmail", "Channel"]},
@@ -565,8 +587,9 @@ def test_comparison_queries_read_through_t_sql_derived_table_rules() -> None:
     # A trailing ORDER BY (Msg 1033 without TOP/OFFSET) is read, every row intact.
     assert len(read("SELECT OrderId, Amount FROM dbo.Orders ORDER BY Amount DESC")) == 4
     # An unnamed column (Msg 8155) and a leading CTE are explained, not a driver error.
-    with pytest.raises(DatasetReadUnsupportedError, match="alias each computed column"):
-        read("SELECT OrderId, Amount * 2 FROM dbo.Orders")
+    if not BABELFISH:  # which names the column itself
+        with pytest.raises(DatasetReadUnsupportedError, match="alias each computed column"):
+            read("SELECT OrderId, Amount * 2 FROM dbo.Orders")
     with pytest.raises(DatasetReadUnsupportedError, match="as a subquery"):
         read("WITH c AS (SELECT OrderId FROM dbo.Orders) SELECT OrderId FROM c")
 
@@ -894,6 +917,7 @@ def test_every_aggregate_is_exact_on_sql_server() -> None:
             column="Amount",
             null_column="Blank",
             empty_table="AmountsEmpty",
+            exact_median=not BABELFISH,  # no windowed PERCENTILE_CONT there
         )
     finally:
         runner.close()
