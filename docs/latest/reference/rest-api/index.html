@@ -3470,7 +3470,7 @@ an outbound model request.</p>
 <tr>
 <td>GET</td>
 <td><code>/admin/audit-events/verify</code></td>
-<td>Verify the audit log's hash chain for tampering. With an <code>object_lock</code> anchor, <code>anchors</code> reads the published heads back and reports each as present / purged / missing / malformed (<code>unavailable</code> when the store cannot be read), and matches scrub receipts against scrub events (<code>unanchored_scrub_count</code>). <code>scrubbed_count</code> counts rows vouched for by a scrub record.</td>
+<td>Verify the audit log's hash chain for tampering. <code>broken</code> with a null <code>first_break</code> means every link holds but <code>unreached_count</code> hashed events are not in the chain. With an <code>object_lock</code> anchor, <code>anchors</code> reads the published heads back and reports each as present / purged / missing / malformed (<code>unavailable</code> when the store cannot be read), and matches scrub receipts against scrub events (<code>unanchored_scrub_count</code>). <code>scrubbed_count</code> counts rows vouched for by a scrub record.</td>
 </tr>
 <tr>
 <td>POST</td>

@@ -3095,6 +3095,7 @@ section below.</p>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
 <ul>
 <li><code>orjson</code> is no longer installed. Its 3.13.0 release has four advisories with no fixed release (PYSEC-2026-4403, 4404, 4405 and 4406), and DataQ reached it only through the Trino client, which now parses the Trino server's responses with Python's own <code>json</code> module. The dependency audit ignores no advisories.</li>
+<li><strong>Verifying the audit chain now finds events inserted beside it.</strong> A hashed event that the chain does not link to, such as a fork or a row written directly to the table, used to leave the answer at "intact". It is now reported as broken, with the number of such events and the ids of the newest, in the API (<code>unreached_count</code>, <code>unreached_event_ids</code>), on the Admin page and in the daily check's error log.</li>
 </ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">¶</a></h3>
 <ul>

@@ -13,6 +13,7 @@ section below.
 ### Security
 
 - `orjson` is no longer installed. Its 3.13.0 release has four advisories with no fixed release (PYSEC-2026-4403, 4404, 4405 and 4406), and DataQ reached it only through the Trino client, which now parses the Trino server's responses with Python's own `json` module. The dependency audit ignores no advisories.
+- **Verifying the audit chain now finds events inserted beside it.** A hashed event that the chain does not link to, such as a fork or a row written directly to the table, used to leave the answer at "intact". It is now reported as broken, with the number of such events and the ids of the newest, in the API (`unreached_count`, `unreached_event_ids`), on the Admin page and in the daily check's error log.
 
 ### Added
 
