@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 
-from backend.app.db.models import PipelineRun, Run
+from backend.app.db.models import Connection, PipelineRun, Run
 from backend.app.orchestration.base import RunUpdate
 from backend.app.orchestration.dbt import DbtConfig, DbtProvider
 from backend.app.services import orchestration_service
@@ -116,6 +117,24 @@ def test_the_import_is_off_by_default() -> None:
     assert on.import_test_results is True
 
 
+def test_the_setting_must_be_a_real_boolean() -> None:
+    # The stored config is read by key, so a coerced "true" would save and still read as off.
+    with pytest.raises(ValidationError):
+        DbtConfig.model_validate(
+            {
+                "project_name": "p",
+                "artifacts_uri": "file:///d",
+                "jobs": ["j"],
+                "import_test_results": "true",
+            }
+        )
+
+
+def test_an_unregistered_provider_type_reads_as_off() -> None:
+    connection = Connection(type="not-a-provider", config={"import_test_results": True})
+    assert importer.import_reader(connection) is None
+
+
 # ── dispatch ──────────────────────────────────────────────────────────────────
 
 
@@ -207,6 +226,33 @@ def test_a_run_whose_artefacts_match_is_imported(world: _World, tmp_path: Path, 
     state = stored.test_results_import or {}
     assert (state["status"], state["imported"]) == ("imported", 10)
     assert world.db.scalars(select(Run).where(Run.triggered_by.like("import:%"))).all()
+
+
+def test_a_run_queued_again_keeps_its_first_report(
+    world: _World, tmp_path: Path, hooks: Any, spy: _Spy
+) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world)
+    assert _import(world, run) == "imported"
+    first = world.db.get(PipelineRun, run.id)
+    assert first is not None
+    report = dict(first.test_results_import or {})
+    assert _import(world, run, now=NOW + timedelta(minutes=10)) == "imported"
+    again = world.db.get(PipelineRun, run.id)
+    assert again is not None and again.test_results_import == report
+
+    orchestration_service.ingest_event(
+        world.db,
+        provider_impl=DbtProvider(),
+        update=RunUpdate(
+            provider_run_id=_INVOCATION,
+            pipeline_or_dag_id=_JOB,
+            resource_name="shop",
+            status="failed",
+        ),
+        secret_store=_secrets(),
+    )
+    assert not [c for c in spy.calls if c[0] == "import_test_results"]
 
 
 def test_missing_artefacts_stay_pending_then_give_up_after_a_day(

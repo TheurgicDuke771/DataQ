@@ -387,11 +387,12 @@ def _dispatch_test_results_import(
     """Queue the import of a finished run's test results (ADR 0057 §1), when the provider can
     read them and the connection opted in. A failed run has results too: a failing test is
     what fails it. Fail-open: the import never affects ingestion."""
-    if getattr(provider_impl, "read_test_results", None) is None:
-        return
-    if (connection.config or {}).get("import_test_results") is not True:
-        return
     if pipeline_run.status not in ("succeeded", "failed"):
+        return
+    state = pipeline_run.test_results_import or {}
+    from backend.app.services.test_results_import import FINAL_STATUSES, import_reader
+
+    if state.get("status") in FINAL_STATUSES or import_reader(connection) is None:
         return
     from backend.app.worker.celery_app import celery_app
 

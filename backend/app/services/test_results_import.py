@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -45,7 +45,7 @@ from backend.app.orchestration.base import (
     ExternalTestResult,
     ExternalTestsUnavailable,
 )
-from backend.app.orchestration.registry import get_orchestration_provider
+from backend.app.orchestration.registry import UnsupportedProviderError, get_orchestration_provider
 from backend.app.services import incident_service, owner_routing, result_rollup
 from backend.app.services.coverage_service import target_for_asset
 from backend.app.services.run_service import recorded_outcome_values
@@ -54,6 +54,8 @@ log = get_logger(__name__)
 
 #: How long a run's artefacts may take to arrive before the miss is final (ADR 0057 §1).
 PENDING_WINDOW = timedelta(hours=24)
+#: Outcomes a later attempt never changes.
+FINAL_STATUSES = frozenset({"imported", "unavailable", "failed"})
 #: Pending runs retried per sweep, oldest first.
 RETRY_BATCH = 100
 _DETAIL_MAX = 300
@@ -552,6 +554,19 @@ def _after_run(session: Session, run_id: uuid.UUID) -> None:
     owner_routing.route_opened_incidents(session, opened)
 
 
+def import_reader(connection: Connection) -> Callable[..., Any] | None:
+    """The provider's ``read_test_results`` when the connection opted in, else None. The one
+    place the capability and the ``import_test_results`` setting are checked (ADR 0057 §1-2)."""
+    if (connection.config or {}).get("import_test_results") is not True:
+        return None
+    try:
+        provider_impl = get_orchestration_provider(connection.type)
+    except UnsupportedProviderError:
+        return None
+    reader = getattr(provider_impl, "read_test_results", None)
+    return reader if callable(reader) else None
+
+
 def import_pipeline_run(
     session: Session, *, pipeline_run_id: uuid.UUID, secret_store: SecretStore, now: datetime
 ) -> str:
@@ -563,17 +578,14 @@ def import_pipeline_run(
     pipeline_run = session.get(PipelineRun, pipeline_run_id)
     if pipeline_run is None:
         return "not_found"
+    state = pipeline_run.test_results_import or {}
+    if state.get("status") in FINAL_STATUSES:
+        # Queued again (a redelivered callback, a poll after the callback): the first outcome
+        # stands, and a replay never overwrites its report.
+        return str(state["status"])
     connection = session.get(Connection, pipeline_run.connection_id)
-    reader = (
-        getattr(get_orchestration_provider(connection.type), "read_test_results", None)
-        if connection is not None
-        else None
-    )
-    if (
-        connection is None
-        or reader is None
-        or (connection.config or {}).get("import_test_results") is not True
-    ):
+    reader = import_reader(connection) if connection is not None else None
+    if connection is None or reader is None:
         # Turned off since it was queued: what was imported stays, and nothing is retried.
         _record(session, pipeline_run, pending_since=None, state=pipeline_run.test_results_import)
         return "off"
