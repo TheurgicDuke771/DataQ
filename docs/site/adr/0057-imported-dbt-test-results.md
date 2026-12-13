@@ -189,6 +189,17 @@ Constraints already in force:
         so it changes only through an admin's connection edit. It lands with the worker wiring.
       - The project guide's list of provider responsibilities is updated in the PR that adds
         `read_test_results`, since that is the first code to carry the responsibility.
+    - *As shipped (importer):*
+      - `external_ref` also records the `job` that imported the test. A test is disabled as
+        removed only by a later run of the same job, whose manifest lists every test that job's
+        project defines. A run that selected only some tests disables nothing, and neither does
+        a batch that names no tests at all. A disabled test is marked `removed` and is enabled
+        again when it comes back. A check a person disabled stays disabled.
+      - A test whose node has no asset under the resolved namespace is reported as `no_asset`,
+        apart from `no_datasource_connection`.
+      - A person's dimension override and switch survive every later import. A disabled check's
+        result is not recorded, as the run path skips a disabled check.
+      - dbt's free-text `message` never leaves the provider: the batch has no field for it.
 
 ## Consequences
 
