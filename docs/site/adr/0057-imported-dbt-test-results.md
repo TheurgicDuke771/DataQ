@@ -190,15 +190,29 @@ Constraints already in force:
       - The project guide's list of provider responsibilities is updated in the PR that adds
         `read_test_results`, since that is the first code to carry the responsibility.
     - *As shipped (importer):*
-      - `external_ref` also records the `job` that imported the test. A test is disabled as
-        removed only by a later run of the same job, whose manifest lists every test that job's
-        project defines. A run that selected only some tests disables nothing, and neither does
-        a batch that names no tests at all. A disabled test is marked `removed` and is enabled
-        again when it comes back. A check a person disabled stays disabled.
-      - A test whose node has no asset under the resolved namespace is reported as `no_asset`,
-        apart from `no_datasource_connection`.
+      - `external_ref` also records the orchestration `connection_id` and the `job` that
+        imported the test.
+        - A test is disabled as removed only by a later run of the same job on the same
+          connection, whose manifest lists every test that project defines.
+        - A test that lands in another suite because its model moved is disabled in the old one.
+        - A run that selected only some tests disables nothing, and neither does a batch that
+          names no tests.
+        - Only checks still enabled are disabled and marked `removed`, and only those are enabled
+          again when the test returns. A check a person disabled stays disabled.
+      - Unplaced tests are reported under more reasons:
+        - `unknown_node` and `unnamed_node`, apart from `no_attachment`, when the node is not
+          among the batch's datasets or has no name;
+        - `no_asset`, apart from `no_datasource_connection`.
+      - Each suite commits on its own and runs its post-run hooks straight away, with a rollback
+        between hooks. A suite that fails is counted in the report's `failed` and does not stop
+        the others.
+      - A test sent twice is imported once and counted under `duplicates`.
+      - A replayed invocation changes nothing, not even the checks.
       - A person's dimension override and switch survive every later import. A disabled check's
-        result is not recorded, as the run path skips a disabled check.
+        result is not recorded, since the run path skips a disabled check, and is counted under
+        `not_recorded_disabled`. A suite whose checks are all disabled gets no run.
+      - The provider supplies each test's dimension, so the dbt table lives with the dbt provider
+        and the importer names no provider.
       - dbt's free-text `message` never leaves the provider: the batch has no field for it.
 
 ## Consequences

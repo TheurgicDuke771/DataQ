@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from backend.app.alerting import dispatch as alert_dispatch
 from backend.app.db.models import (
@@ -22,6 +22,7 @@ from backend.app.db.models import (
     Check,
     Connection,
     Incident,
+    Notification,
     Result,
     Run,
     Suite,
@@ -180,6 +181,7 @@ def test_a_real_run_lands_on_its_assets_as_read_only_checks(
     assert (failing.expectation_type, failing.dimension) == ("accepted_values", "validity")
     assert failing.external_ref == {
         "provider": "dbt",
+        "connection_id": str(world.dbt.id),
         "job": _JOB,
         "unique_id": (failing.external_ref or {})["unique_id"],
         "test_type": "accepted_values",
@@ -351,7 +353,7 @@ def test_tests_that_cannot_be_placed_are_counted_by_reason(
         virtual_nodes=frozenset({"model.p.eph"}),
     )
     report = importer.import_batch(world.db, connection=world.dbt, batch=unplaced)
-    assert report.unmapped == {"no_attachment": 2, "ephemeral": 1}
+    assert report.unmapped == {"no_attachment": 1, "unknown_node": 1, "ephemeral": 1}
     assert report.imported == 1
 
 
@@ -415,9 +417,19 @@ def test_the_report_is_json(world: _World, tmp_path: Path, hooks: Any) -> None:
     assert len(stored["runs"]) == 2
 
 
-@pytest.mark.parametrize(("test_type", "dimension"), sorted(importer.TEST_TYPE_DIMENSIONS.items()))
-def test_every_mapped_dimension_is_a_real_one(test_type: str, dimension: str) -> None:
-    assert importer._dimension(test_type) == dimension
+def test_a_dimension_outside_the_vocabulary_is_unclassified(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    batch = _real_batch(tmp_path)
+    batch = dataclasses.replace(
+        batch,
+        results=tuple(
+            dataclasses.replace(r, dimension="freshness") if r.name == _FAILING else r
+            for r in batch.results
+        ),
+    )
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    assert world.checks(_REVENUE)[_FAILING].dimension is None
 
 
 @pytest.mark.parametrize(
@@ -428,6 +440,13 @@ def test_every_mapped_dimension_is_a_real_one(test_type: str, dimension: str) ->
         ("fail", 9, "fail", 9, {"evaluated_by": "dbt", "failures": 9}),
         ("error", None, "error", None, {"evaluated_by": "dbt", "reason": "external_test_error"}),
         ("skipped", None, "skip", None, {"evaluated_by": "dbt", "reason": "external_test_skipped"}),
+        (
+            "a-new-word",
+            None,
+            "error",
+            None,
+            {"evaluated_by": "dbt", "reason": "external_test_error"},
+        ),
     ],
 )
 def test_each_status_becomes_a_result(
@@ -462,3 +481,211 @@ def test_one_jobs_project_does_not_disable_anothers_tests(
     world.db.expire_all()
     assert report.checks_disabled == 0
     assert all(c.enabled for c in world.checks(_REVENUE).values())
+
+
+def _with(batch: ExternalTestBatch, **changes_by_name: dict[str, Any]) -> ExternalTestBatch:
+    return dataclasses.replace(
+        batch,
+        results=tuple(
+            dataclasses.replace(r, **changes_by_name[r.name]) if r.name in changes_by_name else r
+            for r in batch.results
+        ),
+    )
+
+
+_CUSTOMERS_NOT_NULL = "not_null_mart_customer_orders_customer_id"
+
+
+def test_a_test_sent_twice_is_imported_once(world: _World, tmp_path: Path, hooks: Any) -> None:
+    batch = _real_batch(tmp_path)
+    doubled = dataclasses.replace(batch, results=batch.results + batch.results[:3])
+    report = importer.import_batch(world.db, connection=world.dbt, batch=doubled)
+    assert (report.duplicates, report.imported, report.failed) == (3, 10, 0)
+
+
+def test_one_suites_failure_keeps_the_others_and_their_incidents(
+    world: _World, tmp_path: Path, hooks: list[uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A suite that fails is counted; the ones that committed still run their hooks."""
+    customers = world.assets[_CUSTOMERS].id
+    real = importer._write_run
+
+    def failing_for_customers(session: Any, suite: Suite, *args: Any, **kwargs: Any) -> Any:
+        if suite.asset_id == customers:
+            raise RuntimeError("the database went away")
+        return real(session, suite, *args, **kwargs)
+
+    monkeypatch.setattr(importer, "_write_run", failing_for_customers)
+    report = importer.import_batch(world.db, connection=world.dbt, batch=_real_batch(tmp_path))
+
+    assert (report.imported, report.failed) == (7, 3)
+    assert len(report.run_ids) == 1 and hooks == report.run_ids
+    failing = world.checks(_REVENUE)[_FAILING]
+    assert world.db.scalar(select(Incident).where(Incident.check_id == failing.id)) is not None
+    assert world.db.scalar(select(Suite).where(Suite.asset_id == customers)) is None
+
+
+def test_a_hook_that_breaks_its_transaction_does_not_break_the_next_run(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The alert publisher logs and swallows its error without rolling back."""
+
+    def broken_publish(session: Any, *, run_id: uuid.UUID) -> bool:
+        try:
+            session.execute(text("SELECT 1 / 0"))
+        except Exception:
+            return False
+        return True
+
+    monkeypatch.setattr(alert_dispatch, "publish_run_outcome", broken_publish)
+    owner = User(aad_object_id=uuid.uuid4().hex, email=f"{uuid.uuid4().hex}@x.io")
+    world.db.add(owner)
+    world.db.flush()
+    world.assets[_CUSTOMERS].owner_user_id = owner.id
+    world.db.commit()
+    batch = _real_batch(tmp_path)
+    # The first suite opens no incident, so nothing after its broken publish rolls back.
+    passing = {r.name: {"status": "pass", "failures": 0} for r in batch.results}
+    batch = _with(batch, **{**passing, _CUSTOMERS_NOT_NULL: {"status": "fail", "failures": 2}})
+    assert batch.results[0].attached_to != batch.results[-1].attached_to
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    incident = world.db.scalar(
+        select(Incident).where(
+            Incident.check_id == world.checks(_CUSTOMERS)[_CUSTOMERS_NOT_NULL].id
+        )
+    )
+    assert incident is not None
+    told = world.db.scalars(
+        select(Notification.user_id).where(Notification.incident_id == incident.id)
+    ).all()
+    assert owner.id in told
+
+
+def test_another_connections_job_of_the_same_name_disables_nothing_here(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    batch = _real_batch(tmp_path)
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    other = Connection(
+        name=f"dbt-{uuid.uuid4().hex[:8]}",
+        type="dbt",
+        env="dev",
+        config={**world.dbt.config, "project_name": "billing"},
+        secret_ref="kv-dbt-2",
+        created_by=world.datasource.created_by,
+    )
+    world.db.add(other)
+    world.db.commit()
+    unrelated = dataclasses.replace(
+        batch, provider_run_id="inv-b", results=(), known_tests=frozenset({"test.other.x"})
+    )
+    report = importer.import_batch(world.db, connection=other, batch=unrelated)
+    world.db.expire_all()
+    assert report.checks_disabled == 0
+    assert all(c.enabled for c in world.checks(_REVENUE).values())
+
+
+def test_a_check_a_person_switched_off_stays_off_through_removal_and_return(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    batch = _real_batch(tmp_path)
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    check = world.checks(_REVENUE)[_FAILING]
+    check.enabled = False
+    world.db.commit()
+    gone = (check.external_ref or {})["unique_id"]
+    removed = dataclasses.replace(
+        batch,
+        provider_run_id="inv-2",
+        results=tuple(r for r in batch.results if r.unique_id != gone),
+        known_tests=batch.known_tests - {gone},
+    )
+    assert importer.import_batch(world.db, connection=world.dbt, batch=removed).checks_disabled == 0
+    importer.import_batch(
+        world.db, connection=world.dbt, batch=dataclasses.replace(batch, provider_run_id="inv-3")
+    )
+    world.db.expire_all()
+    assert world.checks(_REVENUE)[_FAILING].enabled is False
+
+
+def test_a_suite_whose_checks_are_all_off_writes_no_run(
+    world: _World, tmp_path: Path, hooks: list[uuid.UUID]
+) -> None:
+    batch = _real_batch(tmp_path)
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    for check in world.checks(_CUSTOMERS).values():
+        check.enabled = False
+    world.db.commit()
+    hooks.clear()
+    report = importer.import_batch(
+        world.db, connection=world.dbt, batch=dataclasses.replace(batch, provider_run_id="inv-2")
+    )
+    assert (report.imported, report.not_recorded_disabled) == (7, 3)
+    customers_suite = world.suite(_CUSTOMERS).id
+    assert not world.db.scalar(
+        select(func.count())
+        .select_from(Run)
+        .where(Run.suite_id == customers_suite, Run.triggered_by.like("%inv-2"))
+    )
+    assert len(hooks) == 1
+
+
+def test_a_test_whose_model_moved_leaves_no_stale_check_behind(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    batch = _real_batch(tmp_path)
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    customers_node = next(r.attached_to for r in batch.results if r.name == _CUSTOMERS_NOT_NULL)
+    moved = _with(
+        dataclasses.replace(batch, provider_run_id="inv-2"),
+        **{_FAILING: {"attached_to": customers_node}},
+    )
+    report = importer.import_batch(world.db, connection=world.dbt, batch=moved)
+    world.db.expire_all()
+    assert report.checks_disabled == 1
+    assert world.checks(_REVENUE)[_FAILING].enabled is False
+    assert world.checks(_CUSTOMERS)[_FAILING].enabled is True
+
+
+def test_a_replay_changes_no_check(world: _World, tmp_path: Path, hooks: Any) -> None:
+    batch = _real_batch(tmp_path)
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    check = world.checks(_REVENUE)[_FAILING]
+    check.enabled = False
+    check.external_ref = {**(check.external_ref or {}), "removed": True}
+    world.db.commit()
+    importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    world.db.expire_all()
+    assert world.checks(_REVENUE)[_FAILING].enabled is False
+
+
+def test_only_an_orchestration_connection_imports(world: _World, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="not an orchestration connection"):
+        importer.import_batch(world.db, connection=world.datasource, batch=_real_batch(tmp_path))
+
+
+def test_the_provider_name_comes_from_the_connection(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    world.dbt.type = "airflow"
+    world.db.commit()
+    report = importer.import_batch(world.db, connection=world.dbt, batch=_real_batch(tmp_path))
+    run = world.db.get(Run, report.run_ids[0])
+    assert run is not None and (run.triggered_by or "").startswith("import:airflow:")
+    check = world.checks(_REVENUE)[_FAILING]
+    assert (check.external_ref or {})["provider"] == "airflow"
+    assert world.suite(_REVENUE).name.startswith("airflow tests: ")
+
+
+def test_a_run_with_no_times_is_still_dated(world: _World, tmp_path: Path, hooks: Any) -> None:
+    batch = _real_batch(tmp_path)
+    undated = dataclasses.replace(
+        batch,
+        generated_at=None,
+        results=tuple(
+            dataclasses.replace(r, started_at=None, completed_at=None) for r in batch.results
+        ),
+    )
+    report = importer.import_batch(world.db, connection=world.dbt, batch=undated)
+    run = world.db.get(Run, report.run_ids[0])
+    assert run is not None and run.started_at is not None and run.finished_at is not None

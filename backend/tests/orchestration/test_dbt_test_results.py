@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from backend.app.core import artifacts
+from backend.app.db.models import DQ_DIMENSIONS
 from backend.app.lineage import dbt_manifest
 from backend.app.orchestration import dbt as dbt_mod
 from backend.app.orchestration.base import (
@@ -345,3 +346,13 @@ def test_the_batch_knows_every_test_the_project_defines(tmp_path: Path) -> None:
     assert isinstance(batch, ExternalTestBatch)
     assert [r.unique_id for r in batch.results] == [_NOT_NULL]
     assert len(batch.known_tests) == 5 and _NOT_NULL in batch.known_tests
+
+
+def test_every_dbt_dimension_is_one_of_ours() -> None:
+    assert set(dbt_mod.TEST_TYPE_DIMENSIONS.values()) <= set(DQ_DIMENSIONS)
+
+
+def test_a_test_carries_the_dimension_its_type_measures(tmp_path: Path) -> None:
+    tests = _by_name(_outcomes(tmp_path))
+    assert tests["accepted_values_mart_order_revenue_line_count__1"].dimension == "validity"
+    assert tests["assert_line_count_not_negative"].dimension is None  # singular: unclassified
