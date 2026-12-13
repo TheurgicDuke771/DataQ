@@ -2139,7 +2139,8 @@ def list_schedules(
     is why a disabled schedule's is masked rather than shown as overdue.)
 
     ``last_run_at`` is when the schedule last started a run, not
-    whether the run succeeded (see ``list_runs``).
+    whether the run succeeded or even reached a worker: one the queue refused is a
+    failed run in ``list_runs``, not a skip.
 
     For 'why didn't it run at 09:00?', read ``last_skipped_at`` and
     ``last_skip_reason``: a due tick that started nothing. ``run_in_flight`` means
@@ -2151,7 +2152,8 @@ def list_schedules(
     recent skip is kept**: it is not a count, and it says nothing about earlier
     ones. Ticks missed while the schedule was disabled or the dispatcher was down
     are not skips and are not recorded, so ``null`` does not prove every
-    occurrence ran.
+    occurrence ran. Nor is a schedule DataQ turned off because its cron can no
+    longer fire: that one reads ``enabled: false`` with no reason here.
 
     A disabled schedule still exists and still reads back here — it simply does
     not fire, so do not describe a suite as unscheduled on the strength of a row
@@ -3722,7 +3724,8 @@ def create_schedule(
     ``enabled=true`` starts it firing and reports the resolved fire time then.
 
     A suite may be scheduled before its run target is configured; the dispatcher
-    re-checks at fire time and skips if it is still unset. Requires edit access.
+    re-checks at fire time and skips if it is still unset, which ``list_schedules``
+    shows as ``last_skip_reason: invalid_target``. Requires edit access.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
     # The same screen `update_schedule` applies to the same two columns. Cron and
@@ -3788,7 +3791,8 @@ def update_schedule(
     interpretation and the cron is only the input. When it is ``null`` the
     schedule is paused: say that instead of naming a time, and note that
     retiming a paused schedule stores the new cadence without scheduling
-    anything until it is re-enabled.
+    anything until it is re-enabled. ``last_run_at``, ``last_skipped_at`` and
+    ``last_skip_reason`` come back too and mean what they do in ``list_schedules``.
 
     **Resuming a paused schedule re-bases it; it does not backfill.** Runs that
     would have happened while it was paused do not happen retroactively — the
