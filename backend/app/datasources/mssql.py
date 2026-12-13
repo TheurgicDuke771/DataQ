@@ -514,6 +514,7 @@ MSSQL = MssqlEngineSpec(
         ),
     ),
     column_caps=_column_caps,
+    column_names_case_insensitive=True,
     session_schema=False,
     # #1401: the password (or the token minted from the client secret) goes to host:port; the
     # client secret itself goes to tenant_id's token endpoint as client_id; auth_type decides
