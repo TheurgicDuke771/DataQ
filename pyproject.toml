@@ -22,12 +22,12 @@ dependencies = [
     "redis==7.4.1",
     "croniter==7.0.0",  # cron-expression parsing for suite run schedules (A7)
     # ── Database ──
-    "sqlalchemy==2.0.57",
+    "sqlalchemy==2.0.59",
     "alembic==1.20.1",
     "psycopg2-binary==2.9.13",  # swap for psycopg2 in the production image
     # ── Config / validation ──
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
     # ── DQ engine (PINNED — GX v1 API drifts across point releases) ──
     "great-expectations==1.17.2",
     # ── Observability ──
@@ -35,7 +35,7 @@ dependencies = [
     "opentelemetry-sdk==1.45.2",  # spans (A3) + logs (#524) — vendor-neutral core, ADR 0010
     "opentelemetry-instrumentation-fastapi==0.66b2",  # server span per request
     "opentelemetry-instrumentation-celery==0.66b2",  # span per task run
-    "azure-monitor-opentelemetry-exporter==1.0.0b59",  # Azure backend for spans + logs (exporter ONLY, not the distro — it would double-configure the log pipeline)
+    "azure-monitor-opentelemetry-exporter==1.0.0b60",  # Azure backend for spans + logs (exporter ONLY, not the distro — it would double-configure the log pipeline)
     "opentelemetry-exporter-otlp-proto-http==1.45.2",  # generic OTLP/HTTP backend for spans + logs (#589) — any OTLP consumer (Tempo/Jaeger/Datadog), vendor-neutral (ADR 0010)
     # ── Auth / secrets ──
     "fastapi-azure-auth==5.3.0",
@@ -50,13 +50,13 @@ dependencies = [
     "cryptography==50.0.2",  # direct floor — transitive (snowflake/pyOpenSSL/azure/GX); pins past PYSEC-2026-3552 (49.0.0). Needs pyOpenSSL≥26.4.0, which lifts its cryptography<50 cap to <51
     "azure-storage-blob==12.31.1",  # ADLS Gen2
     "boto3==1.44.21",  # S3, AWS Secrets Manager (SecretStore)
-    "google-cloud-storage==3.17.1",  # Google Cloud Storage flat files (#1683) — the JSON-API client, used directly like boto3/azure-storage-blob (gcsfs was rejected: its 2026.10 default wraps every call in a gRPC storage-control probe that times out 60 s per bucket on any non-Google endpoint). Apache-2.0; pulls google-auth, google-api-core, google-cloud-core, google-resumable-media, google-crc32c, googleapis-common-protos, proto-plus (all Apache-2.0), protobuf (BSD-3-Clause), pyasn1/pyasn1-modules (BSD), cachetools (MIT)
+    "google-cloud-storage==3.18.0",  # Google Cloud Storage flat files (#1683) — the JSON-API client, used directly like boto3/azure-storage-blob (gcsfs was rejected: its 2026.10 default wraps every call in a gRPC storage-control probe that times out 60 s per bucket on any non-Google endpoint). Apache-2.0; pulls google-auth, google-api-core, google-cloud-core, google-resumable-media, google-crc32c, googleapis-common-protos, proto-plus (all Apache-2.0), protobuf (BSD-3-Clause), pyasn1/pyasn1-modules (BSD), cachetools (MIT)
     "databricks-sql-connector==4.10.0",  # Unity Catalog. 4.7.0 lifted its oauthlib<4 cap to <5 (#2260). Changelog 4.6→4.8 lists nothing breaking; the new geospatial / catalog-escaping options are opt-in, default off. It also widens thrift to <0.26 — held below (thrift pin)
     "oauthlib==4.0.1",  # direct floor — transitive (databricks-sql-connector, requests-oauthlib→msrest→azure-monitor exporter); pins past CVE-2026-49265, a.k.a. PYSEC-2026-4114 / GHSA-xpv3-w29h-x7cv (#2260). 4.0's breaking changes are authorization-SERVER side (DataQ only ever acts as a client), plus the removal of prepare_token_revocation_request(callback=), which nothing in DataQ, the connector, requests-oauthlib or msrest calls. BSD-3-Clause
     "thrift==0.25.0",  # direct pin — transitive (databricks-sql-connector), the wire library under every Unity Catalog query. Connector 4.7+ allows 0.25, but that is a driver-boundary change no live UC lane can verify yet (#2224), so it is held at the version every test ran against until #2575. Apache-2.0
     "databricks-sqlalchemy==2.0.10",  # the SQLAlchemy 'databricks' dialect — SPLIT OUT of the connector in 4.x (#535); bump the pair together
     "pyarrow==26.0.1",  # Parquet flat-file IO (read_parquet/profiler) — was a databricks-sql-connector transitive until its 4.x dropped it (#201)
-    "pandas==3.1.0",  # every frame lane + GX's own. Pinned like GX (CLAUDE.md §11): it arrived transitively, and once the image/CI (pandas 3) and a dev env (2.2.3) ran different MAJORS — pandas 3 changed the default string dtype and datetime units (#2148). BSD-3-Clause
+    "pandas==3.1.2",  # every frame lane + GX's own. Pinned like GX (CLAUDE.md §11): it arrived transitively, and once the image/CI (pandas 3) and a dev env (2.2.3) ran different MAJORS — pandas 3 changed the default string dtype and datetime units (#2148). BSD-3-Clause
     "numpy==2.5.5",  # under pandas/pyarrow/GX; pinned with pandas so the two move together (#2148). BSD-3-Clause
     "pyiceberg[pyarrow]==0.12.0",  # native Iceberg read (ADR 0030, #716) — v2 baseline; verified against pyarrow 25.0.1 + GX 1.17.2, CVE-clean per pip-audit. 0.12.0 needs pyarrow>=18 and drops pyiceberg-core from the [pyarrow] extra (write/datafusion only, never the read path). Two silent behaviour changes for a BYO catalog: a REST catalog's `rest-scan-planning-enabled` is renamed `scan-planning-mode` (client|server) and the old key is IGNORED, so a deployment that set it true loses server-side planning; a SqlCatalog whose DB predates 0.12.0 runs in "v0 mode" and WARNs per construction (#2032) — migrating means schema_version='v1', which is a DDL write
     "PyMySQL==1.2.4",  # MySQL / MariaDB datasource (#1684). MIT (License-Expression, verified from the package metadata). NEVER mysqlclient or mysql-connector-python — both GPL (rule 40). caching_sha2_password over non-TLS needs `cryptography` (pinned above)
@@ -88,16 +88,16 @@ typecheck = [
     "httpx==0.29.0",
     "psycopg2-binary==2.9.13",
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
     "redis==7.4.1",
-    "sqlalchemy==2.0.57",
+    "sqlalchemy==2.0.59",
     "structlog==26.1.0",
     "types-jsonschema==4.26.0.20261006",
     "types-openpyxl==3.1.5.20261204",
     "types-PyYAML==6.0.12.20261122",
 ]
 tooling = [
-    "black==26.10.1",
+    "black==26.12.0",
     "ruff==0.17.6",
     "mypy==2.4.1",
     "bandit[toml]==1.9.4",
