@@ -56,6 +56,9 @@ class ExternalTestResult:
     status: str
     failures: int | None
     execution_time_s: float | None
+    #: The data-quality dimension the provider's test type measures (ADR 0057 §8), or None
+    #: when it has no mapping: an unclassified test, never a default.
+    dimension: str | None = None
     #: When the test's query ran; None when it never did (a skipped test).
     started_at: datetime | None = None
     completed_at: datetime | None = None

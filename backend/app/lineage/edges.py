@@ -56,7 +56,7 @@ def _refresh_dbt_edges(
     canonical: dict[str, str] = {}
     names: set[str] = set()
     for uid, ident in graph.nodes.items():
-        name = _canonical_name(graph.adapter_type, ident)
+        name = canonical_name(graph.adapter_type, ident)
         if name:
             canonical[uid] = name
             names.add(name)
@@ -64,7 +64,7 @@ def _refresh_dbt_edges(
         log.warning("dbt_lineage_empty_graph", connection_id=str(connection.id))
         return None
 
-    namespace = _resolve_namespace(session, connection=connection, names=sorted(names))
+    namespace = resolve_namespace(session, connection=connection, names=sorted(names))
     if namespace is None:
         log.warning(
             "dbt_lineage_no_namespace_anchor",
@@ -111,7 +111,7 @@ def _refresh_dbt_edges(
     return int(live)
 
 
-def _canonical_name(adapter_type: str, ident: NodeIdentity) -> str:
+def canonical_name(adapter_type: str, ident: NodeIdentity) -> str:
     """Canonicalize a node identity to its OpenLineage ``name`` string."""
     if adapter_type == "snowflake":
         return format_snowflake_name(ident.database, ident.schema, ident.name)
@@ -120,7 +120,7 @@ def _canonical_name(adapter_type: str, ident: NodeIdentity) -> str:
     return ".".join(part for part in (ident.database, ident.schema, ident.name) if part)
 
 
-def _resolve_namespace(session: Session, *, connection: Connection, names: list[str]) -> str | None:
+def resolve_namespace(session: Session, *, connection: Connection, names: list[str]) -> str | None:
     """The OL namespace to file this manifest's assets under."""
     pinned = connection.config.get("lineage_namespace")
     if isinstance(pinned, str) and pinned.strip():

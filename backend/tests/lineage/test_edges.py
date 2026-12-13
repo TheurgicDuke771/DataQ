@@ -384,13 +384,13 @@ def test_anchor_tie_break_is_deterministic(db_session: Any, monkeypatch: Any) ->
 
 
 def test_databricks_adapter_folds_lowercase() -> None:
-    from backend.app.lineage.edges import _canonical_name
+    from backend.app.lineage.edges import canonical_name
     from backend.app.lineage.identity import NodeIdentity
 
     ident = NodeIdentity(database="Main", schema="Analytics", name="Orders")
     # databricks/spark fold to lower (matching suite-resolved UC assets), snowflake
     # to upper, other adapters verbatim.
-    assert _canonical_name("databricks", ident) == "main.analytics.orders"
-    assert _canonical_name("spark", ident) == "main.analytics.orders"
-    assert _canonical_name("snowflake", ident) == "MAIN.ANALYTICS.ORDERS"
-    assert _canonical_name("postgres", ident) == "Main.Analytics.Orders"
+    assert canonical_name("databricks", ident) == "main.analytics.orders"
+    assert canonical_name("spark", ident) == "main.analytics.orders"
+    assert canonical_name("snowflake", ident) == "MAIN.ANALYTICS.ORDERS"
+    assert canonical_name("postgres", ident) == "Main.Analytics.Orders"

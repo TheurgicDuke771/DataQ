@@ -287,6 +287,36 @@ _TEST_STATUS_MAP = {
 }
 
 
+#: The dimension a dbt test type measures (ADR 0057 §8). Anything else stays unclassified.
+TEST_TYPE_DIMENSIONS: dict[str, str] = {
+    "not_null": "completeness",
+    "unique": "uniqueness",
+    "accepted_values": "validity",
+    "relationships": "integrity",
+    "dbt_utils.not_null_proportion": "completeness",
+    "dbt_utils.not_empty_string": "completeness",
+    "dbt_utils.at_least_one": "completeness",
+    "dbt_utils.unique_combination_of_columns": "uniqueness",
+    "dbt_utils.accepted_range": "validity",
+    "dbt_utils.expression_is_true": "validity",
+    "dbt_utils.not_constant": "validity",
+    "dbt_utils.relationships_where": "integrity",
+    "dbt_utils.recency": "timeliness",
+    "dbt_utils.sequential_values": "consistency",
+    "dbt_utils.equal_rowcount": "consistency",
+    "dbt_utils.fewer_rows_than": "consistency",
+    "dbt_utils.cardinality_equality": "consistency",
+    "dbt_expectations.expect_column_values_to_not_be_null": "completeness",
+    "dbt_expectations.expect_column_values_to_be_unique": "uniqueness",
+    "dbt_expectations.expect_compound_columns_to_be_unique": "uniqueness",
+    "dbt_expectations.expect_column_values_to_be_in_set": "validity",
+    "dbt_expectations.expect_column_values_to_be_between": "validity",
+    "dbt_expectations.expect_column_values_to_match_regex": "validity",
+    "dbt_expectations.expect_row_values_to_have_recent_data": "timeliness",
+    "dbt_expectations.expect_table_row_count_to_equal_other_table": "consistency",
+}
+
+
 def _test_result(test: ManifestTest, entry: dict[str, Any]) -> ExternalTestResult:
     """dbt's free-text ``message`` is not read: it can quote compiled SQL and row values
     (ADR 0057 §7)."""
@@ -300,6 +330,7 @@ def _test_result(test: ManifestTest, entry: dict[str, Any]) -> ExternalTestResul
         column=test.column,
         attached_to=test.attached_to,
         severity=test.severity,
+        dimension=TEST_TYPE_DIMENSIONS.get(test.test_type),
         status=_TEST_STATUS_MAP.get(str(entry.get("status", "")).lower(), "error"),
         failures=failures if isinstance(failures, int) and not isinstance(failures, bool) else None,
         execution_time_s=(
