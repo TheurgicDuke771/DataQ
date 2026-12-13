@@ -56,6 +56,10 @@ describe('initialConfigForType', () => {
     });
   });
 
+  it('seeds the dbt test-results import off: a connection opts in deliberately', () => {
+    expect(initialConfigForType('dbt')).toMatchObject({ import_test_results: false });
+  });
+
   it('is empty for a type with neither auth modes nor defaults', () => {
     expect(initialConfigForType('s3')).toEqual({});
   });

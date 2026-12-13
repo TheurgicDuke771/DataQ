@@ -162,6 +162,26 @@ export interface RunProgress {
   batched_pending?: boolean;
 }
 
+/**
+ * Mirrors `TestResultsImportRead`: what importing a dbt build's own test results did (ADR 0057).
+ * `status` is `queued`, `pending` (retried for up to 24 hours), or a final `imported`, `partial`,
+ * `unavailable` or `failed`; the counts are the last attempt's.
+ */
+export interface TestResultsImport {
+  status: string;
+  reason?: string | null;
+  last_reason?: string | null;
+  detail?: string | null;
+  at?: string | null;
+  imported?: number | null;
+  already_imported?: number | null;
+  not_recorded_disabled?: number | null;
+  failed?: number | null;
+  duplicates?: number | null;
+  over_cap?: number | null;
+  unmapped?: Record<string, number>;
+}
+
 /** Mirrors `PipelineRunRead` — a monitored orchestrator run (`pipeline_runs` ≠ `runs`). */
 export interface PipelineRun {
   id: string;
@@ -180,6 +200,10 @@ export interface PipelineRun {
    * Optional only for the rolling-deploy window where a draining api revision predates the field.
    */
   triggered_run_ids?: string[];
+  /** Set when the connection imports the build's own test results; null otherwise. */
+  test_results_import?: TestResultsImport | null;
+  /** The runs that import wrote (one per asset suite), visibility-scoped; not triggered runs. */
+  imported_run_ids?: string[];
 }
 
 /**

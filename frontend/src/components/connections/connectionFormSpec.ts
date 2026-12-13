@@ -790,6 +790,16 @@ export const CONNECTION_FORM_SPECS: Record<ConnectionType, TypeSpec> = {
           'An ADLS-compatible endpoint, e.g. https://onelake.blob.fabric.microsoft.com — then ' +
           'adls://onelake/<workspace>/… names the workspace. Blank for Azure Storage.',
       },
+      {
+        name: 'import_test_results',
+        label: 'Import dbt test results',
+        type: 'toggle',
+        optional: true,
+        default: false,
+        extra:
+          "Record each build's own dbt test outcomes on their models' assets, in suites DataQ " +
+          'never runs. Reads manifest.json beside run_results.json.',
+      },
     ],
     auth: [
       {

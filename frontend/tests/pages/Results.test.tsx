@@ -331,6 +331,32 @@ describe('Results page', () => {
     expect(screen.queryByText(/of \d+ pipeline runs/)).not.toBeInTheDocument();
   });
 
+  it("shows a dbt build's imported tests in their own column, not as DQ runs", async () => {
+    mockListRuns.mockResolvedValue(runsPage([]));
+    mockListSuites.mockResolvedValue([]);
+    mockListConnections.mockResolvedValue([]);
+    mockListPipelineRuns.mockResolvedValue(
+      pipelineRunsPage([
+        {
+          ...pipelineRun,
+          provider: 'dbt',
+          pipeline_or_dag_id: 'nightly',
+          test_results_import: { status: 'pending', reason: 'stale' },
+          imported_run_ids: [],
+        },
+      ]),
+    );
+
+    renderResults();
+    const user = setupUser();
+    await user.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
+
+    await waitFor(() => expect(screen.getByText('nightly')).toBeInTheDocument());
+    expect(screen.getByRole('columnheader', { name: 'Imported tests' })).toBeInTheDocument();
+    expect(screen.getByText('Retrying')).toBeInTheDocument();
+    expect(screen.getByText('artefacts belong to another build')).toBeInTheDocument();
+  });
+
   it('shows an honest truncation note when the monitored population exceeds the fetched page (#1108)', async () => {
     // The tab fetches one capped page; a `total` bigger than that page's length means the table is
     // silently NOT everything.
