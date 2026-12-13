@@ -301,8 +301,8 @@ parked. Weeks 5–7: ADRs 0056 (incident ownership) and 0057 (dbt test-results i
 accepted by the owner on 2026-12-12 and both were built by 2026-12-13 (#2978, #2979 closed).
 - **Active blockers:** none. The Databricks Free Edition warehouse starts again (owner signed in
   2026-12-11); it stays stopped by default.
-- **Accepted advisories:** four `orjson` 3.13.0 advisories with no fixed release are ignored by
-  ID in the pip-audit step (#2970); remove the ignores and pin the fix when it ships.
+- **Accepted advisories:** none. `orjson`, which had four advisories with no fixed release,
+  is excluded from the lock (`exclude-dependencies`); the Trino client uses the stdlib `json`.
 
 **Environment.** The project's own cloud test estate was retired 2026-10-03. Users are still
 supported on Azure and AWS at the same level, and cloud hosting is the recommended production

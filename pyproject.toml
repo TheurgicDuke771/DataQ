@@ -61,7 +61,7 @@ dependencies = [
     "pyiceberg[pyarrow]==0.12.0",  # native Iceberg read (ADR 0030, #716) — v2 baseline; verified against pyarrow 25.0.1 + GX 1.17.2, CVE-clean per pip-audit. 0.12.0 needs pyarrow>=18 and drops pyiceberg-core from the [pyarrow] extra (write/datafusion only, never the read path). Two silent behaviour changes for a BYO catalog: a REST catalog's `rest-scan-planning-enabled` is renamed `scan-planning-mode` (client|server) and the old key is IGNORED, so a deployment that set it true loses server-side planning; a SqlCatalog whose DB predates 0.12.0 runs in "v0 mode" and WARNs per construction (#2032) — migrating means schema_version='v1', which is a DDL write
     "PyMySQL==1.2.4",  # MySQL / MariaDB datasource (#1684). MIT (License-Expression, verified from the package metadata). NEVER mysqlclient or mysql-connector-python — both GPL (rule 40). caching_sha2_password over non-TLS needs `cryptography` (pinned above)
     "openpyxl==3.1.5",  # XLSX comparison-report download (ADR 0015 §4, #795) — derived on demand, never stored. MIT (rule 40); lazy-imported on the download path only
-    "trino==0.340.0",  # Trino datasource (#1685) — the client + its SQLAlchemy `trino` dialect (sqlalchemy is pinned above). Apache-2.0 (verified from the package metadata); pulls orjson (Apache-2.0 OR MIT, with MPL-2.0 vendored parts — weak copyleft, OK per rule 40), lz4/zstandard (BSD), tzlocal (MIT)
+    "trino==0.340.0",  # Trino datasource (#1685) — the client + its SQLAlchemy `trino` dialect (sqlalchemy is pinned above). Apache-2.0 (verified from the package metadata); pulls lz4/zstandard (BSD), tzlocal (MIT)
     "pyathena[SQLAlchemy]==4.4.0",  # Amazon Athena datasource (#2131) — the client + its `awsathena+rest` SQLAlchemy dialect. MIT (License-Expression, verified from the package metadata); pulls fsspec (BSD-3-Clause), tenacity (Apache-2.0), tzdata (Apache-2.0), boto3/botocore and sqlalchemy (pinned above); v4 dropped python-dateutil (#2448)
     "sqlalchemy-redshift==1.0.0",  # Amazon Redshift datasource (#1682) — the `redshift+psycopg2` SQLAlchemy dialect GX's Redshift datasource requires, plus the Amazon CA bundle the adapter verifies against. MIT (License field + classifier, verified from the package metadata); pulls only packaging + SQLAlchemy (pinned above); the driver is psycopg2 (pinned above)
     "google-cloud-bigquery==3.47.1",  # Google BigQuery datasource (#1681) — the client the dialect drives. Apache-2.0 (License field, verified from the package metadata); pulls google-api-core[grpc] → grpcio/grpcio-status (Apache-2.0), google-auth[pyopenssl] (pyOpenSSL pinned above), python-dateutil (Apache-2.0/BSD) and the google-* set google-cloud-storage already pulls. The Storage Read API extra ([bqstorage]: google-cloud-bigquery-storage) is deliberately NOT installed — results are page-fetched over REST
@@ -129,6 +129,8 @@ package = false
 default-groups = ["dev"]
 # Contributors on macOS, CI and the image on Linux; nothing resolves for other platforms.
 environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]
+# orjson is never installed: trino falls back to the stdlib json, and orjson 3.13.0 has advisories with no fix.
+exclude-dependencies = ["orjson"]
 
 # ── Black ────────────────────────────────────────────────────────────────────
 

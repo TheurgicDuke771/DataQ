@@ -300,7 +300,19 @@ def read_project(path: Path, groups: list[str]) -> list[Requirement]:
         raise SystemExit(f"{path}: {exc}") from exc
 
 
-def backend_closure(requirements: list[Requirement]) -> list[Package]:
+def read_excludes(path: Path) -> frozenset[str]:
+    """`[tool.uv] exclude-dependencies`: packages uv never installs, whoever requires them."""
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    entries = data.get("tool", {}).get("uv", {}).get("exclude-dependencies", [])
+    scoped = [e for e in entries if not isinstance(e, str)]
+    if scoped:
+        raise SystemExit(f"{path}: scoped exclude-dependencies are not supported: {scoped}")
+    return frozenset(canonicalize_name(name) for name in entries)
+
+
+def backend_closure(
+    requirements: list[Requirement], excluded: frozenset[str] = frozenset()
+) -> list[Package]:
     from packaging.requirements import Requirement
 
     pending: list[tuple[str, frozenset[str]]] = []
@@ -325,6 +337,8 @@ def backend_closure(requirements: list[Requirement]) -> list[Package]:
     while pending:
         name, extras = pending.pop()
         key = canonicalize_name(name)
+        if key in excluded:
+            continue
         try:
             dist = metadata.distribution(key)
         except metadata.PackageNotFoundError:
@@ -464,7 +478,7 @@ def main(argv: list[str]) -> int:
         else:
             groups = [] if args.no_dev else (args.group or ["dev"])
             requirements = read_project(args.project, groups)
-        packages = backend_closure(requirements)
+        packages = backend_closure(requirements, read_excludes(args.project))
         rc |= check("backend", packages, overrides)
         if args.notices and rc == 0:
             args.notices.write_text(render_notices("DataQ backend", packages), encoding="utf-8")

@@ -184,17 +184,10 @@ jobs:
         # Synchronous CVE gate against the PyPI/OSV advisory DB over every version uv.lock pins,
         # every group included: what CI, contributors and the image install (ADR 0054).
         #
-        # Accepted advisories, each with no fixed release, ignored by ID only. Remove an
+        # Accepted advisories, each with no fixed release, ignored by ID only (none today). Remove an
         # ignore when its fix ships and pin the fixed version as a direct floor.
-        # - orjson 3.13.0 (via trino; DataQ only reaches loads() on Trino server responses):
-        #   PYSEC-2026-4403/4404/4405/4406, tracked in #2970.
         run: |
-          ignores=(
-            --ignore-vuln PYSEC-2026-4403
-            --ignore-vuln PYSEC-2026-4404
-            --ignore-vuln PYSEC-2026-4405
-            --ignore-vuln PYSEC-2026-4406
-          )
+          ignores=()
           uv export --locked --all-groups --no-emit-project --format requirements.txt -o "$RUNNER_TEMP/lock.txt"
           audit() {
             pip-audit "${ignores[@]}" --disable-pip -r "$RUNNER_TEMP/lock.txt" \

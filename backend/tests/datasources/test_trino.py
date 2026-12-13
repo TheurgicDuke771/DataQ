@@ -6,6 +6,8 @@ The driver-boundary behaviour runs live in `tests/integration/test_trino_datasou
 from __future__ import annotations
 
 import importlib.metadata
+import importlib.util
+import json
 import ssl
 import uuid
 from datetime import UTC, datetime
@@ -64,10 +66,19 @@ def _config(**overrides: Any) -> TrinoConfig:
 
 
 def test_the_driver_is_the_apache_licensed_trino_client() -> None:
-    """ADR 0031: an Apache-2.0 driver (its `orjson` dependency is Apache-2.0/MIT + MPL-2.0)."""
+    """ADR 0031: an Apache-2.0 driver."""
     metadata = importlib.metadata.metadata("trino")
     assert metadata["License"] == "Apache 2.0"
     assert TRINO.drivername == "trino"
+
+
+def test_the_trino_client_parses_responses_with_the_stdlib_json() -> None:
+    """orjson is excluded from the lock (its 3.13.0 advisories have no fix), so trino's
+    `import orjson as json` falls back to the standard library."""
+    import trino.client
+
+    assert importlib.util.find_spec("orjson") is None
+    assert trino.client.json is json
 
 
 # ───────────────────────────── config ─────────────────────────────

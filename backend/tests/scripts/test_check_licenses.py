@@ -231,8 +231,8 @@ def test_main_fails_on_a_forbidden_requirement(
     req.write_text("pytest\n", encoding="utf-8")
     original = cl.backend_closure
 
-    def poisoned(requirements: list[object]) -> list[object]:
-        return [*original(requirements), _pkg("evil-sspl", "SSPL-1.0")]
+    def poisoned(requirements: list[Any], excluded: frozenset[str]) -> list[Any]:
+        return [*original(requirements, excluded), _pkg("evil-sspl", "SSPL-1.0")]
 
     monkeypatch.setattr(cl, "backend_closure", poisoned)
     notices = tmp_path / "out.md"
@@ -301,12 +301,39 @@ def test_the_backend_input_defaults_to_the_project_and_its_dev_group(
         return []
 
     monkeypatch.setattr(cl, "read_project", fake_read)
-    monkeypatch.setattr(cl, "backend_closure", lambda reqs: [])
+    monkeypatch.setattr(cl, "backend_closure", lambda reqs, excluded: [])
     monkeypatch.setattr(cl, "load_overrides", dict)
     assert cl.main(["x", "backend", *flags]) == 0
     assert seen == [groups]
 
 
+def test_backend_closure_skips_what_uv_excludes(tmp_path: Path) -> None:
+    project = tmp_path / "pyproject.toml"
+    project.write_text(
+        '[tool.uv]\nexclude-dependencies = ["Dataq_No_Such-Package"]\n', encoding="utf-8"
+    )
+    excluded = cl.read_excludes(project)
+    assert excluded == {"dataq-no-such-package"}
+    req = tmp_path / "r.txt"
+    req.write_text("dataq-no-such-package\npluggy\n", encoding="utf-8")
+    names = {p.name.lower() for p in cl.backend_closure(cl.read_requirements(req), excluded)}
+    assert names == {"pluggy"}
+
+
+def test_read_excludes_refuses_a_scoped_exclusion(tmp_path: Path) -> None:
+    project = tmp_path / "pyproject.toml"
+    project.write_text(
+        "[tool.uv]\nexclude-dependencies = "
+        '[{ package = { name = "trino" }, dependencies = ["x"] }]\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit, match="scoped exclude-dependencies"):
+        cl.read_excludes(project)
+    project.write_text("[project]\n", encoding="utf-8")
+    assert cl.read_excludes(project) == frozenset()
+
+
 def test_the_repository_project_matches_the_installed_dev_environment() -> None:
-    packages = cl.backend_closure(cl.read_project(cl.ROOT / "pyproject.toml", ["dev"]))
+    root = cl.ROOT / "pyproject.toml"
+    packages = cl.backend_closure(cl.read_project(root, ["dev"]), cl.read_excludes(root))
     assert {"fastapi", "pytest", "mypy"} <= {p.name.lower() for p in packages}
