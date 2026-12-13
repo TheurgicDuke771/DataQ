@@ -24,7 +24,8 @@ class TestResultsImportRead:
     ``status`` is ``queued``, ``pending`` (retried for up to 24 hours after the first attempt),
     or a final ``imported``, ``partial``, ``unavailable`` or ``failed``. ``reason`` says why it is
     pending or gave up: ``missing``, ``stale``, ``malformed``, ``config_invalid``,
-    ``import_error``, ``partial``, ``timed_out``, ``turned_off`` or ``retry_error``.
+    ``import_error``, ``partial``, ``superseded``, ``timed_out``, ``turned_off`` or
+    ``retry_error``.
     ``last_reason`` is the reason a run that gave up was last pending, and ``detail`` says more
     (``read_failed`` when the artefacts could not be read). The counts are the last attempt's;
     ``unmapped`` counts, by reason, the tests that could not be placed on an asset.

@@ -19,6 +19,7 @@ const REASON: Record<string, string> = {
   config_invalid: 'connection settings no longer valid',
   import_error: 'import error',
   partial: 'some tests could not be recorded',
+  superseded: 'a newer build replaced its artefacts',
   timed_out: 'gave up after 24 hours',
   turned_off: 'import turned off',
   retry_error: 'kept failing',

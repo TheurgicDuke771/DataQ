@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from backend.app.db.models import Connection, PipelineRun, Run
-from backend.app.orchestration.base import RunUpdate
+from backend.app.orchestration.base import ExternalTestsUnavailable, RunUpdate
 from backend.app.orchestration.dbt import DbtConfig, DbtProvider
 from backend.app.services import orchestration_service
 from backend.app.services import test_results_import as importer
@@ -75,7 +75,11 @@ def _opt_in(world: _World, tmp_path: Path, **store: Any) -> None:
 
 
 def _pipeline_run(
-    world: _World, *, run_id: str = _INVOCATION, status: str = "failed"
+    world: _World,
+    *,
+    run_id: str = _INVOCATION,
+    status: str = "failed",
+    finished_at: datetime | None = None,
 ) -> PipelineRun:
     run = PipelineRun(
         provider="dbt",
@@ -84,6 +88,7 @@ def _pipeline_run(
         pipeline_or_dag_id=_JOB,
         env="dev",
         status=status,
+        finished_at=finished_at,
     )
     world.db.add(run)
     world.db.commit()
@@ -303,6 +308,54 @@ def test_another_invocations_artefacts_are_pending_as_stale(world: _World, tmp_p
     assert _import(world, run) == "pending"
     stored = world.db.get(PipelineRun, run.id)
     assert stored is not None and (stored.test_results_import or {})["reason"] == "stale"
+
+
+# The outcomes fixture's run_results.json was generated at 2026-12-12T07:30:49Z.
+_FIXTURE_WRITTEN = datetime(2026, 12, 12, 7, 30, 49, tzinfo=UTC)
+
+
+def test_a_newer_builds_artefacts_are_final_at_once(world: _World, tmp_path: Path) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(
+        world, run_id="an-earlier-invocation", finished_at=_FIXTURE_WRITTEN - timedelta(hours=1)
+    )
+    assert _import(world, run) == "unavailable"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    state = stored.test_results_import or {}
+    assert (state["status"], state["reason"], state["last_reason"]) == (
+        "unavailable",
+        "superseded",
+        "stale",
+    )
+
+
+@pytest.mark.parametrize(
+    "finished_at",
+    [_FIXTURE_WRITTEN + timedelta(hours=1), None],
+    ids=["an-older-builds-artefacts", "finish-time-unknown"],
+)
+def test_stale_artefacts_not_proven_newer_stay_pending(
+    world: _World, tmp_path: Path, finished_at: datetime | None
+) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world, run_id="a-later-invocation")
+    run.finished_at = finished_at
+    world.db.commit()
+    world.db.expire_all()
+    assert _import(world, run) == "pending"
+
+
+def test_superseded_needs_stale_artefacts_with_aware_times() -> None:
+    finished = _FIXTURE_WRITTEN - timedelta(hours=1)
+    run = PipelineRun(finished_at=finished)
+    later = _FIXTURE_WRITTEN
+    assert importer._superseded(ExternalTestsUnavailable("stale", "x", later), run)
+    assert not importer._superseded(ExternalTestsUnavailable("missing", "x", later), run)
+    assert not importer._superseded(ExternalTestsUnavailable("stale", "x", None), run)
+    naive = later.replace(tzinfo=None)
+    assert not importer._superseded(ExternalTestsUnavailable("stale", "x", naive), run)
+    assert not importer._superseded(ExternalTestsUnavailable("stale", "x", finished), run)
 
 
 def test_malformed_artefacts_are_final(world: _World, tmp_path: Path) -> None:

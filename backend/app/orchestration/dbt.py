@@ -495,7 +495,7 @@ class DbtProvider:
         except (ArtifactTooLargeError, ValueError, TypeError, KeyError, UnicodeDecodeError):
             return ExternalTestsUnavailable("malformed", "run_results.json")
         if invocation_id != run.provider_run_id:
-            return ExternalTestsUnavailable("stale", "run_results.json")
+            return ExternalTestsUnavailable("stale", "run_results.json", generated_at)
         raw_manifest = _read_artifact(cfg, job, secret, _MANIFEST_RELPATH)
         if raw_manifest is None:
             return ExternalTestsUnavailable("missing", "manifest.json")

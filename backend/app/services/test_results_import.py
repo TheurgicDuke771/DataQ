@@ -620,7 +620,8 @@ def import_pipeline_run(
     """Read one finished pipeline run's test results and import them, recording the outcome on
     the run (ADR 0057 §1). Missing or stale artefacts, a failed read and an import that failed
     in whole or in part leave the run pending, retried until `PENDING_WINDOW` has passed since
-    the first attempt; malformed artefacts and an invalid config are final at once. Returns the
+    the first attempt; malformed artefacts, an invalid config and artefacts a newer build has
+    replaced are final at once. Returns the
     outcome: ``imported``, ``pending``, ``unavailable``, ``partial``, ``failed``, ``off`` or
     ``not_found``."""
     pipeline_run = session.get(PipelineRun, pipeline_run_id)
@@ -674,6 +675,7 @@ def import_pipeline_run(
         outcome = ExternalTestsUnavailable("missing", "read_failed")
     if isinstance(outcome, ExternalTestsUnavailable):
         malformed = outcome.reason == "malformed"
+        superseded = _superseded(outcome, pipeline_run)
         return _retry_or_final(
             session,
             pipeline_run,
@@ -681,8 +683,10 @@ def import_pipeline_run(
             reason=outcome.reason,
             detail=outcome.detail,
             final_status="unavailable",
-            final_reason="malformed" if malformed else "timed_out",
-            final_now=malformed,
+            final_reason=(
+                "malformed" if malformed else "superseded" if superseded else "timed_out"
+            ),
+            final_now=malformed or superseded,
         )
     try:
         report = import_batch(session, connection=connection, batch=outcome)
@@ -709,6 +713,17 @@ def import_pipeline_run(
         state={"status": "imported", "at": now.isoformat(), **report.as_dict()},
     )
     return "imported"
+
+
+def _superseded(outcome: ExternalTestsUnavailable, pipeline_run: PipelineRun) -> bool:
+    """Stale artefacts written after the run finished come from a newer build, which replaced
+    the run's own for good. Unknown or naive times prove nothing, so the run is retried."""
+    written, finished = outcome.generated_at, pipeline_run.finished_at
+    if outcome.reason != "stale" or written is None or finished is None:
+        return False
+    if written.tzinfo is None or finished.tzinfo is None:
+        return False
+    return written > finished
 
 
 def _retry_or_final(
