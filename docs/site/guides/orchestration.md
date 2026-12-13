@@ -199,9 +199,12 @@ Admin can change it, like any connection setting.
 - **Results.** dbt's own `pass`, `warn` and `fail` are kept, with the failing-row count as the
   result's metric; a test that errored or was skipped is recorded as an error or a skip. The
   test's message is never stored.
-- **Late artefacts.** If the artefacts are not there yet, or belong to a different build, the
-  run waits and is retried on the 10-minute poll cycle for up to **24 hours**, then recorded as
-  unavailable. Artefacts that cannot be parsed are recorded as unavailable at once.
+- **Retries.** If the artefacts are not there yet or belong to a different build, if they could
+  not be read, or if some tests could not be recorded, the run is retried on the 10-minute poll
+  cycle for up to **24 hours** after its first attempt, then recorded as unavailable (or as
+  partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
+  longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
+  replaced by a later attempt.
 - **Turning it off** stops future imports and retries. What was imported stays, with its
   history. A test removed from the project is disabled on the next import, not deleted.
 

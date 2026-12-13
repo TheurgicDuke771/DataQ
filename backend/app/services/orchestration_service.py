@@ -382,7 +382,11 @@ def _dispatch_lineage_refresh(
 
 
 def _dispatch_test_results_import(
-    *, provider_impl: OrchestrationProvider, connection: Connection, pipeline_run: PipelineRun
+    session: Session,
+    *,
+    provider_impl: OrchestrationProvider,
+    connection: Connection,
+    pipeline_run: PipelineRun,
 ) -> None:
     """Queue the import of a finished run's test results (ADR 0057 §1), when the provider can
     read them and the connection opted in. A failed run has results too: a failing test is
@@ -390,10 +394,16 @@ def _dispatch_test_results_import(
     if pipeline_run.status not in ("succeeded", "failed"):
         return
     state = pipeline_run.test_results_import or {}
-    from backend.app.services.test_results_import import FINAL_STATUSES, import_reader
+    from backend.app.services.test_results_import import (
+        FINAL_STATUSES,
+        import_reader,
+        mark_queued,
+    )
 
     if state.get("status") in FINAL_STATUSES or import_reader(connection) is None:
         return
+    # Durable first: if the queue loses the task, the retry sweep still finds the run.
+    mark_queued(session, pipeline_run)
     from backend.app.worker.celery_app import celery_app
 
     try:
@@ -403,6 +413,7 @@ def _dispatch_test_results_import(
             "test_results_import_dispatch_failed",
             provider=provider_impl.provider,
             pipeline_run_id=str(pipeline_run.id),
+            exc_info=True,
         )
 
 
@@ -484,7 +495,7 @@ def ingest_event(
         # channel) — enqueued async; fail-open, never affects the result above.
         _dispatch_lineage_refresh(provider_impl=provider_impl, connection=connection, update=update)
     _dispatch_test_results_import(
-        provider_impl=provider_impl, connection=connection, pipeline_run=pipeline_run
+        session, provider_impl=provider_impl, connection=connection, pipeline_run=pipeline_run
     )
     return IngestResult(pipeline_run=pipeline_run, triggered_runs=triggered)
 
@@ -529,7 +540,7 @@ def ingest_polled_runs(
         )
         pipeline_runs.append(pipeline_run)
         _dispatch_test_results_import(
-            provider_impl=provider_impl, connection=connection, pipeline_run=pipeline_run
+            session, provider_impl=provider_impl, connection=connection, pipeline_run=pipeline_run
         )
         if update.status == "succeeded":
             triggered.extend(

@@ -212,6 +212,14 @@ def test_a_broker_failure_does_not_fail_ingestion(
         world.db, provider_impl=DbtProvider(), update=_update("failed"), secret_store=_secrets()
     )
     assert result.pipeline_run is not None
+    # Marked before queueing, so the sweep recovers the task the broker lost.
+    world.db.expire_all()
+    stored = world.db.get(PipelineRun, result.pipeline_run.id)
+    assert stored is not None and stored.test_results_pending_since is not None
+    assert stored.test_results_import == {"status": "queued"}
+    assert importer.retry_pending(world.db, secret_store=_secrets(), now=datetime.now(UTC)) == {
+        "pending": 1
+    }
 
 
 # ── read and record ───────────────────────────────────────────────────────────
@@ -329,10 +337,29 @@ def test_turning_the_import_off_stops_the_retries_and_keeps_what_was_recorded(
     assert _import(world, run) == "off"
     stored = world.db.get(PipelineRun, run.id)
     assert stored is not None and stored.test_results_pending_since is None
-    assert (stored.test_results_import or {})["status"] == "pending"  # the last word, kept
+    state = stored.test_results_import or {}
+    # Nothing retries it any more, so it no longer says pending.
+    assert (state["status"], state["reason"], state["last_reason"]) == (
+        "unavailable",
+        "turned_off",
+        "missing",
+    )
 
 
-def test_an_import_that_raises_is_recorded_not_left_unretried(
+def test_turning_the_import_off_keeps_an_imported_report(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world)
+    _import(world, run)
+    world.dbt.config = {**world.dbt.config, "import_test_results": False}
+    world.db.commit()
+    assert _import(world, run) == "imported"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and (stored.test_results_import or {})["status"] == "imported"
+
+
+def test_an_import_that_raises_is_retried_then_recorded_as_failed(
     world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _opt_in(world, tmp_path)
@@ -342,10 +369,57 @@ def test_an_import_that_raises_is_recorded_not_left_unretried(
         raise RuntimeError("bug")
 
     monkeypatch.setattr(importer, "import_batch", broken)
-    assert _import(world, run) == "failed"
+    assert _import(world, run) == "pending"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since == NOW
+    assert (stored.test_results_import or {})["reason"] == "import_error"
+
+    assert _import(world, run, now=NOW + importer.PENDING_WINDOW) == "failed"
     stored = world.db.get(PipelineRun, run.id)
     assert stored is not None and stored.test_results_pending_since is None
-    assert (stored.test_results_import or {})["status"] == "failed"
+    state = stored.test_results_import or {}
+    assert (state["status"], state["last_reason"]) == ("failed", "import_error")
+
+
+def test_a_partly_failed_import_is_retried_then_recorded_as_partial(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _opt_in(world, tmp_path)
+    run = _pipeline_run(world)
+    monkeypatch.setattr(
+        importer, "import_batch", lambda *_, **__: importer.ImportReport(imported=3, failed=2)
+    )
+    assert _import(world, run) == "pending"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since == NOW
+    state = stored.test_results_import or {}
+    assert (state["status"], state["reason"], state["failed"]) == ("pending", "partial", 2)
+
+    assert _import(world, run, now=NOW + importer.PENDING_WINDOW) == "partial"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    assert (stored.test_results_import or {})["status"] == "partial"
+
+
+def test_an_invalid_config_is_final_at_once(world: _World, tmp_path: Path) -> None:
+    _opt_in(world, tmp_path)
+    world.dbt.config = {**world.dbt.config, "jobs": "not-a-list"}
+    world.db.commit()
+    run = _pipeline_run(world)
+    assert _import(world, run) == "unavailable"
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    assert (stored.test_results_import or {})["reason"] == "config_invalid"
+
+
+def test_a_slower_attempt_never_overwrites_a_final_outcome(world: _World) -> None:
+    run = _pipeline_run(world)
+    importer._record(world.db, run, pending_since=None, state={"status": "imported", "imported": 4})
+    importer._record(world.db, run, pending_since=NOW, state={"status": "pending"})
+    world.db.expire_all()
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    assert stored.test_results_import == {"status": "imported", "imported": 4}
 
 
 def test_an_unknown_run_is_not_found(world: _World) -> None:
@@ -399,6 +473,31 @@ def test_one_runs_failure_does_not_stop_the_sweep(
         "error": 1,
         "pending": 1,
     }
+
+
+def test_a_run_that_keeps_raising_is_given_up_after_the_window(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _opt_in(world, tmp_path, artefacts=False)
+    run = _pipeline_run(world)
+    _import(world, run, now=NOW)
+
+    def broken(*_: Any, **__: Any) -> str:
+        raise RuntimeError("db flake")
+
+    monkeypatch.setattr(importer, "import_pipeline_run", broken)
+    later = NOW + importer.PENDING_WINDOW
+    assert importer.retry_pending(
+        world.db, secret_store=_secrets(), now=later - timedelta(minutes=1)
+    ) == {"error": 1}
+    world.db.expire_all()
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since == NOW
+    assert importer.retry_pending(world.db, secret_store=_secrets(), now=later) == {"error": 1}
+    world.db.expire_all()
+    stored = world.db.get(PipelineRun, run.id)
+    assert stored is not None and stored.test_results_pending_since is None
+    assert (stored.test_results_import or {})["reason"] == "retry_error"
 
 
 def test_the_sweep_is_on_the_beat_schedule() -> None:

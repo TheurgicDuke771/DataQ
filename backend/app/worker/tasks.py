@@ -790,7 +790,7 @@ def import_test_results(pipeline_run_id: str) -> str:
         )
     except Exception:
         session.rollback()
-        log.exception("test_results_import_failed", pipeline_run_id=pipeline_run_id)
+        log.exception("test_results_import_task_failed", pipeline_run_id=pipeline_run_id)
         return "error"
     finally:
         session.close()
