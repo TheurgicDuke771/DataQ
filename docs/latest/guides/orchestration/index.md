@@ -182,8 +182,9 @@ store, and DataQ will not read them.
 ### Import dbt's own test results (ADR 0057)
 
 dbt already evaluates its data tests (`not_null`, `unique`, `relationships`, singular tests and
-package tests) on every build. Set **`import_test_results: true`** on a dbt connection's config
-to record those outcomes in DataQ instead of re-running them. It is off by default, and only an
+package tests) on every build. Switch on **Import dbt test results** on a dbt connection
+(`import_test_results: true` over the API) to record those outcomes in DataQ instead of
+re-running them. It is off by default, and only an
 Admin can change it, like any connection setting.
 
 - **When.** After each finished dbt run, **succeeded or failed** (a failing test is what fails
@@ -205,7 +206,9 @@ Admin can change it, like any connection setting.
   partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
   longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
   replaced by a later attempt.
-- **Where to see it.** Each dbt pipeline run reports `test_results_import`: its outcome, the reason
+- **Where to see it.** **Results → Pipeline runs** has an **Imported tests** column: the
+  outcome, what was recorded or missed, and links to the import runs. Over the API, each dbt
+  pipeline run reports `test_results_import`: its outcome, the reason
   it is pending or gave up, and the counts (imported, not recorded, placed on no asset by reason).
   `imported_run_ids` lists the runs the import wrote, one per asset suite, and only those you can
   see. They are kept apart from `triggered_run_ids`, which are the suites the pipeline run

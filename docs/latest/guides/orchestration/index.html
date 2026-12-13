@@ -2982,8 +2982,9 @@ gap.</p>
 </blockquote>
 <h3 id="import-dbts-own-test-results-adr-0057">Import dbt's own test results (ADR 0057)<a class="headerlink" href="#import-dbts-own-test-results-adr-0057" title="Permanent link">¶</a></h3>
 <p>dbt already evaluates its data tests (<code>not_null</code>, <code>unique</code>, <code>relationships</code>, singular tests and
-package tests) on every build. Set <strong><code>import_test_results: true</code></strong> on a dbt connection's config
-to record those outcomes in DataQ instead of re-running them. It is off by default, and only an
+package tests) on every build. Switch on <strong>Import dbt test results</strong> on a dbt connection
+(<code>import_test_results: true</code> over the API) to record those outcomes in DataQ instead of
+re-running them. It is off by default, and only an
 Admin can change it, like any connection setting.</p>
 <ul>
 <li><strong>When.</strong> After each finished dbt run, <strong>succeeded or failed</strong> (a failing test is what fails
@@ -3005,7 +3006,9 @@ Admin can change it, like any connection setting.</p>
   partial, with the counts). Artefacts that cannot be parsed, and a connection config that no
   longer validates, are recorded as unavailable at once. A run's outcome, once recorded, is never
   replaced by a later attempt.</li>
-<li><strong>Where to see it.</strong> Each dbt pipeline run reports <code>test_results_import</code>: its outcome, the reason
+<li><strong>Where to see it.</strong> <strong>Results → Pipeline runs</strong> has an <strong>Imported tests</strong> column: the
+  outcome, what was recorded or missed, and links to the import runs. Over the API, each dbt
+  pipeline run reports <code>test_results_import</code>: its outcome, the reason
   it is pending or gave up, and the counts (imported, not recorded, placed on no asset by reason).
   <code>imported_run_ids</code> lists the runs the import wrote, one per asset suite, and only those you can
   see. They are kept apart from <code>triggered_run_ids</code>, which are the suites the pipeline run
