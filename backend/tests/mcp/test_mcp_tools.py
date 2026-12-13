@@ -11,6 +11,7 @@ from fastmcp.exceptions import ToolError
 from sqlalchemy import select
 
 from backend.app.db.models import (
+    SCHEDULE_SKIP_REASONS,
     Asset,
     Check,
     CheckSuggestion,
@@ -2116,7 +2117,26 @@ def test_list_schedules_shapes_the_schedule(db_session: Any, monkeypatch: Any) -
     assert sched["timezone"] == "UTC"
     assert sched["enabled"] is True
     assert sched["last_run_at"] is None
+    assert sched["last_skipped_at"] is None and sched["last_skip_reason"] is None
     assert sched["next_run_at"]
+
+
+@pytest.mark.parametrize("reason", SCHEDULE_SKIP_REASONS)
+def test_the_schedule_tools_report_the_last_skipped_tick(
+    db_session: Any, monkeypatch: Any, reason: str
+) -> None:
+    user = _user(db_session)
+    suite = _suite(db_session, user)
+    at = datetime(2026, 6, 15, 9, 0, tzinfo=UTC)
+    row = _schedule(db_session, suite, user, last_skipped_at=at, last_skip_reason=reason)
+    _as(monkeypatch, db_session, user)
+
+    (listed,) = server.list_schedules()
+    updated = server.update_schedule(str(row.id), enabled=False)
+    for payload in (listed, updated):
+        assert datetime.fromisoformat(payload["last_skipped_at"]) == at
+        assert payload["last_skip_reason"] == reason
+        assert payload["last_run_at"] is None
 
 
 def test_list_schedules_includes_disabled_ones_and_says_so(

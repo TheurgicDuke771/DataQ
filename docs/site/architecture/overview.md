@@ -406,7 +406,9 @@ erDiagram
         string timezone "IANA name, default UTC"
         bool enabled
         timestamptz next_run_at "precomputed next fire"
-        timestamptz last_run_at
+        timestamptz last_run_at "last tick that started a run"
+        timestamptz last_skipped_at "last due tick that started nothing"
+        string last_skip_reason "run_in_flight / invalid_target / imported_suite"
         uuid created_by FK "SET NULL"
     }
     suite_notifications {

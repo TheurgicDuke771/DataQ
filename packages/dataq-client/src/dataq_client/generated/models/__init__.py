@@ -321,6 +321,7 @@ from .run_progress_read_counts import RunProgressReadCounts
 from .run_read import RunRead
 from .schedule_create import ScheduleCreate
 from .schedule_read import ScheduleRead
+from .schedule_read_last_skip_reason_type_0 import ScheduleReadLastSkipReasonType0
 from .schedule_update import ScheduleUpdate
 from .scorecard_read import ScorecardRead
 from .scoring_weights_read import ScoringWeightsRead
@@ -726,6 +727,7 @@ __all__ = (
     "RunRead",
     "ScheduleCreate",
     "ScheduleRead",
+    "ScheduleReadLastSkipReasonType0",
     "ScheduleUpdate",
     "ScorecardRead",
     "ScoringWeightsRead",

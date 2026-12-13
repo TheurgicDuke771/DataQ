@@ -157,6 +157,18 @@ def test_mixed_batch_disables_skips_and_fires(
     assert impossible.enabled is False
     assert impossible.next_run_at == NOW - timedelta(minutes=1)  # never advanced: it can't fire
     assert skipped.enabled is True and skipped.next_run_at > NOW
+    for sched in fire:
+        db_session.refresh(sched)
+    # One statement writes the whole batch: each row gets its own outcome.
+    assert [(s.last_run_at, s.last_skipped_at, s.last_skip_reason) for s in fire] == [
+        (NOW, None, None)
+    ] * 2
+    assert (skipped.last_run_at, skipped.last_skipped_at, skipped.last_skip_reason) == (
+        None,
+        NOW,
+        "invalid_target",
+    )
+    assert (impossible.last_run_at, impossible.last_skipped_at) == (None, None)
 
 
 def test_same_cron_in_different_timezones_is_advanced_per_timezone(
