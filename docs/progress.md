@@ -99,7 +99,7 @@ Outside the plan, Week 5:
 
 | | Item | PR |
 |---|---|---|
-| ✅ | The dependency audit accepts four `orjson` advisories that have no fixed release, by ID and on owner decision; superseded 2026-12-13: `orjson` is excluded from the lock, so nothing is ignored ([#2970](https://github.com/TheurgicDuke771/DataQ/issues/2970)) | [#2971](https://github.com/TheurgicDuke771/DataQ/pull/2971), this PR |
+| ✅ | The dependency audit accepts four `orjson` advisories that have no fixed release, by ID and on owner decision; superseded 2026-12-13: `orjson` is excluded from the lock, so nothing is ignored ([#2970](https://github.com/TheurgicDuke771/DataQ/issues/2970)) | [#2971](https://github.com/TheurgicDuke771/DataQ/pull/2971), [#3060](https://github.com/TheurgicDuke771/DataQ/pull/3060) |
 | ✅ | The pre-commit mypy hook also type-checks `backend/tests`, as CI does ([#2967](https://github.com/TheurgicDuke771/DataQ/issues/2967)) | [#2968](https://github.com/TheurgicDuke771/DataQ/pull/2968) |
 | ✅ | A dbt connection create, `jobs` edit or delete is refused when it would stop an enabled trigger binding firing ([#2964](https://github.com/TheurgicDuke771/DataQ/issues/2964), filed in Week 5) | [#2975](https://github.com/TheurgicDuke771/DataQ/pull/2975) |
 
