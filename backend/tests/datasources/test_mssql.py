@@ -676,6 +676,28 @@ def test_column_caps_follow_what_sql_server_can_aggregate() -> None:
     assert not caps["alias_flag"].orderable and caps["alias_flag"].groupable
 
 
+def test_the_profiler_matches_a_column_however_the_caller_cased_it() -> None:
+    """`isgift` is the bit column `IsGift` on a default collation, so it must not be MIN'd. On a
+    case-sensitive catalog `A` and `a` are two columns, and each keeps its own answer."""
+    from backend.app.db.models import Connection
+    from backend.app.services.profile_service import _column_caps
+
+    rows = [("IsGift", "bit", "bit"), ("A", "bit", "bit"), ("a", "int", "int")]
+    for ordered in (rows, rows[::-1]):
+        caps = _column_caps(
+            Connection(type="mssql", config={}),
+            _Rows(ordered),
+            schema="dbo",
+            table="T",
+            columns=["isgift", "A", "a", "missing"],
+        )
+        assert {name: cap.orderable for name, cap in caps.items()} == {
+            "isgift": False,
+            "A": False,
+            "a": True,
+        }
+
+
 # ───────────────────────────── registry wiring ─────────────────────────────
 
 
