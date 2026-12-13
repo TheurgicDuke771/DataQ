@@ -18,7 +18,7 @@ import great_expectations.expectations as gxe
 from backend.app.core.config import get_settings
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
-from backend.app.datasources import gx_metrics  # noqa: F401  (registers the GX overrides)
+from backend.app.datasources import gx_frame_metrics, gx_metrics  # noqa: F401  (GX overrides)
 from backend.app.datasources.base import (
     SAMPLE_ROW_CAP,
     VALUE_SIGNAL_SAMPLE_FAILED,
@@ -667,6 +667,9 @@ def _result_format(*, sql_batch: bool, index_columns: list[str] | None) -> Any:
         "partial_unexpected_count": (
             _SQL_PARTIAL_UNEXPECTED_COUNT if sql_batch else _FRAME_PARTIAL_UNEXPECTED_COUNT
         ),
+        # Never read by DataQ. On a frame GX builds it as a string naming every failing row,
+        # and keeps it for the whole validation (#2818).
+        "return_unexpected_index_query": False,
     }
     if index_columns:
         result_format["unexpected_index_column_names"] = index_columns

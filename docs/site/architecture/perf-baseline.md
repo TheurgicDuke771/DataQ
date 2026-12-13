@@ -290,7 +290,8 @@ and Unity Catalog targets. The verdict then covers a sample, and the result reco
 it walked.
 
 From the regression baseline (development machine, medians of 5, floor ~370 MiB with a 100k-row
-frame). The 25-check suite has 8 checks that fail widely:
+frame). The 25-check suite has 8 checks that fail widely. Its `full` rows were measured before
+[failing rows were bounded](#failing-checks-on-the-frame-lanes) and are now lower:
 
 | Object | Rows | Mode | Wall, 5 checks | Peak RSS | Wall, 25 checks (8 failing) | Peak RSS |
 |---|---|---|---|---|---|---|
@@ -353,25 +354,31 @@ locator entry for every failing row: a check failing on 1M of 1M rows cost 12.40
 against 0.55 s and 751 MiB for the same suite passing, and the 5M-row case peaked at 5.4 GiB. The
 table above is the bounded capture.
 
-A widely-failing check still costs about 2.6× a passing one at 1M rows, because two costs are
-inside GX: its boolean-mask filter copies the failing subset of the frame per failing check, and
-with an identifier column configured it assembles the full locator list before slicing it. An
-`observed_value` that is itself a list is capped when DataQ stores it, but GX builds the whole list
-first.
+DataQ also bounds what GX builds on the way to that list. For each failing check GX would copy every
+failing row of the whole frame, list every failing index before slicing it, and render a string that
+names every failing row, which nothing in DataQ reads. The string is turned off, and GX's failing-row
+metrics receive only the first 5,000 failing rows (`gx_frame_metrics.py`). The results are the same
+as GX's own. A frame whose row labels repeat keeps GX's path, because a label cannot select one row
+there.
 
-At the scan cap the residual matters on Parquet, which packs about twice the rows of CSV into
-`RUN_MAX_SCAN_BYTES`. On the 2 GiB rig, peak RSS of the run's process:
+A widely-failing suite now peaks where a passing one does. On the 2 GiB rig, peak RSS of the run's
+process on an object just under the scan cap:
 
-| Object, just under the cap | 5 checks, all passing | 25 checks, 8 failing widely |
-|---|---|---|
-| CSV, 2.6M rows (126 MB) | 752 MiB | 1,164 MiB |
-| Parquet, 6M rows (126 MB) | 1,121 MiB | 1,888 MiB |
+| Object | 5 checks, all passing | 25 checks, 8 failing widely | Before the bound |
+|---|---|---|---|
+| CSV, 2.6M rows (126 MB) | 752 MiB | 755 MiB | 1,208 MiB |
+| CSV, identifier column set | | 764 MiB | not measured |
+| Parquet, 6M rows (126 MB) | 1,121 MiB | 1,151 MiB | 1,960 MiB |
+| Parquet, identifier column set | | 1,148 MiB | killed at 2 GiB |
 
-Admission runs an at-the-cap read only when nothing else holds budget, but a second worker child
-that has run anything still holds its own ~370 MiB. So a suite with many widely-failing checks over
-a Parquet object near the cap can be killed on a 2 GiB worker with `WORKER_CONCURRENCY=2`. Until the
-residual is removed, run such suites on a larger worker, with `WORKER_CONCURRENCY=1`, or under a
-lower `RUN_MAX_SCAN_BYTES`.
+A second worker child that has run anything still holds its own ~370 MiB, which now fits beside an
+at-the-cap read on a 2 GiB worker with `WORKER_CONCURRENCY=2`.
+
+Most of the remaining Parquet peak is GX's value-range check, which compares Arrow-typed columns one
+cell at a time (about 1 s and 320 MiB per check at 6M rows, released after each check).
+
+An `observed_value` that is itself a list is capped when DataQ stores it, but GX builds the whole
+list first.
 
 GX also fingerprints every pandas batch under 1 GB by hashing the whole frame. DataQ never reads
 that fingerprint and turns it off on every frame lane (see
