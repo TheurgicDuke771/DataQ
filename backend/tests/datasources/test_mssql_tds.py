@@ -25,6 +25,7 @@ def _cert(
     cn: str = "unrelated.example",
     dns: tuple[str, ...] = (),
     ips: tuple[str, ...] = (),
+    raw_san: bytes | None = None,
 ) -> x509.Certificate:
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
     now = dt.datetime.now(dt.UTC)
@@ -41,6 +42,9 @@ def _cert(
     general += [x509.IPAddress(ipaddress.ip_address(i)) for i in ips]
     if general:
         builder = builder.add_extension(x509.SubjectAlternativeName(general), critical=False)
+    if raw_san is not None:
+        san = x509.UnrecognizedExtension(x509.SubjectAlternativeName.oid, raw_san)
+        builder = builder.add_extension(san, critical=False)
     return builder.sign(_KEY, hashes.SHA256())
 
 
@@ -103,6 +107,12 @@ def test_no_san_is_refused_even_when_the_cn_matches() -> None:
     """No CN fallback: the CN names the host exactly and is still not trusted."""
     cert = _cert(cn="sql.corp.example")
     assert not mssql_tds.validate_host(_openssl(cert), b"sql.corp.example")
+
+
+@pytest.mark.parametrize("raw_san", [b"\x30\x00", b"\xff"], ids=["empty", "garbage"])
+def test_an_unparseable_san_is_refused_not_raised(raw_san: bytes) -> None:
+    cert = _cert(raw_san=raw_san)
+    assert mssql_tds.validate_host(_openssl(cert), b"sql.corp.example") is False
 
 
 def test_no_certificate_is_refused() -> None:
