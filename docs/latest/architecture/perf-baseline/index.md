@@ -374,8 +374,11 @@ process on an object just under the scan cap:
 A second worker child that has run anything still holds its own ~370 MiB, which now fits beside an
 at-the-cap read on a 2 GiB worker with `WORKER_CONCURRENCY=2`.
 
-Most of the remaining Parquet peak is GX's value-range check, which compares Arrow-typed columns one
-cell at a time (about 1 s and 320 MiB per check at 6M rows, released after each check).
+GX compares a value range vectorized only on numpy columns, so on an Arrow-typed frame it compared
+one cell at a time: about 1 s and 320 MiB per check at 6M rows. DataQ hands Arrow integer and float
+columns with numeric bounds to GX's own vectorized comparison, with the same verdicts. The 25-check
+Parquet suite above now takes 1.1 s, not 9.3 s, and peaks at 1,053 MiB; the 5 passing checks peak at
+1,019 MiB, most of it the frame itself.
 
 An `observed_value` that is itself a list is capped when DataQ stores it, but GX builds the whole
 list first.
