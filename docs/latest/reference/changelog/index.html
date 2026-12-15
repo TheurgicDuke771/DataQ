@@ -3191,6 +3191,7 @@ section below.</p>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
 <ul>
+<li><strong>A suite's schedules fit their panel again.</strong> The latest skipped tick shows as a note under <strong>Last run</strong> instead of in its own column, which had pushed the pause switch out of view.</li>
 <li>On a Parquet or JSON object, an Iceberg table or a Unity Catalog frame, a column-pair check (equal, a greater than b) or a multicolumn sum check no longer errors with "boolean value of NA is ambiguous" when a compared column has a null. It now gives the verdict the same data gets as CSV.</li>
 <li><strong>A retention purge no longer makes a healthy audit chain read as broken.</strong> When the events either side of the retention cutoff were written several at a time, the purge could record the wrong boundary, and verification then reported tampering that had not happened. The boundary now comes from the chain itself. A chain that reads as broken for this reason reads as intact after the next purge.</li>
 <li><strong>A SQL Server column profile no longer fails when a column name is typed in a different case.</strong> On the default, case-insensitive collation, asking for <code>isgift</code> when the column is <code>IsGift</code> made the whole profile fail for a <code>bit</code>, <code>xml</code>, <code>text</code> or spatial column.</li>

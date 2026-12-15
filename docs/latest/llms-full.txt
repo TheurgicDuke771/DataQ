@@ -5122,7 +5122,7 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
   same minute fire one run. A run you start by hand, and runs triggered by a pipeline or
   another suite, are never held back. A run lost with the broker stays `queued`, and holds
   the suite's schedules, until the stuck-run reaper fails it.
-- **A skipped tick says why.** The panel's **Last skipped** column, the API
+- **A skipped tick says why.** A note under the panel's **Last run**, the API
   (`last_skipped_at`, `last_skip_reason`) and the MCP schedule tools show the latest tick that
   came due and started nothing:
 
@@ -5407,6 +5407,7 @@ section below.
 
 ### Fixed
 
+- **A suite's schedules fit their panel again.** The latest skipped tick shows as a note under **Last run** instead of in its own column, which had pushed the pause switch out of view.
 - On a Parquet or JSON object, an Iceberg table or a Unity Catalog frame, a column-pair check (equal, a greater than b) or a multicolumn sum check no longer errors with "boolean value of NA is ambiguous" when a compared column has a null. It now gives the verdict the same data gets as CSV.
 - **A retention purge no longer makes a healthy audit chain read as broken.** When the events either side of the retention cutoff were written several at a time, the purge could record the wrong boundary, and verification then reported tampering that had not happened. The boundary now comes from the chain itself. A chain that reads as broken for this reason reads as intact after the next purge.
 - **A SQL Server column profile no longer fails when a column name is typed in a different case.** On the default, case-insensitive collation, asking for `isgift` when the column is `IsGift` made the whole profile fail for a `bit`, `xml`, `text` or spatial column.

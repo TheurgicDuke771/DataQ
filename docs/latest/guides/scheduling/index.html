@@ -2608,7 +2608,7 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
   same minute fire one run. A run you start by hand, and runs triggered by a pipeline or
   another suite, are never held back. A run lost with the broker stays <code>queued</code>, and holds
   the suite's schedules, until the stuck-run reaper fails it.</li>
-<li><strong>A skipped tick says why.</strong> The panel's <strong>Last skipped</strong> column, the API
+<li><strong>A skipped tick says why.</strong> A note under the panel's <strong>Last run</strong>, the API
   (<code>last_skipped_at</code>, <code>last_skip_reason</code>) and the MCP schedule tools show the latest tick that
   came due and started nothing:</li>
 </ul>
