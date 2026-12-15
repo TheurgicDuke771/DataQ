@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 18 (2026-12-15): the weekly milestones: 0 · v1.5 (unscheduled): 8 · Parked (blocked on cloud infrastructure): 10. |
+| **Open issues** | 16 (2026-12-15): the weekly milestones: 0 · v1.5 (unscheduled): 6 · Parked (blocked on cloud infrastructure): 10. |
 
 ## Before kickoff (2026-12-10)
 
@@ -125,9 +125,10 @@ Outside the plan:
 | | Item | PR |
 |---|---|---|
 | ✅ | A column profile on `mssql` resolves names case-insensitively, like SQL Server ([#3065](https://github.com/TheurgicDuke771/DataQ/issues/3065), found by the Babelfish lane) | [#3066](https://github.com/TheurgicDuke771/DataQ/pull/3066) |
+| ✅ | Pair and multicolumn-sum checks no longer error on Arrow-typed frames with nulls (Parquet, JSON, Iceberg, the UC frame) ([#3084](https://github.com/TheurgicDuke771/DataQ/issues/3084), found here) | [#3091](https://github.com/TheurgicDuke771/DataQ/pull/3091) |
+| ✅ | `between` on an Arrow numeric column compares in one vectorized pass: 25 checks on 6M Parquet rows 9.3 → 1.1 s ([#3085](https://github.com/TheurgicDuke771/DataQ/issues/3085), found here) | [#3092](https://github.com/TheurgicDuke771/DataQ/pull/3092) |
+| ✅ | An unhashed audit event dated after the chain started is reported as `broken`, not counted as history ([#3083](https://github.com/TheurgicDuke771/DataQ/issues/3083), found here) | [#3093](https://github.com/TheurgicDuke771/DataQ/pull/3093) |
 | ✅ | Ten Dependabot bumps, checked together locally; `databricks-sql-connector` 4.11.0 live-matched against 4.10.0 on the Free Edition workspace | [#3072](https://github.com/TheurgicDuke771/DataQ/pull/3072), [#3073](https://github.com/TheurgicDuke771/DataQ/pull/3073), [#3075](https://github.com/TheurgicDuke771/DataQ/pull/3075), [#3077](https://github.com/TheurgicDuke771/DataQ/pull/3077), [#3078](https://github.com/TheurgicDuke771/DataQ/pull/3078), [#3079](https://github.com/TheurgicDuke771/DataQ/pull/3079), [#3081](https://github.com/TheurgicDuke771/DataQ/pull/3081), [#3087](https://github.com/TheurgicDuke771/DataQ/pull/3087), [#3088](https://github.com/TheurgicDuke771/DataQ/pull/3088), [#3089](https://github.com/TheurgicDuke771/DataQ/pull/3089) |
-
-Filed: [#3083](https://github.com/TheurgicDuke771/DataQ/issues/3083) (an unhashed audit event of any date counts as pre-chain history), [#3084](https://github.com/TheurgicDuke771/DataQ/issues/3084) (pair and multicolumn-sum checks error on Parquet nulls), [#3085](https://github.com/TheurgicDuke771/DataQ/issues/3085) (`between` on Arrow columns compares one cell at a time).
 
 ## Updating this file
 
