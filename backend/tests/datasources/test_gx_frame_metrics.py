@@ -116,7 +116,8 @@ def test_results_equal_gx_own(frame: Any, index: list[str] | None) -> None:
     with _gx_own_metrics():
         own = _run(frame(), _CHECKS, index)
 
-    assert sum(not check.success and not check.errored for check in own.checks) >= 8
+    assert not any(check.errored for check in own.checks)
+    assert sum(not check.success for check in own.checks) >= 10
     for spec, ours, theirs in zip(_CHECKS, bounded.checks, own.checks, strict=True):
         assert repr(ours) == repr(theirs), spec
 

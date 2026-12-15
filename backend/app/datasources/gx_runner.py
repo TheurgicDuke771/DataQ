@@ -29,12 +29,14 @@ from backend.app.datasources.base import (
     SuiteOutcome,
     ValueSignalGate,
 )
+from backend.app.datasources.gx_arrow_nulls import install as install_arrow_nulls
 from backend.app.datasources.gx_frame_metrics import install as install_frame_bounds
 from backend.app.services.column_classification import value_signal_summary
 
 log = get_logger(__name__)
 
 install_frame_bounds()
+install_arrow_nulls()
 
 
 #: `gx.get_context` installs its context as GX's process-global "project", which GX reads back
