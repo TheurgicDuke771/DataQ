@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, exists, func, or_, select, text, true
+from sqlalchemy import and_, event, exists, func, or_, select, text, true
 from sqlalchemy.orm import Session, aliased
 
 from backend.app.core.config import get_settings
@@ -219,8 +219,8 @@ class ChainVerification:
     """
 
     verified_count: int
-    #: Rows with no `row_hash` — written before the chain shipped. Reported, never
-    #: silently folded into either "verified" or "broken".
+    #: Rows with no `row_hash` dated before the chain started — written before it shipped.
+    #: Reported, never silently folded into either "verified" or "broken".
     unverifiable_legacy_count: int
     chain_head_hash: str | None
     first_break: ChainBreak | None
@@ -240,13 +240,24 @@ class ChainVerification:
     #: Up to `MAX_UNREACHED_REPORTED` of them, newest first. Fewer, or none, when too many events
     #: were committed during the walk to tell the two apart.
     unreached_event_ids: tuple[uuid.UUID, ...] = ()
+    #: Rows with no `row_hash` dated more than `_LEGACY_GRACE` after the chain started. DataQ
+    #: hashes every event it writes, so none has an honest origin. Rows past the last purge's
+    #: cutoff are left out, as for unreached rows.
+    late_unhashed_count: int = 0
+    #: Up to `MAX_UNREACHED_REPORTED` of them, newest first.
+    late_unhashed_event_ids: tuple[uuid.UUID, ...] = ()
 
     @property
     def ok(self) -> bool:
-        return self.first_break is None and not self.unreached_count
+        return (
+            self.first_break is None and not self.unreached_count and not self.late_unhashed_count
+        )
 
 
 MAX_UNREACHED_REPORTED = 20
+#: How long after the chain started an unhashed event still counts as history: a rolling deploy
+#: can run code from before the chain beside code that hashes.
+_LEGACY_GRACE = timedelta(days=1)
 #: Events committed during a walk that are told apart from unreached rows, one lookup each.
 _MAX_APPENDED_LOOKUPS = 50
 
@@ -470,14 +481,18 @@ def _verify_chain_once(
         select(column).where(AuditChainState.id == _STATE_ROW_ID).scalar_subquery()
         for column in (AuditChainState.head_hash, AuditChainState.head_event_id)
     )
-    head_hash, head_event_id, legacy_count, hashed_count, current_count = session.execute(
-        select(
-            *state_column,
-            func.count().filter(AuditEvent.row_hash.is_(None)),
-            func.count().filter(AuditEvent.row_hash.isnot(None)),
-            func.count().filter(AuditEvent.row_hash.isnot(None), current),
-        ).select_from(AuditEvent)
-    ).one()
+    late_unhashed = _late_unhashed(current)
+    head_hash, head_event_id, unhashed_count, late_count, hashed_count, current_count = (
+        session.execute(
+            select(
+                *state_column,
+                func.count().filter(AuditEvent.row_hash.is_(None)),
+                func.count().filter(late_unhashed),
+                func.count().filter(AuditEvent.row_hash.isnot(None)),
+                func.count().filter(AuditEvent.row_hash.isnot(None), current),
+            ).select_from(AuditEvent)
+        ).one()
+    )
     found_duplicates = list(
         session.scalars(
             select(AuditEvent.row_hash)
@@ -556,7 +571,7 @@ def _verify_chain_once(
     unreached = current_count - verified_current if first_break is None else None
     return ChainVerification(
         verified_count=verified,
-        unverifiable_legacy_count=legacy_count,
+        unverifiable_legacy_count=unhashed_count - late_count,
         chain_head_hash=head_hash,
         first_break=first_break,
         scrubbed_count=scrubbed,
@@ -567,6 +582,43 @@ def _verify_chain_once(
         unreached_event_ids=(
             _unreached_ids(session, by_hash, head_hash, purge_cutoff) if unreached else ()
         ),
+        late_unhashed_count=late_count,
+        late_unhashed_event_ids=(
+            tuple(
+                session.scalars(
+                    select(AuditEvent.id)
+                    .where(late_unhashed)
+                    .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+                    .limit(MAX_UNREACHED_REPORTED)
+                )
+            )
+            if late_count
+            else ()
+        ),
+    )
+
+
+def _late_unhashed(current: Any) -> Any:
+    """Unhashed events dated more than `_LEGACY_GRACE` after the chain started.
+
+    The start is no later than the oldest hashed event left, nor than the cutoff of any purge
+    that cut the chain, since that purge deleted hashed events older than it. A forged checkpoint
+    can only move the start earlier, which reports more, never less. An event backdated to before
+    the start still reads as history.
+    """
+    first_hashed = (
+        select(func.min(AuditEvent.occurred_at))
+        .where(AuditEvent.row_hash.isnot(None))
+        .scalar_subquery()
+    )
+    first_cut = (
+        select(func.min(AuditChainCheckpoint.cutoff))
+        .where(AuditChainCheckpoint.last_deleted_row_hash.isnot(None))
+        .scalar_subquery()
+    )
+    started = func.least(first_hashed, first_cut)
+    return and_(
+        AuditEvent.row_hash.is_(None), AuditEvent.occurred_at >= started + _LEGACY_GRACE, current
     )
 
 

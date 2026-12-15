@@ -666,8 +666,12 @@ purge checkpoints the boundary first, so a purge reads as clean. The check walks
 newest event and then compares what it reached with every hashed event in the table. Events
 outside the chain (a fork, or a hashed row inserted directly) are counted, listed and reported
 as **broken**. An event dated before the last purge's cutoff is left out of that comparison: the
-next purge deletes it. An event with **no hash** is counted as written before hashing shipped,
-whatever its date, so a row inserted without one does not make the chain read as broken.
+next purge deletes it. An event with **no hash** counts as written before hashing shipped only
+if it is dated before the chain started, or within a day after (a rolling upgrade can still run
+the older code). A later one is counted, listed and reported as **broken**. The start is the
+oldest hashed event, or the cutoff of an earlier purge that deleted hashed events. An unhashed
+row inserted with a date before that start still reads as history: the defence there is a
+backup or a published chain head.
 
 **External anchor.** Someone who can write the whole table could recompute the chain from
 their edit onward. The defence is to publish the chain head outside the database, daily and

@@ -1357,6 +1357,19 @@
             ],
             "title": "First Break"
           },
+          "late_unhashed_count": {
+            "default": 0,
+            "title": "Late Unhashed Count",
+            "type": "integer"
+          },
+          "late_unhashed_event_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Late Unhashed Event Ids",
+            "type": "array"
+          },
           "scrubbed_count": {
             "default": 0,
             "title": "Scrubbed Count",

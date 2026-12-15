@@ -33,6 +33,8 @@ class AuditChainStatus:
             unverifiable_legacy_count (int):
             verified_count (int):
             anchors (AnchorVerificationRead | None | Unset):
+            late_unhashed_count (int | Unset):  Default: 0.
+            late_unhashed_event_ids (list[UUID] | Unset):
             scrubbed_count (int | Unset):  Default: 0.
             unreached_count (int | None | Unset):
             unreached_event_ids (list[UUID] | Unset):
@@ -45,6 +47,8 @@ class AuditChainStatus:
     unverifiable_legacy_count: int
     verified_count: int
     anchors: AnchorVerificationRead | None | Unset = UNSET
+    late_unhashed_count: int | Unset = 0
+    late_unhashed_event_ids: list[UUID] | Unset = UNSET
     scrubbed_count: int | Unset = 0
     unreached_count: int | None | Unset = UNSET
     unreached_event_ids: list[UUID] | Unset = UNSET
@@ -79,6 +83,15 @@ class AuditChainStatus:
         else:
             anchors = self.anchors
 
+        late_unhashed_count = self.late_unhashed_count
+
+        late_unhashed_event_ids: list[str] | Unset = UNSET
+        if not isinstance(self.late_unhashed_event_ids, Unset):
+            late_unhashed_event_ids = []
+            for late_unhashed_event_ids_item_data in self.late_unhashed_event_ids:
+                late_unhashed_event_ids_item = str(late_unhashed_event_ids_item_data)
+                late_unhashed_event_ids.append(late_unhashed_event_ids_item)
+
         scrubbed_count = self.scrubbed_count
 
         unreached_count: int | None | Unset
@@ -108,6 +121,10 @@ class AuditChainStatus:
         )
         if anchors is not UNSET:
             field_dict["anchors"] = anchors
+        if late_unhashed_count is not UNSET:
+            field_dict["late_unhashed_count"] = late_unhashed_count
+        if late_unhashed_event_ids is not UNSET:
+            field_dict["late_unhashed_event_ids"] = late_unhashed_event_ids
         if scrubbed_count is not UNSET:
             field_dict["scrubbed_count"] = scrubbed_count
         if unreached_count is not UNSET:
@@ -170,6 +187,17 @@ class AuditChainStatus:
 
         anchors = _parse_anchors(d.pop("anchors", UNSET))
 
+        late_unhashed_count = d.pop("late_unhashed_count", UNSET)
+
+        _late_unhashed_event_ids = d.pop("late_unhashed_event_ids", UNSET)
+        late_unhashed_event_ids: list[UUID] | Unset = UNSET
+        if _late_unhashed_event_ids is not UNSET:
+            late_unhashed_event_ids = []
+            for late_unhashed_event_ids_item_data in _late_unhashed_event_ids:
+                late_unhashed_event_ids_item = UUID(late_unhashed_event_ids_item_data)
+
+                late_unhashed_event_ids.append(late_unhashed_event_ids_item)
+
         scrubbed_count = d.pop("scrubbed_count", UNSET)
 
         def _parse_unreached_count(data: object) -> int | None | Unset:
@@ -198,6 +226,8 @@ class AuditChainStatus:
             unverifiable_legacy_count=unverifiable_legacy_count,
             verified_count=verified_count,
             anchors=anchors,
+            late_unhashed_count=late_unhashed_count,
+            late_unhashed_event_ids=late_unhashed_event_ids,
             scrubbed_count=scrubbed_count,
             unreached_count=unreached_count,
             unreached_event_ids=unreached_event_ids,

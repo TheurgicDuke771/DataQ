@@ -87,6 +87,30 @@ def test_events_outside_the_chain_are_logged_and_fail_the_task(
     ]
 
 
+def test_late_unhashed_events_are_logged_and_fail_the_task(
+    monkeypatch: pytest.MonkeyPatch, logs: _Log
+) -> None:
+    late = uuid.uuid4()
+    monkeypatch.setattr(
+        audit_chain,
+        "verify_chain",
+        lambda _s: ChainVerification(
+            verified_count=3,
+            unverifiable_legacy_count=0,
+            chain_head_hash="h",
+            first_break=None,
+            unreached_count=0,
+            late_unhashed_count=1,
+            late_unhashed_event_ids=(late,),
+        ),
+    )
+    _anchors(monkeypatch, None)
+    assert tasks.verify_audit_chain() is False
+    assert logs.errors == [
+        {"event": "audit_chain_late_unhashed_events", "count": 1, "event_ids": [str(late)]}
+    ]
+
+
 def test_an_anchor_mismatch_is_logged_and_fails_the_task(
     monkeypatch: pytest.MonkeyPatch, logs: _Log
 ) -> None:

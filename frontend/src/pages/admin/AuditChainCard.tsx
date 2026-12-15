@@ -61,9 +61,47 @@ export function AuditChainCard() {
   );
 }
 
+function EventsAlert({
+  count,
+  ids,
+  title,
+  detail,
+}: {
+  count: number;
+  ids: string[];
+  title: string;
+  detail: string;
+}) {
+  if (count === 0) return null;
+  return (
+    <Alert
+      type="error"
+      showIcon
+      title={`${count} ${title}`}
+      description={
+        <Flex vertical gap={4}>
+          <span>{detail}</span>
+          {ids.length > 0 && (
+            <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+              {ids.map((id) => (
+                <li key={id}>
+                  <Typography.Text code>{id}</Typography.Text>
+                </li>
+              ))}
+            </ul>
+          )}
+          {count > ids.length && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {ids.length} of {count} listed.
+            </Typography.Text>
+          )}
+        </Flex>
+      }
+    />
+  );
+}
+
 function ChainResult({ result }: { result: AuditChainStatus }) {
-  const unreached = result.unreached_count ?? 0;
-  const unreachedIds = result.unreached_event_ids ?? [];
   return (
     <Flex vertical gap={12}>
       {result.status === 'broken' && result.first_break && (
@@ -93,37 +131,18 @@ function ChainResult({ result }: { result: AuditChainStatus }) {
           }
         />
       )}
-      {unreached > 0 && (
-        <Alert
-          type="error"
-          showIcon
-          title={`${unreached} event(s) are not part of the chain`}
-          description={
-            <Flex vertical gap={4}>
-              <span>
-                No link from the newest event leads to them. Either they were added to the table
-                directly, or the record of which event is newest was altered and they are the real
-                history. Compare them with a backup or a published chain head before you rely on
-                either.
-              </span>
-              {unreachedIds.length > 0 && (
-                <ul style={{ margin: 0, paddingInlineStart: 20 }}>
-                  {unreachedIds.map((id) => (
-                    <li key={id}>
-                      <Typography.Text code>{id}</Typography.Text>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {unreached > unreachedIds.length && (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {unreachedIds.length} of {unreached} listed.
-                </Typography.Text>
-              )}
-            </Flex>
-          }
-        />
-      )}
+      <EventsAlert
+        count={result.unreached_count ?? 0}
+        ids={result.unreached_event_ids ?? []}
+        title="event(s) are not part of the chain"
+        detail="No link from the newest event leads to them. Either they were added to the table directly, or the record of which event is newest was altered and they are the real history. Compare them with a backup or a published chain head before you rely on either."
+      />
+      <EventsAlert
+        count={result.late_unhashed_count ?? 0}
+        ids={result.late_unhashed_event_ids ?? []}
+        title="event(s) have no hash but were recorded after the chain started"
+        detail="DataQ hashes every event it writes, so these were added to the table directly. Compare them with a backup before you rely on them."
+      />
       {result.status === 'empty' && (
         <Alert
           type="info"
@@ -139,7 +158,7 @@ function ChainResult({ result }: { result: AuditChainStatus }) {
           {result.unverifiable_legacy_count === 0 ? (
             <Typography.Text type="secondary">None</Typography.Text>
           ) : (
-            `${result.unverifiable_legacy_count} event(s) written before the chain shipped — real history, just not hash-covered`
+            `${result.unverifiable_legacy_count} event(s) from before the chain started — real history, just not hash-covered`
           )}
         </Descriptions.Item>
         <Descriptions.Item label="Scrubbed">

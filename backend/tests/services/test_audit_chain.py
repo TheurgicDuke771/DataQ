@@ -927,3 +927,91 @@ def test_a_checkpoint_does_not_end_the_walk_while_older_rows_are_there(
     scratch_session.commit()
     result = audit_chain.verify_chain(scratch_session)
     assert result.first_break is not None and result.first_break.event_id == events[1].id
+
+
+# ── unhashed rows dated after the chain started (#3083) ──────────────────────
+
+
+def _aged(session: Session, age_days: float) -> AuditEvent:
+    event = _record(session)
+    event.occurred_at = datetime.now(UTC) - timedelta(days=age_days)
+    session.commit()
+    return event
+
+
+def _unhashed(session: Session, age_days: float) -> AuditEvent:
+    row = _forge(session, prev_hash=None, age_days=age_days)
+    session.execute(update(AuditEvent).where(AuditEvent.id == row.id).values(row_hash=None))
+    session.commit()
+    return row
+
+
+def test_an_unhashed_row_dated_after_the_chain_started_is_reported(
+    scratch_session: Session,
+) -> None:
+    _aged(scratch_session, 10)
+    _aged(scratch_session, 1)
+    late = _unhashed(scratch_session, 5)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert not result.ok
+    assert result.first_break is None
+    assert (result.late_unhashed_count, result.unverifiable_legacy_count) == (1, 0)
+    assert result.late_unhashed_event_ids == (late.id,)
+
+
+@pytest.mark.parametrize("age_days", [20, 9.5], ids=["before-the-chain", "inside-the-grace"])
+def test_an_unhashed_row_from_before_the_chain_is_history(
+    scratch_session: Session, age_days: float
+) -> None:
+    _aged(scratch_session, 10)
+    _aged(scratch_session, 1)
+    _unhashed(scratch_session, age_days)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.ok, result.late_unhashed_event_ids
+    assert (result.late_unhashed_count, result.unverifiable_legacy_count) == (0, 1)
+
+
+def test_a_purge_that_cut_the_chain_keeps_its_start(scratch_session: Session) -> None:
+    for age in (500, 450, 1):
+        _aged(scratch_session, age)
+    cutoff = datetime.now(UTC) - timedelta(days=460)
+    assert audit_chain.write_purge_checkpoint(scratch_session, cutoff=cutoff) is not None
+    scratch_session.execute(delete(AuditEvent).where(AuditEvent.occurred_at < cutoff))
+    scratch_session.commit()
+    late = _unhashed(scratch_session, 455)
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.late_unhashed_event_ids == (late.id,)
+
+
+def test_an_unhashed_row_a_started_purge_has_yet_to_delete_is_not_reported(
+    scratch_session: Session,
+) -> None:
+    for age in (500, 1):
+        _aged(scratch_session, age)
+    _unhashed(scratch_session, 400)
+    cutoff = datetime.now(UTC) - timedelta(days=365)
+    assert audit_chain.write_purge_checkpoint(scratch_session, cutoff=cutoff) is not None
+    scratch_session.commit()
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.ok, result.late_unhashed_event_ids
+    assert result.unverifiable_legacy_count == 1
+
+
+def test_late_unhashed_rows_are_named_newest_first_up_to_the_cap(
+    scratch_session: Session,
+) -> None:
+    _aged(scratch_session, 30)
+    rows = [_unhashed(scratch_session, 25 - day) for day in range(21)]
+
+    result = audit_chain.verify_chain(scratch_session)
+
+    assert result.late_unhashed_count == 21
+    assert result.late_unhashed_event_ids == tuple(r.id for r in reversed(rows))[:20]

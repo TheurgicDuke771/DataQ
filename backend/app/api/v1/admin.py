@@ -838,11 +838,12 @@ class AuditChainStatus(ApiModel):
     boolean, so an admin can see WHAT is or isn't covered.
     """
 
-    #: "ok" (every hashed row verified) | "broken" (a mismatch was found, or a hashed row is not
-    #: in the chain) | "empty" (no hashed rows exist yet — nothing to verify, not the same as "ok").
+    #: "ok" (every hashed row verified) | "broken" (a mismatch was found, a hashed row is not
+    #: in the chain, or an unhashed row is dated after the chain started) | "empty" (no hashed
+    #: rows exist yet — nothing to verify, not the same as "ok").
     status: Literal["ok", "broken", "empty"]
     verified_count: int
-    #: Rows written before the chain shipped — real audit history, just not covered
+    #: Unhashed rows dated before the chain started — real audit history, just not covered
     #: by it. Reported, never silently folded into `verified_count`.
     unverifiable_legacy_count: int
     chain_head_hash: str | None
@@ -853,7 +854,8 @@ class AuditChainStatus(ApiModel):
     #: chain is internally consistent but NOT independently verifiable by anyone
     #: who could also rewrite the whole table — see ADR 0041 §9.
     anchor_mode: Literal["none", "webhook", "object_lock"]
-    #: Null with status "broken" when every link holds but `unreached_count` is not zero.
+    #: Null with status "broken" when every link holds but `unreached_count` or
+    #: `late_unhashed_count` is not zero.
     first_break: dict[str, Any] | None
     #: Hashed events that no link from the chain head leads to: either they were inserted beside
     #: the chain, or the recorded head was altered and they are the genuine ones. Null after a
@@ -861,6 +863,12 @@ class AuditChainStatus(ApiModel):
     unreached_count: int | None = None
     #: Up to 20 of them, newest first.
     unreached_event_ids: list[UUID] = Field(default_factory=list)
+    #: Unhashed events dated more than a day after the chain started. DataQ hashes every event
+    #: it writes, so they were inserted directly. An event backdated to before the chain's start
+    #: is counted in `unverifiable_legacy_count` instead.
+    late_unhashed_count: int = 0
+    #: Up to 20 of them, newest first.
+    late_unhashed_event_ids: list[UUID] = Field(default_factory=list)
     #: The published heads read back from the anchor and matched against the local
     #: chain (#2310) — only an anchor DataQ can read (object_lock) fills this; null
     #: for none/webhook. "unavailable" is a store outage, never folded into "empty".
@@ -966,6 +974,8 @@ def verify_audit_chain(db: Annotated[Session, Depends(get_db)]) -> AuditChainSta
         first_break=break_info,
         unreached_count=result.unreached_count,
         unreached_event_ids=list(result.unreached_event_ids),
+        late_unhashed_count=result.late_unhashed_count,
+        late_unhashed_event_ids=list(result.late_unhashed_event_ids),
         anchors=(
             None
             if anchors is None

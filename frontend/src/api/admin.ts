@@ -383,7 +383,7 @@ export interface AuditChainStatus {
   /** `empty` (no hashed rows yet) is deliberately distinct from `ok`. */
   status: 'ok' | 'broken' | 'empty';
   verified_count: number;
-  /** Rows written before the chain shipped — real history, just not covered by it. */
+  /** Unhashed rows dated before the chain started — real history, just not covered by it. */
   unverifiable_legacy_count: number;
   chain_head_hash: string | null;
   /** Rows vouched for by a scrub record rather than their own hash; included in `verified_count`. */
@@ -396,6 +396,10 @@ export interface AuditChainStatus {
   unreached_count?: number | null;
   /** Some of them, newest first, capped by the server. */
   unreached_event_ids?: string[];
+  /** Unhashed events dated after the chain started, so inserted directly. */
+  late_unhashed_count?: number;
+  /** Some of them, newest first, capped by the server. */
+  late_unhashed_event_ids?: string[];
   /** Published heads read back from the anchor — only an `object_lock` anchor can be read. */
   anchors?: AnchorVerification | null;
 }
