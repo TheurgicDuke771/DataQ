@@ -73,9 +73,25 @@ describe('SchedulesPanel', () => {
     ]);
     renderPanel({ canManage: false });
 
-    const cell = (await screen.findByText(text)).closest('td');
-    expect(cell).toHaveTextContent(formatTimestamp(skippedAt));
-    expect(screen.getByRole('columnheader', { name: 'Last skipped' })).toBeInTheDocument();
+    const note = await screen.findByText(new RegExp(text));
+    expect(note).toHaveTextContent(`Skipped ${formatTimestamp(skippedAt)}: ${text}`);
+    // In the Last run cell, so the table keeps the columns it had before skips were shown.
+    expect(note.closest('td')).toHaveTextContent('—');
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Cron',
+      'Timezone',
+      'Next run',
+      'Last run',
+      'Status',
+    ]);
+  });
+
+  it('shows no skip note when no tick was skipped', async () => {
+    mockList.mockResolvedValue([SCHEDULE]);
+    renderPanel({ canManage: false });
+
+    expect(await screen.findByText('UTC')).toBeInTheDocument();
+    expect(screen.queryByText(/Skipped/)).not.toBeInTheDocument();
   });
 
   it('shows an empty state when there are no schedules', async () => {

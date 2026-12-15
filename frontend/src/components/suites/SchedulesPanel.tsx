@@ -147,7 +147,7 @@ function ScheduleTable({
       dataIndex: 'cron',
       render: (cron: string) => <Typography.Text code>{cron}</Typography.Text>,
     },
-    { title: 'Timezone', dataIndex: 'timezone', width: 160 },
+    { title: 'Timezone', dataIndex: 'timezone' },
     {
       title: 'Next run',
       dataIndex: 'next_run_at',
@@ -156,17 +156,14 @@ function ScheduleTable({
     {
       title: 'Last run',
       dataIndex: 'last_run_at',
-      render: (t: string | null) => formatTimestamp(t),
-    },
-    {
-      title: 'Last skipped',
-      dataIndex: 'last_skipped_at',
+      width: 160,
       render: (t: string | null, s) => (
         <Flex vertical>
           {formatTimestamp(t)}
-          {s.last_skip_reason && (
+          {s.last_skipped_at && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {SKIP_REASONS[s.last_skip_reason]}
+              Skipped {formatTimestamp(s.last_skipped_at)}
+              {s.last_skip_reason && `: ${SKIP_REASONS[s.last_skip_reason]}`}
             </Typography.Text>
           )}
         </Flex>
@@ -175,7 +172,6 @@ function ScheduleTable({
     {
       title: 'Status',
       dataIndex: 'enabled',
-      width: 100,
       render: (enabled: boolean, s) =>
         canManage ? (
           <Switch
