@@ -299,6 +299,8 @@ closed 2026-12-12**: DR guide, broker-aware `/readyz`, backup scripts, platform 
 OTLP (ADR 0055), per-destination delivery outcomes with one in-run retry; #2641 and #3022 stay
 parked. Weeks 5–7: ADRs 0056 (incident ownership) and 0057 (dbt test-results import) were
 accepted by the owner on 2026-12-12 and both were built by 2026-12-13 (#2978, #2979 closed).
+The locally buildable v1.5 issues were all done by 2026-12-15 (progress.md), with the three
+found along the way (#3083–#3085); what stays open is unscheduled or parked on cloud infrastructure.
 - **Active blockers:** none. The Databricks Free Edition warehouse starts again (owner signed in
   2026-12-11); it stays stopped by default.
 - **Accepted advisories:** none. `orjson`, which had four advisories with no fixed release,

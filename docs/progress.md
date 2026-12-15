@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 28 (2026-12-12): Weeks 1–2: 0 · Weeks 3–4: 0 (closed 2026-12-12) · Week 5: 1 · Weeks 5–7: 2 · v1.5 (unscheduled): 15 · Parked (blocked on cloud infrastructure): 10. |
+| **Open issues** | 16 (2026-12-15): the weekly milestones: 0 · v1.5 (unscheduled): 6 · Parked (blocked on cloud infrastructure): 10. |
 
 ## Before kickoff (2026-12-10)
 
@@ -44,7 +44,7 @@ memos and the decisions table: [context/research-v1.5.md](../context/research-v1
 |---|---|---|
 | ✅ | Research memos: feature shortlist, conda → uv, OpenLineage receiver, cloud access (parked) | [#2977](https://github.com/TheurgicDuke771/DataQ/pull/2977) |
 | ✅ | Features chosen (owner, 2026-12-11): incident ownership ([#2978](https://github.com/TheurgicDuke771/DataQ/issues/2978)) and dbt test results import ([#2979](https://github.com/TheurgicDuke771/DataQ/issues/2979)), each with an ADR first | — |
-| ✅ | OpenLineage: no receiver; enrich the emitted facets ([#2980](https://github.com/TheurgicDuke771/DataQ/issues/2980)) | — |
+| ✅ | OpenLineage: no receiver; enrich the emitted facets ([#2980](https://github.com/TheurgicDuke771/DataQ/issues/2980)): each check's status, name and measurement, null and row counts | [#3069](https://github.com/TheurgicDuke771/DataQ/pull/3069) |
 | ✅ | conda → uv: the full move (owner, 2026-12-11), ADR 0054 and its rollout: the project and lock, CI, the image (same package set, less pip), the local env with its docs (conda and the requirement files removed), and Dependabot's `uv` ecosystem after a trial ([#2523](https://github.com/TheurgicDuke771/DataQ/issues/2523)) | [#2981](https://github.com/TheurgicDuke771/DataQ/pull/2981), [#2987](https://github.com/TheurgicDuke771/DataQ/pull/2987), [#2988](https://github.com/TheurgicDuke771/DataQ/pull/2988), [#2989](https://github.com/TheurgicDuke771/DataQ/pull/2989), [#2990](https://github.com/TheurgicDuke771/DataQ/pull/2990), [#2992](https://github.com/TheurgicDuke771/DataQ/pull/2992), [#3018](https://github.com/TheurgicDuke771/DataQ/pull/3018) |
 
 ## Weeks 3–4 — resilience epic [#2636](https://github.com/TheurgicDuke771/DataQ/issues/2636)
@@ -104,6 +104,31 @@ Outside the plan, Week 5:
 | ✅ | A dbt connection create, `jobs` edit or delete is refused when it would stop an enabled trigger binding firing ([#2964](https://github.com/TheurgicDuke771/DataQ/issues/2964), filed in Week 5) | [#2975](https://github.com/TheurgicDuke771/DataQ/pull/2975) |
 
 Filed: [#2964](https://github.com/TheurgicDuke771/DataQ/issues/2964) (a second dbt connection in an env silently stops bindings on unlisted jobs), [#2965](https://github.com/TheurgicDuke771/DataQ/issues/2965) (lineage health names dbt instead of asking the provider), [#2969](https://github.com/TheurgicDuke771/DataQ/issues/2969) (hashed audit rows the chain walk never reaches are not reported).
+
+## v1.5 — locally buildable issues (2026-12-13 → 12-15)
+
+Milestone `v1.5 — research, then build`: the issues that need no cloud, one PR each.
+
+| | Item | PR |
+|---|---|---|
+| ✅ | Playwright 1.66, and the trend drawer's axe scan runs on Firefox again ([#2759](https://github.com/TheurgicDuke771/DataQ/issues/2759)) | [#3063](https://github.com/TheurgicDuke771/DataQ/pull/3063) |
+| ✅ | Lineage health asks the provider registry which providers feed lineage ([#2965](https://github.com/TheurgicDuke771/DataQ/issues/2965)) | [#3062](https://github.com/TheurgicDuke771/DataQ/pull/3062) |
+| ✅ | A schedule shows its last skipped tick and why ([#2954](https://github.com/TheurgicDuke771/DataQ/issues/2954)) | [#3064](https://github.com/TheurgicDuke771/DataQ/pull/3064) |
+| ✅ | The SQL Server live lane runs against a local Babelfish for PostgreSQL ([#2312](https://github.com/TheurgicDuke771/DataQ/issues/2312)) | [#3067](https://github.com/TheurgicDuke771/DataQ/pull/3067) |
+| ✅ | cryptography 51.0.1 and msal 1.40.0; a malformed certificate name is a mismatch, not an error ([#2907](https://github.com/TheurgicDuke771/DataQ/issues/2907)) | [#3068](https://github.com/TheurgicDuke771/DataQ/pull/3068) |
+| ✅ | A retention purge records the chain link it cuts, so a healthy chain no longer reads as broken after it ([#3070](https://github.com/TheurgicDuke771/DataQ/issues/3070), P1, found here) | [#3071](https://github.com/TheurgicDuke771/DataQ/pull/3071) |
+| ✅ | Audit verification reports hashed events the chain walk never reaches, as `broken` ([#2969](https://github.com/TheurgicDuke771/DataQ/issues/2969)) | [#3082](https://github.com/TheurgicDuke771/DataQ/pull/3082) |
+| ✅ | A failing check on a frame costs the memory of a passing one: at the scan cap 1,960 → 1,151 MiB on Parquet, and no longer killed with an identifier column ([#2818](https://github.com/TheurgicDuke771/DataQ/issues/2818)) | [#3086](https://github.com/TheurgicDuke771/DataQ/pull/3086) |
+
+Outside the plan:
+
+| | Item | PR |
+|---|---|---|
+| ✅ | A column profile on `mssql` resolves names case-insensitively, like SQL Server ([#3065](https://github.com/TheurgicDuke771/DataQ/issues/3065), found by the Babelfish lane) | [#3066](https://github.com/TheurgicDuke771/DataQ/pull/3066) |
+| ✅ | Pair and multicolumn-sum checks no longer error on Arrow-typed frames with nulls (Parquet, JSON, Iceberg, the UC frame) ([#3084](https://github.com/TheurgicDuke771/DataQ/issues/3084), found here) | [#3091](https://github.com/TheurgicDuke771/DataQ/pull/3091) |
+| ✅ | `between` on an Arrow numeric column compares in one vectorized pass: 25 checks on 6M Parquet rows 9.3 → 1.1 s ([#3085](https://github.com/TheurgicDuke771/DataQ/issues/3085), found here) | [#3092](https://github.com/TheurgicDuke771/DataQ/pull/3092) |
+| ✅ | An unhashed audit event dated after the chain started is reported as `broken`, not counted as history ([#3083](https://github.com/TheurgicDuke771/DataQ/issues/3083), found here) | [#3093](https://github.com/TheurgicDuke771/DataQ/pull/3093) |
+| ✅ | Ten Dependabot bumps, checked together locally; `databricks-sql-connector` 4.11.0 live-matched against 4.10.0 on the Free Edition workspace | [#3072](https://github.com/TheurgicDuke771/DataQ/pull/3072), [#3073](https://github.com/TheurgicDuke771/DataQ/pull/3073), [#3075](https://github.com/TheurgicDuke771/DataQ/pull/3075), [#3077](https://github.com/TheurgicDuke771/DataQ/pull/3077), [#3078](https://github.com/TheurgicDuke771/DataQ/pull/3078), [#3079](https://github.com/TheurgicDuke771/DataQ/pull/3079), [#3081](https://github.com/TheurgicDuke771/DataQ/pull/3081), [#3087](https://github.com/TheurgicDuke771/DataQ/pull/3087), [#3088](https://github.com/TheurgicDuke771/DataQ/pull/3088), [#3089](https://github.com/TheurgicDuke771/DataQ/pull/3089) |
 
 ## Updating this file
 
