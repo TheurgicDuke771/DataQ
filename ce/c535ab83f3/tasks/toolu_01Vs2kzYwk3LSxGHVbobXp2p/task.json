@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01Vs2kzYwk3LSxGHVbobXp2p",
+  "agent_id": "a021a4e980b6fbd6a",
+  "task_description": "Build #2528 full run picker",
+  "token_usage": {
+    "input_tokens": 166,
+    "cache_creation_tokens": 169859,
+    "cache_read_tokens": 10103517,
+    "output_tokens": 49313,
+    "api_call_count": 83
+  },
+  "started_at": "2026-12-11T09:28:41.954315+05:30",
+  "completed_at": "2026-12-12T15:27:07.273103+05:30"
+}

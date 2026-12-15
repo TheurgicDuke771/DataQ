@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_016cU5D2mXe2cSad4kKamuP1",
+  "agent_id": "a0adaa76ed7e1c52c",
+  "task_description": "/code-review",
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 68220,
+    "cache_read_tokens": 201443,
+    "output_tokens": 1321,
+    "api_call_count": 4
+  },
+  "started_at": "2026-12-12T02:21:53.504218+05:30",
+  "completed_at": "2026-12-12T15:27:07.582665+05:30"
+}
