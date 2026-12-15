@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -33,6 +34,8 @@ class AuditChainStatus:
             verified_count (int):
             anchors (AnchorVerificationRead | None | Unset):
             scrubbed_count (int | Unset):  Default: 0.
+            unreached_count (int | None | Unset):
+            unreached_event_ids (list[UUID] | Unset):
     """
 
     anchor_mode: AuditChainStatusAnchorMode
@@ -43,6 +46,8 @@ class AuditChainStatus:
     verified_count: int
     anchors: AnchorVerificationRead | None | Unset = UNSET
     scrubbed_count: int | Unset = 0
+    unreached_count: int | None | Unset = UNSET
+    unreached_event_ids: list[UUID] | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -76,6 +81,19 @@ class AuditChainStatus:
 
         scrubbed_count = self.scrubbed_count
 
+        unreached_count: int | None | Unset
+        if isinstance(self.unreached_count, Unset):
+            unreached_count = UNSET
+        else:
+            unreached_count = self.unreached_count
+
+        unreached_event_ids: list[str] | Unset = UNSET
+        if not isinstance(self.unreached_event_ids, Unset):
+            unreached_event_ids = []
+            for unreached_event_ids_item_data in self.unreached_event_ids:
+                unreached_event_ids_item = str(unreached_event_ids_item_data)
+                unreached_event_ids.append(unreached_event_ids_item)
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -92,6 +110,10 @@ class AuditChainStatus:
             field_dict["anchors"] = anchors
         if scrubbed_count is not UNSET:
             field_dict["scrubbed_count"] = scrubbed_count
+        if unreached_count is not UNSET:
+            field_dict["unreached_count"] = unreached_count
+        if unreached_event_ids is not UNSET:
+            field_dict["unreached_event_ids"] = unreached_event_ids
 
         return field_dict
 
@@ -150,6 +172,24 @@ class AuditChainStatus:
 
         scrubbed_count = d.pop("scrubbed_count", UNSET)
 
+        def _parse_unreached_count(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        unreached_count = _parse_unreached_count(d.pop("unreached_count", UNSET))
+
+        _unreached_event_ids = d.pop("unreached_event_ids", UNSET)
+        unreached_event_ids: list[UUID] | Unset = UNSET
+        if _unreached_event_ids is not UNSET:
+            unreached_event_ids = []
+            for unreached_event_ids_item_data in _unreached_event_ids:
+                unreached_event_ids_item = UUID(unreached_event_ids_item_data)
+
+                unreached_event_ids.append(unreached_event_ids_item)
+
         audit_chain_status = cls(
             anchor_mode=anchor_mode,
             chain_head_hash=chain_head_hash,
@@ -159,6 +199,8 @@ class AuditChainStatus:
             verified_count=verified_count,
             anchors=anchors,
             scrubbed_count=scrubbed_count,
+            unreached_count=unreached_count,
+            unreached_event_ids=unreached_event_ids,
         )
 
         audit_chain_status.additional_properties = d

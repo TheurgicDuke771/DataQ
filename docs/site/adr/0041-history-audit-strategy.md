@@ -222,16 +222,32 @@ control an operator is meant to trust.**
 **Retention interaction.** The sweep deletes the tail (oldest rows), never the
 head, so the chain's most recent link is never at risk. Before each purge:
 `write_purge_checkpoint` records the last-deleted row's hash and the first
-surviving row's id (by `occurred_at`, which retention is actually about —
-accepted residual risk noted in that function's own docstring: overlapping
-transactions right at the cutoff moment could name the wrong pair, whose only
-failure mode is a false-positive break at that one boundary, never a missed
-real tamper elsewhere), publishes that hash to the anchor, **then** deletes.
+surviving row's id, publishes that hash to the anchor, **then** deletes. The
+pair is the chain link the purge cuts (amended 2026-12-13). It was first chosen
+by `occurred_at`, but the events of one commit share a timestamp, so an
+ordinary purge often named an unlinked pair and the next verification reported
+a break. Where overlapping transactions put a row past the cutoff before one
+older than it in the chain, the older row waits for the next purge, so a purge
+strands no row. That wait is capped at one day. A row further out of order than
+that (a server clock set back by days, or a forged row) is still deleted on
+time, and verification may then report the gap as a break.
 `verify_chain` treats a surviving row's `prev_hash` as legitimate if it
 matches either a live prior row or a checkpoint's recorded hash — anything
 else is a break. An anchor-publish failure logs loudly but never blocks the
 purge, the same trade decision 6's phase-2 reads already make for their own
 non-fail-closed contract.
+
+**Rows beside the chain (added 2026-12-13).** A walk from the head proves every
+row it reaches and says nothing about the others. The row hash is unkeyed, so
+anyone with write access can insert a self-consistent row that no link reaches.
+`verify_chain` therefore compares the rows it reached with all hashed rows, and
+any left over makes the status `broken`: since a purge strands no row, DataQ
+itself leaves none behind. Rows older than the last purge's cutoff are left out
+of the count, because a purge in progress or the next one deletes them. After a
+break the number is unknown, since the walk stopped early. The walk also no
+longer ends at a checkpoint while the older rows are still there: it goes on
+through them, so an unfinished purge verifies and a forged checkpoint hides no
+edit behind it.
 
 **Verification tooling.** `GET /admin/audit-events/verify` (workspace-admin
 gated) reports chain status, plus two daily beat tasks: `anchor_audit_chain_head`

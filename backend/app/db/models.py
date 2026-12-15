@@ -1982,7 +1982,8 @@ class AuditChainCheckpoint(Base):
     #: NO foreign key — the row this points to is, by definition, about to be deleted.
     last_deleted_event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     last_deleted_row_hash: Mapped[str | None] = mapped_column(String(64))
-    #: NULL if the purge deleted every row up to the cutoff and nothing survived it.
+    #: The surviving row whose `prev_hash` the purge cut. NULL if none is chained onto a deleted
+    #: row: nothing survived, or only rows from before the chain were deleted.
     first_surviving_event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     #: Whether the external anchor publish succeeded for this checkpoint — a failed
     #: publish never blocks the purge (ADR 0041 §2.6.3's precedent for phase-2 reads),

@@ -1371,6 +1371,25 @@
             "title": "Status",
             "type": "string"
           },
+          "unreached_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreached Count"
+          },
+          "unreached_event_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Unreached Event Ids",
+            "type": "array"
+          },
           "unverifiable_legacy_count": {
             "title": "Unverifiable Legacy Count",
             "type": "integer"

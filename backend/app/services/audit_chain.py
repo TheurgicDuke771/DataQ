@@ -11,16 +11,18 @@ from __future__ import annotations
 
 import hashlib
 import heapq
+import itertools
 import json
 import uuid
 from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, func, or_, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import event, exists, func, or_, select, text, true
+from sqlalchemy.orm import Session, aliased
 
+from backend.app.core.config import get_settings
 from backend.app.db.models import (
     AUDIT_ACTION_CLASSES,
     AuditChainCheckpoint,
@@ -231,10 +233,39 @@ class ChainVerification:
     #: row_hash -> chain position (0 at the head), for the verified rows `verify_chain` was asked
     #: to track.
     positions: dict[str, int] = field(default_factory=dict)
+    #: Hashed rows no link from the head leads to: a fork, or a row inserted beside the chain.
+    #: ``None`` after a break, where the walk stopped before it could tell. Rows already past the
+    #: last purge's cutoff are left out: that purge, or the next, deletes them.
+    unreached_count: int | None = None
+    #: Up to `MAX_UNREACHED_REPORTED` of them, newest first. Fewer, or none, when too many events
+    #: were committed during the walk to tell the two apart.
+    unreached_event_ids: tuple[uuid.UUID, ...] = ()
 
     @property
     def ok(self) -> bool:
-        return self.first_break is None
+        return self.first_break is None and not self.unreached_count
+
+
+MAX_UNREACHED_REPORTED = 20
+#: Events committed during a walk that are told apart from unreached rows, one lookup each.
+_MAX_APPENDED_LOOKUPS = 50
+
+
+def legitimate_purge_cutoff(session: Session) -> datetime | None:
+    """The latest checkpoint cutoff a real retention sweep could have written.
+
+    A sweep's cutoff is ``now - AUDIT_RETENTION_DAYS`` at the time it ran, so it can
+    never be later than that today. A checkpoint row claiming a later cutoff is not a
+    purge but a forgery, and trusting it would reclassify every missing anchor as
+    purged — hiding exactly what this check exists to find.
+    """
+    retention = get_settings().audit_retention_days
+    if retention <= 0:
+        return None
+    ceiling = datetime.now(UTC) - timedelta(days=retention)
+    return session.scalar(
+        select(func.max(AuditChainCheckpoint.cutoff)).where(AuditChainCheckpoint.cutoff <= ceiling)
+    )
 
 
 #: Rows `verify_chain` reads per query while it walks the chain.
@@ -298,6 +329,8 @@ class _ChainRows:
         self._session = session
         self._window = window
         self._held: dict[str, _Link] = {}
+        # Reached by a lookup before the stream came to them.
+        self._looked_up: set[uuid.UUID] = set()
         self._stream = heapq.merge(
             *(self._pages(action_class, batch) for action_class in AUDIT_ACTION_CLASSES),
             key=lambda link: (link.occurred_at, link.id),
@@ -333,14 +366,36 @@ class _ChainRows:
         if held is not None:
             return held
         while len(self._held) < self._window:
-            link = next(self._stream, None)
+            link = self._next()
             if link is None:
                 break
             if link.row_hash == row_hash:
                 return link
             self._held.setdefault(link.row_hash, link)
         found = self.every(row_hash, limit=1)
-        return found[0] if found else None
+        if not found:
+            return None
+        self._looked_up.add(found[0].id)
+        return found[0]
+
+    def _next(self) -> _Link | None:
+        """The next row of the stream that a lookup has not already handed out."""
+        for link in self._stream:
+            if link.id not in self._looked_up:
+                return link
+            self._looked_up.discard(link.id)
+        return None
+
+    def take(self, link: _Link) -> None:
+        """Count a row found with `every` as handed out."""
+        if self._held.pop(link.row_hash, None) is None:
+            self._looked_up.add(link.id)
+
+    def left_over(self) -> Iterator[_Link]:
+        """The rows read or still to read that were never handed out, newest first."""
+        yield from self._held.values()
+        while (link := self._next()) is not None:
+            yield link
 
     def every(self, row_hash: str, *, limit: int | None = None) -> list[_Link]:
         """Every row carrying this hash, newest first, as it is now."""
@@ -358,16 +413,16 @@ def verify_chain(session: Session, *, track: Collection[str] = ()) -> ChainVerif
     A walk of a long chain takes a while and reads in several queries, so a purge, a scrub or a
     new event that commits in the middle of it can make a healthy chain look broken for that one
     pass: a row it expected has gone, or a scrubbed payload is read before its scrub event is.
-    A break is therefore believed only if a second walk, on the state as it is then, finds it
-    too. Tampering is still there the second time; a race is not.
+    A break, or a row no link reaches, is therefore believed only if a second walk, on the state
+    as it is then, finds it too. Tampering is still there the second time; a race is not.
     """
     tracked = frozenset(track)
-    first = _verify_chain_once(session, track=tracked)
-    if first.first_break is None:
-        return first
-    # No rollback: the caller may hold pending work, and each statement of the second walk
-    # already reads what has committed by then (READ COMMITTED).
-    return _verify_chain_once(session, track=tracked)
+    result = _verify_chain_once(session, track=tracked)
+    if not result.ok:
+        # No rollback: the caller may hold pending work, and each statement of the second walk
+        # already reads what has committed by then (READ COMMITTED).
+        result = _verify_chain_once(session, track=tracked)
+    return result
 
 
 def _holds(link: _Link, claims: Mapping[uuid.UUID, tuple[str | None, str | None]]) -> bool:
@@ -397,19 +452,30 @@ def _verify_chain_once(
     A retention-purge checkpoint's `first_surviving_event_id` is the ONE row
     allowed to have a `prev_hash` that no longer names a live row (its
     `last_deleted_row_hash`) — matched by exact event id, so a tampered row
-    cannot forge continuity by copying an unrelated checkpoint's hash.
+    cannot forge continuity by copying an unrelated checkpoint's hash. While the
+    older rows are still there (a purge that has not finished) the walk goes on
+    through them, and the first one missing is the end.
 
     Two hashed rows sharing a `row_hash` cannot both be genuine (the id is hashed), so reaching
     one is a break on the copy. A walk longer than the hashed rows counted when it began is going
     round a loop, and stops there as a break.
+
+    A walk that ends without a break has reached every hashed row there was when it began, or the
+    difference is `unreached_count`.
     """
-    state = session.get(AuditChainState, _STATE_ROW_ID)
-    head_hash = state.head_hash if state else None
-    # Counted after the head is read, so every row the walk can reach from that head is counted.
-    legacy_count, hashed_count = session.execute(
+    purge_cutoff = legitimate_purge_cutoff(session)
+    current = AuditEvent.occurred_at >= purge_cutoff if purge_cutoff is not None else true()
+    # One statement, so the rows counted are exactly those committed with or before this head.
+    state_column = (
+        select(column).where(AuditChainState.id == _STATE_ROW_ID).scalar_subquery()
+        for column in (AuditChainState.head_hash, AuditChainState.head_event_id)
+    )
+    head_hash, head_event_id, legacy_count, hashed_count, current_count = session.execute(
         select(
+            *state_column,
             func.count().filter(AuditEvent.row_hash.is_(None)),
             func.count().filter(AuditEvent.row_hash.isnot(None)),
+            func.count().filter(AuditEvent.row_hash.isnot(None), current),
         ).select_from(AuditEvent)
     ).one()
     found_duplicates = list(
@@ -431,6 +497,7 @@ def _verify_chain_once(
     }
 
     verified = 0
+    verified_current = 0
     scrubbed = 0
     # Target id -> (its row_hash, its content's hash after the scrub), from the newest verified
     # scrub event. The walk runs newest-first and a scrub is always chained after its target, so
@@ -440,8 +507,9 @@ def _verify_chain_once(
     positions: dict[str, int] = {}
     first_break: ChainBreak | None = None
     # What a dangling pointer should be blamed on: initially the head itself.
-    blame_id = state.head_event_id if state else None
+    blame_id = head_event_id
     current_hash = head_hash
+    past_boundary = False
     while current_hash is not None:
         if duplicates_overflow or current_hash in duplicated:
             candidates = by_hash.every(current_hash)
@@ -453,8 +521,12 @@ def _verify_chain_once(
                 first_break = ChainBreak(copy.id, copy.occurred_at, copy.prev_hash, copy.row_hash)
                 break
             link = candidates[0] if candidates else None
+            if link is not None:
+                by_hash.take(link)
         else:
             link = by_hash.get(current_hash)
+        if link is None and past_boundary:
+            break
         if link is None:
             blamed = session.get(AuditEvent, blame_id) if blame_id is not None else None
             if blamed is not None:
@@ -476,13 +548,12 @@ def _verify_chain_once(
         if link.row_hash in track:
             positions[link.row_hash] = verified
         verified += 1
+        verified_current += purge_cutoff is None or link.occurred_at >= purge_cutoff
         blame_id = link.id
-        prev = link.prev_hash
-        if prev is None or boundary.get(link.id) == prev:
-            current_hash = None  # genuine genesis, or a documented purge boundary
-        else:
-            current_hash = prev
+        current_hash = link.prev_hash  # None at the genuine genesis
+        past_boundary = past_boundary or boundary.get(link.id) == link.prev_hash
 
+    unreached = current_count - verified_current if first_break is None else None
     return ChainVerification(
         verified_count=verified,
         unverifiable_legacy_count=legacy_count,
@@ -492,7 +563,40 @@ def _verify_chain_once(
         scrub_claims=scrub_claims,
         verified_scrubs=tuple(verified_scrubs),
         positions=positions,
+        unreached_count=unreached,
+        unreached_event_ids=(
+            _unreached_ids(session, by_hash, head_hash, purge_cutoff) if unreached else ()
+        ),
     )
+
+
+def _unreached_ids(
+    session: Session, rows: _ChainRows, head_hash: str | None, purge_cutoff: datetime | None
+) -> tuple[uuid.UUID, ...]:
+    """Name the rows a finished walk never asked for, leaving out those committed since it began.
+
+    ``head_hash`` is where the walk started: the newer events lie between it and the head now.
+    """
+    found: list[_Link] = []
+    for link in rows.left_over():
+        if purge_cutoff is not None and link.occurred_at < purge_cutoff:
+            break
+        found.append(link)
+        if len(found) >= MAX_UNREACHED_REPORTED + _MAX_APPENDED_LOOKUPS:
+            break
+    appended: set[str] = set()
+    newer = session.scalar(
+        select(AuditChainState.head_hash).where(AuditChainState.id == _STATE_ROW_ID)
+    )
+    while newer is not None and newer != head_hash:
+        if newer in appended or len(appended) >= _MAX_APPENDED_LOOKUPS:
+            return ()
+        appended.add(newer)
+        newer = session.scalar(
+            select(AuditEvent.prev_hash).where(AuditEvent.row_hash == newer).limit(1)
+        )
+    named = (link.id for link in found if link.row_hash not in appended)
+    return tuple(itertools.islice(named, MAX_UNREACHED_REPORTED))
 
 
 #: The scrub event's action (ADR 0041 §9, 2026-11-08 amendment), and the entity it names.
@@ -506,70 +610,105 @@ def _scrub_claim(row: Any) -> tuple[uuid.UUID, tuple[str | None, str | None]] | 
     return row.entity_id, (row.after.get("target_row_hash"), row.after.get("residual_hash"))
 
 
-def write_purge_checkpoint(session: Session, *, cutoff: datetime) -> AuditChainCheckpoint | None:
-    """Snapshot the chain boundary a retention purge is about to create.
+#: How far a purge may lower its cutoff to keep the deleted rows a prefix of the chain. Overlapping
+#: transactions need seconds; past this the row is broken or forged and must not stop retention.
+_MAX_CUTOFF_LOWERING = timedelta(days=1)
 
-    MUST be called (and its transaction committed) before any row older than
-    `cutoff` is deleted. Returns `None` — writing nothing — when there is
-    nothing to purge; a no-op sweep gets no checkpoint. Aggregates rather than
-    loading every about-to-be-deleted row, since a large backlog is exactly the
-    case `purge_expired_events` already chunks to avoid.
 
-    Selects `last_deleted`/`first_surviving` by `occurred_at`, which is what
-    retention is actually about (wall-clock age) — NOT by walking the chain's
-    real `prev_hash` links (`verify_chain`'s approach, needed because it must
-    detect tampering regardless of clock skew). Accepted residual risk: under
-    genuinely overlapping transactions near the exact cutoff moment, chain
-    (commit) order and `occurred_at` order can disagree by the width of that
-    overlap (milliseconds), which could make this checkpoint name the wrong
-    row pair. The failure mode is a false-positive `verify_chain` break at that
-    one boundary — never a missed real tamper elsewhere in the chain — and the
-    window is negligible next to a retention period measured in days.
+def _chain_closed_cutoff(session: Session, cutoff: datetime) -> datetime:
+    """``cutoff``, lowered until no row it keeps comes before a row it deletes in the chain.
 
-    When NOTHING survives the cutoff (an idle workspace, or a lowered
-    `AUDIT_RETENTION_DAYS`), the purge is about to delete the current chain
-    head too — resets `AuditChainState` so the chain cleanly restarts at
-    genesis on the next write, instead of leaving the head pointing at a row
-    that no longer exists (a review-caught defect: `verify_chain` reported
-    every such ordinary purge as tampering).
+    ``occurred_at`` is a transaction's start, so where two transactions overlapped the chain can
+    run against it. The rows spared go with the next purge. A row out of order by more than
+    ``_MAX_CUTOFF_LOWERING`` (a clock set back by days, or a forged row) is deleted on time all the
+    same, and verification may then report the gap it leaves.
     """
-    last_deleted = session.scalars(
-        select(AuditEvent)
-        .where(AuditEvent.occurred_at < cutoff)
-        .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+    newer, older = aliased(AuditEvent), aliased(AuditEvent)
+    lowered = cutoff
+    while True:
+        earliest = session.scalar(
+            select(func.min(newer.occurred_at))
+            .join(older, newer.prev_hash == older.row_hash)
+            .where(
+                newer.occurred_at < lowered,
+                newer.occurred_at >= cutoff - _MAX_CUTOFF_LOWERING,
+                older.occurred_at >= lowered,
+            )
+        )
+        if earliest is None:
+            return lowered
+        lowered = earliest
+
+
+def _linked_boundary(
+    session: Session, cutoff: datetime
+) -> tuple[uuid.UUID, uuid.UUID, str | None] | None:
+    """``(first surviving id, last deleted id, last deleted row_hash)``: the link a purge at
+    ``cutoff`` cuts, or ``None`` when no surviving row is chained onto a deleted one."""
+    survivor, deleted = aliased(AuditEvent), aliased(AuditEvent)
+    row = session.execute(
+        select(survivor.id, deleted.id, deleted.row_hash)
+        .join(deleted, survivor.prev_hash == deleted.row_hash)
+        .where(survivor.occurred_at >= cutoff, deleted.occurred_at < cutoff)
+        .order_by(survivor.occurred_at, survivor.id)
         .limit(1)
     ).first()
-    if last_deleted is None:
-        return None
+    return None if row is None else (row[0], row[1], row[2])
+
+
+def write_purge_checkpoint(session: Session, *, cutoff: datetime) -> AuditChainCheckpoint | None:
+    """Record the chain boundary a retention purge is about to create.
+
+    MUST be called, and its transaction committed, before any row is deleted, and the purge must
+    then delete rows older than the **checkpoint's** ``cutoff``, which can be slightly earlier
+    than the one asked for (`_chain_closed_cutoff`). ``None``, writing nothing, when there is
+    nothing to purge.
+
+    The boundary is the link the purge cuts, not the rows either side of the cutoff by time:
+    events of one commit share an ``occurred_at``, so time order cannot say which is linked
+    (#3070).
+
+    When no chained event survives (an idle workspace, or a lowered ``AUDIT_RETENTION_DAYS``),
+    the head is reset, so the chain restarts at genesis on the next write. If the head goes while
+    chained events survive, it is left alone: those events are then unreachable, and that must
+    read as a break, not as an empty chain.
+    """
+    cutoff = _chain_closed_cutoff(session, cutoff)
     deleted_count = (
         session.scalar(
             select(func.count()).select_from(AuditEvent).where(AuditEvent.occurred_at < cutoff)
         )
         or 0
     )
-    first_surviving = session.scalars(
-        select(AuditEvent)
-        .where(AuditEvent.occurred_at >= cutoff)
-        .order_by(AuditEvent.occurred_at, AuditEvent.id)
-        .limit(1)
-    ).first()
-    if first_surviving is None:
-        # Nothing survives the cutoff — the purge is about to delete the current
-        # chain head too. Left alone, `AuditChainState` would keep pointing at a
-        # row that no longer exists, and every `verify_chain` call afterward
-        # would report a dangling-pointer break for an ordinary, documented
-        # purge. Reset the head so the chain cleanly restarts at genesis on the
-        # next write — the honest state, since nothing hashed survives to link
-        # onto.
+    if not deleted_count:
+        return None
+    boundary = _linked_boundary(session, cutoff)
+    if boundary is None:
+        # Under the lock no event can be chained onto a head this purge is about to delete.
         state = _lock_chain_state(session)
-        state.head_hash = None
-        state.head_event_id = None
+        boundary = _linked_boundary(session, cutoff)
+    last_deleted_id: uuid.UUID | None = None
+    last_deleted_hash: str | None = None
+    first_surviving_id: uuid.UUID | None = None
+    if boundary is not None:
+        first_surviving_id, last_deleted_id, last_deleted_hash = boundary
+    else:
+        head = session.get(AuditEvent, state.head_event_id) if state.head_event_id else None
+        survivors = session.scalar(
+            select(
+                exists().where(AuditEvent.occurred_at >= cutoff, AuditEvent.row_hash.isnot(None))
+            )
+        )
+        if head is not None and not survivors:
+            last_deleted_id, last_deleted_hash = head.id, head.row_hash
+            state.head_hash = None
+            state.head_event_id = None
     checkpoint = AuditChainCheckpoint(
         cutoff=cutoff,
         deleted_count=deleted_count,
-        last_deleted_event_id=last_deleted.id,
-        last_deleted_row_hash=last_deleted.row_hash,
-        first_surviving_event_id=first_surviving.id if first_surviving else None,
+        last_deleted_event_id=last_deleted_id,
+        last_deleted_row_hash=last_deleted_hash,
+        first_surviving_event_id=first_surviving_id,
         anchored=False,
     )
     session.add(checkpoint)
