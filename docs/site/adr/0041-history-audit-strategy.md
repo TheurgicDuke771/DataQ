@@ -249,6 +249,18 @@ longer ends at a checkpoint while the older rows are still there: it goes on
 through them, so an unfinished purge verifies and a forged checkpoint hides no
 edit behind it.
 
+**Unhashed rows after the chain started (added 2026-12-15).** A row with no
+`row_hash` used to count as pre-chain history whatever its date, so inserting
+one was a way past the check above. The chain's start is now taken as the oldest
+hashed row, or the cutoff of the oldest checkpoint that cut a link, whichever is
+earlier. An unhashed row dated more than a day after it (the grace covers a
+rolling upgrade) makes the status `broken`, with its count and the ids of the
+newest in `late_unhashed_count` and `late_unhashed_event_ids`. Rows older than
+the last purge's cutoff are left out, as above. No column records the start, so
+the estimate can only err early: a forged checkpoint moves it back and reports
+more. A row backdated to before the start still reads as history; only a backup
+or a published head shows it.
+
 **Verification tooling.** `GET /admin/audit-events/verify` (workspace-admin
 gated) reports chain status, plus two daily beat tasks: `anchor_audit_chain_head`
 (publishes the current head — dark by default, same posture as

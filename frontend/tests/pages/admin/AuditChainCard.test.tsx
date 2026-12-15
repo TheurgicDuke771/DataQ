@@ -68,7 +68,7 @@ describe('AuditChainCard', () => {
     expect(screen.getByText('ev-42')).toBeInTheDocument();
     expect(screen.queryByText('Intact')).not.toBeInTheDocument();
     // Legacy rows are reported, never folded into the verified count.
-    expect(screen.getByText(/3 event\(s\) written before the chain shipped/)).toBeInTheDocument();
+    expect(screen.getByText(/3 event\(s\) from before the chain started/)).toBeInTheDocument();
   });
 
   it('names the events that sit beside an otherwise intact chain', async () => {
@@ -86,6 +86,27 @@ describe('AuditChainCard', () => {
     expect(screen.getByText('1 of 3 listed.')).toBeInTheDocument();
     expect(screen.getByText('Broken')).toBeInTheDocument();
     expect(screen.queryByText('The audit chain is broken')).not.toBeInTheDocument();
+  });
+
+  it('names unhashed events recorded after the chain started', async () => {
+    mockVerify.mockResolvedValue({
+      ...CHAIN_OK,
+      status: 'broken',
+      late_unhashed_count: 2,
+      late_unhashed_event_ids: ['ev-late-2', 'ev-late-1'],
+    });
+    renderSubPage(<AuditChainCard />);
+    fireEvent.click(screen.getByRole('button', { name: /Verify now/ }));
+
+    expect(
+      await screen.findByText('2 event(s) have no hash but were recorded after the chain started'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'ev-late-2',
+      'ev-late-1',
+    ]);
+    expect(screen.queryByText(/listed\./)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not part of the chain/)).not.toBeInTheDocument();
   });
 
   it('an empty chain is not reported as intact', async () => {

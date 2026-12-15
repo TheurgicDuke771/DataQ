@@ -390,6 +390,28 @@ def test_verify_is_broken_when_hashed_events_are_not_in_the_chain(
     assert body["unreached_event_ids"] == [str(stray)]
 
 
+def test_verify_is_broken_when_unhashed_events_postdate_the_chain(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.app.services import audit_chain
+
+    late = uuid.uuid4()
+    monkeypatch.setattr(
+        audit_chain,
+        "verify_chain",
+        lambda _session: _chain_verification(
+            verified_count=3, late_unhashed_count=2, late_unhashed_event_ids=(late,)
+        ),
+    )
+
+    body = client.get("/api/v1/admin/audit-events/verify").json()
+
+    assert body["status"] == "broken"
+    assert body["first_break"] is None
+    assert body["late_unhashed_count"] == 2
+    assert body["late_unhashed_event_ids"] == [str(late)]
+
+
 # ───────────────────── anchor read-back (#2310) ─────────────────────
 
 

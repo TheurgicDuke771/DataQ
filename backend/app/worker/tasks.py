@@ -910,6 +910,12 @@ def verify_audit_chain() -> bool:
                 count=result.unreached_count,
                 event_ids=[str(event_id) for event_id in result.unreached_event_ids],
             )
+        if result.late_unhashed_count:
+            log.error(
+                "audit_chain_late_unhashed_events",
+                count=result.late_unhashed_count,
+                event_ids=[str(event_id) for event_id in result.late_unhashed_event_ids],
+            )
         if anchors is not None and anchors.status == "mismatch":
             log.error(
                 "audit_anchor_mismatch",
