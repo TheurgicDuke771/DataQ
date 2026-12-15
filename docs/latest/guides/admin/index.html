@@ -3727,7 +3727,7 @@ chain. <strong>Verify now</strong> walks that chain and reports one of four answ
 </tr>
 <tr>
 <td>Broken</td>
-<td>Either a mismatch was found, or hashed events exist that the chain does not link to. For a mismatch the card names the first blamed event, when it was recorded, and both hashes; rows after that point cannot be shown to be untampered. For events outside the chain it gives their number and lists the newest. Either they were added to the table directly, or the record of which event is newest was altered and they are the real history: compare with a backup or a published chain head.</td>
+<td>Either a mismatch was found, or hashed events exist that the chain does not link to. For a mismatch the card names the first blamed event, when it was recorded, and both hashes; rows after that point cannot be shown to be untampered. For events outside the chain it gives their number and lists the newest. Either they were added to the table directly, or the record of which event is newest was altered and they are the real history: compare with a backup or a published chain head. Events with no hash recorded more than a day after the chain started are listed the same way: DataQ hashes every event it writes, so they were added directly.</td>
 </tr>
 <tr>
 <td>Nothing to verify</td>

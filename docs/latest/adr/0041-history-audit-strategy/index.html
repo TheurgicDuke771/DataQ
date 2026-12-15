@@ -2954,6 +2954,17 @@ break the number is unknown, since the walk stopped early. The walk also no
 longer ends at a checkpoint while the older rows are still there: it goes on
 through them, so an unfinished purge verifies and a forged checkpoint hides no
 edit behind it.</p>
+<p><strong>Unhashed rows after the chain started (added 2026-12-15).</strong> A row with no
+<code>row_hash</code> used to count as pre-chain history whatever its date, so inserting
+one was a way past the check above. The chain's start is now taken as the oldest
+hashed row, or the cutoff of the oldest checkpoint that cut a link, whichever is
+earlier. An unhashed row dated more than a day after it (the grace covers a
+rolling upgrade) makes the status <code>broken</code>, with its count and the ids of the
+newest in <code>late_unhashed_count</code> and <code>late_unhashed_event_ids</code>. Rows older than
+the last purge's cutoff are left out, as above. No column records the start, so
+the estimate can only err early: a forged checkpoint moves it back and reports
+more. A row backdated to before the start still reads as history; only a backup
+or a published head shows it.</p>
 <p><strong>Verification tooling.</strong> <code>GET /admin/audit-events/verify</code> (workspace-admin
 gated) reports chain status, plus two daily beat tasks: <code>anchor_audit_chain_head</code>
 (publishes the current head — dark by default, same posture as

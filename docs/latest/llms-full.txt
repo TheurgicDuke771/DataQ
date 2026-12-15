@@ -1433,7 +1433,7 @@ chain. **Verify now** walks that chain and reports one of four answers:
 | Answer | What it means |
 |---|---|
 | Intact | Every hashed row verified against its predecessor. |
-| Broken | Either a mismatch was found, or hashed events exist that the chain does not link to. For a mismatch the card names the first blamed event, when it was recorded, and both hashes; rows after that point cannot be shown to be untampered. For events outside the chain it gives their number and lists the newest. Either they were added to the table directly, or the record of which event is newest was altered and they are the real history: compare with a backup or a published chain head. |
+| Broken | Either a mismatch was found, or hashed events exist that the chain does not link to. For a mismatch the card names the first blamed event, when it was recorded, and both hashes; rows after that point cannot be shown to be untampered. For events outside the chain it gives their number and lists the newest. Either they were added to the table directly, or the record of which event is newest was altered and they are the real history: compare with a backup or a published chain head. Events with no hash recorded more than a day after the chain started are listed the same way: DataQ hashes every event it writes, so they were added directly. |
 | Nothing to verify | No hashed row exists yet. This is **not** a clean bill of health — nothing was checked. |
 | Not verified — the check failed | The verification itself did not complete. It says nothing about whether the chain is intact. |
 
@@ -5310,6 +5310,7 @@ section below.
 
 ### Security
 
+- **Verifying the audit chain now finds events inserted without a hash.** An event with no hash used to count as written before hashing shipped, whatever its date, so a row inserted directly read as history. One dated more than a day after the chain started is now reported as broken, with the number of such events and the ids of the newest, in the API (`late_unhashed_count`, `late_unhashed_event_ids`), on the Admin page and in the daily check's error log.
 - `orjson` is no longer installed. Its 3.13.0 release has four advisories with no fixed release (PYSEC-2026-4403, 4404, 4405 and 4406), and DataQ reached it only through the Trino client, which now parses the Trino server's responses with Python's own `json` module. The dependency audit ignores no advisories.
 - **Verifying the audit chain now finds events inserted beside it.** A hashed event that the chain does not link to, such as a fork or a row written directly to the table, used to leave the answer at "intact". It is now reported as broken, with the number of such events and the ids of the newest, in the API (`unreached_count`, `unreached_event_ids`), on the Admin page and in the daily check's error log.
 
@@ -8187,7 +8188,7 @@ an outbound model request.
 | POST | `/admin/offboarding/{user_id}` | Transfer every suite they own, reassign their active incidents on those suites to the heir and unassign the rest (`incidents_reassigned`, `incidents_unassigned`), revoke every token and session, withdraw their membership — one transaction. Last-admin guarded; `confirm_email` must match. A step that cannot run is reported in `skipped` with its reason. Authored history is kept (audited). |
 | GET | `/admin/audit-events` | The append-only audit log (config + data-access events, ADR 0041). |
 | POST | `/admin/audit-events/{event_id}/scrub` | Scrub a check event's `config` to its tested `column` (the one audited exception to append-only), with a required `reason`. 409 when nothing is left to scrub or the event no longer matches its hash. |
-| GET | `/admin/audit-events/verify` | Verify the audit log's hash chain for tampering. `broken` with a null `first_break` means every link holds but `unreached_count` hashed events are not in the chain. With an `object_lock` anchor, `anchors` reads the published heads back and reports each as present / purged / missing / malformed (`unavailable` when the store cannot be read), and matches scrub receipts against scrub events (`unanchored_scrub_count`). `scrubbed_count` counts rows vouched for by a scrub record. |
+| GET | `/admin/audit-events/verify` | Verify the audit log's hash chain for tampering. `broken` with a null `first_break` means every link holds but `unreached_count` hashed events are not in the chain, or `late_unhashed_count` events with no hash are dated more than a day after the chain started. With an `object_lock` anchor, `anchors` reads the published heads back and reports each as present / purged / missing / malformed (`unavailable` when the store cannot be read), and matches scrub receipts against scrub events (`unanchored_scrub_count`). `scrubbed_count` counts rows vouched for by a scrub record. |
 | POST | `/admin/data-subject-requests/export` · `…/erase` | Export or erase every captured sample cell naming `column` = `value` (GDPR/CCPA subject requests; erase is audited). |
 | GET | `/admin/health` | Workspace health — poll staleness, beat heartbeat, queue depth, and per-connection credential health. |
 | GET / PUT | `/admin/llm` · POST `/admin/llm/test` | Outbound-LLM provider config; the test probes a draft without saving it. |
@@ -11819,8 +11820,12 @@ purge checkpoints the boundary first, so a purge reads as clean. The check walks
 newest event and then compares what it reached with every hashed event in the table. Events
 outside the chain (a fork, or a hashed row inserted directly) are counted, listed and reported
 as **broken**. An event dated before the last purge's cutoff is left out of that comparison: the
-next purge deletes it. An event with **no hash** is counted as written before hashing shipped,
-whatever its date, so a row inserted without one does not make the chain read as broken.
+next purge deletes it. An event with **no hash** counts as written before hashing shipped only
+if it is dated before the chain started, or within a day after (a rolling upgrade can still run
+the older code). A later one is counted, listed and reported as **broken**. The start is the
+oldest hashed event, or the cutoff of an earlier purge that deleted hashed events. An unhashed
+row inserted with a date before that start still reads as history: the defence there is a
+backup or a published chain head.
 
 **External anchor.** Someone who can write the whole table could recompute the chain from
 their edit onward. The defence is to publish the chain head outside the database, daily and
@@ -18794,6 +18799,18 @@ break the number is unknown, since the walk stopped early. The walk also no
 longer ends at a checkpoint while the older rows are still there: it goes on
 through them, so an unfinished purge verifies and a forged checkpoint hides no
 edit behind it.
+
+**Unhashed rows after the chain started (added 2026-12-15).** A row with no
+`row_hash` used to count as pre-chain history whatever its date, so inserting
+one was a way past the check above. The chain's start is now taken as the oldest
+hashed row, or the cutoff of the oldest checkpoint that cut a link, whichever is
+earlier. An unhashed row dated more than a day after it (the grace covers a
+rolling upgrade) makes the status `broken`, with its count and the ids of the
+newest in `late_unhashed_count` and `late_unhashed_event_ids`. Rows older than
+the last purge's cutoff are left out, as above. No column records the start, so
+the estimate can only err early: a forged checkpoint moves it back and reports
+more. A row backdated to before the start still reads as history; only a backup
+or a published head shows it.
 
 **Verification tooling.** `GET /admin/audit-events/verify` (workspace-admin
 gated) reports chain status, plus two daily beat tasks: `anchor_audit_chain_head`

@@ -3094,6 +3094,7 @@ section below.</p>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">¶</a></h3>
 <ul>
+<li><strong>Verifying the audit chain now finds events inserted without a hash.</strong> An event with no hash used to count as written before hashing shipped, whatever its date, so a row inserted directly read as history. One dated more than a day after the chain started is now reported as broken, with the number of such events and the ids of the newest, in the API (<code>late_unhashed_count</code>, <code>late_unhashed_event_ids</code>), on the Admin page and in the daily check's error log.</li>
 <li><code>orjson</code> is no longer installed. Its 3.13.0 release has four advisories with no fixed release (PYSEC-2026-4403, 4404, 4405 and 4406), and DataQ reached it only through the Trino client, which now parses the Trino server's responses with Python's own <code>json</code> module. The dependency audit ignores no advisories.</li>
 <li><strong>Verifying the audit chain now finds events inserted beside it.</strong> A hashed event that the chain does not link to, such as a fork or a row written directly to the table, used to leave the answer at "intact". It is now reported as broken, with the number of such events and the ids of the newest, in the API (<code>unreached_count</code>, <code>unreached_event_ids</code>), on the Admin page and in the daily check's error log.</li>
 </ul>
