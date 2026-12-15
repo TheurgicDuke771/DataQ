@@ -106,7 +106,7 @@ def _gx_own_metrics() -> Iterator[None]:
         assert _bounded_names() == []
         yield
     finally:
-        gx_frame_metrics._install()
+        gx_frame_metrics.install()
 
 
 @pytest.mark.parametrize("index", [None, ["id"]], ids=["labels", "identifier"])

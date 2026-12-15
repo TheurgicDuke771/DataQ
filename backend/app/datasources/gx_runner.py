@@ -18,7 +18,10 @@ import great_expectations.expectations as gxe
 from backend.app.core.config import get_settings
 from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
-from backend.app.datasources import gx_frame_metrics, gx_metrics  # noqa: F401  (GX overrides)
+from backend.app.datasources import (
+    gx_frame_metrics,
+    gx_metrics,  # noqa: F401  (registers the GX overrides)
+)
 from backend.app.datasources.base import (
     SAMPLE_ROW_CAP,
     VALUE_SIGNAL_SAMPLE_FAILED,
@@ -32,6 +35,8 @@ from backend.app.datasources.base import (
 from backend.app.services.column_classification import value_signal_summary
 
 log = get_logger(__name__)
+
+gx_frame_metrics.install()
 
 
 #: `gx.get_context` installs its context as GX's process-global "project", which GX reads back

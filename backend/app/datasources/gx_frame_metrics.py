@@ -1,4 +1,4 @@
-"""Bounds GX's pandas failing-row metrics to the rows DataQ reads. Installed once, on import.
+"""Bounds GX's pandas failing-row metrics to the rows DataQ reads.
 
 For each failing check GX copies every failing row of the whole frame, and lists every failing
 index, before it slices the result to `partial_unexpected_count`. At the scan cap that ran a 2 GiB
@@ -15,9 +15,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from great_expectations.core.metric_function_types import SummarizationMetricNameSuffixes as Suffix
-from great_expectations.expectations import (
-    metrics as _core_metrics,  # noqa: F401  (registers them)
-)
 from great_expectations.expectations import registry
 
 _ENGINE = "PandasExecutionEngine"
@@ -72,7 +69,9 @@ def _bounded(provider: Callable[..., Any]) -> Callable[..., Any]:
     return inner
 
 
-def _install() -> None:
+def install() -> None:
+    """Wrap every registered pandas provider of those metrics; calling it again changes nothing."""
+    registry.register_core_metrics()
     for name, definition in registry._registered_metrics.items():
         if name.rpartition(".")[2] not in _BOUNDED_SUFFIXES:
             continue
@@ -81,6 +80,3 @@ def _install() -> None:
             continue
         metric_class, provider = registered
         definition["providers"][_ENGINE] = (metric_class, _bounded(provider))
-
-
-_install()
