@@ -168,6 +168,9 @@ def _narrow_width_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(UnityCatalogCheckRunner, "_probe_row_bytes", lambda self, **_kw: 100)
 
 
+_REAL_SQL_BATCH = UnityCatalogCheckRunner._sql_batch_definition
+
+
 @pytest.fixture(autouse=True)
 def _no_live_sql_batch(monkeypatch: pytest.MonkeyPatch) -> None:
     # #1532: a check misrouted to the live SQL seam must fail loudly, not hang on DNS for the fake
@@ -2669,7 +2672,7 @@ def unresolvable(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     def fake_getaddrinfo(host: str, *args: Any, **kwargs: Any) -> list[Any]:
-        raise socket.gaierror(8, "nodename nor servname provided, or not known")
+        raise socket.gaierror(socket.EAI_NONAME, "nodename nor servname provided, or not known")
 
     monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
 
@@ -2695,7 +2698,6 @@ def test_the_connection_test_connects_within_the_retry_budget(
         UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
     assert seen[0]["_retry_stop_after_attempts_duration"] == CONNECT_RETRY_SECONDS
     assert seen[0]["_retry_stop_after_attempts_count"] == 30
-    assert seen[0]["_socket_timeout"] == 120
     assert resolvable == ["adb-1234.5.azuredatabricks.net"]
 
 
@@ -2713,7 +2715,6 @@ def test_every_sqlalchemy_engine_connects_within_the_retry_budget(
     with pytest.raises(_RefusedError):
         engine.connect()
     assert seen[0]["_retry_stop_after_attempts_duration"] == CONNECT_RETRY_SECONDS
-    assert seen[0]["_socket_timeout"] == 120
     assert seen[0]["server_hostname"] == "adb-1234.5.azuredatabricks.net"
 
 
@@ -2767,3 +2768,54 @@ def test_other_dialects_are_left_alone(monkeypatch: pytest.MonkeyPatch, unresolv
     params: dict[str, Any] = {"host": "db.internal"}
     _bound_connect(SimpleNamespace(name="postgresql"), None, [], params)
     assert params == {"host": "db.internal"}
+
+
+def test_a_temporary_resolver_failure_is_left_to_the_connectors_retries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import socket
+
+    def flaky(host: str, *args: Any, **kwargs: Any) -> list[Any]:
+        raise socket.gaierror(socket.EAI_AGAIN, "Temporary failure in name resolution")
+
+    monkeypatch.setattr(socket, "getaddrinfo", flaky)
+    seen = _capture_connect(monkeypatch)
+    with pytest.raises(_RefusedError):
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+    assert len(seen) == 1
+
+
+def test_behind_a_proxy_only_the_proxy_has_to_resolve_the_host(
+    monkeypatch: pytest.MonkeyPatch, unresolvable: None
+) -> None:
+    for var in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.internal:3128")
+    seen = _capture_connect(monkeypatch)
+    with pytest.raises(_RefusedError):
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+    assert len(seen) == 1
+
+    # A host the proxy is bypassed for is resolved here again.
+    monkeypatch.setenv("NO_PROXY", ".azuredatabricks.net")
+    from backend.app.datasources.unity_catalog import WorkspaceUnreachableError
+
+    with pytest.raises(WorkspaceUnreachableError):
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+
+
+def test_a_pushdown_suite_on_an_unresolvable_workspace_says_why(
+    monkeypatch: pytest.MonkeyPatch, unresolvable: None
+) -> None:
+    """GX connects inside `add_databricks_sql` and wraps our error in its own."""
+    from backend.app.datasources.unity_catalog import _UNRESOLVABLE
+
+    _capture_connect(monkeypatch)
+    # The real seam: DNS is faked, so nothing leaves the process.
+    monkeypatch.setattr(UnityCatalogCheckRunner, "_sql_batch_definition", _REAL_SQL_BATCH)
+    outcome = _uc_runner()._run_sql_checks(
+        table="orders",
+        schema="sales",
+        checks=[CheckSpec("expect_column_values_to_not_be_null", {"column": "id"})],
+    )
+    assert outcome.checks and all(c.error_message == _UNRESOLVABLE for c in outcome.checks)

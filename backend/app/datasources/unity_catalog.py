@@ -119,16 +119,16 @@ def _query_timeout_setup(dbapi_connection: Any, seconds: int) -> None:
 # Every Databricks SQL session built through SQLAlchemy, including GX's, carries the query limit.
 register_session_limit("unity_catalog", "databricks.sql", _query_timeout_setup)
 
-#: How long one connect keeps retrying (#3103). The connector's default is 900 s over 30 attempts,
-#: and one run opens several connections. A stopped SQL warehouse answers 503 while it starts,
-#: which takes a few minutes, so the budget waits for that; a host that does not resolve fails
-#: before the first attempt instead (`_require_resolvable`).
-CONNECT_RETRY_SECONDS = 300
+#: How long one request to the workspace keeps retrying (#3103). The connector's default is
+#: 900 s over 30 attempts, and one run makes many requests. A stopped SQL warehouse answers 503
+#: while it starts: seconds for serverless, often about 5 minutes for pro and classic, so the
+#: budget waits for that; a host that does not resolve fails before the first attempt instead.
+CONNECT_RETRY_SECONDS = 600
+#: The window is per request (OpenSession, each statement and poll), not per run. The socket
+#: timeout stays the connector's: it is also the read timeout of every request.
 CONNECT_ARGS: dict[str, Any] = {
     "_retry_stop_after_attempts_duration": CONNECT_RETRY_SECONDS,
     "_retry_stop_after_attempts_count": 30,
-    # Per request; statements are polled, so no single request waits on a long query.
-    "_socket_timeout": 120,
 }
 
 
@@ -136,14 +136,48 @@ class WorkspaceUnreachableError(SafeMonitorError):
     """The workspace host does not resolve: a mistyped URL or a deleted workspace."""
 
 
+_UNRESOLVABLE = (
+    "DataQ could not connect to the Databricks workspace: its host name does not resolve. "
+    "Check the connection's workspace URL, and that the workspace still exists."
+)
+
+#: "No such name" answers. A temporary resolver failure (EAI_AGAIN, EAI_FAIL) is left to the
+#: connector's retries.
+_NO_SUCH_HOST = {
+    code
+    for code in (getattr(socket, "EAI_NONAME", None), getattr(socket, "EAI_NODATA", None))
+    if code is not None
+}
+
+
 def _require_resolvable(hostname: str) -> None:
+    """Fail at once when the workspace host does not exist. Skipped when a proxy carries the
+    connection: then only the proxy has to resolve the host."""
+    from urllib.request import getproxies, proxy_bypass
+
+    if getproxies().get("https") and not proxy_bypass(hostname):
+        return
     try:
         socket.getaddrinfo(hostname, 443, type=socket.SOCK_STREAM)
-    except (socket.gaierror, UnicodeError) as exc:
-        raise WorkspaceUnreachableError(
-            "DataQ could not connect to the Databricks workspace: its host name does not "
-            "resolve. Check the connection's workspace URL, and that the workspace still exists."
-        ) from exc
+    except UnicodeError as exc:
+        raise WorkspaceUnreachableError(_UNRESOLVABLE) from exc
+    except socket.gaierror as exc:
+        if exc.errno not in _NO_SUCH_HOST:
+            return
+        raise WorkspaceUnreachableError(_UNRESOLVABLE) from exc
+
+
+def _unreachable_reason(exc: BaseException) -> str:
+    """The classified reason, or the unresolvable-host one when GX wrapped it (it tests the
+    connection inside `add_databricks_sql` and raises its own error from ours)."""
+    link: BaseException | None = exc
+    visited: set[int] = set()
+    while link is not None and id(link) not in visited:
+        if isinstance(link, WorkspaceUnreachableError):
+            return str(link)
+        visited.add(id(link))
+        link = link.__cause__ or link.__context__
+    return classify_failure_reason(exc)
 
 
 def _bound_connect(dialect: Any, _record: Any, _cargs: Any, cparams: dict[str, Any]) -> None:
@@ -943,7 +977,7 @@ class UnityCatalogCheckRunner:
                     # Error ONLY the not-yet-evaluated group; the keep group's real
                     # outcomes are already computed and must survive.
                     log.exception("uc_sql_batch_unavailable", table=table)
-                    clashed = self._sql_group_errored(clashed_checks, classify_failure_reason(exc))
+                    clashed = self._sql_group_errored(clashed_checks, _unreachable_reason(exc))
                 success = success and clashed.success
                 outcomes.update(zip(clash, clashed.checks, strict=True))
                 return SuiteOutcome(
@@ -953,7 +987,7 @@ class UnityCatalogCheckRunner:
                 # Building the SQL batch can fail on its own — GX tests the connection inside
                 # `add_databricks_sql` and validates the table inside `add_table_asset`.
                 log.exception("uc_sql_batch_unavailable", table=table)
-                return self._sql_group_errored(checks, classify_failure_reason(exc))
+                return self._sql_group_errored(checks, _unreachable_reason(exc))
             finally:
                 if datasource is not None:
                     self._dispose_gx_engine(datasource)
