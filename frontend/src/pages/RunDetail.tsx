@@ -799,12 +799,14 @@ function ResultsTable({
             // No known check (e.g. a deleted one) — nothing to trend against,
             // fall back to just the failing-row sample.
             return (
-              <SampleFailures
-                sample={record.sample_failures}
-                redaction={record.redaction}
-                redactedColumns={record.redacted_columns}
-                redactionReasons={record.redaction_reasons}
-              />
+              <div className="dq-expanded-row">
+                <SampleFailures
+                  sample={record.sample_failures}
+                  redaction={record.redaction}
+                  redactedColumns={record.redacted_columns}
+                  redactionReasons={record.redaction_reasons}
+                />
+              </div>
             );
           }
           // Anomaly's cold-start skip (#593): honest "collecting history" beats
@@ -812,7 +814,7 @@ function ResultsTable({
           const coldStart =
             check.kind === 'anomaly' ? anomalyColdStartHint(record.observed_value) : null;
           return (
-            <Flex vertical gap={16}>
+            <Flex vertical gap={16} className="dq-expanded-row">
               <CheckTrend key={record.check_id} suiteId={suiteId} check={check} />
               {coldStart && <Alert type="info" showIcon title={coldStart} />}
               {check.kind === 'anomaly' && (

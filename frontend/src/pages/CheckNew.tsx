@@ -1,5 +1,5 @@
-import { Alert, App, Button, Card, Flex, Form, Input, Typography } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { Alert, App, Button, Flex, Form, Input, Typography } from 'antd';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { getConnection, listConnections } from '../api/connections';
@@ -27,9 +27,12 @@ import {
   type ExpectationCategory,
 } from '../components/checks/expectationCatalog';
 import { Page } from '../components/layout/Page';
+import { PickerCard } from '../components/layout/PickerCard';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { apiFieldError } from '../utils/fieldErrors';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useFocusFallback } from '../hooks/useFocusFallback';
+import { useStepFocus } from '../hooks/useStepFocus';
 
 /**
  * Dedicated full-page check authoring flow (GX-Cloud style): pick a category → pick an expectation
@@ -44,6 +47,8 @@ export function CheckNew() {
   // Whether the form was entered through the "Generate from a description" card. Both
   // Custom SQL cards open the same check type; only that one shows the generate panel.
   const [fromDescription, setFromDescription] = useState(false);
+  const { ref: headingRef, restore: restoreFocus } = useFocusFallback<HTMLHeadingElement>();
+  useStepFocus(`${category ?? ''}\u0000${expectationType ?? ''}`, restoreFocus);
   const [form] = Form.useForm();
   const column = Form.useWatch(['config', 'column'], form) as string | undefined;
   // Drives which conditional fields render (anomaly's `column`, #593 — ConfigField.showWhen) — the
@@ -141,6 +146,7 @@ export function CheckNew() {
     return (
       <Page width={'form'}>
         <Header
+          headingRef={headingRef}
           title={spec.label}
           onBack={() => setExpectationType(undefined)}
           backLabel="Back to expectations"
@@ -232,18 +238,18 @@ export function CheckNew() {
     return (
       <Page width={'form'}>
         <Header
+          headingRef={headingRef}
           title={category}
           onBack={() => setCategory(undefined)}
           backLabel="Back to categories"
         />
         <Flex wrap gap={12}>
           {group?.specs.map((e) => (
-            <Card
+            <PickerCard
               key={e.type}
-              hoverable
               size="small"
               style={{ width: 320 }}
-              onClick={() => {
+              onPick={() => {
                 setFromDescription(false);
                 setExpectationType(e.type);
               }}
@@ -252,14 +258,13 @@ export function CheckNew() {
               <Typography.Paragraph type="secondary" style={{ margin: 0, fontSize: 12 }}>
                 {e.description}
               </Typography.Paragraph>
-            </Card>
+            </PickerCard>
           ))}
           {category === 'Custom SQL' && (
-            <Card
-              hoverable
+            <PickerCard
               size="small"
               style={{ width: 320 }}
-              onClick={() => {
+              onPick={() => {
                 setFromDescription(true);
                 setExpectationType(CUSTOM_SQL_EXPECTATION_TYPE);
               }}
@@ -268,7 +273,7 @@ export function CheckNew() {
               <Typography.Paragraph type="secondary" style={{ margin: 0, fontSize: 12 }}>
                 Describe the rule in plain language — DataQ writes the SQL.
               </Typography.Paragraph>
-            </Card>
+            </PickerCard>
           )}
         </Flex>
       </Page>
@@ -278,21 +283,20 @@ export function CheckNew() {
   // Step 1 — pick a category.
   return (
     <Page width={'form'}>
-      <Header title="New check" onBack={backToSuite} backLabel="Cancel" />
+      <Header headingRef={headingRef} title="New check" onBack={backToSuite} backLabel="Cancel" />
       <Flex wrap gap={12}>
         {categories.map((g) => (
-          <Card
+          <PickerCard
             key={g.category}
-            hoverable
             size="small"
             style={{ width: 220 }}
-            onClick={() => setCategory(g.category)}
+            onPick={() => setCategory(g.category)}
           >
             <Typography.Text strong>{g.category}</Typography.Text>
             <Typography.Paragraph type="secondary" style={{ margin: 0, fontSize: 12 }}>
               {g.specs.length} expectation{g.specs.length === 1 ? '' : 's'}
             </Typography.Paragraph>
-          </Card>
+          </PickerCard>
         ))}
       </Flex>
     </Page>
@@ -315,17 +319,19 @@ function targetSummary(target: Record<string, unknown> | null | undefined): stri
 }
 
 function Header({
+  headingRef,
   title,
   onBack,
   backLabel,
 }: {
+  headingRef: Ref<HTMLHeadingElement>;
   title: string;
   onBack: () => void;
   backLabel: string;
 }) {
   return (
     <Flex justify="space-between" align="center" gap={12} wrap>
-      <Typography.Title level={3} style={{ margin: 0 }}>
+      <Typography.Title ref={headingRef} tabIndex={-1} level={3} style={{ margin: 0 }}>
         {title}
       </Typography.Title>
       <Button onClick={onBack}>{backLabel}</Button>

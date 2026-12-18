@@ -107,15 +107,25 @@ class TestOptInAndSync:
         assert asset.connection_id == conn.id
         assert asset.env == "dev"
 
+    @pytest.mark.parametrize("broken_first", [True, False])
     def test_one_broken_connection_never_starves_the_rest(
-        self, db_session: Any, wired: Any
+        self, db_session: Any, wired: Any, broken_first: bool
     ) -> None:
         wired["snowflake"] = _FakeProvider(_idents("DATAQ_DB.A.T"))
         wired["unity_catalog"] = _FakeProvider((), fail=True)
+
+        def broken() -> None:
+            uc = _connection(db_session, opted_in=True, conn_type="unity_catalog")
+            uc.config = {**uc.config, "inventory_sync": True}
+
+        if broken_first:
+            broken()
         _connection(db_session, opted_in=True)
-        uc = _connection(db_session, opted_in=True, conn_type="unity_catalog")
-        uc.config = {**uc.config, "inventory_sync": True}
-        db_session.flush()
+        if not broken_first:
+            broken()
+        # Committed, as real connections are: the sweep rolls back after the broken one, and a
+        # merely flushed healthy connection would roll back with it (the sweep has no ORDER BY).
+        db_session.commit()
 
         total = inventory_service.sync_asset_inventory(db_session, secret_store=_store())
         assert total == 1  # the healthy connection synced; the broken one logged

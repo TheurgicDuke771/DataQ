@@ -37,6 +37,7 @@ import { useAppModal } from '../../hooks/useAppModal';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { errorMessage } from '../../utils/errors';
 import { apiFieldError } from '../../utils/fieldErrors';
+import { PanelTitle } from '../../components/layout/PanelTitle';
 
 /** Admin → Calendar: the workspace's declared seasonal periods (sales, holidays). */
 export function AdminCalendar() {
@@ -55,12 +56,9 @@ export function AdminCalendar() {
     <Card
       size="small"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>Seasonal calendar</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Named periods when the business runs differently, such as a sale or a holiday.
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title="Seasonal calendar">
+          Named periods when the business runs differently, such as a sale or a holiday.
+        </PanelTitle>
       }
     >
       <Flex vertical gap={12}>

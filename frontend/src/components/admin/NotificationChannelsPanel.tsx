@@ -35,6 +35,7 @@ import { AsyncBody } from '../AsyncBody';
 import { DeliveryState } from '../notifications/DeliveryState';
 import { errorMessage } from '../../utils/errors';
 import { Modal } from '../shared/Modal';
+import { PanelTitle } from '../layout/PanelTitle';
 
 /**
  * Admin → Settings: reusable notification channels (#1514/#1662/#1663/#1761) — a destination
@@ -50,12 +51,9 @@ export function NotificationChannelsPanel() {
     <Card
       size="small"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>Notification channels</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Reusable Teams/Slack/email/webhook destinations, linked to any number of suites.
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title="Notification channels">
+          Reusable Teams/Slack/email/webhook destinations, linked to any number of suites.
+        </PanelTitle>
       }
     >
       <AsyncBody
