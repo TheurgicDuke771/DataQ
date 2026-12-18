@@ -21,7 +21,11 @@ from backend.app.datasources.flatfile import BatchNotFoundError
 from backend.app.db.models import COMPARISON_KIND, Check, Connection
 from backend.app.services import run_target
 from backend.app.services.dataset_reader import DatasetSpec, default_max_rows, read_dataset
-from backend.app.services.failure_classifier import classify_failure_reason
+from backend.app.services.failure_classifier import (
+    classify_failure_reason,
+    is_missing_credential,
+    missing_credential_message,
+)
 
 log = get_logger(__name__)
 
@@ -99,6 +103,7 @@ def build_comparison_executor(
 
     def execute(check: Check) -> CheckOutcome:
         cfg = dict(check.config)
+        reading = "The comparison source connection"
         try:
             source_conn = (
                 session.get(Connection, check.source_connection_id)
@@ -123,6 +128,7 @@ def build_comparison_executor(
             source_df = read_dataset(
                 source_conn, src_spec, max_rows=max_rows, secret_store=secret_store
             )
+            reading = "The suite's target connection"
             target_df = read_dataset(
                 suite_connection, tgt_spec, max_rows=max_rows, secret_store=secret_store
             )
@@ -158,7 +164,12 @@ def build_comparison_executor(
                 check_id=str(check.id),
                 source_connection_id=str(check.source_connection_id),
             )
-            return _error_outcome(check, classify_failure_reason(exc))
+            if is_missing_credential(exc):
+                # Two connections: say whose credential is gone.
+                reason = missing_credential_message(exc, whose=reading)
+            else:
+                reason = classify_failure_reason(exc)
+            return _error_outcome(check, reason)
 
         samples: dict[str, Any] = {}
         if result.sample_mismatched:

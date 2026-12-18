@@ -387,3 +387,72 @@ def test_an_expired_snowflake_pat_is_a_credential_failure_not_unclassified() -> 
     assert classify_failure_category(exc) == FailureCategory.PERMISSION
     reason = classify_inventory_sync_error(exc, "snowflake", during_enumeration=False)
     assert "could not classify" not in reason
+
+
+# ── a credential missing from the store (#3098) ──────────────────────────────
+
+
+def _missing() -> Exception:
+    from backend.app.core.secrets import SecretNotFoundError
+
+    return SecretNotFoundError("OpenBao secret 'conn-mysql-local-dev-3f2a' not set")
+
+
+def test_a_missing_credential_is_named_on_every_door_and_never_echoes_the_path() -> None:
+    from backend.app.services import failure_classifier as fc
+
+    wrapped = RuntimeError("could not build the runner")
+    wrapped.__cause__ = _missing()
+    reasons = [
+        fc.classify_failure_reason(_missing()),
+        fc.classify_failure_reason(wrapped),
+        fc.safe_failure_reason(_missing()),
+        fc.classify_orchestration_poll_reason(_missing()),
+        fc.classify_inventory_sync_error(_missing(), "mysql", during_enumeration=False),
+    ]
+    assert set(reasons) == {fc.MISSING_CREDENTIAL_MESSAGE}
+    assert "conn-mysql" not in fc.MISSING_CREDENTIAL_MESSAGE
+
+
+def test_a_store_outage_is_not_a_missing_credential() -> None:
+    from backend.app.core.secrets import SecretStoreUnavailableError
+    from backend.app.services import failure_classifier as fc
+
+    assert fc.classify_failure_reason(SecretStoreUnavailableError("sealed")) != (
+        fc.MISSING_CREDENTIAL_MESSAGE
+    )
+
+
+def test_a_non_run_caller_gets_its_own_fallback_wording() -> None:
+    from backend.app.services import failure_classifier as fc
+
+    assert fc.classify_failure_reason(RuntimeError("x"), unknown="Browsing failed.") == (
+        "Browsing failed."
+    )
+    # A classified cause keeps its message.
+    assert fc.classify_failure_reason(RuntimeError("connection refused"), unknown="B") != "B"
+
+
+def test_a_missing_iceberg_catalog_secret_points_to_edit_not_reauthenticate() -> None:
+    """Re-authenticate rotates the main credential only; the catalog password is set by Edit."""
+    from backend.app.datasources.iceberg import IcebergConfig, iceberg_credentials
+    from backend.app.services import failure_classifier as fc
+    from backend.tests.support.fake_secret_store import FakeSecretStore
+
+    config = IcebergConfig.model_validate(
+        {
+            "catalog_type": "rest",
+            "catalog_uri": "https://catalog.example.test",
+            "catalog_secret_name": "conn-iceberg-catalog",
+        }
+    )
+    store = FakeSecretStore()
+    store.set("conn-iceberg-storage", "k")
+    from backend.app.core.secrets import SecretNotFoundError
+
+    with pytest.raises(SecretNotFoundError) as exc_info:
+        iceberg_credentials(config, "conn-iceberg-storage", store)
+    reason = fc.classify_failure_reason(exc_info.value)
+    assert "second credential" in reason and "editing the connection" in reason
+    assert "Re-authenticate" not in reason
+    assert fc.missing_credential_message(_missing()) == fc.MISSING_CREDENTIAL_MESSAGE

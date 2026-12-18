@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from backend.app.core.config import get_settings
 from backend.app.core.credential_expiry import azure_sas_expiry
 from backend.app.core.logging import get_logger
-from backend.app.core.secrets import SecretStore
+from backend.app.core.secrets import ExtraCredentialNotFoundError, SecretNotFoundError, SecretStore
 from backend.app.core.uri_credentials import inject_uri_password, uri_password
 from backend.app.datasources.base import (
     SAMPLE_HEAD,
@@ -1035,9 +1035,12 @@ def iceberg_credentials(
 ) -> tuple[str | None, str | None]:
     """``(storage_secret, catalog_secret)`` for an Iceberg connection."""
     secret = secret_store.get(secret_ref) if secret_ref else None
-    catalog_secret = (
-        secret_store.get(config.catalog_secret_name) if config.catalog_secret_name else None
-    )
+    catalog_secret = None
+    if config.catalog_secret_name:
+        try:
+            catalog_secret = secret_store.get(config.catalog_secret_name)
+        except SecretNotFoundError as exc:
+            raise ExtraCredentialNotFoundError(str(exc)) from exc
     return secret, catalog_secret
 
 

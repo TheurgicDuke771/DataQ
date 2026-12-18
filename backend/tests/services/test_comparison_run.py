@@ -351,3 +351,33 @@ def test_executor_dispatches_columns_grain(monkeypatch: pytest.MonkeyPatch) -> N
     assert outcome.expected_value is not None
     assert outcome.expected_value["tolerance"] == {"absolute": 0.5}
     assert outcome.metric_value == 50.0
+
+
+@pytest.mark.parametrize("missing", ["source", "target"])
+def test_a_side_whose_credential_is_gone_from_the_store_is_named(
+    monkeypatch: pytest.MonkeyPatch, missing: str
+) -> None:
+    """#3098: two connections, so the reason says whose credential to re-enter."""
+    source_conn, suite_conn = _conn(), _conn()
+    source_conn.secret_ref, suite_conn.secret_ref = "conn-source", "conn-target"
+    store = FakeSecretStore()
+    store.set("conn-target" if missing == "source" else "conn-source", "s3cret")
+
+    def _read(connection: Connection, spec: Any, *, max_rows: int, secret_store: Any) -> Any:
+        secret_store.get(connection.secret_ref)  # what every reader does first
+        return pd.DataFrame({"id": [1]})
+
+    monkeypatch.setattr(comparison_run, "read_dataset", _read)
+    execute = comparison_run.build_comparison_executor(
+        FakeSession({source_conn.id: source_conn}),  # type: ignore[arg-type]
+        suite_connection=suite_conn,
+        target_table="T",
+        target_schema=None,
+        target_catalog=None,
+        secret_store=store,
+    )
+    outcome = execute(_comparison_check(source_conn.id))
+    assert outcome.errored and outcome.error_message is not None
+    whose = "comparison source connection" if missing == "source" else "suite's target connection"
+    assert outcome.error_message.startswith(f"The {whose}'s credential is missing")
+    assert "conn-" not in outcome.error_message
