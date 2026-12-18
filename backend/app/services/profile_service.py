@@ -60,6 +60,10 @@ from backend.app.datasources.unity_catalog import column_caps as uc_column_caps
 from backend.app.db.models import Asset, Connection
 from backend.app.services import credential_health
 from backend.app.services.column_classification import ColumnClass, classify_column
+from backend.app.services.failure_classifier import (
+    is_missing_credential,
+    missing_credential_message,
+)
 
 log = get_logger(__name__)
 
@@ -851,9 +855,12 @@ def profile_table(
         log.warning(
             "column_profile_failed", connection_type=connection.type, error_type=type(exc).__name__
         )
-        raise ProfileFailedError(
-            "column profile could not execute against the datasource", detail={"table": table}
-        ) from exc
+        message = (
+            missing_credential_message(exc)
+            if is_missing_credential(exc)
+            else "column profile could not execute against the datasource"
+        )
+        raise ProfileFailedError(message, detail={"table": table}) from exc
 
     return assemble_profile(
         table=table,
@@ -1369,6 +1376,8 @@ def _file_failure(generic: str, exc: Exception) -> str:
     """
     if isinstance(exc, JsonFileError | ObjectChangedError):
         return f"{generic}: {exc}"
+    if is_missing_credential(exc):
+        return missing_credential_message(exc)
     return generic
 
 

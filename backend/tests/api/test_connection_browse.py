@@ -298,3 +298,26 @@ def test_a_listing_failure_is_a_502_envelope_without_the_driver_message(
     assert resp.status_code == 502
     assert resp.json()["error"]["code"] == "browse_failed"
     assert _CREDENTIAL not in resp.text
+
+
+@pytest.mark.parametrize(("conn_type", "path"), [("unity_catalog", "catalog"), ("s3", "files")])
+def test_a_browse_whose_credential_is_gone_from_the_store_says_so(
+    client: TestClient,
+    db_session: Any,
+    as_role: Any,
+    secret_store: FakeSecretStore,
+    conn_type: str,
+    path: str,
+) -> None:
+    """#3098: the store lost the secret (deleted, vault restored from an older backup)."""
+    from backend.app.services.failure_classifier import MISSING_CREDENTIAL_MESSAGE
+
+    actor, headers = as_role("member")
+    conn = _connection(db_session, actor, secret_store, conn_type)
+    assert conn.secret_ref is not None
+    secret_store.delete(conn.secret_ref)
+    resp = client.get(f"/api/v1/connections/{conn.id}/browse/{path}", headers=headers)
+    assert resp.status_code == 502
+    reason = resp.json()["error"]["detail"]["reason"]
+    assert reason == MISSING_CREDENTIAL_MESSAGE
+    assert conn.secret_ref not in reason
