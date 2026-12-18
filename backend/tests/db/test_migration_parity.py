@@ -17,10 +17,11 @@ from sqlalchemy.engine import make_url
 from backend.app.db import models
 from backend.app.db.base import Base
 from backend.tests.conftest import TEST_DATABASE_URL
+from backend.tests.support.scratch_db import per_worker_name
 
 # A database of its own, not a schema inside the test DB: migrations address
 # unqualified names and `create_all` already owns the test database's `public`.
-_SCRATCH_DB = "dataq_migration_parity"
+_SCRATCH_DB = per_worker_name("dataq_migration_parity")
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -300,8 +301,7 @@ def test_vocabularies_in_predicates_match_between_model_and_database(migrated_ur
         expected_negations, actual_negations = _negations(model_sql), _negations(live[name])
         if expected_negations != actual_negations:
             drift.append(
-                f"{name}: model has negations {expected_negations}, database has "
-                f"{actual_negations}"
+                f"{name}: model has negations {expected_negations}, database has {actual_negations}"
             )
         expected_nulls, actual_nulls = _null_polarities(model_sql), _null_polarities(live[name])
         if expected_nulls != actual_nulls:
