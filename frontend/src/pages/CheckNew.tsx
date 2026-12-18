@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Flex, Form, Input, Typography } from 'antd';
+import { Alert, App, Button, Flex, Form, Input, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -27,6 +27,7 @@ import {
   type ExpectationCategory,
 } from '../components/checks/expectationCatalog';
 import { Page } from '../components/layout/Page';
+import { PickerCard } from '../components/layout/PickerCard';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { apiFieldError } from '../utils/fieldErrors';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -238,12 +239,11 @@ export function CheckNew() {
         />
         <Flex wrap gap={12}>
           {group?.specs.map((e) => (
-            <Card
+            <PickerCard
               key={e.type}
-              hoverable
               size="small"
               style={{ width: 320 }}
-              onClick={() => {
+              onPick={() => {
                 setFromDescription(false);
                 setExpectationType(e.type);
               }}
@@ -252,14 +252,13 @@ export function CheckNew() {
               <Typography.Paragraph type="secondary" style={{ margin: 0, fontSize: 12 }}>
                 {e.description}
               </Typography.Paragraph>
-            </Card>
+            </PickerCard>
           ))}
           {category === 'Custom SQL' && (
-            <Card
-              hoverable
+            <PickerCard
               size="small"
               style={{ width: 320 }}
-              onClick={() => {
+              onPick={() => {
                 setFromDescription(true);
                 setExpectationType(CUSTOM_SQL_EXPECTATION_TYPE);
               }}
@@ -268,7 +267,7 @@ export function CheckNew() {
               <Typography.Paragraph type="secondary" style={{ margin: 0, fontSize: 12 }}>
                 Describe the rule in plain language — DataQ writes the SQL.
               </Typography.Paragraph>
-            </Card>
+            </PickerCard>
           )}
         </Flex>
       </Page>
@@ -281,18 +280,17 @@ export function CheckNew() {
       <Header title="New check" onBack={backToSuite} backLabel="Cancel" />
       <Flex wrap gap={12}>
         {categories.map((g) => (
-          <Card
+          <PickerCard
             key={g.category}
-            hoverable
             size="small"
             style={{ width: 220 }}
-            onClick={() => setCategory(g.category)}
+            onPick={() => setCategory(g.category)}
           >
             <Typography.Text strong>{g.category}</Typography.Text>
             <Typography.Paragraph type="secondary" style={{ margin: 0, fontSize: 12 }}>
               {g.specs.length} expectation{g.specs.length === 1 ? '' : 's'}
             </Typography.Paragraph>
-          </Card>
+          </PickerCard>
         ))}
       </Flex>
     </Page>

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { CONNECTION_TYPE_LABELS, type ConnectionType } from '../api/connections';
 import { Page } from '../components/layout/Page';
+import { PickerCard } from '../components/layout/PickerCard';
 import { ConnectionForm } from '../components/connections/ConnectionForm';
 import {
   CONNECTION_BLURB,
@@ -100,11 +101,9 @@ function SourceCard({
   onPick: (t: ConnectionType) => void;
 }) {
   return (
-    <Card
-      hoverable
-      className="dq-card--interactive"
+    <PickerCard
       styles={{ body: { padding: 20 } }}
-      onClick={() => onPick(type)}
+      onPick={() => onPick(type)}
       aria-label={`Add ${CONNECTION_TYPE_LABELS[type]} connection`}
     >
       {/* Vertical layout matching the Connections / Suites cards: avatar top-left,
@@ -123,6 +122,6 @@ function SourceCard({
           </Typography.Text>
         </Flex>
       </Flex>
-    </Card>
+    </PickerCard>
   );
 }

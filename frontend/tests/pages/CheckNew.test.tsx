@@ -111,6 +111,21 @@ describe('CheckNew', () => {
     expect(await screen.findByText('Suite detail')).toBeInTheDocument();
   });
 
+  it('reaches a check form from the keyboard alone: Tab, Enter and Space on the tiles', async () => {
+    const user = setupUser();
+    renderPage();
+
+    const category = screen.getByRole('button', { name: /^Column values/ });
+    for (let i = 0; i < 20 && document.activeElement !== category; i++) await user.tab();
+    expect(category).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    const expectation = await screen.findByRole('button', { name: /^Column values in set/ });
+    expectation.focus();
+    await user.keyboard(' ');
+    expect(await screen.findByLabelText('Allowed values')).toBeInTheDocument();
+  });
+
   it('rejects a delimiter-only value-set instead of saving an empty config', async () => {
     const user = setupUser();
     renderPage();
