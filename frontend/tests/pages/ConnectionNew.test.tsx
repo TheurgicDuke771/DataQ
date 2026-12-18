@@ -53,6 +53,19 @@ describe('ConnectionNew', () => {
     expect(screen.getByText('dbt')).toBeInTheDocument();
   });
 
+  it('opens a source from the keyboard: each source card is a focusable button', async () => {
+    const user = setupUser();
+    renderPage();
+
+    // Named by its visible text (WCAG 2.5.3): the source, then its blurb.
+    const card = screen.getByRole('button', { name: /^Snowflake Cloud/ });
+    expect(card).toHaveAttribute('tabindex', '0');
+    card.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('button', { name: 'Snowflake' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'New Snowflake connection' })).toHaveFocus();
+  });
+
   it('creates a dbt orchestration connection with a jobs list and no secret (file://)', async () => {
     const user = setupUser();
     mockCreate.mockResolvedValue({
