@@ -465,6 +465,7 @@ function UserMenu() {
   // Called before the early return — hooks are unconditional. Inert in every mode
   // but `otp`, where it is the only thing that can end the cookie session.
   const { signOut: signOutOtpSession } = useOtpSession();
+  const [open, setOpen] = useState(false);
   if (!user) return null;
 
   const onLogout = () => {
@@ -509,14 +510,29 @@ function UserMenu() {
   ];
 
   return (
-    <Dropdown menu={{ items }} trigger={['click']} placement="bottomRight">
-      <Flex align="center" gap={8} style={{ cursor: 'pointer' }}>
-        <Avatar size="small" style={{ backgroundColor: 'var(--dq-primary)', flexShrink: 0 }}>
+    <Dropdown
+      menu={{ items }}
+      trigger={['click']}
+      placement="bottomRight"
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <Button
+        type="text"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        style={{ display: 'flex', alignItems: 'center', gap: 8, paddingInline: 4 }}
+      >
+        <Avatar
+          aria-hidden
+          size="small"
+          style={{ backgroundColor: 'var(--dq-primary)', flexShrink: 0 }}
+        >
           {initialsOf(user.name)}
         </Avatar>
         <Typography.Text style={{ color: 'var(--dq-ink)' }}>{user.name}</Typography.Text>
-        <DownOutlined style={{ fontSize: 10, color: 'var(--dq-muted)' }} />
-      </Flex>
+        <DownOutlined aria-hidden style={{ fontSize: 10, color: 'var(--dq-muted)' }} />
+      </Button>
     </Dropdown>
   );
 }
