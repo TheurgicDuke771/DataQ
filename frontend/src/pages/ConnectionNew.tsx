@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { CONNECTION_TYPE_LABELS, type ConnectionType } from '../api/connections';
 import { Page } from '../components/layout/Page';
+import { PickerCard } from '../components/layout/PickerCard';
 import { ConnectionForm } from '../components/connections/ConnectionForm';
 import {
   CONNECTION_BLURB,
@@ -12,6 +13,8 @@ import {
   sourcesByCategory,
 } from '../components/connections/connectionSources';
 import { ConnectionTypeAvatar } from '../components/connections/connectionVisuals';
+import { useFocusFallback } from '../hooks/useFocusFallback';
+import { useStepFocus } from '../hooks/useStepFocus';
 
 /**
  * Dedicated full-page add-connection flow (GX-Cloud style): step 1 picks a source from the
@@ -20,12 +23,14 @@ import { ConnectionTypeAvatar } from '../components/connections/connectionVisual
 export function ConnectionNew() {
   const navigate = useNavigate();
   const [type, setType] = useState<ConnectionType>();
+  const { ref: headingRef, restore: restoreFocus } = useFocusFallback<HTMLHeadingElement>();
+  useStepFocus(type ?? '', restoreFocus);
 
   return (
     <Page width={type ? 'form' : 'picker'}>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Flex vertical gap={2}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
+          <Typography.Title ref={headingRef} tabIndex={-1} level={3} style={{ margin: 0 }}>
             {type ? `New ${CONNECTION_TYPE_LABELS[type]} connection` : 'New connection'}
           </Typography.Title>
           {!type && (
@@ -100,19 +105,15 @@ function SourceCard({
   onPick: (t: ConnectionType) => void;
 }) {
   return (
-    <Card
-      hoverable
-      className="dq-card--interactive"
-      styles={{ body: { padding: 20 } }}
-      onClick={() => onPick(type)}
-      aria-label={`Add ${CONNECTION_TYPE_LABELS[type]} connection`}
-    >
+    <PickerCard styles={{ body: { padding: 20 } }} onPick={() => onPick(type)}>
       {/* Vertical layout matching the Connections / Suites cards: avatar top-left,
           chevron affordance top-right, then name + blurb. */}
       <Flex vertical gap={14}>
         <Flex justify="space-between" align="flex-start">
-          <ConnectionTypeAvatar type={type} size={48} />
-          <RightOutlined style={{ color: '#bfbfbf', marginTop: 4 }} />
+          <span aria-hidden>
+            <ConnectionTypeAvatar type={type} size={48} />
+          </span>
+          <RightOutlined aria-hidden style={{ color: '#bfbfbf', marginTop: 4 }} />
         </Flex>
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
           <Typography.Text strong style={{ fontSize: 15 }}>
@@ -123,6 +124,6 @@ function SourceCard({
           </Typography.Text>
         </Flex>
       </Flex>
-    </Card>
+    </PickerCard>
   );
 }
