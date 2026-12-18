@@ -20,6 +20,7 @@ from backend.app.services.connection_service import (
     ConnectionSecretWriteError,
     ConnectionTestFailedError,
 )
+from backend.app.services.failure_classifier import MISSING_CREDENTIAL_MESSAGE
 from backend.tests.support.certs import self_signed_ca_pem
 from backend.tests.support.fake_secret_store import FakeSecretStore
 
@@ -484,8 +485,9 @@ def test_test_connection_missing_secret_in_store_raises(
 ) -> None:
     conn = _create(db_session, FakeSecretStore())  # secret written to a different store
     monkeypatch.setattr(svc, "get_connection_adapter", lambda t: _PassAdapter())
-    with pytest.raises(ConnectionTestFailedError, match="could not be resolved"):
+    with pytest.raises(ConnectionTestFailedError) as excinfo:
         svc.test_connection(db_session, conn.id, secret_store=FakeSecretStore())
+    assert str(excinfo.value) == f"connection test failed: {MISSING_CREDENTIAL_MESSAGE}"
 
 
 # ──────── secret_optional — Iceberg/dbt credential-less configs (#351) ─────

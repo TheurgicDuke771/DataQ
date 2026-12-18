@@ -22,6 +22,7 @@ from backend.app.db.models import AuditEvent, Connection, LlmInvocation
 from backend.app.db.session import get_db
 from backend.app.main import app
 from backend.app.services import credential_health, llm_service
+from backend.app.services.failure_classifier import MISSING_CREDENTIAL_MESSAGE
 from backend.tests.support.fake_secret_store import FakeSecretStore
 
 _SF_CONFIG = {
@@ -287,7 +288,25 @@ def test_a_patch_whose_stored_credential_is_gone_is_refused_not_crashed(
     )
 
     assert resp.status_code == 422
-    assert "stored credential could not be resolved" in resp.json()["error"]["message"]
+    assert resp.json()["error"]["message"] == (
+        f"connection test failed: {MISSING_CREDENTIAL_MESSAGE}"
+    )
+    assert probe.calls == []
+
+
+def test_testing_a_connection_whose_stored_credential_is_gone_says_how_to_fix_it(
+    api: TestClient, probe: _Probe, store: FakeSecretStore
+) -> None:
+    cid = _saved(api, probe)
+    probe.calls.clear()
+    store.data.clear()
+
+    resp = api.post(f"/api/v1/connections/{cid}/test")
+
+    assert resp.status_code == 502
+    assert resp.json()["error"]["message"] == (
+        f"connection test failed: {MISSING_CREDENTIAL_MESSAGE}"
+    )
     assert probe.calls == []
 
 
