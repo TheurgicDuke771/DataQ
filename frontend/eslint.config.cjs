@@ -198,6 +198,12 @@ module.exports = tseslint.config(
           message:
             'Use useAppModal() instead of App.useApp().modal (fades instead of zooming, #2466).',
         },
+        {
+          // antd deprecates the row's index as `rowKey`'s second argument.
+          selector:
+            "JSXAttribute[name.name='rowKey'] > JSXExpressionContainer > :function[params.length>1]",
+          message: "Key rows by position with positionKey() from 'utils/positionKey'.",
+        },
       ],
     },
   },
