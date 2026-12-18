@@ -64,6 +64,7 @@ describe('ConnectionNew', () => {
     expect(
       screen.queryByRole('button', { name: 'Add Snowflake connection' }),
     ).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'New Snowflake connection' })).toHaveFocus();
   });
 
   it('creates a dbt orchestration connection with a jobs list and no secret (file://)', async () => {

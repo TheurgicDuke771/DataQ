@@ -13,6 +13,8 @@ import {
   sourcesByCategory,
 } from '../components/connections/connectionSources';
 import { ConnectionTypeAvatar } from '../components/connections/connectionVisuals';
+import { useFocusFallback } from '../hooks/useFocusFallback';
+import { useStepFocus } from '../hooks/useStepFocus';
 
 /**
  * Dedicated full-page add-connection flow (GX-Cloud style): step 1 picks a source from the
@@ -21,12 +23,14 @@ import { ConnectionTypeAvatar } from '../components/connections/connectionVisual
 export function ConnectionNew() {
   const navigate = useNavigate();
   const [type, setType] = useState<ConnectionType>();
+  const { ref: headingRef, restore: restoreFocus } = useFocusFallback<HTMLHeadingElement>();
+  useStepFocus(type ?? '', restoreFocus);
 
   return (
     <Page width={type ? 'form' : 'picker'}>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Flex vertical gap={2}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
+          <Typography.Title ref={headingRef} tabIndex={-1} level={3} style={{ margin: 0 }}>
             {type ? `New ${CONNECTION_TYPE_LABELS[type]} connection` : 'New connection'}
           </Typography.Title>
           {!type && (
