@@ -395,3 +395,10 @@ a:focus-visible,
   text-align: center;
   box-shadow: 0 0 0 1px var(--dq-surface);
 }
+
+/* An expanded table row sized by the table's columns, never by its own content: under the
+   table's `scroll.x: max-content`, a 100%-wide fixed-layout child (antd Descriptions, a
+   nested Table) otherwise resolves to an intrinsic width of ~500,000 px. */
+.dq-expanded-row {
+  contain: inline-size;
+}

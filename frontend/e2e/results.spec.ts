@@ -153,6 +153,56 @@ test.describe('Results page', () => {
     expect(box.rendered).toBeLessThanOrEqual(220);
     expect(box.full).toBeGreaterThan(box.clientWidth);
   });
+
+  test('an expanded comparison result fits the run-detail table', async ({ page }) => {
+    // The seed has no comparison check, so the seeded run's first result is served as one.
+    let checkId = '';
+    await page.route(/\/api\/v1\/runs\/[0-9a-f-]+$/, async (route) => {
+      const run = await (await route.fetch()).json();
+      const first = run.results[0];
+      checkId = first.check_id;
+      first.observed_value = {
+        source_rows: 2720,
+        target_rows: 2720,
+        matched: 2718,
+        mismatched: 1,
+        additional_in_source: 1,
+        additional_in_target: 0,
+        mismatch_percent: 0.11,
+      };
+      first.sample_failures = {
+        mismatched: [{ order_id: 1, status_src: 'paid', status_tgt: 'refunded', currency: 'EUR' }],
+        additional_in_source: [{ order_id: 2, status_src: 'paid', currency: 'EUR' }],
+      };
+      await route.fulfill({ json: run });
+    });
+    await page.route(/\/api\/v1\/suites\/[0-9a-f-]+\/checks$/, async (route) => {
+      const checks = await (await route.fetch()).json();
+      for (const c of checks) if (c.id === checkId) c.kind = 'comparison';
+      await route.fulfill({ json: checks });
+    });
+
+    await page
+      .locator('tr.ant-table-row')
+      .filter({ hasText: 'seed:run:succeeded' })
+      .first()
+      .click();
+    const runDetail = page.getByTestId('rd-screen');
+    const table = runDetail.locator('.ant-table-content').first();
+    const row = runDetail.locator('tr.ant-table-row').first();
+    await expect(row).toBeVisible();
+    const collapsed = await table.evaluate((el) => el.scrollWidth);
+
+    await row.getByRole('button', { name: /expand/i }).click();
+    const detail = runDetail.getByTestId('comparison-result-detail');
+    await expect(detail.getByText('Mismatch %')).toBeVisible();
+
+    // Expanding a comparison once widened the table from its columns' width to ~500,000 px.
+    expect(await table.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(collapsed + 1);
+    expect(await detail.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(
+      collapsed,
+    );
+  });
 });
 
 // Paper is white whatever the screen theme: browsers drop page backgrounds when printing, so the
