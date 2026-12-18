@@ -2488,6 +2488,12 @@ setting.
   `column_lineage`; grant `SELECT` on those for the token's principal.
 - **Databricks DQX** needs workspace-file and serverless-job permissions, and an optional
   **DQX checkpoint volume** for stream mode. See [Databricks DQX](#databricks-dqx-adr-0036).
+- **A stopped warehouse** is started by the first connection. Each request to the workspace
+  waits up to 10 minutes for it, retrying while the warehouse answers that it is starting: a
+  serverless warehouse usually answers within seconds, a pro or classic one in about 5 minutes.
+  A workspace host that does not resolve, such as a mistyped workspace URL or a deleted
+  workspace, fails at once with a reason that says so. Behind an HTTPS proxy, only the proxy
+  resolves the host, so that case waits out the retries instead.
 
 ### ADLS Gen2
 
@@ -5425,6 +5431,7 @@ section below.
 
 ### Fixed
 
+- **A Databricks workspace whose host does not resolve now fails a run at once, instead of holding a worker for up to an hour.** A mistyped workspace URL or a deleted workspace used to be retried by the connector for 900 seconds on every request, and one run makes several, so its suite stayed running while the rest of the workspace queued. The connection test and the run now say the host name does not resolve, before the first attempt; behind an HTTPS proxy only the proxy resolves it, so that case is still retried. Every request to a Unity Catalog workspace, from the connection test, a run, the profiler or Great Expectations, now retries for at most 10 minutes, which still covers a stopped pro or classic SQL warehouse starting.
 - **An assistant asked why a pipeline failed can now say why.** The MCP `get_pipeline_status` tool returned each pipeline run's status but not the reason the orchestrator sent, though **Results → Pipeline runs** and `GET /api/v1/pipeline_runs` showed it. Each run now carries `failure_reason`: ADF's error message, or the `error` an Airflow or dbt callback posted. It is null when none was sent, as for an Airflow or dbt run seen only by polling.
 - **A comparison check that names its `columns` no longer reports a schema difference that isn't there.** Its `columns_only_in_source` and `columns_only_in_target` listed every shared column the check left out, so identical tables read as if their schemas differed, to a person and to an assistant reading the run through MCP. They now list only the columns that exist on one side, and a new `columns_not_compared` names the shared columns the check skipped. The column-grain error for "no shared column" now names the one-sided columns of both sides.
 - **A failed pipeline run now alerts.** The orchestration guide and the trigger-binding tools have always said a failed run of a bound pipeline alerts and never triggers, but it only recorded the run. Now the latest finished run of a bound pipeline failing sends one alert to the workspace channels, alongside the duration and overdue alerts. It names the run and when it failed, and is evaluated as soon as the webhook or a poll records the failure. Repeat failures stay one alert until a successful run sends the recovery; a cancelled run neither raises nor clears it, and a failure more than 24 hours old never alerts, so an upgrade does not page for old failures. The orchestrator's error text is not sent to the channel; it is under **Results → Pipeline runs**. `PIPELINE_BASELINE_Z_THRESHOLD=0` now turns off only the duration and overdue alerts, and closes an outstanding one without a recovery message.
