@@ -1,4 +1,4 @@
-import { App, Alert, Button, Card, Flex, Select, Spin, Typography } from 'antd';
+import { App, Alert, Button, Card, Flex, Select, Spin } from 'antd';
 import { useMemo, useState } from 'react';
 
 import {
@@ -12,6 +12,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { asFileFormat } from './suiteTarget';
 import { errorMessage } from '../../utils/errors';
 import { Filter } from '../shared/Filter';
+import { PanelTitle } from '../layout/PanelTitle';
 
 /**
  * Suite-detail panel for the failing-sample redaction policy (#415): which column locates a
@@ -24,12 +25,9 @@ export function SamplePolicyPanel({ suite, canManage }: { suite: Suite; canManag
     <Card
       size="small"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>Failing-sample columns</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Which column locates a failing row, and which are masked as PII.
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title="Failing-sample columns">
+          Which column locates a failing row, and which are masked as PII.
+        </PanelTitle>
       }
     >
       {state.status === 'loading' ? (

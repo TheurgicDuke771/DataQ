@@ -29,6 +29,7 @@ import { AsyncBody } from '../AsyncBody';
 import { formatTimestamp } from '../results/resultsFormat';
 import { errorMessage } from '../../utils/errors';
 import { useAppModal } from '../../hooks/useAppModal';
+import { PanelTitle } from '../layout/PanelTitle';
 
 const SKIP_REASONS: Record<ScheduleSkipReason, string> = {
   run_in_flight: 'A run was already queued or running',
@@ -44,12 +45,7 @@ export function SchedulesPanel({ suiteId, canManage }: { suiteId: string; canMan
     <Card
       size="small"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>Schedules</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Run this suite automatically on a cron cadence.
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title="Schedules">Run this suite automatically on a cron cadence.</PanelTitle>
       }
     >
       <SchedulesBody state={state} suiteId={suiteId} canManage={canManage} onChanged={reload} />
