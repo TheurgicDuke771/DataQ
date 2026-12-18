@@ -638,3 +638,22 @@ def test_run_suite_fires_suite_triggers_last_and_fail_soft(monkeypatch: Any) -> 
 
     assert tasks.run_suite(str(uuid.uuid4())) == "succeeded"
     assert calls == ["outcome", "health", "suite_triggers"]
+
+
+def test_a_run_whose_credential_is_gone_from_the_store_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#3098: the real runner build against a store that no longer holds the secret."""
+    from backend.app.services.failure_classifier import MISSING_CREDENTIAL_MESSAGE
+    from backend.tests.support.fake_secret_store import FakeSecretStore
+
+    run, suite, connection, checks = _graph(1)
+    connection.type = "postgres"
+    connection.config = {"host": "db.internal", "database": "warehouse", "user": "reader"}
+    connection.secret_ref = "conn-postgres-warehouse-dev"
+    run.queued_reason = "starting"
+    session = FakeSession(run=run, suite=suite, connection=connection, checks=checks)
+    monkeypatch.setattr(tasks, "get_secret_store", lambda: FakeSecretStore())
+
+    assert tasks._run_suite(_sess(session), run_id=run.id) == "failed"
+    assert run.failure_reason == MISSING_CREDENTIAL_MESSAGE

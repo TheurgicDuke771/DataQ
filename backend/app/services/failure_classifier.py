@@ -5,7 +5,11 @@ from __future__ import annotations
 from enum import StrEnum
 
 from backend.app.core.errors import SafeMonitorError
-from backend.app.core.secrets import SecretStoreUnavailableError
+from backend.app.core.secrets import (
+    ExtraCredentialNotFoundError,
+    SecretNotFoundError,
+    SecretStoreUnavailableError,
+)
 from backend.app.datasources.query_timeout import is_query_timeout, query_timeout_message
 
 
@@ -114,6 +118,41 @@ _MARKERS: tuple[tuple[FailureCategory, tuple[str, ...]], ...] = (
 )
 
 
+def _caused_by(exc: BaseException, kind: type[BaseException]) -> bool:
+    link: BaseException | None = exc
+    visited: set[int] = set()
+    while link is not None and id(link) not in visited:
+        if isinstance(link, kind):
+            return True
+        visited.add(id(link))
+        link = link.__cause__ or link.__context__
+    return False
+
+
+def is_missing_credential(exc: BaseException) -> bool:
+    """Whether a `SecretNotFoundError` is the exception or what caused it (#3098). By TYPE: its
+    message names the secret path and matches no marker."""
+    return _caused_by(exc, SecretNotFoundError)
+
+
+def missing_credential_message(exc: BaseException, *, whose: str = "This connection") -> str:
+    """The fixed reason for a credential the store no longer holds, and how to re-enter it."""
+    gone = (
+        "is missing from the secret store: it was deleted or renamed there, or the store was "
+        "restored from an older backup."
+    )
+    if _caused_by(exc, ExtraCredentialNotFoundError):
+        return (
+            f"{whose}'s second credential (an Iceberg catalog password, for example) {gone} An "
+            "admin can re-enter it by editing the connection."
+        )
+    return f"{whose}'s credential {gone} An admin can re-enter it with Re-authenticate."
+
+
+#: The reason for the connection's own, main credential.
+MISSING_CREDENTIAL_MESSAGE = missing_credential_message(SecretNotFoundError())
+
+
 def classify_failure_category(exc: BaseException) -> FailureCategory:
     """Best-effort category for a run/dry-run failure. Never raises."""
     haystack = f"{type(exc).__name__}: {exc}".lower()
@@ -123,11 +162,17 @@ def classify_failure_category(exc: BaseException) -> FailureCategory:
     return FailureCategory.UNKNOWN
 
 
-def classify_failure_reason(exc: BaseException) -> str:
-    """The fixed, secret-free user-facing reason for a failed run/dry-run (#605)."""
+def classify_failure_reason(exc: BaseException, *, unknown: str | None = None) -> str:
+    """The fixed, secret-free user-facing reason for a failed run/dry-run (#605). ``unknown``
+    replaces the run-worded fallback for a caller that is not a run (a catalog browse)."""
     if is_query_timeout(exc):  # before the markers, whose "timeout" would call it connectivity
         return query_timeout_message()
-    return _MESSAGES[classify_failure_category(exc)]
+    if is_missing_credential(exc):
+        return missing_credential_message(exc)
+    category = classify_failure_category(exc)
+    if category is FailureCategory.UNKNOWN and unknown is not None:
+        return unknown
+    return _MESSAGES[category]
 
 
 def safe_failure_reason(exc: BaseException) -> str:
@@ -168,6 +213,8 @@ _ORCHESTRATION_MESSAGES: dict[FailureCategory, str] = {
 
 def classify_orchestration_poll_reason(exc: BaseException) -> str:
     """The fixed, secret-free reason an orchestration poll failed (#1285)."""
+    if is_missing_credential(exc):
+        return missing_credential_message(exc)
     return _ORCHESTRATION_MESSAGES[classify_failure_category(exc)]
 
 
@@ -198,6 +245,8 @@ def classify_inventory_sync_error(
     exc: BaseException, connection_type: str, *, during_enumeration: bool
 ) -> str:
     """The fixed, secret-free reason an inventory-sync attempt failed (#1104)."""
+    if is_missing_credential(exc):
+        return missing_credential_message(exc)
     category = classify_failure_category(exc)
     if during_enumeration and category is FailureCategory.PERMISSION:
         schema = _INVENTORY_SCHEMA_BY_TYPE.get(connection_type)

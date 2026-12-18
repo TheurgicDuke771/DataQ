@@ -70,6 +70,11 @@ class SecretNotFoundError(Exception):
     """
 
 
+class ExtraCredentialNotFoundError(SecretNotFoundError):
+    """A connection's second credential slot (an Iceberg catalog password) is missing. Re-entered
+    by editing the connection, not by Re-authenticate, which rotates the main one (#3098)."""
+
+
 class SecretStoreUnavailableError(Exception):
     """The store could not answer — deliberately NOT a subclass. Callers branch
     on the exception TYPE, never the message (ADR 0039 §6): folding an outage
