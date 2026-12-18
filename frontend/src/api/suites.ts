@@ -655,6 +655,28 @@ export async function listColumns(suiteId: string, target: ColumnTarget): Promis
   return data.columns;
 }
 
+/** Mirrors `SuiteCadenceRead`: how often the suite's bound pipeline lands, as a freshness
+ *  threshold hint. `bound` is false when no enabled trigger binds the suite to a pipeline. */
+export interface SuiteCadence {
+  bound: boolean;
+  provider: string | null;
+  pipeline_or_dag_id: string | null;
+  env: string | null;
+  sample_count: number;
+  insufficient_history: boolean;
+  median_gap_hours: number | null;
+  max_gap_hours: number | null;
+  suggested_fail_threshold_hours: number | null;
+}
+
+export async function getSuiteCadence(
+  suiteId: string,
+  signal?: AbortSignal,
+): Promise<SuiteCadence> {
+  const { data } = await api.get<SuiteCadence>(apiPath`/suites/${suiteId}/cadence`, { signal });
+  return data;
+}
+
 /** The batch-spec inputs `previewBatchTarget` resolves — the same fields
  *  `RunTarget`'s batch selector carries (`pattern`/`strategy`/`batch`/`prefix`). */
 export interface BatchPreviewRequest {
