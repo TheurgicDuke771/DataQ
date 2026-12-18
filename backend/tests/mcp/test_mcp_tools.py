@@ -243,6 +243,34 @@ def test_get_pipeline_status_correlates_dq_run(db_session: Any, monkeypatch: Any
     assert out[0]["connection"] == db_session.get(Connection, suite.connection_id).name
 
 
+def test_get_pipeline_status_says_why_a_pipeline_run_failed(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    """#3101: 'why did pipeline Y fail?' needs the reason the provider sent, and a
+    failure that came with none must read as null, not as a missing field."""
+    user = _user(db_session)
+    suite = _suite(db_session, user)
+    for run_id, reason in (("told", "Activity copy_orders failed: disk full"), ("silent", None)):
+        db_session.add(
+            PipelineRun(
+                provider="adf",
+                connection_id=suite.connection_id,
+                provider_run_id=f"run-{run_id}",
+                pipeline_or_dag_id=f"load_{run_id}",
+                env="dev",
+                status="failed",
+                failure_reason=reason,
+            )
+        )
+    db_session.commit()
+    _as(monkeypatch, db_session, user)
+
+    out = {p["pipeline"]: p for p in server.get_pipeline_status(status="failed")["pipeline_runs"]}
+    assert out["load_told"]["failure_reason"] == "Activity copy_orders failed: disk full"
+    assert "failure_reason" in out["load_silent"]
+    assert out["load_silent"]["failure_reason"] is None
+
+
 def test_get_pipeline_status_fails_closed_on_a_colliding_marker(
     db_session: Any, monkeypatch: Any
 ) -> None:

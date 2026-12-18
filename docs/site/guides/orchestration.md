@@ -7,7 +7,11 @@ not run the pipelines. Azure Data Factory, Apache Airflow, and dbt all sit behin
 ## What DataQ does with a pipeline
 
 1. **Monitor** — every pipeline/DAG run is recorded in `pipeline_runs`.
-2. **Detect failures** near-real-time via a webhook, with a 10-minute polling fallback.
+2. **Detect failures** near-real-time via a webhook, with a 10-minute polling fallback. A
+   failed run keeps the reason the provider sent: ADF's error message, or the `error` an Airflow
+   or dbt callback posts (the Airflow snippet sends Airflow's own reason; the dbt snippet sends
+   none). An Airflow or dbt run seen only by polling has no reason. **Results → Pipeline runs** and the MCP
+   `get_pipeline_status` tool both show it.
 3. **Trigger on success** — if a successful run matches an enabled **trigger binding**
    (`provider` + `pipeline/DAG id` + `env` → `suite_id`), DataQ queues that suite.
    *Failures alert but never trigger a run.*
