@@ -478,8 +478,9 @@ function UserMenu() {
   // but `otp`, where it is the only thing that can end the cookie session.
   const { signOut: signOutOtpSession } = useOtpSession();
   const [open, setOpen] = useState(false);
-  // Below `sm` the avatar stands alone; the name stays the button's accessible name.
-  const compact = Grid.useBreakpoint().xs === true;
+  // Below `md` the avatar stands alone (the header's fixed items leave a name no room); the
+  // name stays the button's accessible name.
+  const compact = Grid.useBreakpoint().md === false;
   if (!user) return null;
 
   const onLogout = () => {
@@ -535,7 +536,7 @@ function UserMenu() {
         type="text"
         aria-haspopup="menu"
         aria-expanded={open}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, paddingInline: 4 }}
+        style={{ display: 'flex', alignItems: 'center', gap: 8, paddingInline: 4, minWidth: 0 }}
       >
         <Avatar
           aria-hidden

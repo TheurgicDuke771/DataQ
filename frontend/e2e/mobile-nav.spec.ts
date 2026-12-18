@@ -50,6 +50,23 @@ test.describe('mobile overlay nav (390px)', () => {
     expect(name).toBeLessThanOrEqual(1);
   });
 
+  test('between phone and tablet widths the header still fits', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 844 });
+    await page.goto('/dashboard');
+    const header = page.locator('header');
+    await expect(header.getByRole('button', { name: 'Dev Bypass User' })).toBeVisible();
+    const { scrollWidth, clientWidth } = await header.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    const name = await header
+      .getByRole('button', { name: 'Dev Bypass User' })
+      .locator('.ant-typography')
+      .evaluate((el) => el.getBoundingClientRect().height);
+    expect(name).toBeLessThanOrEqual(1);
+  });
+
   test('tapping the scrim closes the overlay without navigating', async ({ page }) => {
     await page.goto('/dashboard');
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
