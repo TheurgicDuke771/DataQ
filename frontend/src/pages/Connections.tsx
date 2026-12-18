@@ -1,17 +1,5 @@
 import { MoreOutlined } from '@ant-design/icons';
-import {
-  App,
-  Badge,
-  Button,
-  Card,
-  Divider,
-  Dropdown,
-  Flex,
-  Spin,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { App, Badge, Button, Card, Divider, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -27,6 +15,7 @@ import {
   listConnections,
   testConnection,
 } from '../api/connections';
+import { Dropdown } from '../components/shared/Dropdown';
 import { useCanAuthor, useCanMutateConnections, useWorkspaceRole } from '../auth/useMe';
 import { EmptyState } from '../components/shared/EmptyState';
 import { ConnectionTypeAvatar } from '../components/connections/connectionVisuals';

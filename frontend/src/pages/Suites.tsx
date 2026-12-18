@@ -1,3 +1,4 @@
+import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
 import { ArrowLeftOutlined, PlayCircleOutlined } from '@ant-design/icons';
@@ -7,7 +8,6 @@ import {
   Button,
   Card,
   Checkbox,
-  Dropdown,
   Flex,
   Grid,
   Spin,
