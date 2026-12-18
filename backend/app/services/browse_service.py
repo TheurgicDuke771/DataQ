@@ -45,6 +45,12 @@ from backend.app.services.profile_service import _open_connection
 
 log = get_logger(__name__)
 
+#: The classifier's fallback is worded for a run; a browse is not one.
+_BROWSE_UNKNOWN = (
+    "Browsing this connection failed for a reason DataQ could not classify. See the server logs "
+    "for details."
+)
+
 TABLE_BROWSE_TYPES: Final[frozenset[str]] = frozenset(
     {"unity_catalog", "snowflake", "iceberg", *GENERIC_SQL_TYPES}
 )
@@ -217,7 +223,7 @@ def browse_catalog(
             )
             raise BrowseFailedError(
                 "the datasource catalog could not be listed",
-                detail={"reason": classify_failure_reason(exc)},
+                detail={"reason": classify_failure_reason(exc, unknown=_BROWSE_UNKNOWN)},
             ) from exc
 
     return CatalogListing(
@@ -357,7 +363,7 @@ def browse_files(
             )
             raise BrowseFailedError(
                 "the datasource store could not be listed",
-                detail={"reason": classify_failure_reason(exc)},
+                detail={"reason": classify_failure_reason(exc, unknown=_BROWSE_UNKNOWN)},
             ) from exc
 
     return FileListing(
