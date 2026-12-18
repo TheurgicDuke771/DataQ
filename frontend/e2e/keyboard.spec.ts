@@ -171,6 +171,37 @@ test.describe('Keyboard navigation', () => {
     await expect(trigger).toBeFocused();
   });
 
+  test('picking from a menu whose button sits in a tooltip keeps focus on the button', async ({
+    page,
+  }) => {
+    await page.goto('/dashboard');
+    const trigger = page.getByRole('button', { name: 'Change theme' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const item = page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Dark' });
+    await expect(item).toBeVisible();
+    await item.focus();
+    await page.keyboard.press('Enter');
+    await expect(item).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('a menu opened by hover leaves focus where it was', async ({ page }) => {
+    await page.goto('/results');
+    await page.locator('tr.ant-table-row a.dq-row-link').first().click();
+    await expect(page.getByTestId('rd-screen')).toBeVisible();
+    const compare = page.getByRole('button', { name: 'Compare with another run of this suite' });
+    await compare.focus();
+    await page.getByRole('button', { name: 'Download' }).hover();
+    const item = page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Download JSON' });
+    await expect(item).toBeVisible();
+    const download = page.waitForEvent('download');
+    await item.click();
+    await download;
+    // Another menu's button, never touched, does not take focus.
+    await expect(compare).not.toBeFocused();
+  });
+
   test('switching admin tabs keeps focus on the tab bar', async ({ page }) => {
     await page.goto('/admin/overview');
     const members = page.getByRole('tab', { name: 'Members' });
