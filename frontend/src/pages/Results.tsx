@@ -458,6 +458,9 @@ function PipelineRunsTab({
       width: 110,
       render: (s: string) => <RunStatusTag status={s} />,
     },
+    // Next to the status it explains: it is why someone opens this tab, and as the last column it
+    // sat past the table's scroll edge even at 1440 px.
+    ellipsisColumn<PipelineRun>('Failure reason', 'failure_reason', 260),
     {
       title: 'DQ run',
       width: 160,
@@ -495,7 +498,6 @@ function PipelineRunsTab({
       dataIndex: 'started_at',
       render: (t: string | null) => formatTimestamp(t),
     },
-    ellipsisColumn<PipelineRun>('Failure reason', 'failure_reason', 260),
   ];
 
   // The DQ-run column joins against listRuns; if that fetch failed, every row

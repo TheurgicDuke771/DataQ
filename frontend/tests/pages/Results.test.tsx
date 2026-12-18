@@ -331,6 +331,20 @@ describe('Results page', () => {
     expect(screen.queryByText(/of \d+ pipeline runs/)).not.toBeInTheDocument();
   });
 
+  it('puts the failure reason next to the status it explains', async () => {
+    mockListRuns.mockResolvedValue(runsPage([]));
+    mockListSuites.mockResolvedValue([]);
+    mockListConnections.mockResolvedValue([]);
+    mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([pipelineRun]));
+
+    renderResults();
+    await setupUser().click(screen.getByRole('tab', { name: 'Pipeline runs' }));
+    await waitFor(() => expect(screen.getByText('daily_orders_load')).toBeInTheDocument());
+
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(headers.indexOf('Failure reason')).toBe(headers.indexOf('Status') + 1);
+  });
+
   it("shows a dbt build's imported tests in their own column, not as DQ runs", async () => {
     mockListRuns.mockResolvedValue(runsPage([]));
     mockListSuites.mockResolvedValue([]);

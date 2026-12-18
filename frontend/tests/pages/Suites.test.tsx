@@ -1,4 +1,4 @@
-import { App as AntApp } from 'antd';
+import { App as AntApp, Grid } from 'antd';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MeContext } from '../../src/auth/meContext';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -230,6 +230,56 @@ describe('Suites', () => {
     await setupUser().click(screen.getByText('orders-suite'));
     await screen.findByText('order_id not null');
     expect(screen.queryByText('Asset')).not.toBeInTheDocument();
+  });
+
+  it('stacked (below md), a selected suite shows alone, with a link back to all suites', async () => {
+    const breakpoint = vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ xs: true, md: false });
+    mockListConnections.mockResolvedValue([connection]);
+    mockListSuites.mockResolvedValue([suite(), suite({ id: 's2', name: 'payments-suite' })]);
+    mockListChecks.mockResolvedValue([check()]);
+
+    render(
+      <MemoryRouter initialEntries={['/suites/s1']}>
+        <AntApp>
+          <Routes>
+            <Route path="/suites" element={<Suites />} />
+            <Route path="/suites/:suiteId" element={<Suites />} />
+          </Routes>
+        </AntApp>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('order_id not null')).toBeInTheDocument();
+    // The list no longer sits above the detail: the other suite is not on the page.
+    expect(screen.queryByText('payments-suite')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All suites' })).toHaveAttribute('href', '/suites');
+    breakpoint.mockRestore();
+  });
+
+  it('crossing md keeps the open suite mounted (no refetch, nothing in it lost)', async () => {
+    const breakpoint = vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ md: true });
+    mockListConnections.mockResolvedValue([connection]);
+    mockListSuites.mockResolvedValue([suite(), suite({ id: 's2', name: 'payments-suite' })]);
+    mockListChecks.mockResolvedValue([check()]);
+    const tree = () => (
+      <MemoryRouter initialEntries={['/suites/s1']}>
+        <AntApp>
+          <Routes>
+            <Route path="/suites/:suiteId" element={<Suites />} />
+          </Routes>
+        </AntApp>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree());
+    expect(await screen.findByText('order_id not null')).toBeInTheDocument();
+    expect(screen.getByText('payments-suite')).toBeInTheDocument();
+
+    breakpoint.mockReturnValue({ xs: true, md: false });
+    rerender(tree());
+    expect(await screen.findByRole('link', { name: 'All suites' })).toBeInTheDocument();
+    expect(screen.getByText('order_id not null')).toBeInTheDocument();
+    expect(mockListChecks).toHaveBeenCalledTimes(1);
+    breakpoint.mockRestore();
   });
 
   it('deep-links to a suite via the route param (no click needed)', async () => {

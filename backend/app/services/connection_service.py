@@ -40,6 +40,7 @@ from backend.app.db.models import (
 from backend.app.orchestration.registry import get_orchestration_provider
 from backend.app.services import audit_service, credential_health, tag_service, version_redaction
 from backend.app.services.asset_service import resolve_and_upsert_asset
+from backend.app.services.failure_classifier import missing_credential_message
 from backend.app.services.suite_service import accessible_suite_ids
 
 log = get_logger(__name__)
@@ -1348,7 +1349,7 @@ def _stored_secret_for_test(conn: Connection, secret_store: SecretStore) -> str 
         return secret_store.get(conn.secret_ref)
     except SecretNotFoundError as exc:
         raise ConnectionSaveTestFailedError(
-            "connection test failed: the stored credential could not be resolved — re-enter it",
+            f"connection test failed: {missing_credential_message(exc)}",
             detail={"connection_id": str(conn.id), "type": conn.type},
         ) from exc
 
@@ -1428,7 +1429,8 @@ def test_connection(
             secret = secret_store.get(conn.secret_ref)
         except SecretNotFoundError as exc:
             raise ConnectionTestFailedError(
-                "credential could not be resolved", detail={"connection_id": str(connection_id)}
+                f"connection test failed: {missing_credential_message(exc)}",
+                detail={"connection_id": str(connection_id)},
             ) from exc
     elif not secret_optional:
         raise ConnectionTestFailedError(
