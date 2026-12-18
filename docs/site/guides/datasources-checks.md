@@ -145,6 +145,10 @@ setting.
   `column_lineage`; grant `SELECT` on those for the token's principal.
 - **Databricks DQX** needs workspace-file and serverless-job permissions, and an optional
   **DQX checkpoint volume** for stream mode. See [Databricks DQX](#databricks-dqx-adr-0036).
+- **A stopped warehouse** is started by the first connection. Each connection waits up to
+  5 minutes for it, retrying while the warehouse answers that it is starting; a serverless
+  warehouse usually answers within seconds. A workspace host that does not resolve, such as a
+  mistyped workspace URL or a deleted workspace, fails at once with a reason that says so.
 
 ### ADLS Gen2
 
