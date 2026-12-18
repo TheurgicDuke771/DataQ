@@ -1,3 +1,4 @@
+import { positionKey } from '../utils/positionKey';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '@ant-design/icons';
 import {
@@ -607,7 +608,7 @@ function SampleFailures({
         <>
           <Table<Record<string, unknown>>
             scroll={{ x: 'max-content' }}
-            rowKey={(_, i) => String(i)}
+            rowKey={positionKey(displayRows)}
             size="small"
             columns={columns}
             dataSource={displayRows}
