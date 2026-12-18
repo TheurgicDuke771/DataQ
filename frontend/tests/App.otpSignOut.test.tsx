@@ -84,4 +84,25 @@ describe('UserMenu — otp sign-out', () => {
     // The OIDC signoutRedirect would navigate to an IdP this deployment has none of.
     expect(vi.mocked(logout)).not.toHaveBeenCalled();
   });
+
+  it('opens from the keyboard: the account menu is a button that Tab reaches', async () => {
+    const user = setupUser();
+    render(
+      <ThemeModeProvider>
+        <MemoryRouter initialEntries={['/no-such-page']}>
+          <App />
+        </MemoryRouter>
+      </ThemeModeProvider>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Ada L' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    for (let i = 0; i < 30 && document.activeElement !== trigger; i++) await user.tab();
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Sign out')).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
 });
