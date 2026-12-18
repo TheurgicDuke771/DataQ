@@ -145,6 +145,7 @@ def test_the_uc_test_connection_carries_the_limit(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(query_timeout, "query_timeout_s", lambda: 42)
     conn = _Conn(("STATEMENT_TIMEOUT", "0"))
     monkeypatch.setattr(sql, "connect", lambda **_: conn)
+    monkeypatch.setattr(uc_mod, "_require_resolvable", lambda host: None)  # no DNS in a unit test
     config = {
         "workspace_url": "https://adb-1234.5.azuredatabricks.net",
         "warehouse_id": "abc123def456",
