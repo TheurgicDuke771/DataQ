@@ -470,7 +470,9 @@ def test_suite_binding_create_serialises_on_an_advisory_lock(
     assert created.status_code == 201
     held = db_session.execute(
         text(
+            # This backend's only: pg_locks is cluster-wide, and a parallel worker may hold it.
             "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted "
+            "AND pid = pg_backend_pid() "
             "AND ((classid::bigint << 32) | objid::bigint) = :key"
         ),
         {"key": SUITE_BINDING_LOCK_KEY},
