@@ -712,6 +712,8 @@ def pipeline_headline(report: PipelineBaselineReport) -> str:
     label = _pipeline_label(report)
     if not report.is_failing:
         return f"DataQ — pipeline back to normal: {label}"
+    if report.is_failed_run:
+        return f"DataQ — pipeline run failed: {label}"
     if report.is_overdue:
         return f"DataQ — pipeline overdue: {label}"
     if report.duration_seconds is not None and report.mean_duration_seconds is not None:
@@ -726,6 +728,8 @@ def pipeline_facts(report: PipelineBaselineReport) -> list[tuple[str, str]]:
         ("Pipeline", report.pipeline_or_dag_id),
         ("Provider", _source_label(report.provider)),
         ("Environment", report.env),
+        ("Failed run", report.failed_run_id),
+        ("Failed at", _format_timestamp(report.failed_at)),
         ("Last run took", format_duration(report.duration_seconds)),
         ("Usually takes", format_duration(report.mean_duration_seconds)),
         ("Deviation", f"{report.z_score:.1f} standard deviations" if report.z_score else None),
@@ -753,6 +757,12 @@ def pipeline_impact(report: PipelineBaselineReport) -> str:
     """What the pipeline edge means for data quality, or the all-clear."""
     if not report.is_failing:
         return "The pipeline's latest run is within its usual duration and schedule again."
+    if report.is_failed_run:
+        return (
+            "The pipeline's latest run failed. Suites bound to it run only on success, so its "
+            "data has not been checked since its last successful run. The orchestrator's own "
+            "error message is in DataQ under Results → Pipeline runs."
+        )
     if report.is_overdue:
         return (
             "No successful run has arrived within the pipeline's usual cadence (its largest "

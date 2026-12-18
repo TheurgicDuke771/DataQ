@@ -879,7 +879,8 @@ def test_dbt_failure_does_not_dispatch_lineage(db_session: Any, monkeypatch: Any
         update=_dbt_update("failed"),
         secret_store=FakeSecretStore({f"conn-{conn.id}": "sas"}),
     )
-    assert spy.calls == []  # failures alert but never refresh lineage (nor trigger)
+    # A failure asks for the pipeline signals now (#3097); it never refreshes lineage or triggers.
+    assert spy.calls == [("check_pipeline_baselines", [])]
 
 
 def test_airflow_success_does_not_dispatch_lineage(db_session: Any, monkeypatch: Any) -> None:
@@ -953,3 +954,64 @@ def test_polled_dbt_success_dispatches_deduped_per_job(db_session: Any, monkeypa
         ("refresh_dbt_lineage", [str(conn.id), "j"]),
         ("refresh_dbt_lineage", [str(conn.id), "k"]),
     ]
+
+
+def test_a_polled_failure_asks_for_the_pipeline_signals_once_per_poll(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    """#3097: the polling door is the webhook's sibling: a failure it records is evaluated now,
+    and one request covers every pipeline in the batch (the tick evaluates them all)."""
+    conn = _adf_connection_with_secret(db_session)
+    spy = _spy_send_task(monkeypatch)
+    ingest_polled_runs(
+        db_session,
+        provider_impl=_FakeProvider(),
+        connection=conn,
+        updates=[
+            _update(status="failed", provider_run_id="run-f1"),
+            _update(status="failed", provider_run_id="run-f2"),
+        ],
+        skip_updated_since=datetime.now(UTC) - timedelta(minutes=15),
+    )
+    assert spy.calls == [("check_pipeline_baselines", [])]
+
+
+def test_a_polled_failure_is_evaluated_after_the_whole_batch_is_stored(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    """A rerun that succeeded in the same poll must be stored before the sweep runs, or the
+    sweep alerts a failure the batch already recovered."""
+    from backend.app.worker import celery_app as celery_mod
+
+    conn = _adf_connection_with_secret(db_session)
+    stored_at_send: list[list[str]] = []
+
+    def _send(name: str, *args: Any, **kwargs: Any) -> None:
+        stored_at_send.append(sorted(db_session.scalars(select(PipelineRun.provider_run_id)).all()))
+
+    monkeypatch.setattr(celery_mod.celery_app, "send_task", _send)
+    ingest_polled_runs(
+        db_session,
+        provider_impl=_FakeProvider(),
+        connection=conn,
+        updates=[
+            _update(status="failed", provider_run_id="run-f1"),
+            _update(status="succeeded", provider_run_id="run-ok"),
+        ],
+        skip_updated_since=datetime.now(UTC) - timedelta(minutes=15),
+    )
+    assert stored_at_send and all("run-ok" in ids for ids in stored_at_send)
+
+
+def test_a_baseline_request_that_cannot_be_sent_does_not_fail_the_ingest(
+    db_session: Any, monkeypatch: Any
+) -> None:
+    conn = _dbt_connection(db_session)
+    _spy_send_task(monkeypatch, raises=RuntimeError("broker down"))
+    result = ingest_event(
+        db_session,
+        provider_impl=_FakeDbtProvider(),
+        update=_dbt_update("failed"),
+        secret_store=FakeSecretStore({f"conn-{conn.id}": "sas"}),
+    )
+    assert result.pipeline_run is not None and result.pipeline_run.status == "failed"
