@@ -380,6 +380,7 @@ function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
         rowExpandable: (row) => Boolean(row.base?.observed_value || row.target?.observed_value),
         expandedRowRender: (row) => (
           <div
+            className="dq-expanded-row"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',

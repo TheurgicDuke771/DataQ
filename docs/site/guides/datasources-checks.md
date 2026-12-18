@@ -1114,7 +1114,8 @@ or a warehouse table against the file it was loaded from;
 - The result buckets rows as matched, mismatched, or present on one side only, with a
   mismatch-% metric that bands through the usual thresholds.
 - The result also says how the two schemas differ: the columns that exist only in the source or
-  only in the target, and the shared columns that `columns` left out of the comparison.
+  only in the target, and the shared columns that `columns` left out of the comparison. Run
+  detail lists them under **Columns** in the check's Reconciliation panel.
 - Either SQL side can be a read-only query instead of a table.
 - Reads stop at a **row cap** per side (`COMPARISON_MAX_ROWS` by default) and fail rather than
   compare a partial set. Duplicate keys on either side are refused.
