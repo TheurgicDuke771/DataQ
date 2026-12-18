@@ -132,6 +132,25 @@ def test_explicit_columns_subset() -> None:
     assert res.matched == 1 and res.success  # b deliberately not compared
 
 
+def test_explicit_columns_over_identical_schemas_report_no_schema_difference() -> None:
+    """#3100: a shared column that config.columns leaves out is not "only in" either side."""
+    source = pd.DataFrame({"id": [1], "a": ["x"], "b": ["y"], "c": [1]})
+    target = pd.DataFrame({"id": [1], "a": ["x"], "b": ["y"], "c": [1]})
+    res = _res(source=source, target=target, columns=["a"])
+    assert res.columns_compared == ["a"]
+    assert res.columns_only_in_source == [] and res.columns_only_in_target == []
+    assert res.columns_not_compared == ["b", "c"]
+
+
+def test_explicit_columns_still_report_a_genuinely_one_sided_column() -> None:
+    source = pd.DataFrame({"id": [1], "a": ["x"], "b": ["y"], "src_only": [1]})
+    target = pd.DataFrame({"id": [1], "a": ["x"], "b": ["y"], "tgt_only": [2]})
+    res = _res(source=source, target=target, columns=["a"])
+    assert res.columns_only_in_source == ["src_only"]
+    assert res.columns_only_in_target == ["tgt_only"]
+    assert res.columns_not_compared == ["b"]
+
+
 def test_explicit_columns_missing_on_a_side_is_typed_error() -> None:
     source = pd.DataFrame({"id": [1], "a": ["x"]})
     target = pd.DataFrame({"id": [1]})
@@ -399,3 +418,22 @@ def test_key_shadowed_by_sample_suffix_refused() -> None:
     target = pd.DataFrame({"v_src": [1, 2], "v": ["a", "X"]})
     with pytest.raises(ComparisonInputError, match="v_src"):
         _res(source=source, target=target, keys=["v_src"])
+
+
+def test_column_grain_with_explicit_columns_reports_no_false_schema_difference() -> None:
+    source = pd.DataFrame({"id": [1, 2], "a": ["x", "y"], "b": [1, 2]})
+    target = pd.DataFrame({"id": [1, 2], "a": ["x", "z"], "b": [1, 2]})
+    res = _col_res(source=source, target=target, columns=["a"])
+    assert res.columns_only_in_source == [] and res.columns_only_in_target == []
+    assert res.columns_not_compared == ["b"]
+
+
+def test_column_grain_without_shared_columns_names_both_sides() -> None:
+    source = pd.DataFrame({"id": [1], "src_only": [1]})
+    target = pd.DataFrame({"id": [1], "tgt_only": [2]})
+    with pytest.raises(ComparisonInputError) as exc_info:
+        _col_res(source=source, target=target)
+    assert exc_info.value.detail == {
+        "columns_only_in_source": ["src_only"],
+        "columns_only_in_target": ["tgt_only"],
+    }

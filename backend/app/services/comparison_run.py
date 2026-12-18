@@ -65,6 +65,7 @@ def _observed(result: Any) -> dict[str, Any]:
         "columns_compared": result.columns_compared,
         "columns_only_in_source": result.columns_only_in_source,
         "columns_only_in_target": result.columns_only_in_target,
+        "columns_not_compared": result.columns_not_compared,
     }
     if isinstance(result, ColumnComparisonResult):
         return {
