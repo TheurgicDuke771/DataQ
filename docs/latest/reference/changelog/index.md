@@ -111,6 +111,7 @@ section below.
 
 ### Fixed
 
+- **Sign out can be reached from the keyboard.** The account menu in the header is a button now: Tab reaches it, Enter or Space opens it, and it tells assistive technology whether its menu is open. Before, only a mouse click opened it, so a keyboard user could not sign out.
 - **Testing a connection whose credential is missing says how to fix it.** **Test** on a connection, and the re-test when an edit is saved, said only that the credential "could not be resolved". They now give the same reason as runs and browsing: the credential is missing from the secret store, and an admin re-enters it with **Re-authenticate**.
 - **A suite opened on a phone shows straight away.** Below 768 px, opening a suite (from a link, a search or the list) used to put the whole suite list above it, so the suite itself could start a few screens down the page. A selected suite now shows alone, with an **All suites** link back to the list.
 - **Panel descriptions wrap on narrow screens.** The one-line description under a panel's title (Alerting, Schedules, Triggers, Failing-row samples, Suggestions, the admin channel, AI model and calendar panels) was cut off at the card's edge on a phone. It now wraps onto more lines.
