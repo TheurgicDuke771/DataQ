@@ -14,13 +14,14 @@ not run the pipelines. Azure Data Factory, Apache Airflow, and dbt all sit behin
    `get_pipeline_status` tool both show it.
 3. **Trigger on success** — if a successful run matches an enabled **trigger binding**
    (`provider` + `pipeline/DAG id` + `env` → `suite_id`), DataQ queues that suite.
-   *Failures alert but never trigger a run.*
+   *Failures alert but never trigger a run:* a failed run of a bound pipeline sends one workspace
+   alert ([Pipeline failure, duration and overdue alerts](notifications.md#pipeline-failure-duration-and-overdue-alerts)).
 4. **Answer a gate** — a pipeline stage can ask DataQ whether to continue, and stop its own
    downstream stages when the data fails ([Gate a pipeline on DataQ](#gate-a-pipeline-on-dataq)).
    DataQ still never pauses or fails a pipeline itself.
 5. **Watch its baseline** — a bound pipeline that runs far longer or shorter than usual, or is
    overdue, sends a workspace alert
-   ([Pipeline duration and overdue alerts](notifications.md#pipeline-duration-and-overdue-alerts)).
+   ([Pipeline failure, duration and overdue alerts](notifications.md#pipeline-failure-duration-and-overdue-alerts)).
 
 ## ADF
 

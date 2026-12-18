@@ -4331,7 +4331,7 @@ push). Disabling the push does **not** blind the UI: the connections list still 
 failing poll with its failure count, and the lineage panel still warns rather than
 showing a confident empty graph.
 
-## Pipeline duration and overdue alerts
+## Pipeline failure, duration and overdue alerts
 
 A poll-health alert says DataQ can't see the pipeline. This one says it can, and the pipeline
 itself looks wrong, usually before any check on its data has failed.
@@ -4339,6 +4339,16 @@ itself looks wrong, usually before any check on its data has failed.
 Every 10 minutes DataQ looks at each pipeline or DAG that a trigger binding points a suite at,
 and compares it with that pipeline's own history in the same environment:
 
+- **Failed run.** Of the pipeline's runs that ended in success or failure, the latest failed.
+  Its bound suites run only on success, so nothing has checked its data since its last successful run. A failure
+  is evaluated as soon as the webhook or a poll records it, not at the next tick. A cancelled run
+  neither raises nor clears the alert, and nor does a run still in progress. The alert names the
+  failed run and when it failed. The orchestrator's own error message is not sent to the
+  channel, since it is the provider's free text; read it under **Results → Pipeline runs**. One
+  alert covers the outage: more failures say nothing new until a successful run sends the
+  recovery. A failure while a duration or overdue alert is outstanding, a slow or fast success
+  after a failure included, is sent once. A failure more than 24 hours old is history, not news:
+  it never alerts on its own, and with nothing succeeding since, it never reads as recovered.
 - **Unusual duration.** The latest successful run is scored against the previous 20 successful
   runs. At 3 or more standard deviations from their mean, in either direction, DataQ alerts.
   A run that finished far faster than usual often loaded less data than usual. It needs at
@@ -4359,8 +4369,9 @@ message follows.
 Like poll-health alerts, these go to the **workspace** channel, fire once on the crossing, send
 recovery, and are retried until a channel actually delivers them. Disabling the binding, or
 the check, closes an outstanding alert without claiming the pipeline recovered. Tune with
-`PIPELINE_BASELINE_Z_THRESHOLD` (default `3.0`; `0` turns the check off). The incident evidence
-card shows the same comparison for the pipeline run that triggered a failing suite.
+`PIPELINE_BASELINE_Z_THRESHOLD` (default `3.0`; `0` turns the duration and overdue checks off
+and closes an outstanding duration or overdue alert without a recovery message, but a failed run
+still alerts). The incident evidence card shows the same comparison for the pipeline run that triggered a failing suite.
 
 ## Troubleshooting
 
@@ -4392,13 +4403,14 @@ not run the pipelines. Azure Data Factory, Apache Airflow, and dbt all sit behin
    `get_pipeline_status` tool both show it.
 3. **Trigger on success** — if a successful run matches an enabled **trigger binding**
    (`provider` + `pipeline/DAG id` + `env` → `suite_id`), DataQ queues that suite.
-   *Failures alert but never trigger a run.*
+   *Failures alert but never trigger a run:* a failed run of a bound pipeline sends one workspace
+   alert ([Pipeline failure, duration and overdue alerts](notifications.md#pipeline-failure-duration-and-overdue-alerts)).
 4. **Answer a gate** — a pipeline stage can ask DataQ whether to continue, and stop its own
    downstream stages when the data fails ([Gate a pipeline on DataQ](#gate-a-pipeline-on-dataq)).
    DataQ still never pauses or fails a pipeline itself.
 5. **Watch its baseline** — a bound pipeline that runs far longer or shorter than usual, or is
    overdue, sends a workspace alert
-   ([Pipeline duration and overdue alerts](notifications.md#pipeline-duration-and-overdue-alerts)).
+   ([Pipeline failure, duration and overdue alerts](notifications.md#pipeline-failure-duration-and-overdue-alerts)).
 
 ## ADF
 
@@ -5412,6 +5424,7 @@ section below.
 ### Fixed
 
 - **An assistant asked why a pipeline failed can now say why.** The MCP `get_pipeline_status` tool returned each pipeline run's status but not the reason the orchestrator sent, though **Results → Pipeline runs** and `GET /api/v1/pipeline_runs` showed it. Each run now carries `failure_reason`: ADF's error message, or the `error` an Airflow or dbt callback posted. It is null when none was sent, as for an Airflow or dbt run seen only by polling.
+- **A failed pipeline run now alerts.** The orchestration guide and the trigger-binding tools have always said a failed run of a bound pipeline alerts and never triggers, but it only recorded the run. Now the latest finished run of a bound pipeline failing sends one alert to the workspace channels, alongside the duration and overdue alerts. It names the run and when it failed, and is evaluated as soon as the webhook or a poll records the failure. Repeat failures stay one alert until a successful run sends the recovery; a cancelled run neither raises nor clears it, and a failure more than 24 hours old never alerts, so an upgrade does not page for old failures. The orchestrator's error text is not sent to the channel; it is under **Results → Pipeline runs**. `PIPELINE_BASELINE_Z_THRESHOLD=0` now turns off only the duration and overdue alerts, and closes an outstanding one without a recovery message.
 - **A suite's schedules fit their panel again.** The latest skipped tick shows as a note under **Last run** instead of in its own column, which had pushed the pause switch out of view.
 - On a Parquet or JSON object, an Iceberg table or a Unity Catalog frame, a column-pair check (equal, a greater than b) or a multicolumn sum check no longer errors with "boolean value of NA is ambiguous" when a compared column has a null. It now gives the verdict the same data gets as CSV.
 - **A retention purge no longer makes a healthy audit chain read as broken.** When the events either side of the retention cutoff were written several at a time, the purge could record the wrong boundary, and verification then reported tampering that had not happened. The boundary now comes from the chain itself. A chain that reads as broken for this reason reads as intact after the next purge.

@@ -1173,10 +1173,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#pipeline-duration-and-overdue-alerts" class="md-nav__link">
+  <a href="#pipeline-failure-duration-and-overdue-alerts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Pipeline duration and overdue alerts
+        Pipeline failure, duration and overdue alerts
       
     </span>
   </a>
@@ -2727,10 +2727,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#pipeline-duration-and-overdue-alerts" class="md-nav__link">
+  <a href="#pipeline-failure-duration-and-overdue-alerts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Pipeline duration and overdue alerts
+        Pipeline failure, duration and overdue alerts
       
     </span>
   </a>
@@ -3046,12 +3046,22 @@ alerts, carrying the connection, the classified reason, and how long it has been
 push). Disabling the push does <strong>not</strong> blind the UI: the connections list still badges a
 failing poll with its failure count, and the lineage panel still warns rather than
 showing a confident empty graph.</p>
-<h2 id="pipeline-duration-and-overdue-alerts">Pipeline duration and overdue alerts<a class="headerlink" href="#pipeline-duration-and-overdue-alerts" title="Permanent link">¶</a></h2>
+<h2 id="pipeline-failure-duration-and-overdue-alerts">Pipeline failure, duration and overdue alerts<a class="headerlink" href="#pipeline-failure-duration-and-overdue-alerts" title="Permanent link">¶</a></h2>
 <p>A poll-health alert says DataQ can't see the pipeline. This one says it can, and the pipeline
 itself looks wrong, usually before any check on its data has failed.</p>
 <p>Every 10 minutes DataQ looks at each pipeline or DAG that a trigger binding points a suite at,
 and compares it with that pipeline's own history in the same environment:</p>
 <ul>
+<li><strong>Failed run.</strong> Of the pipeline's runs that ended in success or failure, the latest failed.
+  Its bound suites run only on success, so nothing has checked its data since its last successful run. A failure
+  is evaluated as soon as the webhook or a poll records it, not at the next tick. A cancelled run
+  neither raises nor clears the alert, and nor does a run still in progress. The alert names the
+  failed run and when it failed. The orchestrator's own error message is not sent to the
+  channel, since it is the provider's free text; read it under <strong>Results → Pipeline runs</strong>. One
+  alert covers the outage: more failures say nothing new until a successful run sends the
+  recovery. A failure while a duration or overdue alert is outstanding, a slow or fast success
+  after a failure included, is sent once. A failure more than 24 hours old is history, not news:
+  it never alerts on its own, and with nothing succeeding since, it never reads as recovered.</li>
 <li><strong>Unusual duration.</strong> The latest successful run is scored against the previous 20 successful
   runs. At 3 or more standard deviations from their mean, in either direction, DataQ alerts.
   A run that finished far faster than usual often loaded less data than usual. It needs at
@@ -3071,8 +3081,9 @@ message follows.</p>
 <p>Like poll-health alerts, these go to the <strong>workspace</strong> channel, fire once on the crossing, send
 recovery, and are retried until a channel actually delivers them. Disabling the binding, or
 the check, closes an outstanding alert without claiming the pipeline recovered. Tune with
-<code>PIPELINE_BASELINE_Z_THRESHOLD</code> (default <code>3.0</code>; <code>0</code> turns the check off). The incident evidence
-card shows the same comparison for the pipeline run that triggered a failing suite.</p>
+<code>PIPELINE_BASELINE_Z_THRESHOLD</code> (default <code>3.0</code>; <code>0</code> turns the duration and overdue checks off
+and closes an outstanding duration or overdue alert without a recovery message, but a failed run
+still alerts). The incident evidence card shows the same comparison for the pipeline run that triggered a failing suite.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¶</a></h2>
 <table>
 <thead>

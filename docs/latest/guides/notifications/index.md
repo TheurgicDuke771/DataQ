@@ -275,7 +275,7 @@ push). Disabling the push does **not** blind the UI: the connections list still 
 failing poll with its failure count, and the lineage panel still warns rather than
 showing a confident empty graph.
 
-## Pipeline duration and overdue alerts
+## Pipeline failure, duration and overdue alerts
 
 A poll-health alert says DataQ can't see the pipeline. This one says it can, and the pipeline
 itself looks wrong, usually before any check on its data has failed.
@@ -283,6 +283,16 @@ itself looks wrong, usually before any check on its data has failed.
 Every 10 minutes DataQ looks at each pipeline or DAG that a trigger binding points a suite at,
 and compares it with that pipeline's own history in the same environment:
 
+- **Failed run.** Of the pipeline's runs that ended in success or failure, the latest failed.
+  Its bound suites run only on success, so nothing has checked its data since its last successful run. A failure
+  is evaluated as soon as the webhook or a poll records it, not at the next tick. A cancelled run
+  neither raises nor clears the alert, and nor does a run still in progress. The alert names the
+  failed run and when it failed. The orchestrator's own error message is not sent to the
+  channel, since it is the provider's free text; read it under **Results → Pipeline runs**. One
+  alert covers the outage: more failures say nothing new until a successful run sends the
+  recovery. A failure while a duration or overdue alert is outstanding, a slow or fast success
+  after a failure included, is sent once. A failure more than 24 hours old is history, not news:
+  it never alerts on its own, and with nothing succeeding since, it never reads as recovered.
 - **Unusual duration.** The latest successful run is scored against the previous 20 successful
   runs. At 3 or more standard deviations from their mean, in either direction, DataQ alerts.
   A run that finished far faster than usual often loaded less data than usual. It needs at
@@ -303,8 +313,9 @@ message follows.
 Like poll-health alerts, these go to the **workspace** channel, fire once on the crossing, send
 recovery, and are retried until a channel actually delivers them. Disabling the binding, or
 the check, closes an outstanding alert without claiming the pipeline recovered. Tune with
-`PIPELINE_BASELINE_Z_THRESHOLD` (default `3.0`; `0` turns the check off). The incident evidence
-card shows the same comparison for the pipeline run that triggered a failing suite.
+`PIPELINE_BASELINE_Z_THRESHOLD` (default `3.0`; `0` turns the duration and overdue checks off
+and closes an outstanding duration or overdue alert without a recovery message, but a failed run
+still alerts). The incident evidence card shows the same comparison for the pipeline run that triggered a failing suite.
 
 ## Troubleshooting
 
