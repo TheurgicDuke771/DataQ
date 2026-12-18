@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import socket
 from collections.abc import Iterable
 from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
@@ -10,6 +11,7 @@ from urllib.parse import quote_plus, urlparse
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from backend.app.core.config import get_settings
+from backend.app.core.errors import SafeMonitorError
 from backend.app.core.logging import get_logger
 from backend.app.core.secrets import SecretStore
 from backend.app.datasources.base import (
@@ -117,6 +119,86 @@ def _query_timeout_setup(dbapi_connection: Any, seconds: int) -> None:
 # Every Databricks SQL session built through SQLAlchemy, including GX's, carries the query limit.
 register_session_limit("unity_catalog", "databricks.sql", _query_timeout_setup)
 
+#: How long one request to the workspace keeps retrying (#3103). The connector's default is
+#: 900 s over 30 attempts, and one run makes many requests. A stopped SQL warehouse answers 503
+#: while it starts: seconds for serverless, often about 5 minutes for pro and classic, so the
+#: budget waits for that; a host that does not resolve fails before the first attempt instead.
+CONNECT_RETRY_SECONDS = 600
+#: The window is per request (OpenSession, each statement and poll), not per run. The socket
+#: timeout stays the connector's: it is also the read timeout of every request.
+CONNECT_ARGS: dict[str, Any] = {
+    "_retry_stop_after_attempts_duration": CONNECT_RETRY_SECONDS,
+    "_retry_stop_after_attempts_count": 30,
+}
+
+
+class WorkspaceUnreachableError(SafeMonitorError):
+    """The workspace host does not resolve: a mistyped URL or a deleted workspace."""
+
+
+_UNRESOLVABLE = (
+    "DataQ could not connect to the Databricks workspace: its host name does not resolve. "
+    "Check the connection's workspace URL, and that the workspace still exists."
+)
+
+#: "No such name" answers. A temporary resolver failure (EAI_AGAIN, EAI_FAIL) is left to the
+#: connector's retries.
+_NO_SUCH_HOST = {
+    code
+    for code in (getattr(socket, "EAI_NONAME", None), getattr(socket, "EAI_NODATA", None))
+    if code is not None
+}
+
+
+def _require_resolvable(hostname: str) -> None:
+    """Fail at once when the workspace host does not exist. Skipped when a proxy carries the
+    connection: then only the proxy has to resolve the host."""
+    from urllib.request import getproxies, proxy_bypass
+
+    if getproxies().get("https") and not proxy_bypass(hostname):
+        return
+    try:
+        socket.getaddrinfo(hostname, 443, type=socket.SOCK_STREAM)
+    except UnicodeError as exc:
+        raise WorkspaceUnreachableError(_UNRESOLVABLE) from exc
+    except socket.gaierror as exc:
+        if exc.errno not in _NO_SUCH_HOST:
+            return
+        raise WorkspaceUnreachableError(_UNRESOLVABLE) from exc
+
+
+def _unreachable_reason(exc: BaseException) -> str:
+    """The classified reason, or the unresolvable-host one when GX wrapped it (it tests the
+    connection inside `add_databricks_sql` and raises its own error from ours)."""
+    link: BaseException | None = exc
+    visited: set[int] = set()
+    while link is not None and id(link) not in visited:
+        if isinstance(link, WorkspaceUnreachableError):
+            return str(link)
+        visited.add(id(link))
+        link = link.__cause__ or link.__context__
+    return classify_failure_reason(exc)
+
+
+def _bound_connect(dialect: Any, _record: Any, _cargs: Any, cparams: dict[str, Any]) -> None:
+    if getattr(dialect, "name", None) != "databricks":
+        return
+    _require_resolvable(str(cparams.get("server_hostname") or ""))
+    for key, value in CONNECT_ARGS.items():
+        cparams.setdefault(key, value)
+
+
+def _register_connect_bounds() -> None:
+    """Every SQLAlchemy engine over Databricks, GX's included, connects within the budget."""
+    from sqlalchemy import event
+    from sqlalchemy.engine import Dialect
+
+    if not event.contains(Dialect, "do_connect", _bound_connect):
+        event.listen(Dialect, "do_connect", _bound_connect)
+
+
+_register_connect_bounds()
+
 
 class UnityCatalogConnectionAdapter:
     """`ConnectionAdapter` for Unity Catalog — config validation + a SELECT 1 probe."""
@@ -134,12 +216,14 @@ class UnityCatalogConnectionAdapter:
         from databricks import sql
 
         config = self.validate_config(raw)
+        _require_resolvable(config.server_hostname)
         # databricks-sql-connector is only partially typed; treat the connection
         # as dynamic so strict mypy doesn't flag no-untyped-call on its methods.
         connection: Any = sql.connect(
             server_hostname=config.server_hostname,
             http_path=config.http_path,
             access_token=secret,
+            **CONNECT_ARGS,
         )
         try:
             # Not a SQLAlchemy pool, so the registered hook does not see this connection.
@@ -893,7 +977,7 @@ class UnityCatalogCheckRunner:
                     # Error ONLY the not-yet-evaluated group; the keep group's real
                     # outcomes are already computed and must survive.
                     log.exception("uc_sql_batch_unavailable", table=table)
-                    clashed = self._sql_group_errored(clashed_checks, classify_failure_reason(exc))
+                    clashed = self._sql_group_errored(clashed_checks, _unreachable_reason(exc))
                 success = success and clashed.success
                 outcomes.update(zip(clash, clashed.checks, strict=True))
                 return SuiteOutcome(
@@ -903,7 +987,7 @@ class UnityCatalogCheckRunner:
                 # Building the SQL batch can fail on its own — GX tests the connection inside
                 # `add_databricks_sql` and validates the table inside `add_table_asset`.
                 log.exception("uc_sql_batch_unavailable", table=table)
-                return self._sql_group_errored(checks, classify_failure_reason(exc))
+                return self._sql_group_errored(checks, _unreachable_reason(exc))
             finally:
                 if datasource is not None:
                     self._dispose_gx_engine(datasource)

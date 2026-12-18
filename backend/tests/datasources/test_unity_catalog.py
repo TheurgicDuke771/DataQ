@@ -63,7 +63,9 @@ def test_validate_config_rejects_unknown_field() -> None:
 # ───────────────────────── test() connectivity ─────────────────────
 
 
-def test_test_runs_select_1_with_pat(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_test_runs_select_1_with_pat(
+    monkeypatch: pytest.MonkeyPatch, resolvable: list[str]
+) -> None:
     calls: dict[str, Any] = {}
 
     class _FakeCursor:
@@ -100,7 +102,9 @@ def test_test_runs_select_1_with_pat(monkeypatch: pytest.MonkeyPatch) -> None:
     assert calls["conn_closed"] is True
 
 
-def test_test_raises_and_closes_when_query_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_test_raises_and_closes_when_query_fails(
+    monkeypatch: pytest.MonkeyPatch, resolvable: list[str]
+) -> None:
     closed: dict[str, bool] = {}
 
     class _FakeCursor:
@@ -162,6 +166,9 @@ _REAL_PROBE_ROW_BYTES = UnityCatalogCheckRunner._probe_row_bytes
 def _narrow_width_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     # #2087: the width probe is live; the frame-lane tests stub it narrow like `_count_rows`.
     monkeypatch.setattr(UnityCatalogCheckRunner, "_probe_row_bytes", lambda self, **_kw: 100)
+
+
+_REAL_SQL_BATCH = UnityCatalogCheckRunner._sql_batch_definition
 
 
 @pytest.fixture(autouse=True)
@@ -2637,3 +2644,178 @@ def test_the_sql_batch_brackets_a_reserved_table_name_in_any_case(
     )
     _REAL_SQL_BATCH_DEF(_uc_runner(), context, table=table, schema="sales")
     assert recorded["table_name"] == expected
+
+
+# ───────────────────────── bounded connect (#3103) ─────────────────
+
+
+class _RefusedError(Exception):
+    pass
+
+
+@pytest.fixture
+def resolvable(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    import socket
+
+    looked_up: list[str] = []
+
+    def fake_getaddrinfo(host: str, *args: Any, **kwargs: Any) -> list[Any]:
+        looked_up.append(host)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.1", 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    return looked_up
+
+
+@pytest.fixture
+def unresolvable(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    def fake_getaddrinfo(host: str, *args: Any, **kwargs: Any) -> list[Any]:
+        raise socket.gaierror(socket.EAI_NONAME, "nodename nor servname provided, or not known")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+
+
+def _capture_connect(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    seen: list[dict[str, Any]] = []
+
+    def fake_connect(*args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs)
+        raise _RefusedError("stop here")
+
+    monkeypatch.setattr(sql, "connect", fake_connect)
+    return seen
+
+
+def test_the_connection_test_connects_within_the_retry_budget(
+    monkeypatch: pytest.MonkeyPatch, resolvable: list[str]
+) -> None:
+    from backend.app.datasources.unity_catalog import CONNECT_RETRY_SECONDS
+
+    seen = _capture_connect(monkeypatch)
+    with pytest.raises(_RefusedError):
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+    assert seen[0]["_retry_stop_after_attempts_duration"] == CONNECT_RETRY_SECONDS
+    assert seen[0]["_retry_stop_after_attempts_count"] == 30
+    assert resolvable == ["adb-1234.5.azuredatabricks.net"]
+
+
+def test_every_sqlalchemy_engine_connects_within_the_retry_budget(
+    monkeypatch: pytest.MonkeyPatch, resolvable: list[str]
+) -> None:
+    """The runner's engine, the profiler's and GX's are all plain engines over the dialect."""
+    from sqlalchemy import create_engine
+
+    from backend.app.datasources.unity_catalog import CONNECT_RETRY_SECONDS, build_databricks_url
+
+    seen = _capture_connect(monkeypatch)
+    cfg = UnityCatalogConfig.model_validate(_UC_CONFIG)
+    engine = create_engine(build_databricks_url(cfg, "dapi-pat-token", catalog="main"))
+    with pytest.raises(_RefusedError):
+        engine.connect()
+    assert seen[0]["_retry_stop_after_attempts_duration"] == CONNECT_RETRY_SECONDS
+    assert seen[0]["server_hostname"] == "adb-1234.5.azuredatabricks.net"
+
+
+def test_gx_databricks_datasource_connects_within_the_retry_budget(
+    monkeypatch: pytest.MonkeyPatch, resolvable: list[str]
+) -> None:
+    import great_expectations as gx
+
+    from backend.app.datasources.unity_catalog import CONNECT_RETRY_SECONDS, build_databricks_url
+
+    seen = _capture_connect(monkeypatch)
+    cfg = UnityCatalogConfig.model_validate(_UC_CONFIG)
+    context = gx.get_context(mode="ephemeral")
+    from great_expectations.datasource.fluent.interfaces import TestConnectionError
+
+    with pytest.raises(TestConnectionError):  # GX wraps the refusal
+        context.data_sources.add_databricks_sql(
+            name="uc",
+            connection_string=build_databricks_url(cfg, "dapi-pat-token", catalog="m", schema="s"),
+        )
+    assert seen and seen[0]["_retry_stop_after_attempts_duration"] == CONNECT_RETRY_SECONDS
+
+
+def test_an_unresolvable_workspace_fails_at_once_with_a_reason(
+    monkeypatch: pytest.MonkeyPatch, unresolvable: None
+) -> None:
+    from sqlalchemy import create_engine
+
+    from backend.app.datasources.unity_catalog import (
+        WorkspaceUnreachableError,
+        build_databricks_url,
+    )
+    from backend.app.services.failure_classifier import safe_failure_reason
+
+    seen = _capture_connect(monkeypatch)
+    with pytest.raises(WorkspaceUnreachableError) as test_exc:
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+    cfg = UnityCatalogConfig.model_validate(_UC_CONFIG)
+    with pytest.raises(WorkspaceUnreachableError) as run_exc:
+        create_engine(build_databricks_url(cfg, "dapi-pat-token")).connect()
+    assert seen == []  # no connect, so no retry loop
+    for exc in (test_exc.value, run_exc.value):
+        reason = safe_failure_reason(exc)
+        assert "host name does not resolve" in reason
+        assert "adb-1234" not in reason and "dapi" not in reason
+
+
+def test_other_dialects_are_left_alone(monkeypatch: pytest.MonkeyPatch, unresolvable: None) -> None:
+    from backend.app.datasources.unity_catalog import _bound_connect
+
+    params: dict[str, Any] = {"host": "db.internal"}
+    _bound_connect(SimpleNamespace(name="postgresql"), None, [], params)
+    assert params == {"host": "db.internal"}
+
+
+def test_a_temporary_resolver_failure_is_left_to_the_connectors_retries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import socket
+
+    def flaky(host: str, *args: Any, **kwargs: Any) -> list[Any]:
+        raise socket.gaierror(socket.EAI_AGAIN, "Temporary failure in name resolution")
+
+    monkeypatch.setattr(socket, "getaddrinfo", flaky)
+    seen = _capture_connect(monkeypatch)
+    with pytest.raises(_RefusedError):
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+    assert len(seen) == 1
+
+
+def test_behind_a_proxy_only_the_proxy_has_to_resolve_the_host(
+    monkeypatch: pytest.MonkeyPatch, unresolvable: None
+) -> None:
+    for var in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.internal:3128")
+    seen = _capture_connect(monkeypatch)
+    with pytest.raises(_RefusedError):
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+    assert len(seen) == 1
+
+    # A host the proxy is bypassed for is resolved here again.
+    monkeypatch.setenv("NO_PROXY", ".azuredatabricks.net")
+    from backend.app.datasources.unity_catalog import WorkspaceUnreachableError
+
+    with pytest.raises(WorkspaceUnreachableError):
+        UnityCatalogConnectionAdapter().test(dict(_UC_CONFIG), "dapi-pat-token")
+
+
+def test_a_pushdown_suite_on_an_unresolvable_workspace_says_why(
+    monkeypatch: pytest.MonkeyPatch, unresolvable: None
+) -> None:
+    """GX connects inside `add_databricks_sql` and wraps our error in its own."""
+    from backend.app.datasources.unity_catalog import _UNRESOLVABLE
+
+    _capture_connect(monkeypatch)
+    # The real seam: DNS is faked, so nothing leaves the process.
+    monkeypatch.setattr(UnityCatalogCheckRunner, "_sql_batch_definition", _REAL_SQL_BATCH)
+    outcome = _uc_runner()._run_sql_checks(
+        table="orders",
+        schema="sales",
+        checks=[CheckSpec("expect_column_values_to_not_be_null", {"column": "id"})],
+    )
+    assert outcome.checks and all(c.error_message == _UNRESOLVABLE for c in outcome.checks)
