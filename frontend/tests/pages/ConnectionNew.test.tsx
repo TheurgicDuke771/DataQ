@@ -58,7 +58,7 @@ describe('ConnectionNew', () => {
     renderPage();
 
     // Named by its visible text (WCAG 2.5.3): the source, then its blurb.
-    const card = screen.getByRole('button', { name: /^Snowflake/ });
+    const card = screen.getByRole('button', { name: /^Snowflake Cloud/ });
     expect(card).toHaveAttribute('tabindex', '0');
     card.focus();
     await user.keyboard('{Enter}');

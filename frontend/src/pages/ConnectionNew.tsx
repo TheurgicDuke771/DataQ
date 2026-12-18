@@ -110,7 +110,9 @@ function SourceCard({
           chevron affordance top-right, then name + blurb. */}
       <Flex vertical gap={14}>
         <Flex justify="space-between" align="flex-start">
-          <ConnectionTypeAvatar type={type} size={48} />
+          <span aria-hidden>
+            <ConnectionTypeAvatar type={type} size={48} />
+          </span>
           <RightOutlined aria-hidden style={{ color: '#bfbfbf', marginTop: 4 }} />
         </Flex>
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
