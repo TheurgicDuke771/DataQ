@@ -1,4 +1,4 @@
-import { App, Button, Card, Flex, List, Tag, Typography } from 'antd';
+import { App, Button, Card, Flex, List, Tag } from 'antd';
 import { useState } from 'react';
 
 import {
@@ -9,6 +9,7 @@ import {
 } from '../../api/suggestions';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { errorMessage, fetchFailure } from '../../utils/errors';
+import { PanelTitle } from '../layout/PanelTitle';
 
 /**
  * Rules automatic coverage proposes for this table (ADR 0047): each asserts something about the
@@ -55,13 +56,10 @@ export function SuggestionsPanel({
       size="small"
       data-testid="suggestions-panel"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>Suggested rules ({state.data.length})</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Proposed from this table’s own data, or by the AI model where marked. Accepting adds the
-            check; a rejected rule is not suggested again.
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title={`Suggested rules (${state.data.length})`}>
+          Proposed from this table’s own data, or by the AI model where marked. Accepting adds the
+          check; a rejected rule is not suggested again.
+        </PanelTitle>
       }
     >
       <List

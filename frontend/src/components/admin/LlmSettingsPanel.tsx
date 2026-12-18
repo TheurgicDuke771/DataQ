@@ -31,6 +31,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { errorMessage } from '../../utils/errors';
 import { apiFieldError } from '../../utils/fieldErrors';
 import { formatTimestamp } from '../results/resultsFormat';
+import { PanelTitle } from '../layout/PanelTitle';
 
 const PROVIDER_OPTIONS: { value: LlmProvider; label: string }[] = [
   { value: 'anthropic', label: 'Anthropic' },
@@ -62,12 +63,9 @@ export function LlmSettingsPanel() {
     <Card
       size="small"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>LLM provider</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Outbound calls DataQ makes to a language model (e.g. the SQL generator).
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title="LLM provider">
+          Outbound calls DataQ makes to a language model (e.g. the SQL generator).
+        </PanelTitle>
       }
     >
       {state.status === 'loading' && <Spin description="Loading LLM settings…" />}
