@@ -255,8 +255,8 @@ class ResultPublisher(Protocol):
 
 @dataclass(frozen=True)
 class PipelineBaselineReport:
-    """A bound pipeline running unusually long or short, or overdue (#1653) — measured against
-    its own run history, before any DQ check has had a chance to fail.
+    """A bound pipeline whose latest run failed, that ran unusually long or short, or that is
+    overdue (#1653) — before any DQ check has had a chance to fail.
     """
 
     state: HealthState
@@ -271,6 +271,10 @@ class PipelineBaselineReport:
     #: Hours since the last succeeded run, and the cadence threshold it exceeded.
     hours_since_last_success: float | None = None
     overdue_threshold_hours: float | None = None
+    #: The provider's id for the latest run when that run failed, and when it was recorded.
+    #: Never its error text: that is the provider's free text and stays inside DataQ.
+    failed_run_id: str | None = None
+    failed_at: datetime | None = None
 
     @property
     def is_failing(self) -> bool:
@@ -284,6 +288,10 @@ class PipelineBaselineReport:
     @property
     def is_slow_or_fast(self) -> bool:
         return self.z_score is not None
+
+    @property
+    def is_failed_run(self) -> bool:
+        return self.failed_run_id is not None
 
 
 #: The workspace-level signals a `HealthPublisher` delivers outside any single connection.
