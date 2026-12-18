@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { App } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +55,42 @@ describe('ComparisonResultDetail', () => {
     expect(vi.mocked(downloadComparisonReport)).toHaveBeenCalledWith('run1', 'r1', 'csv');
     await setupUser().click(screen.getByRole('button', { name: /XLSX report/ }));
     expect(vi.mocked(downloadComparisonReport)).toHaveBeenCalledWith('run1', 'r1', 'xlsx');
+  });
+
+  it('lists which columns were compared and which were not', () => {
+    render(
+      <App>
+        <ComparisonResultDetail
+          runId="run1"
+          result={{
+            ...result,
+            observed_value: {
+              ...result.observed_value,
+              columns_compared: ['amount'],
+              columns_only_in_source: ['legacy_flag'],
+              columns_only_in_target: [],
+              columns_not_compared: ['channel', 'store_id'],
+            },
+          }}
+        />
+      </App>,
+    );
+    const schema = within(screen.getByTestId('comparison-schema'));
+    expect(schema.getByText('amount')).toBeInTheDocument();
+    expect(schema.getByText('legacy_flag')).toBeInTheDocument();
+    expect(schema.getByText('On both sides, not compared')).toBeInTheDocument();
+    expect(schema.getByText('channel, store_id')).toBeInTheDocument();
+    // An empty side is left out rather than shown blank.
+    expect(schema.queryByText('Only in target')).not.toBeInTheDocument();
+  });
+
+  it('shows no Columns section for a result without a schema diff', () => {
+    render(
+      <App>
+        <ComparisonResultDetail runId="run1" result={result} />
+      </App>,
+    );
+    expect(screen.queryByTestId('comparison-schema')).not.toBeInTheDocument();
   });
 
   it('renders no sample tables for a fully reconciled result', () => {
