@@ -1,11 +1,12 @@
-"""Baselined pipeline-run signals (#1653): an unusual run duration, and an overdue pipeline.
+"""Pipeline-run signals: a failed run, an unusual run duration, and an overdue pipeline (#1653).
 
 These monitor ORCHESTRATION rows, not datasets, so they are deliberately not a `check.kind`
 (ADR 0012; ADF/Airflow/dbt are not datasources). `pipeline_runs` is already the history, so
 nothing extra is stored: a run is scored against the prior successful runs of the same
-(provider, pipeline, env). The beat task `check_pipeline_baselines` evaluates every bound
-pipeline and delivers edges through the workspace-signal path (`workspace_health`, delivered
-first); the incident evidence card reads the same duration score.
+(provider, pipeline, env), and a failure is the latest finished run having failed. The beat
+task `check_pipeline_baselines` evaluates every bound pipeline and delivers edges through the
+workspace-signal path (`workspace_health`, delivered first); the incident evidence card
+reads the same duration score.
 """
 
 from __future__ import annotations
@@ -144,6 +145,32 @@ def evaluate_overdue(
     )
 
 
+#: Finished states. A cancelled run is a decision, not a failure, but it is still the latest word.
+_FINISHED = ("succeeded", "failed", "cancelled")
+
+
+def latest_failed_run(
+    session: Session, *, provider: str, pipeline_or_dag_id: str, env: str
+) -> PipelineRun | None:
+    """The pipeline's latest finished run when it failed; ``None`` when it did not, or none
+    finished. A run still going after a failure leaves the failure standing until it ends."""
+    latest = session.scalars(
+        select(PipelineRun)
+        .where(
+            PipelineRun.provider == provider,
+            PipelineRun.pipeline_or_dag_id == pipeline_or_dag_id,
+            PipelineRun.env == env,
+            PipelineRun.status.in_(_FINISHED),
+        )
+        .order_by(
+            func.coalesce(PipelineRun.started_at, PipelineRun.created_at).desc(),
+            PipelineRun.created_at.desc(),
+        )
+        .limit(1)
+    ).first()
+    return latest if latest is not None and latest.status == "failed" else None
+
+
 #: A connection not polled within this long is not a reliable source of "no new runs".
 _INGEST_FRESH_S = 1800
 
@@ -200,16 +227,29 @@ def evaluate_pipeline(
     z_threshold: float,
     now: datetime | None = None,
 ) -> PipelineBaselineReport | None:
-    """The pipeline's current state: failing (overdue, or its latest successful run's duration
-    is ``z_threshold`` or more standard deviations out), recovered, or ``None`` = unknown: the
-    runs DataQ has are fine, but its polling of this pipeline is not, so it may be overdue."""
+    """The pipeline's current state: failing (its latest finished run failed; or overdue, or
+    its latest successful run's duration is ``z_threshold`` or more standard deviations out),
+    recovered, or ``None`` = unknown: the runs DataQ has are fine, but its polling of this
+    pipeline is not, so it may be overdue. A ``z_threshold`` of 0 turns off the duration and
+    overdue signals only: a failed run still alerts."""
     moment = now or datetime.now(UTC)
     report = functools.partial(
         PipelineBaselineReport, provider=provider, pipeline_or_dag_id=pipeline_or_dag_id, env=env
     )
+    failed = latest_failed_run(
+        session, provider=provider, pipeline_or_dag_id=pipeline_or_dag_id, env=env
+    )
+    if failed is not None:
+        return report(
+            state=HEALTH_FAILING,
+            failed_run_id=failed.provider_run_id,
+            failed_at=failed.finished_at or failed.last_updated_at or failed.created_at,
+        )
     ingesting = ingestion_healthy(
         session, provider=provider, pipeline_or_dag_id=pipeline_or_dag_id, env=env, now=moment
     )
+    if z_threshold <= 0:
+        return report(state=HEALTH_RECOVERED) if ingesting else None
     overdue = (
         evaluate_overdue(
             session, provider=provider, pipeline_or_dag_id=pipeline_or_dag_id, env=env, now=moment
@@ -247,14 +287,18 @@ def evaluate_pipeline(
     return report(state=HEALTH_RECOVERED) if ingesting else None
 
 
+def _reason(report: PipelineBaselineReport) -> str | None:
+    if report.is_failed_run:
+        return "failed_run"
+    return "overdue" if report.is_overdue else "duration" if report.is_slow_or_fast else None
+
+
 def _payload(report: PipelineBaselineReport, alerted: bool) -> dict[str, Any]:
     return {
         "provider": report.provider,
         "pipeline_or_dag_id": report.pipeline_or_dag_id,
         "env": report.env,
-        "reason": (
-            "overdue" if report.is_overdue else "duration" if report.is_slow_or_fast else None
-        ),
+        "reason": _reason(report),
         "alerted": alerted,
     }
 
@@ -282,11 +326,13 @@ def run_pipeline_baseline_check(session: Session, *, now: datetime | None = None
 
     Same delivered-first rule as poll staleness (#843): a failure edge is recorded only once a
     channel actually sent it, so an undeliverable alert is retried every tick, and the recovery
-    edge is sent once when the pipeline is back within its baseline.
+    edge is sent once when the pipeline is back within its baseline. One edge per pipeline: a
+    repeat failure says nothing new until a successful run recovers it, and a failure arriving
+    while a duration or overdue alert is outstanding is sent once as the stronger signal.
     """
     counts = {"alerted": 0, "recovered": 0, "undeliverable": 0, "ok": 0, "unknown": 0}
     threshold = get_settings().pipeline_baseline_z_threshold
-    watched = [] if threshold <= 0 else bound_pipelines(session)
+    watched = bound_pipelines(session)
     counts["cleared"] = _clear_unwatched(
         session, {signal_key(p, pid, env) for p, pid, env in watched}
     )
@@ -319,7 +365,13 @@ def run_pipeline_baseline_check(session: Session, *, now: datetime | None = None
             counts["unknown"] += 1
             continue
         outstanding = flag.alerted_at is not None
-        if report.is_failing == outstanding:
+        # A failure on top of an outstanding duration or overdue alert is news: say it once.
+        escalated = (
+            outstanding
+            and report.is_failed_run
+            and (flag.payload or {}).get("reason") != "failed_run"
+        )
+        if report.is_failing == outstanding and not escalated:
             session.rollback()
             counts["ok"] += 1
             continue
