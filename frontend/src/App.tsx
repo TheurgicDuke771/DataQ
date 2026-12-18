@@ -12,7 +12,19 @@ import {
   SafetyOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { Avatar, Button, Drawer, Dropdown, Flex, Layout, Menu, Spin, Tag, Typography } from 'antd';
+import {
+  Avatar,
+  Button,
+  Drawer,
+  Dropdown,
+  Flex,
+  Grid,
+  Layout,
+  Menu,
+  Spin,
+  Tag,
+  Typography,
+} from 'antd';
 import type { MenuProps } from 'antd';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -466,6 +478,8 @@ function UserMenu() {
   // but `otp`, where it is the only thing that can end the cookie session.
   const { signOut: signOutOtpSession } = useOtpSession();
   const [open, setOpen] = useState(false);
+  // Below `sm` the avatar stands alone; the name stays the button's accessible name.
+  const compact = Grid.useBreakpoint().xs === true;
   if (!user) return null;
 
   const onLogout = () => {
@@ -530,7 +544,13 @@ function UserMenu() {
         >
           {initialsOf(user.name)}
         </Avatar>
-        <Typography.Text style={{ color: 'var(--dq-ink)' }}>{user.name}</Typography.Text>
+        <Typography.Text
+          className={compact ? 'dq-sr-only' : undefined}
+          ellipsis
+          style={{ color: 'var(--dq-ink)', maxWidth: 200 }}
+        >
+          {user.name}
+        </Typography.Text>
         <DownOutlined aria-hidden style={{ fontSize: 10, color: 'var(--dq-muted)' }} />
       </Button>
     </Dropdown>
