@@ -1,6 +1,6 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { PlayCircleOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import {
   App,
   Alert,
@@ -288,7 +288,7 @@ function SuitesBody({
   onDeleted: () => void;
 }) {
   // Below `md` the side-by-side master-detail leaves ~0px for the detail pane (title wraps one char
-  // per line — #617 bug 1), so it stacks vertically.
+  // per line), so a selected suite shows alone.
   const screens = Grid.useBreakpoint();
   const stacked = screens.md === false;
   // Before the early returns: a hook runs on every render. The selected suite names the tab.
@@ -353,13 +353,31 @@ function SuitesBody({
     return <SuiteGrid suites={suites} connections={connections} onSelect={onSelect} />;
   }
 
+  const detail = (
+    <SuiteDetail
+      key={selected.id}
+      suite={selected}
+      connections={connections}
+      onEdit={() => onEdit(selected)}
+      onDeleted={onDeleted}
+    />
+  );
+  // Stacked, the list would push the detail a screen-height per ~10 suites down the page; the
+  // grid at /suites is the list.
+  if (stacked) {
+    return (
+      <Flex vertical gap={16}>
+        <Link to="/suites" style={{ alignSelf: 'flex-start' }}>
+          <ArrowLeftOutlined aria-hidden /> All suites
+        </Link>
+        {detail}
+      </Flex>
+    );
+  }
+
   return (
-    <Flex gap={24} align={stacked ? 'stretch' : 'flex-start'} vertical={stacked}>
-      <Card
-        size="small"
-        style={{ width: stacked ? '100%' : 320, flexShrink: 0 }}
-        styles={{ body: { padding: 0 } }}
-      >
+    <Flex gap={24} align="flex-start">
+      <Card size="small" style={{ width: 320, flexShrink: 0 }} styles={{ body: { padding: 0 } }}>
         <SimpleList
           dataSource={suites}
           renderItem={(suite) => {
@@ -384,15 +402,7 @@ function SuitesBody({
           }}
         />
       </Card>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <SuiteDetail
-          key={selected.id}
-          suite={selected}
-          connections={connections}
-          onEdit={() => onEdit(selected)}
-          onDeleted={onDeleted}
-        />
-      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>{detail}</div>
     </Flex>
   );
 }
