@@ -18,6 +18,7 @@ from structlog.testing import capture_logs
 from backend.app.db.models import AuditChainCheckpoint, AuditChainState, AuditEvent, Base, User
 from backend.app.services import audit_chain, audit_read_service
 from backend.tests.conftest import TEST_DATABASE_URL
+from backend.tests.support.scratch_db import per_worker_name
 
 _MIGRATION_PATH = (
     Path(__file__).resolve().parents[2]
@@ -25,8 +26,8 @@ _MIGRATION_PATH = (
     / "versions"
     / "ecda713656ac_add_audit_events.py"
 )
-_ROLE = "dataq_audit_retention_probe"
-_DB = "dataq_audit_retention_probe"
+_ROLE = per_worker_name("dataq_audit_retention_probe")
+_DB = per_worker_name("dataq_audit_retention_probe")
 # Test-only, never a real credential: this role exists for the length of one test on a throwaway
 # database, and is dropped in teardown.
 _PASSWORD = uuid.uuid4().hex
@@ -453,8 +454,7 @@ def test_the_chain_can_seal_rows_under_the_revoke_plus_grant(owner_session: Sess
     _seed(owner_session, age_days=0, count=2)
     sealed = owner_session.execute(
         text(
-            "SELECT count(*) FROM audit_events "
-            "WHERE row_hash IS NOT NULL AND prev_hash IS NOT NULL"
+            "SELECT count(*) FROM audit_events WHERE row_hash IS NOT NULL AND prev_hash IS NOT NULL"
         )
     ).scalar()
     assert sealed is not None and sealed >= 1
