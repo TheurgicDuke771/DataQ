@@ -3457,7 +3457,8 @@ or a warehouse table against the file it was loaded from;
 - The result buckets rows as matched, mismatched, or present on one side only, with a
   mismatch-% metric that bands through the usual thresholds.
 - The result also says how the two schemas differ: the columns that exist only in the source or
-  only in the target, and the shared columns that `columns` left out of the comparison.
+  only in the target, and the shared columns that `columns` left out of the comparison. Run
+  detail lists them under **Columns** in the check's Reconciliation panel.
 - Either SQL side can be a read-only query instead of a table.
 - Reads stop at a **row cap** per side (`COMPARISON_MAX_ROWS` by default) and fail rather than
   compare a partial set. Duplicate keys on either side are refused.
@@ -5340,6 +5341,7 @@ section below.
 
 ### Added
 
+- **Run detail shows how a comparison's schemas lined up.** A comparison check's Reconciliation panel now has a **Columns** section: the columns it compared, those only in the source or only in the target, and those on both sides that its column list left out. Before, these were only in the raw result.
 - **A suite's own failed alert destination shows on its Notifications panel.** When the last run alert to a suite's own Teams, Slack or email destination (its older per-suite value or the workspace default) failed, the panel names it with the reason, so anyone who can view the suite sees it without Admin → Overview. The suite's notification config in the REST API gains `deliveries`, the delivery state of each of those destinations, `never_attempted` included.
 - **A run alert whose delivery provably reached nothing is retried once in the same run.** When a Teams, Slack or webhook receiver could not be reached or answered 408, 429 or 503, or an SMTP server failed before taking the message or refused it for now (4xx), DataQ tries that destination again two seconds later and records the second attempt's outcome. A gateway error (500, 502, 504) or a timeout after the request went out is not retried, so a receiver that already posted the alert never posts it twice; nor are refusals, certificate failures, blocked hosts or missing secrets. No retry starts more than 20 seconds after the alert began sending, across all its channels. A destination that still fails is retried on the next run of the same failure, as before.
 - **dbt test results can be imported instead of re-run.** Set `import_test_results: true` on a dbt connection and, after each finished build, DataQ reads the build's own `run_results.json` and `manifest.json` and records every dbt data test's outcome on its model's asset, in one imported suite per asset that DataQ never runs. Artefacts that arrive late are retried for 24 hours. It is off by default. Rollback: the migration downgrades only while no imported suite exists. Turn **Import dbt test results** off on every dbt connection, so the next build writes none, then delete the imported suites before downgrading.
