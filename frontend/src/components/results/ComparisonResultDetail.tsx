@@ -27,6 +27,13 @@ const COUNT_LABELS: [string, string][] = [
   ['mismatch_percent', 'Mismatch %'],
 ];
 
+const SCHEMA_LABELS: [string, string][] = [
+  ['columns_compared', 'Compared'],
+  ['columns_only_in_source', 'Only in source'],
+  ['columns_only_in_target', 'Only in target'],
+  ['columns_not_compared', 'On both sides, not compared'],
+];
+
 const PER_COLUMN_BUCKETS: [string, string][] = [
   ['matched', 'Matched'],
   ['mismatched', 'Mismatched'],
@@ -87,6 +94,7 @@ export function ComparisonResultDetail({ runId, result }: { runId: string; resul
           children: String(observed[key]),
         }))}
       />
+      <SchemaDiff observed={observed} />
       {isRecord(observed.per_column) && (
         <div data-testid="comparison-per-column">
           <Typography.Text type="secondary">Per-column breakdown</Typography.Text>
@@ -151,4 +159,21 @@ export function ComparisonResultDetail({ runId, result }: { runId: string; resul
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** How the two schemas lined up: which columns were compared, and which were not and why. An
+ *  empty side is left out; a result from before the schema diff existed shows nothing. */
+function SchemaDiff({ observed }: { observed: Record<string, unknown> }) {
+  const items = SCHEMA_LABELS.flatMap(([key, label]) => {
+    const columns = observed[key];
+    if (!Array.isArray(columns) || columns.length === 0) return [];
+    return [{ key, label, children: columns.map(String).join(', ') }];
+  });
+  if (items.length === 0) return null;
+  return (
+    <div data-testid="comparison-schema">
+      <Typography.Text type="secondary">Columns</Typography.Text>
+      <Descriptions size="small" column={1} items={items} />
+    </div>
+  );
 }
