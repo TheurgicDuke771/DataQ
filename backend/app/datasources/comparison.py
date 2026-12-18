@@ -58,6 +58,7 @@ class RecordComparisonResult:
     columns_compared: list[str] = field(default_factory=list)
     columns_only_in_source: list[str] = field(default_factory=list)
     columns_only_in_target: list[str] = field(default_factory=list)
+    columns_not_compared: list[str] = field(default_factory=list)
     column_mismatch_counts: dict[str, int] = field(default_factory=dict)
     sample_mismatched: list[dict[str, Any]] = field(default_factory=list)
     sample_additional_in_source: list[dict[str, Any]] = field(default_factory=list)
@@ -122,6 +123,7 @@ class ColumnComparisonResult:
     columns_compared: list[str] = field(default_factory=list)
     columns_only_in_source: list[str] = field(default_factory=list)
     columns_only_in_target: list[str] = field(default_factory=list)
+    columns_not_compared: list[str] = field(default_factory=list)
     per_column: dict[str, dict[str, int]] = field(default_factory=dict)
     sample_mismatched: list[dict[str, Any]] = field(default_factory=list)
     sample_additional_in_source: list[dict[str, Any]] = field(default_factory=list)
@@ -286,6 +288,7 @@ class _AlignedSides:
     compared: list[str]
     only_source_cols: list[str]
     only_target_cols: list[str]
+    not_compared_cols: list[str]  # on both sides, left out by config.columns
     pairs: dict[str, _NormalizedPair]  # keys + compared
     both_src: Any  # np.ndarray of source positions paired with both_tgt
     both_tgt: Any
@@ -335,8 +338,11 @@ def _align(
         compared = [c for c in columns if c not in key_cols]
     else:
         compared = [c for c in source_value_cols if c in set(target_value_cols)]
-    only_source = sorted(set(source_value_cols) - set(compared) - set(key_cols))
-    only_target = sorted(set(target_value_cols) - set(compared) - set(key_cols))
+    # Schema difference, whatever config.columns names (#3100); a shared column it leaves out is
+    # "not compared", not "only in" either side.
+    only_source = sorted(set(source_value_cols) - set(target_value_cols))
+    only_target = sorted(set(target_value_cols) - set(source_value_cols))
+    not_compared = sorted(set(source_value_cols) & set(target_value_cols) - set(compared))
 
     # Name-collision guards (typed refusals, never silent wrong output): the alignment reserves
     # `__dataq_pos*` in its keys+positions merge.
@@ -383,6 +389,7 @@ def _align(
         compared=compared,
         only_source_cols=only_source,
         only_target_cols=only_target,
+        not_compared_cols=not_compared,
         pairs=pairs,
         both_src=both["__dataq_pos_src"].to_numpy(dtype="int64"),
         both_tgt=both["__dataq_pos_tgt"].to_numpy(dtype="int64"),
@@ -508,6 +515,7 @@ def compare_records(
         columns_compared=aligned.compared,
         columns_only_in_source=aligned.only_source_cols,
         columns_only_in_target=aligned.only_target_cols,
+        columns_not_compared=aligned.not_compared_cols,
         column_mismatch_counts=column_mismatch_counts,
         sample_mismatched=_sample_rows(mismatch_frames, sample_limit),
         sample_additional_in_source=_sample_rows(
@@ -536,7 +544,10 @@ def compare_columns(
         raise ComparisonInputError(
             "column-grain comparison needs at least one shared non-key column "
             "(or an explicit config.columns list)",
-            detail={"columns_only_in_source": aligned.only_source_cols[:10]},
+            detail={
+                "columns_only_in_source": aligned.only_source_cols[:10],
+                "columns_only_in_target": aligned.only_target_cols[:10],
+            },
         )
 
     per_column: dict[str, dict[str, int]] = {}
@@ -649,6 +660,7 @@ def compare_columns(
         columns_compared=aligned.compared,
         columns_only_in_source=aligned.only_source_cols,
         columns_only_in_target=aligned.only_target_cols,
+        columns_not_compared=aligned.not_compared_cols,
         per_column=per_column,
         sample_mismatched=samples_mismatched,
         sample_additional_in_source=samples_add_src,
