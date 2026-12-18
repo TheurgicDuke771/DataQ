@@ -5062,6 +5062,8 @@ or a warehouse table against the file it was loaded from;
   columns, with an optional absolute or relative <strong>numeric tolerance</strong>.</li>
 <li>The result buckets rows as matched, mismatched, or present on one side only, with a
   mismatch-% metric that bands through the usual thresholds.</li>
+<li>The result also says how the two schemas differ: the columns that exist only in the source or
+  only in the target, and the shared columns that <code>columns</code> left out of the comparison.</li>
 <li>Either SQL side can be a read-only query instead of a table.</li>
 <li>Reads stop at a <strong>row cap</strong> per side (<code>COMPARISON_MAX_ROWS</code> by default) and fail rather than
   compare a partial set. Duplicate keys on either side are refused.</li>
