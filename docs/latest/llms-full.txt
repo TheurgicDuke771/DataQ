@@ -4385,7 +4385,11 @@ not run the pipelines. Azure Data Factory, Apache Airflow, and dbt all sit behin
 ## What DataQ does with a pipeline
 
 1. **Monitor** — every pipeline/DAG run is recorded in `pipeline_runs`.
-2. **Detect failures** near-real-time via a webhook, with a 10-minute polling fallback.
+2. **Detect failures** near-real-time via a webhook, with a 10-minute polling fallback. A
+   failed run keeps the reason the provider sent: ADF's error message, or the `error` an Airflow
+   or dbt callback posts (the Airflow snippet sends Airflow's own reason; the dbt snippet sends
+   none). An Airflow or dbt run seen only by polling has no reason. **Results → Pipeline runs** and the MCP
+   `get_pipeline_status` tool both show it.
 3. **Trigger on success** — if a successful run matches an enabled **trigger binding**
    (`provider` + `pipeline/DAG id` + `env` → `suite_id`), DataQ queues that suite.
    *Failures alert but never trigger a run.*
@@ -5407,6 +5411,7 @@ section below.
 
 ### Fixed
 
+- **An assistant asked why a pipeline failed can now say why.** The MCP `get_pipeline_status` tool returned each pipeline run's status but not the reason the orchestrator sent, though **Results → Pipeline runs** and `GET /api/v1/pipeline_runs` showed it. Each run now carries `failure_reason`: ADF's error message, or the `error` an Airflow or dbt callback posted. It is null when none was sent, as for an Airflow or dbt run seen only by polling.
 - **A suite's schedules fit their panel again.** The latest skipped tick shows as a note under **Last run** instead of in its own column, which had pushed the pause switch out of view.
 - On a Parquet or JSON object, an Iceberg table or a Unity Catalog frame, a column-pair check (equal, a greater than b) or a multicolumn sum check no longer errors with "boolean value of NA is ambiguous" when a compared column has a null. It now gives the verdict the same data gets as CSV.
 - **A retention purge no longer makes a healthy audit chain read as broken.** When the events either side of the retention cutoff were written several at a time, the purge could record the wrong boundary, and verification then reported tampering that had not happened. The boundary now comes from the chain itself. A chain that reads as broken for this reason reads as intact after the next purge.

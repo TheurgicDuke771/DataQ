@@ -109,6 +109,7 @@ section below.
 
 ### Fixed
 
+- **An assistant asked why a pipeline failed can now say why.** The MCP `get_pipeline_status` tool returned each pipeline run's status but not the reason the orchestrator sent, though **Results → Pipeline runs** and `GET /api/v1/pipeline_runs` showed it. Each run now carries `failure_reason`: ADF's error message, or the `error` an Airflow or dbt callback posted. It is null when none was sent, as for an Airflow or dbt run seen only by polling.
 - **A suite's schedules fit their panel again.** The latest skipped tick shows as a note under **Last run** instead of in its own column, which had pushed the pause switch out of view.
 - On a Parquet or JSON object, an Iceberg table or a Unity Catalog frame, a column-pair check (equal, a greater than b) or a multicolumn sum check no longer errors with "boolean value of NA is ambiguous" when a compared column has a null. It now gives the verdict the same data gets as CSV.
 - **A retention purge no longer makes a healthy audit chain read as broken.** When the events either side of the retention cutoff were written several at a time, the purge could record the wrong boundary, and verification then reported tampering that had not happened. The boundary now comes from the chain itself. A chain that reads as broken for this reason reads as intact after the next purge.
