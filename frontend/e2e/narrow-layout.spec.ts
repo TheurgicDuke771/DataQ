@@ -16,4 +16,36 @@ test.describe('narrow layout (390px)', () => {
     );
     expect(clipped).toEqual([]);
   });
+
+  test("a schedule's Status switch is in view without scrolling the table sideways", async ({
+    page,
+  }) => {
+    const suites = (await (await page.request.get('/api/v1/suites')).json()) as {
+      id: string;
+      name: string;
+    }[];
+    const suite = suites.find((s) => s.name === 'Orders quality') ?? suites[0];
+    const created = await page.request.post('/api/v1/schedules', {
+      data: { suite_id: suite.id, cron: '0 3 * * 6', timezone: 'Europe/Amsterdam' },
+    });
+    expect(created.ok()).toBe(true);
+    const { id } = (await created.json()) as { id: string };
+    try {
+      await page.goto(`/suites/${suite.id}`);
+      const card = page.locator('.ant-card').filter({ hasText: 'cron cadence' });
+      // By its id: schedules have no uniqueness guard, so a leftover row could share the cron.
+      const row = card.locator(`tr[data-row-key="${id}"]`);
+      await row.scrollIntoViewIfNeeded();
+      const scroller = card.locator('.ant-table-content');
+      const status = row.getByRole('switch');
+      await expect(status).toBeVisible();
+      // The table scrolls sideways at this width; the switch must not sit past its right edge.
+      expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      const right = (b: { x: number; width: number } | null) => (b ? b.x + b.width : NaN);
+      const edge = right(await scroller.boundingBox());
+      expect(right(await status.boundingBox())).toBeLessThanOrEqual(edge);
+    } finally {
+      await page.request.delete(`/api/v1/schedules/${id}`);
+    }
+  });
 });
