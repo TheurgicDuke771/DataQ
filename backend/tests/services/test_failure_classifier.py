@@ -431,3 +431,28 @@ def test_a_non_run_caller_gets_its_own_fallback_wording() -> None:
     )
     # A classified cause keeps its message.
     assert fc.classify_failure_reason(RuntimeError("connection refused"), unknown="B") != "B"
+
+
+def test_a_missing_iceberg_catalog_secret_points_to_edit_not_reauthenticate() -> None:
+    """Re-authenticate rotates the main credential only; the catalog password is set by Edit."""
+    from backend.app.datasources.iceberg import IcebergConfig, iceberg_credentials
+    from backend.app.services import failure_classifier as fc
+    from backend.tests.support.fake_secret_store import FakeSecretStore
+
+    config = IcebergConfig.model_validate(
+        {
+            "catalog_type": "rest",
+            "catalog_uri": "https://catalog.example.test",
+            "catalog_secret_name": "conn-iceberg-catalog",
+        }
+    )
+    store = FakeSecretStore()
+    store.set("conn-iceberg-storage", "k")
+    from backend.app.core.secrets import SecretNotFoundError
+
+    with pytest.raises(SecretNotFoundError) as exc_info:
+        iceberg_credentials(config, "conn-iceberg-storage", store)
+    reason = fc.classify_failure_reason(exc_info.value)
+    assert "second credential" in reason and "editing the connection" in reason
+    assert "Re-authenticate" not in reason
+    assert fc.missing_credential_message(_missing()) == fc.MISSING_CREDENTIAL_MESSAGE
