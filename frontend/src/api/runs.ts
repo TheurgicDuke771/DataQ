@@ -270,6 +270,16 @@ export async function listPipelineRuns(params?: {
   return toListPage(data, headers);
 }
 
+/** `GET /orchestration/pipelines`: one row per pipeline DataQ has seen run (provider, id, env),
+ *  carrying its latest run, most recently active first. */
+export async function listPipelines(signal?: AbortSignal): Promise<PipelineRun[]> {
+  const { data } = await api.get<PipelineRun[]>('/orchestration/pipelines', {
+    params: { limit: 200 },
+    signal,
+  });
+  return data;
+}
+
 /**
  * Download a comparison result's derived report (ADR 0015 §4) — fetched with the authenticated
  * client (a plain anchor carries no bearer), then saved via a transient object URL.

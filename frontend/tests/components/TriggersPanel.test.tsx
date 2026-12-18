@@ -12,6 +12,7 @@ import {
   setTriggerBindingEnabled,
   type TriggerBinding,
 } from '../../src/api/triggerBindings';
+import { listPipelines, type PipelineRun } from '../../src/api/runs';
 import { listSuites, type Suite } from '../../src/api/suites';
 import { TriggersPanel } from '../../src/components/suites/TriggersPanel';
 import { selectOption } from '../support/antd';
@@ -22,6 +23,29 @@ vi.mock('../../src/api/suites', async (importOriginal) => {
   return { ...actual, listSuites: vi.fn() };
 });
 const mockSuites = vi.mocked(listSuites);
+
+vi.mock('../../src/api/runs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/api/runs')>();
+  return { ...actual, listPipelines: vi.fn() };
+});
+const mockPipelines = vi.mocked(listPipelines);
+
+function seenRun(provider: string, id: string, env: string): PipelineRun {
+  return {
+    id: `${provider}-${id}-${env}`,
+    connection_id: 'c-orch',
+    provider,
+    pipeline_or_dag_id: id,
+    env,
+    provider_run_id: 'r1',
+    status: 'succeeded',
+    failure_reason: null,
+    started_at: null,
+    finished_at: null,
+    created_at: '2026-12-18T00:00:00Z',
+    imported_run_ids: [],
+  } as PipelineRun;
+}
 
 function suite(id: string, name: string): Suite {
   return {
@@ -76,6 +100,7 @@ afterEach(() => vi.clearAllMocks());
 // below overrides it, so the pre-existing tests above don't have to know this fetch exists.
 beforeEach(() => {
   mockNearMisses.mockResolvedValue([]);
+  mockPipelines.mockResolvedValue([]);
   mockSuites.mockResolvedValue([suite('s1', 'this suite'), suite('s-up', 'orders upstream')]);
 });
 
@@ -123,10 +148,10 @@ describe('TriggersPanel', () => {
     renderPanel();
     await screen.findByText(/No triggers/);
 
-    // Two Selects in the add form: [0] provider, [1] env; the Input is a textbox.
+    // Three comboboxes in the add form: [0] provider, [1] the pipeline id, [2] env.
     await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
-    await user.type(screen.getByPlaceholderText('Pipeline / DAG id'), 'nightly-load');
-    await selectOption(user, 'PROD', { index: 1, by: 'text' });
+    await user.type(screen.getByRole('combobox', { name: 'Pipeline / DAG id' }), 'nightly-load');
+    await selectOption(user, 'PROD', { index: 2, by: 'text' });
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
@@ -137,6 +162,83 @@ describe('TriggersPanel', () => {
         suite_id: 's1',
       }),
     );
+  });
+
+  describe('pipeline id suggestions', () => {
+    const SEEN = [
+      seenRun('adf', 'nightly-load', 'prod'),
+      seenRun('adf', 'nightly-load', 'dev'),
+      seenRun('adf', 'hourly-sync', 'dev'),
+      seenRun('airflow', 'nightly_dag', 'prod'),
+    ];
+    // The pipeline-id options' own label (an id, then its envs); the provider and env lists
+    // stay mounted after they close.
+    const suggestions = () =>
+      [
+        ...document.querySelectorAll(
+          '.ant-select-item-option-content > .ant-flex > span:first-child',
+        ),
+      ].map((o) => o.textContent);
+
+    it('offers the ids seen for the chosen provider, with the envs they ran in', async () => {
+      mockList.mockResolvedValue([]);
+      mockPipelines.mockResolvedValue(SEEN);
+      const user = setupUser();
+      renderPanel();
+      await screen.findByText(/No triggers/);
+
+      await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
+      await user.click(screen.getByRole('combobox', { name: 'Pipeline / DAG id' }));
+      await waitFor(() => expect(suggestions()).toEqual(['hourly-sync', 'nightly-load']));
+      expect(screen.getByText('PROD, DEV')).toBeInTheDocument();
+
+      await user.click(screen.getByText('nightly-load', { selector: 'span' }));
+      expect(screen.getByRole('combobox', { name: 'Pipeline / DAG id' })).toHaveValue(
+        'nightly-load',
+      );
+    });
+
+    it('narrows the suggestions to the chosen env and to what is typed', async () => {
+      mockList.mockResolvedValue([]);
+      mockPipelines.mockResolvedValue(SEEN);
+      const user = setupUser();
+      renderPanel();
+      await screen.findByText(/No triggers/);
+
+      await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
+      await selectOption(user, 'PROD', { index: 2, by: 'text' });
+      await user.click(screen.getByRole('combobox', { name: 'Pipeline / DAG id' }));
+      await waitFor(() => expect(suggestions()).toEqual(['nightly-load']));
+      // hourly-sync ran only in dev: nothing matches, so the list closes.
+      const field = screen.getByRole('combobox', { name: 'Pipeline / DAG id' });
+      await user.type(field, 'hourly');
+      await waitFor(() => expect(field).toHaveAttribute('aria-expanded', 'false'));
+    });
+
+    it('still adds an id DataQ has not seen, when the listing fails', async () => {
+      mockList.mockResolvedValue([]);
+      mockPipelines.mockRejectedValue(new Error('boom'));
+      mockCreate.mockResolvedValue(BINDING);
+      const user = setupUser();
+      renderPanel();
+      await screen.findByText(/No triggers/);
+
+      await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
+      await selectOption(user, 'PROD', { index: 2, by: 'text' });
+      await user.type(
+        screen.getByRole('combobox', { name: 'Pipeline / DAG id' }),
+        'brand-new{Enter}',
+      );
+
+      await waitFor(() =>
+        expect(mockCreate).toHaveBeenCalledWith({
+          provider: 'adf',
+          env: 'prod',
+          pipeline_or_dag_id: 'brand-new',
+          suite_id: 's1',
+        }),
+      );
+    });
   });
 
   it('toggles a binding enabled state', async () => {
@@ -170,8 +272,8 @@ describe('TriggersPanel', () => {
     await screen.findByText(/No triggers/);
 
     await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
-    await user.type(screen.getByPlaceholderText('Pipeline / DAG id'), 'nightly-load');
-    await selectOption(user, 'PROD', { index: 1, by: 'text' });
+    await user.type(screen.getByRole('combobox', { name: 'Pipeline / DAG id' }), 'nightly-load');
+    await selectOption(user, 'PROD', { index: 2, by: 'text' });
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(
@@ -187,8 +289,8 @@ describe('TriggersPanel', () => {
     await screen.findByText(/No triggers/);
 
     await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
-    await user.type(screen.getByPlaceholderText('Pipeline / DAG id'), 'nightly-load');
-    await selectOption(user, 'PROD', { index: 1, by: 'text' });
+    await user.type(screen.getByRole('combobox', { name: 'Pipeline / DAG id' }), 'nightly-load');
+    await selectOption(user, 'PROD', { index: 2, by: 'text' });
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
@@ -406,7 +508,7 @@ describe('TriggersPanel — suite-on-suite', () => {
 
     await selectOption(user, 'Another suite (on success)', { index: 0, by: 'text' });
     // The pipeline id box and the env select make way for the suite picker.
-    expect(screen.queryByPlaceholderText('Pipeline / DAG id')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Pipeline / DAG id' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Env' })).toBeNull();
     await user.click(screen.getByRole('combobox', { name: 'Upstream suite' }));
     // This suite itself is not offered — a suite cannot trigger itself.
