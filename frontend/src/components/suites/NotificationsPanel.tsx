@@ -26,6 +26,7 @@ import { useFocusFallback } from '../../hooks/useFocusFallback';
 import { errorMessage, fetchFailure } from '../../utils/errors';
 import { DeliveryState } from '../notifications/DeliveryState';
 import { Modal } from '../shared/Modal';
+import { PanelTitle } from '../layout/PanelTitle';
 
 const ALERT_ON_OPTIONS: { value: AlertOn; label: string }[] = [
   { value: 'fail', label: 'On fail / critical' },
@@ -68,12 +69,9 @@ export function NotificationsPanel({
       <Card
         size="small"
         title={
-          <Flex vertical gap={2}>
-            <Typography.Text strong>Alerting</Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              Whether this suite alerts, on what, and to which of the channels an admin configured.
-            </Typography.Text>
-          </Flex>
+          <PanelTitle title="Alerting">
+            Whether this suite alerts, on what, and to which of the channels an admin configured.
+          </PanelTitle>
         }
       >
         {state.status === 'loading' ? (
@@ -378,15 +376,12 @@ function LegacyDestinations({
     <Card
       size="small"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>Legacy inline destinations</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Set on this suite before channels existed.{' '}
-            {isAdmin
-              ? 'Promote it to a channel to keep the destination and reuse it on other suites.'
-              : 'A workspace admin can promote it to a channel; clearing it removes the destination.'}
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title="Legacy inline destinations">
+          Set on this suite before channels existed.{' '}
+          {isAdmin
+            ? 'Promote it to a channel to keep the destination and reuse it on other suites.'
+            : 'A workspace admin can promote it to a channel; clearing it removes the destination.'}
+        </PanelTitle>
       }
     >
       <Flex vertical gap={8}>
