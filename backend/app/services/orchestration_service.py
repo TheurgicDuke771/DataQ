@@ -537,7 +537,7 @@ def ingest_polled_runs(
     pipeline_runs: list[PipelineRun] = []
     triggered: list[Run] = []
     dispatched_jobs: set[str] = set()
-    failure_seen = False
+    failure_seen: RunUpdate | None = None
     skipped = 0
     for update in updates:
         existing = session.execute(
@@ -572,9 +572,12 @@ def ingest_polled_runs(
                 _dispatch_lineage_refresh(
                     provider_impl=provider_impl, connection=connection, update=update
                 )
-        elif update.status == "failed" and not failure_seen:
-            failure_seen = True  # one tick covers every pipeline, so one request per poll
-            _dispatch_baseline_check(provider=provider, update=update)
+        elif update.status == "failed" and failure_seen is None:
+            failure_seen = update
+    if failure_seen is not None:
+        # After the batch is stored, so a rerun that succeeded in the same poll is seen; one
+        # tick covers every pipeline, so one request per poll.
+        _dispatch_baseline_check(provider=provider, update=failure_seen)
     return PollIngestResult(pipeline_runs=pipeline_runs, triggered_runs=triggered, skipped=skipped)
 
 
