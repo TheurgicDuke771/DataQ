@@ -105,17 +105,13 @@ function SourceCard({
   onPick: (t: ConnectionType) => void;
 }) {
   return (
-    <PickerCard
-      styles={{ body: { padding: 20 } }}
-      onPick={() => onPick(type)}
-      aria-label={`Add ${CONNECTION_TYPE_LABELS[type]} connection`}
-    >
+    <PickerCard styles={{ body: { padding: 20 } }} onPick={() => onPick(type)}>
       {/* Vertical layout matching the Connections / Suites cards: avatar top-left,
           chevron affordance top-right, then name + blurb. */}
       <Flex vertical gap={14}>
         <Flex justify="space-between" align="flex-start">
           <ConnectionTypeAvatar type={type} size={48} />
-          <RightOutlined style={{ color: '#bfbfbf', marginTop: 4 }} />
+          <RightOutlined aria-hidden style={{ color: '#bfbfbf', marginTop: 4 }} />
         </Flex>
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
           <Typography.Text strong style={{ fontSize: 15 }}>

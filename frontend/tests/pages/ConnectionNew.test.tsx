@@ -57,13 +57,12 @@ describe('ConnectionNew', () => {
     const user = setupUser();
     renderPage();
 
-    const card = screen.getByRole('button', { name: 'Add Snowflake connection' });
+    // Named by its visible text (WCAG 2.5.3): the source, then its blurb.
+    const card = screen.getByRole('button', { name: /^Snowflake/ });
     expect(card).toHaveAttribute('tabindex', '0');
     card.focus();
     await user.keyboard('{Enter}');
-    expect(
-      screen.queryByRole('button', { name: 'Add Snowflake connection' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Snowflake' })).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'New Snowflake connection' })).toHaveFocus();
   });
 
