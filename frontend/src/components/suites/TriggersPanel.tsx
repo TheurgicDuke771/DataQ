@@ -34,6 +34,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { AsyncBody } from '../AsyncBody';
 import { formatTimestamp } from '../results/resultsFormat';
 import { errorMessage } from '../../utils/errors';
+import { PanelTitle } from '../layout/PanelTitle';
 
 /**
  * Surface any #1186 advisory warnings a create/enable response carried — e.g. "this connection's
@@ -74,13 +75,10 @@ export function TriggersPanel({ suiteId, canManage }: { suiteId: string; canMana
     <Card
       size="small"
       title={
-        <Flex vertical gap={2}>
-          <Typography.Text strong>Triggers</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            Run this suite when an orchestrator pipeline / DAG completes successfully, or when
-            another suite passes.
-          </Typography.Text>
-        </Flex>
+        <PanelTitle title="Triggers">
+          Run this suite when an orchestrator pipeline / DAG completes successfully, or when another
+          suite passes.
+        </PanelTitle>
       }
     >
       <Flex vertical gap={8}>
