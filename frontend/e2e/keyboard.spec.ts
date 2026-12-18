@@ -136,6 +136,41 @@ test.describe('Keyboard navigation', () => {
     await expect(opener).toBeFocused();
   });
 
+  test("a dialog opened from a menu returns focus to the menu's button", async ({ page }) => {
+    // The menu item that opened it is hidden with its menu, so it cannot take focus back.
+    await page.goto('/connections');
+    const trigger = page.getByRole('button', { name: 'snowflake-analytics actions' }).first();
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const item = page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Re-authenticate' });
+    await expect(item).toBeVisible();
+    await item.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: /Re-authenticate/ });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test("cancelling a delete opened from a menu returns focus to the menu's button", async ({
+    page,
+  }) => {
+    await page.goto('/connections');
+    const trigger = page.getByRole('button', { name: 'snowflake-analytics actions' }).first();
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const item = page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Delete' });
+    await expect(item).toBeVisible();
+    await item.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: /Delete/ });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
   test('switching admin tabs keeps focus on the tab bar', async ({ page }) => {
     await page.goto('/admin/overview');
     const members = page.getByRole('tab', { name: 'Members' });
