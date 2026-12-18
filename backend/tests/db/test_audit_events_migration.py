@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import inspect, text
 
 from backend.tests.support.migrations import load_migration, migration_ops
+from backend.tests.support.scratch_db import per_worker_name
 
 _MIGRATION = "ecda713656ac_add_audit_events.py"
 
@@ -64,7 +65,7 @@ def test_entity_id_has_no_foreign_key_and_actor_user_id_sets_null(db_session: An
 def test_the_revoke_block_actually_revokes(db_session: Any) -> None:
     """Execute the migration's own REVOKE against a role that EXISTS."""
     connection = db_session.connection()
-    role = "dataq_audit_revoke_probe"
+    role = per_worker_name("dataq_audit_revoke_probe")
     connection.execute(text(f'DROP ROLE IF EXISTS "{role}"'))
     connection.execute(text(f'CREATE ROLE "{role}"'))
     connection.execute(text(f'GRANT SELECT, INSERT, UPDATE, DELETE ON audit_events TO "{role}"'))

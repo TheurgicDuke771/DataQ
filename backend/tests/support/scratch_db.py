@@ -8,6 +8,7 @@ this is the one copy.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -19,6 +20,22 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.db.models import Base
 from backend.tests.conftest import TEST_DATABASE_URL
+
+#: Postgres truncates identifiers past 63 bytes, so two long names could still meet.
+_MAX_IDENTIFIER = 63
+
+
+def per_worker_name(name: str) -> str:
+    """`name` suffixed with the xdist worker (`<name>_gw3`), unchanged outside xdist.
+
+    Databases and roles are cluster-wide. Under `--dist load` two workers can set up the same
+    module at once, and a fixed name makes them drop and create each other's database or role.
+    """
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    scoped = f"{name}_{worker}" if worker else name
+    if len(scoped.encode()) > _MAX_IDENTIFIER:
+        raise ValueError(f"scratch name {scoped!r} is longer than {_MAX_IDENTIFIER} bytes")
+    return scoped
 
 
 def _admin_engine() -> Any:
@@ -34,6 +51,7 @@ def scratch_engine(name: str, *, tables: list[Table] | None = None) -> Iterator[
     """
     if not TEST_DATABASE_URL:
         pytest.skip("needs TEST_DATABASE_URL")
+    name = per_worker_name(name)
     admin = _admin_engine()
     try:
         with admin.connect() as conn:

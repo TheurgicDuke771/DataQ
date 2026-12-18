@@ -20,8 +20,9 @@ from backend.app.db.models import AuditEvent, Base, Connection, Share, Suite, Us
 from backend.app.db.session import get_db
 from backend.app.main import app
 from backend.tests.conftest import TEST_DATABASE_URL
+from backend.tests.support.scratch_db import per_worker_name
 
-_DB = "dataq_admin_suite_write_probe"
+_DB = per_worker_name("dataq_admin_suite_write_probe")
 
 
 @pytest.fixture
