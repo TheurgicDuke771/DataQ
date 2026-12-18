@@ -1,0 +1,1 @@
+import{n as e,y as t}from"./antd-CtZjuZRG.js";import{t as n}from"./react-DV4Bth3a.js";var r=n();function i({title:n,children:i}){return(0,r.jsxs)(t,{vertical:!0,gap:2,children:[(0,r.jsx)(e.Text,{strong:!0,children:n}),(0,r.jsx)(e.Text,{type:`secondary`,style:{fontSize:12,fontWeight:400,whiteSpace:`normal`},children:i})]})}export{i as t};

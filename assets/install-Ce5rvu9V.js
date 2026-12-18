@@ -1,0 +1,1 @@
+import{L as e}from"./index-3cfXHCzM.js";import{n as t}from"./adapter-BzD9EQ2z.js";var n=`demo-fixtures.json`;function r(r=`/DataQ/demo/`){let i,a=()=>i??=fetch(`${r}${n}`).then(e=>{if(!e.ok)throw Error(`demo fixtures failed to load (${e.status})`);return e.json()}).catch(e=>{throw i=void 0,e});e.defaults.adapter=t(a)}export{r as installDemo};
