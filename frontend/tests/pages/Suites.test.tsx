@@ -256,6 +256,32 @@ describe('Suites', () => {
     breakpoint.mockRestore();
   });
 
+  it('crossing md keeps the open suite mounted (no refetch, nothing in it lost)', async () => {
+    const breakpoint = vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ md: true });
+    mockListConnections.mockResolvedValue([connection]);
+    mockListSuites.mockResolvedValue([suite(), suite({ id: 's2', name: 'payments-suite' })]);
+    mockListChecks.mockResolvedValue([check()]);
+    const tree = () => (
+      <MemoryRouter initialEntries={['/suites/s1']}>
+        <AntApp>
+          <Routes>
+            <Route path="/suites/:suiteId" element={<Suites />} />
+          </Routes>
+        </AntApp>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree());
+    expect(await screen.findByText('order_id not null')).toBeInTheDocument();
+    expect(screen.getByText('payments-suite')).toBeInTheDocument();
+
+    breakpoint.mockReturnValue({ xs: true, md: false });
+    rerender(tree());
+    expect(await screen.findByRole('link', { name: 'All suites' })).toBeInTheDocument();
+    expect(screen.getByText('order_id not null')).toBeInTheDocument();
+    expect(mockListChecks).toHaveBeenCalledTimes(1);
+    breakpoint.mockRestore();
+  });
+
   it('deep-links to a suite via the route param (no click needed)', async () => {
     mockListConnections.mockResolvedValue([connection]);
     mockListSuites.mockResolvedValue([suite()]);

@@ -353,57 +353,74 @@ function SuitesBody({
     return <SuiteGrid suites={suites} connections={connections} onSelect={onSelect} />;
   }
 
-  const detail = (
-    <SuiteDetail
-      key={selected.id}
-      suite={selected}
-      connections={connections}
-      onEdit={() => onEdit(selected)}
-      onDeleted={onDeleted}
-    />
-  );
   // Stacked, the list would push the detail a screen-height per ~10 suites down the page; the
-  // grid at /suites is the list.
-  if (stacked) {
-    return (
-      <Flex vertical gap={16}>
+  // grid at /suites is the list. The detail keeps one tree position in both layouts, so crossing
+  // `md` (a phone rotated) does not remount it and lose a run in progress or a selection.
+  return (
+    <Flex gap={stacked ? 16 : 24} align={stacked ? 'stretch' : 'flex-start'} vertical={stacked}>
+      {stacked ? (
         <Link to="/suites" style={{ alignSelf: 'flex-start' }}>
           <ArrowLeftOutlined aria-hidden /> All suites
         </Link>
-        {detail}
-      </Flex>
-    );
-  }
-
-  return (
-    <Flex gap={24} align="flex-start">
-      <Card size="small" style={{ width: 320, flexShrink: 0 }} styles={{ body: { padding: 0 } }}>
-        <SimpleList
-          dataSource={suites}
-          renderItem={(suite) => {
-            const conn = connections.find((c) => c.id === suite.connection_id);
-            const isSelected = suite.id === selectedId;
-            return (
-              <SimpleList.Item
-                onClick={() => onSelect(suite.id)}
-                className="dq-suite-row"
-                style={{
-                  cursor: 'pointer',
-                  // Longhand (not the `padding` shorthand) so it overrides the shim's own
-                  // `paddingBlock` deterministically, not by style-key serialization order.
-                  paddingBlock: 12,
-                  paddingInline: 16,
-                  background: isSelected ? 'var(--dq-selected-bg)' : undefined,
-                }}
-              >
-                <SuiteIdentity suite={suite} conn={conn} size={34} selected={isSelected} />
-              </SimpleList.Item>
-            );
-          }}
+      ) : (
+        <SuiteList
+          suites={suites}
+          connections={connections}
+          selectedId={selectedId}
+          onSelect={onSelect}
         />
-      </Card>
-      <div style={{ flex: 1, minWidth: 0 }}>{detail}</div>
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <SuiteDetail
+          key={selected.id}
+          suite={selected}
+          connections={connections}
+          onEdit={() => onEdit(selected)}
+          onDeleted={onDeleted}
+        />
+      </div>
     </Flex>
+  );
+}
+
+/** The list beside a selected suite's detail, side by side from `md` up. */
+function SuiteList({
+  suites,
+  connections,
+  selectedId,
+  onSelect,
+}: {
+  suites: Suite[];
+  connections: Connection[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <Card size="small" style={{ width: 320, flexShrink: 0 }} styles={{ body: { padding: 0 } }}>
+      <SimpleList
+        dataSource={suites}
+        renderItem={(suite) => {
+          const conn = connections.find((c) => c.id === suite.connection_id);
+          const isSelected = suite.id === selectedId;
+          return (
+            <SimpleList.Item
+              onClick={() => onSelect(suite.id)}
+              className="dq-suite-row"
+              style={{
+                cursor: 'pointer',
+                // Longhand (not the `padding` shorthand) so it overrides the shim's own
+                // `paddingBlock` deterministically, not by style-key serialization order.
+                paddingBlock: 12,
+                paddingInline: 16,
+                background: isSelected ? 'var(--dq-selected-bg)' : undefined,
+              }}
+            >
+              <SuiteIdentity suite={suite} conn={conn} size={34} selected={isSelected} />
+            </SimpleList.Item>
+          );
+        }}
+      />
+    </Card>
   );
 }
 
