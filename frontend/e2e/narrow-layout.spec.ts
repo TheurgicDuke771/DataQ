@@ -33,7 +33,8 @@ test.describe('narrow layout (390px)', () => {
     try {
       await page.goto(`/suites/${suite.id}`);
       const card = page.locator('.ant-card').filter({ hasText: 'cron cadence' });
-      const row = card.locator('tr.ant-table-row').filter({ hasText: '0 3 * * 6' });
+      // By its id: schedules have no uniqueness guard, so a leftover row could share the cron.
+      const row = card.locator(`tr[data-row-key="${id}"]`);
       await row.scrollIntoViewIfNeeded();
       const scroller = card.locator('.ant-table-content');
       const status = row.getByRole('switch');
