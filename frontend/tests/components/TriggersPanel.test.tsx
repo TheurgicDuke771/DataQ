@@ -215,6 +215,53 @@ describe('TriggersPanel', () => {
       await waitFor(() => expect(field).toHaveAttribute('aria-expanded', 'false'));
     });
 
+    it('asks the server for the chosen provider, then for its env too', async () => {
+      mockList.mockResolvedValue([]);
+      mockPipelines.mockResolvedValue(SEEN);
+      const user = setupUser();
+      renderPanel();
+      await screen.findByText(/No triggers/);
+      expect(mockPipelines).not.toHaveBeenCalled();
+
+      await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
+      await waitFor(() =>
+        expect(mockPipelines).toHaveBeenLastCalledWith(
+          { provider: 'adf' },
+          expect.any(AbortSignal),
+        ),
+      );
+      await selectOption(user, 'PROD', { index: 2, by: 'text' });
+      await waitFor(() =>
+        expect(mockPipelines).toHaveBeenLastCalledWith(
+          { provider: 'adf', env: 'prod' },
+          expect.any(AbortSignal),
+        ),
+      );
+    });
+
+    it('adds what is typed on Enter when no suggestion is highlighted', async () => {
+      mockList.mockResolvedValue([]);
+      mockPipelines.mockResolvedValue(SEEN);
+      mockCreate.mockResolvedValue(BINDING);
+      const user = setupUser();
+      renderPanel();
+      await screen.findByText(/No triggers/);
+
+      await selectOption(user, 'Azure Data Factory', { index: 0, by: 'text' });
+      await selectOption(user, 'PROD', { index: 2, by: 'text' });
+      // "load" matches nightly-load inside the id, not as its start: nothing is highlighted.
+      await user.type(screen.getByRole('combobox', { name: 'Pipeline / DAG id' }), 'load{Enter}');
+
+      await waitFor(() =>
+        expect(mockCreate).toHaveBeenCalledWith({
+          provider: 'adf',
+          env: 'prod',
+          pipeline_or_dag_id: 'load',
+          suite_id: 's1',
+        }),
+      );
+    });
+
     it('still adds an id DataQ has not seen, when the listing fails', async () => {
       mockList.mockResolvedValue([]);
       mockPipelines.mockRejectedValue(new Error('boom'));

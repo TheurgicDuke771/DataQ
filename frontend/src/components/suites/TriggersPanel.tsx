@@ -13,7 +13,7 @@ import {
   Typography,
 } from 'antd';
 import SimpleList from '../SimpleList';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { CONNECTION_ENVS, type ConnectionEnv, ENV_COLORS, envLabel } from '../../api/connections';
 import { listPipelines, type PipelineRun } from '../../api/runs';
@@ -301,12 +301,21 @@ function AddTrigger({
   const [pipelineId, setPipelineId] = useState('');
   const [upstreamId, setUpstreamId] = useState<string>();
   const [adding, setAdding] = useState(false);
-  // Best-effort: without it the id is typed, as for a pipeline DataQ has not seen run yet.
-  const { state: seenState } = useAsyncData((signal) => listPipelines(signal));
-  const seen = seenState.status === 'ok' ? seenState.data : [];
-  const suggestions = knownPipelineOptions(seen, provider, env);
-  const shown = suggestions.filter((o) => matchesId(o.value, pipelineId));
   const isSuite = provider === SUITE_TRIGGER_PROVIDER;
+  // Fetched per provider and env, so the listing's cap applies to them alone. Best-effort:
+  // without it the id is typed, as for a pipeline DataQ has not seen run yet.
+  const [seen, setSeen] = useState<PipelineRun[]>([]);
+  useEffect(() => {
+    if (!provider || isSuite) return;
+    const controller = new AbortController();
+    listPipelines({ provider, env }, controller.signal).then(setSeen, () => {
+      if (!controller.signal.aborted) setSeen([]);
+    });
+    return () => controller.abort();
+  }, [provider, env, isSuite]);
+  const suggestions = knownPipelineOptions(seen, provider, env);
+  // The suggestion the list has highlighted, which Enter picks.
+  const highlighted = useRef<string | null>(null);
   const ready = isSuite ? Boolean(upstreamId) : Boolean(provider && env && pipelineId.trim());
 
   const onAdd = async () => {
@@ -364,13 +373,16 @@ function AddTrigger({
             onChange={setPipelineId}
             options={suggestions}
             showSearch={{ filterOption: (input, option) => matchesId(option?.value, input) }}
-            // Enter picks a shown suggestion other than the id already in the field; otherwise
-            // it adds. The list's open state is read from the field as rendered.
+            onActive={(value) => {
+              highlighted.current = typeof value === 'string' ? value : null;
+            }}
+            // Enter on a highlighted suggestion other than the id already typed picks it;
+            // otherwise it adds. The list's open state is read from the field as rendered.
             onInputKeyDown={(e) => {
               if (e.key !== 'Enter') return;
               const listShown = e.currentTarget.getAttribute('aria-expanded') === 'true';
-              const typed = pipelineId.trim();
-              if (!(listShown && shown.some((o) => o.value !== typed))) void onAdd();
+              const pick = highlighted.current;
+              if (!(listShown && pick !== null && pick !== pipelineId.trim())) void onAdd();
             }}
             placeholder="Pipeline / DAG id"
             aria-label="Pipeline / DAG id"

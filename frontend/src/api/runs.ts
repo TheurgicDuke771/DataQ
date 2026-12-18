@@ -272,9 +272,12 @@ export async function listPipelineRuns(params?: {
 
 /** `GET /orchestration/pipelines`: one row per pipeline DataQ has seen run (provider, id, env),
  *  carrying its latest run, most recently active first. */
-export async function listPipelines(signal?: AbortSignal): Promise<PipelineRun[]> {
+export async function listPipelines(
+  filters: { provider?: string; env?: string },
+  signal?: AbortSignal,
+): Promise<PipelineRun[]> {
   const { data } = await api.get<PipelineRun[]>('/orchestration/pipelines', {
-    params: { limit: 200 },
+    params: { ...filters, limit: 200 },
     signal,
   });
   return data;
