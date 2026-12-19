@@ -55,6 +55,7 @@ import {
   yearlyReasonLabel,
   yearlySummary,
 } from './seasonalTrendData';
+import { spreadFloor } from './anomalySpread';
 
 /**
  * Per-check historical trend (#594, upgrading the Phase 2.6/ADR 0022 minimal chart): a check's
@@ -522,7 +523,12 @@ function AnomalyBaselinePanel({
   const now = nextScoredAt(observations, check);
   const eligible = eligibleValues(observations, meta, now);
   const seeded = observations.filter((o) => o.backfilled).length;
-  const stats = meanStddev(eligible);
+  const sample = meanStddev(eligible);
+  // The band a run is judged against: the history's spread, never below the check's floor.
+  const stats = sample && {
+    mean: sample.mean,
+    stddev: Math.max(sample.stddev, spreadFloor(check.config, sample.mean)),
+  };
   const k =
     check.fail_threshold !== null && check.fail_threshold > 0
       ? check.fail_threshold
@@ -578,7 +584,11 @@ function AnomalyBaselinePanel({
         {stats ? (
           <>
             Anomaly baseline — learned band{weekdaySuffix} (mean ± {k}σ) · μ={stats.mean.toFixed(2)}{' '}
-            · σ={stats.stddev.toFixed(2)} · {eligible.length} points
+            · σ={stats.stddev.toFixed(2)}
+            {sample &&
+              stats.stddev > sample.stddev &&
+              ` (the spread floor; the history’s own is ${sample.stddev.toFixed(2)})`}{' '}
+            · {eligible.length} points
             {seeded > 0 &&
               ` · ${seeded} of the ${observations.length} stored points were seeded from the table’s own rows, not measured by a run`}
             {observations.length > shown.length &&

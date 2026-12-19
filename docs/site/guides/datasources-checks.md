@@ -958,6 +958,22 @@ history learned something it should not have (a bad load, a backfill), an editor
 **Re-baseline** the check from the suite page; attached seasonal periods are kept. The **trend
 view** overlays the learned band on the metric history.
 
+**Spread floor.** On a table that barely moves, the standard deviation is tiny, and a change of a
+few rows would score a huge z-score. So the spread a run is scored against is never taken as
+less than a floor:
+
+| Metric | Default floor | Set it with |
+|---|---|---|
+| `row_count`, `period_row_count`, `period_sum` | 1% of the mean | `spread_floor_pct` (0–100) |
+| `freshness_age_hours` | 1 hour | `spread_floor_hours` (0–720) |
+
+With the default, a steady 68,000-row table needs a change of about 1,400 rows (2%) to reach a
+z-score of 2, and a table whose count has not changed at all no longer fails when one row is
+added. Set the key to `0` to score the series' own spread alone; a raise suits a table whose
+normal swing you know. The result reports the spread the run was scored against (`stddev`), the
+series' own (`raw_stddev`) and the floor (`spread_floor`). `column_profile` keeps its own floors
+(below) and refuses both keys.
+
 #### Column profile
 
 One query per run measures each column's null percentage and distinct count, each with its own

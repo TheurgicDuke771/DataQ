@@ -390,6 +390,14 @@ PERIOD_METRICS = (PERIOD_ROW_COUNT_METRIC, PERIOD_SUM_METRIC)
 #: whole-table ones keep a one-a-day series beside their run-by-run points for it.
 WHOLE_TABLE_YEARLY_METRICS = (ROW_COUNT_METRIC, FRESHNESS_AGE_METRIC)
 YEARLY_METRICS = (*WHOLE_TABLE_YEARLY_METRICS, *PERIOD_METRICS)
+#: Spread floors (#3102), so a steady series is not failed for a trivial change: a count or a
+#: sum is scored as if its spread were never below this percent of its mean, a freshness age as
+#: if never below this many hours. A check sets its own with the key named for the unit.
+SPREAD_FLOOR_PCT_DEFAULT = 1.0
+SPREAD_FLOOR_HOURS_DEFAULT = 1.0
+SPREAD_FLOOR_PCT_KEY = "spread_floor_pct"
+SPREAD_FLOOR_HOURS_KEY = "spread_floor_hours"
+_SPREAD_FLOOR_BOUNDS = {SPREAD_FLOOR_PCT_KEY: 100.0, SPREAD_FLOOR_HOURS_KEY: 720.0}
 ANOMALY_TARGET_METRICS = (
     ROW_COUNT_METRIC,
     FRESHNESS_AGE_METRIC,
@@ -494,6 +502,20 @@ class AnomalyParams:
     #: Keep the seasonal horizon even with seasonality off (ADR 0047): a check that inherits its
     #: shape must not lose history when an Admin switches seasonality off and on again.
     retain_seasonal_horizon: bool = False
+    #: The spread floor in the metric's floor unit (``spread_floor_unit``); 0 scores the series'
+    #: own spread alone.
+    spread_floor: float = 0.0
+
+    @property
+    def spread_floor_key(self) -> str | None:
+        """The config key that sets this metric's floor; ``None`` where none applies."""
+        return _spread_floor_key(self.target_metric)
+
+    def spread_floor_at(self, centre: float) -> float:
+        """The least spread a run is scored against, in the metric's units."""
+        if self.spread_floor_key == SPREAD_FLOOR_PCT_KEY:
+            return self.spread_floor / 100 * abs(centre)
+        return self.spread_floor
 
     @property
     def retained_observations(self) -> int:
@@ -514,6 +536,41 @@ def _anomaly_int(config: dict[str, Any], key: str, default: int, *, low: int, hi
     if not low <= raw <= high:
         raise MonitorConfigError(f"anomaly {key} must be between {low} and {high}: {raw}")
     return raw
+
+
+def _spread_floor_key(target_metric: str) -> str | None:
+    if target_metric == FRESHNESS_AGE_METRIC:
+        return SPREAD_FLOOR_HOURS_KEY
+    if target_metric in (ROW_COUNT_METRIC, *PERIOD_METRICS):
+        return SPREAD_FLOOR_PCT_KEY
+    return None
+
+
+def _spread_floor(config: dict[str, Any], target_metric: str) -> float:
+    """The check's spread floor: its own, or the metric's default. A floor key on a metric it
+    does not fit is refused: no stored check has one, and ignoring it would mislead."""
+    key = _spread_floor_key(target_metric)
+    for other in _SPREAD_FLOOR_BOUNDS:
+        if other != key and config.get(other) is not None:
+            fits = f"use {key!r}" if key else "it has its own spread floors"
+            raise MonitorConfigError(
+                f"anomaly {other} does not apply to target_metric={target_metric!r}: {fits}"
+            )
+    if key is None:
+        return 0.0
+    raw = config.get(key)
+    if raw is None:
+        return (
+            SPREAD_FLOOR_HOURS_DEFAULT
+            if key == SPREAD_FLOOR_HOURS_KEY
+            else SPREAD_FLOOR_PCT_DEFAULT
+        )
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+        raise MonitorConfigError(f"anomaly {key} must be a number: {_echo(raw)}")
+    high = _SPREAD_FLOOR_BOUNDS[key]
+    if not 0 <= raw <= high:
+        raise MonitorConfigError(f"anomaly {key} must be between 0 and {high:g}: {raw}")
+    return float(raw)
 
 
 def anomaly_params(config: dict[str, Any], *, authoring: bool = False) -> AnomalyParams:
@@ -591,6 +648,7 @@ def anomaly_params(config: dict[str, Any], *, authoring: bool = False) -> Anomal
             or (target_metric in WHOLE_TABLE_YEARLY_METRICS and (yearly or authoring))
             else ()
         ),
+        spread_floor=_spread_floor(config, str(target_metric)),
     )
 
 

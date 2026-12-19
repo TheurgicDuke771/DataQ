@@ -27,6 +27,16 @@
 > absolute z-score as the ADR-0016-banded `metric_value`. No ML dependency; every
 > number behind a verdict is persisted in `observed_value`.
 >
+> **Amended 2026-12-20.** The z-score's spread has a floor, as the column profile's already
+> had (ADR 0047): on a series that barely moves, a change of a few rows scored a fail, and a
+> series that never moved failed at the degenerate value on any change. A count or a sum is
+> scored as if its spread were never below 1% of its mean, a freshness age as if never below
+> 1 hour, in the plain and the yearly scoring alike. A check overrides the default with
+> `spread_floor_pct` or `spread_floor_hours` (0 restores the series' own spread). The result
+> keeps `stddev` as the spread the run was scored against, so `|value - mean| / stddev` is
+> still the z-score, and adds `raw_stddev` and `spread_floor`. This changes verdicts on
+> existing checks; the owner chose a default floor with a per-check override over either alone.
+>
 > Two consequences worth recording against this ADR's own claims. First, the
 > `metric_value` column pays off exactly as predicted here ("v1.1 anomaly
 > baselines read one indexed NUMERIC column") — but the baseline is stored as a
