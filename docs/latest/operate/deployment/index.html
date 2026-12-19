@@ -3103,8 +3103,11 @@ Server containers all run locally; <code>--profile demo</code> adds a seeded sam
 <li><strong>Migrations are additive only</strong>: no drop, rename or <code>NOT NULL</code> without a default in the
   release whose code needs it. An <code>ALTER</code> on a hot table can wait on a worker's lock; the
   recovery is in <code>deploy/README.md</code>.</li>
-<li><strong>Remove demo fixtures</strong> before customer-facing use. The local bootstrap seeds them, and a
-  restored database or seeded environment can carry them into a deployment.</li>
+<li><strong>Remove demo fixtures</strong> before customer-facing use. The contributor bootstrap
+  (<code>scripts/setup.sh</code>) seeds them, and a restored database or seeded environment can carry
+  them into a deployment. The prebuilt-image stack seeds none; its <code>--profile demo</code> sample
+  re-creates itself on every start with that profile, so delete it and start without the
+  profile.</li>
 <li>Upgrades, backups and rollback: <a href="../backup-restore-upgrade/">Upgrade, back up &amp; roll back</a>.</li>
 </ul>
 

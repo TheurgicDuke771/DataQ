@@ -30,10 +30,11 @@ docker compose -f docker-compose.ghcr.yml --profile demo up
 ```
 
 This pulls the published images from GHCR and brings up Postgres + Redis + the API +
-Celery worker + the UI + a local mail catcher, runs migrations, and seeds demo data.
-`--profile demo` adds a connected sample warehouse whose suites have already run, so your
-first sign-in shows real results ([details below](#the-demo-profile)); leave it out to start
-without one.
+Celery worker + the UI + a local mail catcher, runs migrations, and creates the user for
+the address you exported. Nothing else is seeded, so what you delete stays deleted across
+restarts and upgrades. `--profile demo` adds a connected sample warehouse whose suites have
+already run, so your first sign-in shows real results ([details below](#the-demo-profile));
+leave it out to start without one.
 Open **`https://localhost:3000`**, type the address you exported, and read the 6-digit
 code in the bundled inbox at **`http://localhost:8025`**.
 
@@ -113,7 +114,9 @@ code in the bundled inbox at **`http://localhost:8025`**.
   history before it scores. No new orders arrive while the stack runs, so the freshness
   check warns after a day and fails after three, which is the monitor doing its job;
   restarting the stack makes the data current again. The sample warehouse has no host
-  port and is reachable only inside the compose network. The project site has a
+  port and is reachable only inside the compose network. The profile re-creates its
+  connection and suites on every start it is part of, so once you are done with the sample,
+  delete them and start without `--profile demo`. The project site has a
   [walkthrough of these screens](https://theurgicduke771.github.io/DataQ/#walkthrough).
 - **Pin a release** instead of the moving stable tags:
   `DATAQ_BACKEND_TAG=vX.Y.Z DATAQ_FRONTEND_TAG=vX.Y.Z docker compose -f docker-compose.ghcr.yml up`.
