@@ -83,7 +83,6 @@ class StatementScope:
 
 
 _SCOPES: dict[int, StatementScope] = {}
-_LISTENING = False
 _LISTEN_LOCK = threading.Lock()
 
 
@@ -133,14 +132,12 @@ def _error(context: Any) -> None:
 
 
 def _listen() -> None:
-    global _LISTENING
     with _LISTEN_LOCK:
-        if _LISTENING:
+        if event.contains(Engine, "before_cursor_execute", _before):
             return
         event.listen(Engine, "before_cursor_execute", _before)
         event.listen(Engine, "after_cursor_execute", _after)
         event.listen(Engine, "handle_error", _error)
-        _LISTENING = True
 
 
 def cancel_statement(dbapi_connection: Any, cursor: Any) -> bool:
