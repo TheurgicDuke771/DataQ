@@ -82,9 +82,12 @@ Scheduled runs appear on **Results** and the **Dashboard** like any other run, w
 
 **Cancel** on a queued or running run (or `POST /api/v1/runs/{id}/cancel`, or the MCP
 `cancel_run` tool) marks it `cancelled` and keeps none of its results. A queued run never
-starts. A running run stops within a few seconds: the worker cancels the query it has in flight
-on PostgreSQL, Redshift, MySQL/MariaDB, Trino, SQL Server, Athena and Databricks, and sends no
-further query. A Databricks DQX job is cancelled at its next status check, within about ten
-seconds. On Snowflake and BigQuery the query already running continues until it finishes
-or reaches the datasource query limit, but no new one starts. A file or Iceberg read finishes
-the check it is on. A run that finishes before the cancel reaches it stays finished.
+starts. A running run is told to stop within about two seconds. The worker cancels the query
+it has in flight on PostgreSQL, Redshift, MySQL/MariaDB, Trino, Athena and Databricks, sends
+SQL Server the cancel signal (an engine that ignores it, such as Babelfish, runs the query on),
+and sends no further query. On Snowflake and BigQuery the query already running continues
+until it finishes or reaches the datasource query limit. A Databricks DQX job is cancelled at
+its next status check, within about ten seconds. A file or Iceberg run finishes its batch of
+expectation checks, which are validated together, before it stops. The run shows `cancelled`
+at once, so the database can still be working for a while after it does.
+A run that finishes before the cancel reaches it stays finished.

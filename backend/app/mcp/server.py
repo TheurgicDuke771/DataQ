@@ -3684,13 +3684,18 @@ def cancel_run(run_id: str) -> dict[str, Any]:
     suite'. Marks the run cancelled and drops its queued task.
 
     An already-finished run (succeeded / failed / cancelled) cannot be cancelled
-    and reports so rather than pretending. A run already executing is stopped
-    within a few seconds: the worker cancels its datasource query in flight
-    (PostgreSQL, Redshift, MySQL/MariaDB, Trino, SQL Server, Athena, Databricks)
-    and starts no new one. On Snowflake and BigQuery the query in flight runs on
-    to its end or the query limit; a Databricks DQX job is cancelled at its next
-    status check (about ten seconds); a file or Iceberg read finishes its current
-    check. A fast run can finish before the cancel reaches it, so check
+    and reports so rather than pretending. The run reads ``cancelled`` at once. A
+    run already executing is told to stop within about two seconds (the worker
+    polls its status); its datasource query in flight is then cancelled through
+    the driver on PostgreSQL, Redshift, MySQL/MariaDB, Trino, Athena and
+    Databricks, and on SQL Server the driver sends the cancel signal (an engine
+    that ignores it, such as Babelfish, runs the query on). No new query starts.
+    On Snowflake and BigQuery the query in flight runs on to its end or the
+    query limit. A Databricks DQX job is cancelled at its next status check
+    (about ten seconds). A file or Iceberg run finishes its batch of expectation
+    checks, which are validated together, before it stops. So the database may
+    still be working, and billing, for a while after the status says
+    ``cancelled``. A fast run can finish before the cancel reaches it, so check
     ``get_run_status`` afterwards rather than assuming. Requires edit access to
     the run's suite.
     """
