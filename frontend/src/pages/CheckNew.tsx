@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { getConnection, listConnections } from '../api/connections';
 import { reportEvent } from '../api/telemetry';
 import { createCheck, getSuite } from '../api/suites';
+import { FreshnessCadenceHint } from '../components/checks/FreshnessCadenceHint';
 import { buildCheckPayload, buildComparisonPayload } from '../components/checks/checkForm';
 import { ComparisonCheckForm } from '../components/checks/ComparisonCheckForm';
 import {
@@ -199,6 +200,7 @@ export function CheckNew() {
           {!spec.noThresholds && (
             <SeverityThresholdFields monitor={spec.thresholds} applyDefaults />
           )}
+          {suiteId && spec.kind === 'freshness' && <FreshnessCadenceHint suiteId={suiteId} />}
           {suiteId && spec.kind !== 'comparison' && (
             <>
               <Form.Item>

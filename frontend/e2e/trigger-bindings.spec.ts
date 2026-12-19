@@ -25,7 +25,7 @@ test.describe('Suite triggers panel', () => {
     await expect(page.locator('.ant-select-dropdown').last()).toBeVisible();
     await provider.press('Enter');
 
-    await panel.getByPlaceholder('Pipeline / DAG id').fill(pipelineId);
+    await panel.getByRole('combobox', { name: 'Pipeline / DAG id' }).fill(pipelineId);
 
     const env = panel.getByLabel('Env');
     await env.click();
@@ -49,5 +49,42 @@ test.describe('Suite triggers panel', () => {
     await row.getByRole('button', { name: `Remove ${pipelineId}` }).click();
     await expect(page.getByText(`${pipelineId}: removed`)).toBeVisible();
     await expect(panel.locator('[role="listitem"]').filter({ hasText: pipelineId })).toHaveCount(0);
+  });
+
+  test('a pipeline DataQ has seen run is offered, picked and added from the keyboard', async ({
+    page,
+  }) => {
+    const panel = card(page);
+    const provider = panel.getByLabel('Provider');
+    await provider.click();
+    await page.locator('.ant-select-dropdown').last().getByTitle('Azure Data Factory').click();
+
+    const env = panel.getByLabel('Env');
+    await env.click();
+    await page.locator('.ant-select-dropdown').last().getByTitle('PROD').click();
+    // The seed has seen ADF run daily_orders_load in prod.
+    const field = panel.getByRole('combobox', { name: 'Pipeline / DAG id' });
+    await field.fill('daily');
+    const suggestion = page
+      .locator('.ant-select-item-option')
+      .filter({ hasText: 'daily_orders_load' });
+    await expect(suggestion).toBeVisible();
+    await field.press('ArrowDown');
+    // Enter on the highlighted suggestion picks it: it does not add the "daily" typed so far.
+    await field.press('Enter');
+    await expect(field).toHaveValue('daily_orders_load');
+
+    // With the list closed, Enter in the field adds.
+    await field.focus();
+    await field.press('Enter');
+    await expect(page.getByText('daily_orders_load: trigger added')).toBeVisible();
+    // One binding: the pick added no "daily" one of its own.
+    await expect(panel.locator('[role="listitem"]').filter({ hasText: 'daily' })).toHaveCount(1);
+
+    // The emptied field keeps focus and its list, which would cover the row's Remove button.
+    await field.press('Escape');
+    const row = panel.locator('[role="listitem"]').filter({ hasText: 'daily_orders_load' });
+    await row.getByRole('button', { name: 'Remove daily_orders_load' }).click();
+    await expect(row).toHaveCount(0);
   });
 });
