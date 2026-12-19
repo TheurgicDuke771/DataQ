@@ -49,6 +49,9 @@ const demoBase = process.env.DEMO_BASE || '/DataQ/demo/';
 const demoPort = process.env.E2E_DEMO_PORT || '4173';
 const demoSmokeURL = `http://127.0.0.1:${demoPort}${demoBase}`;
 
+// Phone-only specs skip the desktop chromium project; the axe scan runs on both.
+const MOBILE_ONLY = ['narrow-layout.spec.ts'];
+
 export default defineConfig({
   testDir: liveBaseURL ? './e2e-live' : './e2e',
   fullyParallel: true,
@@ -69,7 +72,21 @@ export default defineConfig({
   projects: [
     liveBaseURL
       ? { name: 'live-smoke', use: { ...devices['Desktop Chrome'] } }
-      : { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+      : {
+          name: 'chromium',
+          use: { ...devices['Desktop Chrome'] },
+          testIgnore: MOBILE_ONLY,
+        },
+    // A phone (touch, mobile viewport) on every PR: the layout spec and the axe scan.
+    ...(liveBaseURL
+      ? []
+      : [
+          {
+            name: 'mobile',
+            use: { ...devices['Pixel 7'] },
+            testMatch: [...MOBILE_ONLY, 'a11y.spec.ts'],
+          },
+        ]),
     ...(crossBrowser
       ? [
           { name: 'firefox', use: { ...devices['Desktop Firefox'] } },

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Layout at a phone width: what clipped or overflowed at 390 px.
+// Layout at a phone width (the `mobile` project): what clipped or overflowed at 390 px.
 test.describe('narrow layout (390px)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -90,4 +90,14 @@ test.describe('narrow layout (390px)', () => {
       expect(overflow).toEqual([]);
     });
   }
+
+  test('a deep-linked suite opens on its detail, in view', async ({ page }) => {
+    const suites = (await (await page.request.get('/api/v1/suites')).json()) as {
+      id: string;
+      name: string;
+    }[];
+    await page.goto(`/suites/${suites[0].id}`);
+    await expect(page.getByRole('link', { name: 'All suites' })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: suites[0].name, level: 4 })).toBeInViewport();
+  });
 });
