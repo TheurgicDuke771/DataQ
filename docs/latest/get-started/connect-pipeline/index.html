@@ -2590,7 +2590,8 @@ the load succeeds</strong>, and the result is correlated to that pipeline run.</
    Each is a few lines, documented in <a href="../../guides/orchestration/">Orchestration</a>. Without the
    callback, DataQ still polls every ten minutes, so you lose only the immediacy.</li>
 <li>On the suite, open <strong>Triggers</strong>, choose the provider, type the pipeline or DAG id, pick the
-   environment, <strong>Add</strong>.</li>
+   environment, <strong>Add</strong>. The id field suggests the pipelines DataQ has already seen run for that
+   provider and environment. A pipeline it has not seen yet can still be typed in full.</li>
 </ol>
 <p>The next successful pipeline run starts the suite. On <strong>Results → Pipelines</strong> you see the
 pipeline run and the suite run it triggered on one line. A <em>failed</em> pipeline alerts you but does
