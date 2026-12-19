@@ -113,6 +113,7 @@ section below.
 
 ### Fixed
 
+- **Four pages no longer slide sideways on a phone.** At phone widths, a suite's check actions now wrap inside their row, and the Contracts and the sign-in allowlist tables scroll inside their own frames. Long suite descriptions under *Profile* are cut short with an ellipsis. Before, each of these was wider than the screen, so the whole page moved sideways under the finger.
 - **Sign out can be reached from the keyboard.** The account menu in the header is a button now: Tab reaches it, Enter or Space opens it, and it tells assistive technology whether its menu is open. Before, only a mouse click opened it, so a keyboard user could not sign out.
 - **Testing a connection whose credential is missing says how to fix it.** **Test** on a connection, and the re-test when an edit is saved, said only that the credential "could not be resolved". They now give the same reason as runs and browsing: the credential is missing from the secret store, and an admin re-enters it with **Re-authenticate**.
 - **A dialog opened from a menu gives focus back to the menu's button.** Closing *Re-authenticate*, or cancelling *Delete*, from a connection's actions menu used to leave keyboard focus on the page itself, so the next Tab started again from the top. Every menu in the app now hands focus back to the button that opened it when an item is picked.
