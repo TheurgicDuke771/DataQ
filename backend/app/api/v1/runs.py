@@ -756,9 +756,14 @@ def cancel_run(
 ) -> RunRead:
     """Cancel a non-terminal run. `edit`-gated (same capability as triggering).
 
-    Marks the run `cancelled` and best-effort revokes its Celery task; an
-    already-finished run (succeeded/failed/cancelled) -> 409. Cancel may RACE a
-    fast run to completion — a 200 is not a guarantee the run stopped.
+    Marks the run `cancelled` and revokes its Celery task, which stops a queued run. For a
+    run already executing, the worker polls the status every few seconds; it then cancels
+    the datasource statement in flight through its driver (PostgreSQL, Redshift,
+    MySQL/MariaDB, Trino, SQL Server, Athena, Databricks) and refuses every later one. On
+    Snowflake and BigQuery the statement in flight runs to its end or the query limit, but no
+    new one starts; a file or Iceberg read finishes its current check. An already-finished
+    run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
+    does not mean the run stopped before it finished.
     """
     run = svc.get_run(db, run_id)
     if run is None:

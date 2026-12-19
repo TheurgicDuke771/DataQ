@@ -10,8 +10,11 @@ path runs as a freshly created least-privileged user, never the admin.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import secrets
+import threading
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -29,6 +32,7 @@ from backend.app.datasources.expectation_allowlist import (
 )
 from backend.app.datasources.registry import build_check_runner, get_connection_adapter
 from backend.app.datasources.sql_engines import SQL_ENGINES
+from backend.app.datasources.statement_cancel import watch_for_cancel
 from backend.app.db.models import Connection
 from backend.app.lineage.warehouse import get_table_enumerator
 from backend.app.services import profile_service, schema_drift
@@ -369,6 +373,45 @@ def test_without_the_temporary_table_grant_only_uniqueness_errors(my: MyTarget) 
     unique, not_null = _run(my, "Orders", checks, config={"user": my.no_temp_user}).checks
     assert unique.errored
     assert not not_null.errored and not_null.success is False
+
+
+def test_a_cancel_kills_the_query_in_flight(my: MyTarget) -> None:
+    """MySQL stops a statement only on `KILL QUERY` from a second session (#3107): reading the
+    view sleeps 60 s, and the run is cancelled after one."""
+    admin = create_engine(my.admin_url)
+    view = f"`{my.database}`.slow_rows"
+    with admin.begin() as conn:
+        conn.execute(text(f"CREATE VIEW {view} AS SELECT 1 AS id, CAST(SLEEP(60) AS CHAR) AS x"))
+    cancelled = threading.Event()
+    timer = threading.Timer(1.0, cancelled.set)
+    runner = _runner(my)
+    started = time.monotonic()
+    try:
+        timer.start()
+        with watch_for_cancel(cancelled.is_set, poll_s=0.2):
+            with contextlib.suppress(Exception):
+                runner.run_checks(
+                    table="slow_rows",
+                    schema=my.database,
+                    checks=[CheckSpec("expect_column_values_to_not_be_null", {"column": "x"})],
+                )
+        elapsed = time.monotonic() - started
+        with admin.connect() as conn:
+            in_flight = conn.execute(
+                text(
+                    "SELECT count(*) FROM information_schema.processlist"
+                    " WHERE user = :user AND command = 'Query'"
+                ),
+                {"user": my.config["user"]},
+            ).scalar_one()
+    finally:
+        timer.cancel()
+        runner.close()
+        with admin.begin() as conn:
+            conn.execute(text(f"DROP VIEW {view}"))
+        admin.dispose()
+    assert elapsed < 15, elapsed
+    assert in_flight == 0
 
 
 def test_the_session_statements_reach_every_session_dataq_opens(my: MyTarget) -> None:

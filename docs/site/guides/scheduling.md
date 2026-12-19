@@ -77,3 +77,13 @@ A suite can hold several schedules (e.g. hourly on weekdays + a daily deep pass)
 Scheduled runs appear on **Results** and the **Dashboard** like any other run, with
 **Schedule** in the **Triggered by** column. Alerting applies per the suite's
 [notification config](notifications.md).
+
+## Cancel a run
+
+**Cancel** on a queued or running run (or `POST /api/v1/runs/{id}/cancel`, or the MCP
+`cancel_run` tool) marks it `cancelled` and keeps none of its results. A queued run never
+starts. A running run stops within a few seconds: the worker cancels the query it has in flight
+on PostgreSQL, Redshift, MySQL/MariaDB, Trino, SQL Server, Athena and Databricks, and sends no
+further query. On Snowflake and BigQuery the query already running continues until it finishes
+or reaches the datasource query limit, but no new one starts. A file or Iceberg read finishes
+the check it is on. A run that finishes before the cancel reaches it stays finished.
