@@ -167,22 +167,41 @@ def _sample_rows(
     population_row_cap: int,
 ) -> dict[str, Any]:
     """The capped sample, the identifier rows and, when the value signal decides masking, the
-    population summary, all from one bounded query."""
-    population = (
-        value_signal_gate is not None
-        and unexpected > SAMPLE_ROW_CAP
-        and any(value_signal_gate(name) for name in (column, *index_columns))
-    )
-    limit = population_row_cap if population else SAMPLE_ROW_CAP
+    population summary, all from one bounded query. A failed query is retried without the
+    identifier columns, as GX re-runs without them, so a renamed identifier keeps the sample."""
+    attempts = [index_columns, []] if index_columns else [[]]
+    population = False
+    for attempt in attempts:
+        population = (
+            value_signal_gate is not None
+            and unexpected > SAMPLE_ROW_CAP
+            and any(value_signal_gate(name) for name in (column, *attempt))
+        )
+        limit = population_row_cap if population else SAMPLE_ROW_CAP
+        try:
+            fetched = conn.execute(
+                rows_statement(target, column, attempt, conn.dialect, limit)
+            ).all()
+        except Exception as exc:
+            conn.rollback()
+            log.warning(
+                "native_unique_sample_failed",
+                error_type=type(exc).__name__,
+                with_index_columns=bool(attempt),
+            )
+            continue
+        return _shaped(fetched, column, attempt, population, value_signal_summary)
+    return {VALUE_SIGNAL_STATUS_KEY: VALUE_SIGNAL_SAMPLE_FAILED} if population else {}
+
+
+def _shaped(
+    fetched: Any,
+    column: str,
+    index_columns: list[str],
+    population: bool,
+    value_signal_summary: Callable[[list[Any]], dict[str, Any]],
+) -> dict[str, Any]:
     names = [*index_columns, column]
-    try:
-        fetched = conn.execute(
-            rows_statement(target, column, index_columns, conn.dialect, limit)
-        ).all()
-    except Exception as exc:
-        conn.rollback()
-        log.warning("native_unique_sample_failed", error_type=type(exc).__name__)
-        return {VALUE_SIGNAL_STATUS_KEY: VALUE_SIGNAL_SAMPLE_FAILED} if population else {}
     rows = [dict(zip(names, row, strict=True)) for row in fetched]
     out: dict[str, Any] = {
         "partial_unexpected_list": [row[column] for row in rows[:SAMPLE_ROW_CAP]],

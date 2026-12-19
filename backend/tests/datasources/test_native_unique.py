@@ -41,6 +41,7 @@ def _load(conn: Connection, rows: list[tuple[Any, ...]]) -> None:
             text("INSERT INTO t VALUES (:id, :k, :tag)"),
             dict(zip(("id", "k", "tag"), row, strict=True)),
         )
+    conn.commit()
 
 
 def _run(conn: Connection, spec: CheckSpec, **kwargs: Any) -> Any:
@@ -179,8 +180,26 @@ def test_a_missing_column_is_the_checks_error(conn: Connection) -> None:
     assert result.errored is True
     assert result.success is False
     assert "nope" in (result.error_message or "")
-    # The connection is still usable for the next check.
-    assert _run(conn, CheckSpec("expect_column_values_to_be_unique", {"column": "k"})).success
+    # The connection is still usable for the next check, and still sees the rows.
+    after = _run(conn, CheckSpec("expect_column_values_to_be_unique", {"column": "k"}))
+    assert after.success is True
+    assert after.sample_failures["unexpected_percent"] == 0.0
+
+
+def test_a_missing_identifier_column_still_keeps_the_sample(conn: Connection) -> None:
+    """GX re-runs without the identifier columns when they break every check; the native
+    sample query does the same, so a renamed identifier costs the locators, not the sample."""
+    _load(conn, [(1, 7, "a"), (2, 7, "b"), (3, 8, "c")])
+    result = _run(
+        conn,
+        CheckSpec("expect_column_values_to_be_unique", {"column": "k"}),
+        index_columns=["renamed_id"],
+    )
+    sample = result.sample_failures
+    assert (result.success, result.errored) == (False, False)
+    assert sample["partial_unexpected_list"] == [7, 7]
+    assert "unexpected_index_list" not in sample
+    assert VALUE_SIGNAL_STATUS_KEY not in sample
 
 
 def test_a_failed_sample_keeps_the_verdict_and_marks_the_population(
