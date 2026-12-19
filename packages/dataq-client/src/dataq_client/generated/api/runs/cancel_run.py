@@ -95,7 +95,8 @@ def sync_detailed(
     the datasource statement in flight through its driver (PostgreSQL, Redshift,
     MySQL/MariaDB, Trino, SQL Server, Athena, Databricks) and refuses every later one. On
     Snowflake and BigQuery the statement in flight runs to its end or the query limit, but no
-    new one starts; a file or Iceberg read finishes its current check. An already-finished
+    new one starts; a Databricks DQX job is cancelled at its next status check (about ten
+    seconds), and a file or Iceberg read finishes its current check. An already-finished
     run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
     does not mean the run stopped before it finished.
 
@@ -135,7 +136,8 @@ def sync(
     the datasource statement in flight through its driver (PostgreSQL, Redshift,
     MySQL/MariaDB, Trino, SQL Server, Athena, Databricks) and refuses every later one. On
     Snowflake and BigQuery the statement in flight runs to its end or the query limit, but no
-    new one starts; a file or Iceberg read finishes its current check. An already-finished
+    new one starts; a Databricks DQX job is cancelled at its next status check (about ten
+    seconds), and a file or Iceberg read finishes its current check. An already-finished
     run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
     does not mean the run stopped before it finished.
 
@@ -170,7 +172,8 @@ async def asyncio_detailed(
     the datasource statement in flight through its driver (PostgreSQL, Redshift,
     MySQL/MariaDB, Trino, SQL Server, Athena, Databricks) and refuses every later one. On
     Snowflake and BigQuery the statement in flight runs to its end or the query limit, but no
-    new one starts; a file or Iceberg read finishes its current check. An already-finished
+    new one starts; a Databricks DQX job is cancelled at its next status check (about ten
+    seconds), and a file or Iceberg read finishes its current check. An already-finished
     run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
     does not mean the run stopped before it finished.
 
@@ -208,7 +211,8 @@ async def asyncio(
     the datasource statement in flight through its driver (PostgreSQL, Redshift,
     MySQL/MariaDB, Trino, SQL Server, Athena, Databricks) and refuses every later one. On
     Snowflake and BigQuery the statement in flight runs to its end or the query limit, but no
-    new one starts; a file or Iceberg read finishes its current check. An already-finished
+    new one starts; a Databricks DQX job is cancelled at its next status check (about ten
+    seconds), and a file or Iceberg read finishes its current check. An already-finished
     run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
     does not mean the run stopped before it finished.
 

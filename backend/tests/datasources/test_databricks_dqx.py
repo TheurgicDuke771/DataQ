@@ -403,3 +403,23 @@ def test_the_notebook_isolates_a_rule_that_fails_at_run_time() -> None:
     assert "counts.update(failing_counts([rule]))" in notebook
     assert 'results[rule["name"]] = run_error(exc)' in notebook
     assert 'return {"error": type(exc).__name__' in notebook
+
+
+def test_a_cancelled_run_stops_waiting_and_cancels_its_job() -> None:
+    import httpx
+
+    from backend.app.datasources.statement_cancel import RunCancelledError, watch_for_cancel
+
+    polls: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"state": {"life_cycle_state": "RUNNING"}})
+
+    with watch_for_cancel(lambda: False, poll_s=60) as scope:
+        scope.cancel()
+        with pytest.raises(RunCancelledError):
+            _jobs(handler).wait(1, sleep=polls.append)
+    assert polls == []
+    jobs = _FakeJobs(fail=RunCancelledError())
+    _batch(jobs, [("dqx:is_not_null", {"column": "a"})])
+    assert jobs.cancelled == [1]

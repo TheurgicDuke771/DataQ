@@ -3688,7 +3688,8 @@ def cancel_run(run_id: str) -> dict[str, Any]:
     within a few seconds: the worker cancels its datasource query in flight
     (PostgreSQL, Redshift, MySQL/MariaDB, Trino, SQL Server, Athena, Databricks)
     and starts no new one. On Snowflake and BigQuery the query in flight runs on
-    to its end or the query limit; a file or Iceberg read finishes its current
+    to its end or the query limit; a Databricks DQX job is cancelled at its next
+    status check (about ten seconds); a file or Iceberg read finishes its current
     check. A fast run can finish before the cancel reaches it, so check
     ``get_run_status`` afterwards rather than assuming. Requires edit access to
     the run's suite.

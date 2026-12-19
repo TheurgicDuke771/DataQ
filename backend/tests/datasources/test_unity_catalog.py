@@ -2481,6 +2481,8 @@ def test_read_table_selects_the_qualified_target_and_releases_the_connection(
             closed.append("cursor")
 
     class _Raw:
+        dbapi_connection = object()
+
         def cursor(self) -> _Cursor:
             return _Cursor()
 

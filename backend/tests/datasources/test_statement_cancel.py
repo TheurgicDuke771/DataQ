@@ -153,3 +153,91 @@ def test_a_cancel_that_raises_is_logged_and_the_rest_still_run(
         conn = _sa_connection(cursor)
         scope.started(conn, cursor)
     assert scope.cancel() == 1
+
+
+class _TdsSession:
+    def __init__(
+        self, states: list[int], *, in_cancel: bool = False, unsent: list[bool] | None = None
+    ) -> None:
+        self._states = states
+        self._unsent = unsent or [False]
+        self.in_cancel = in_cancel
+        self.sent = 0
+
+    @property
+    def _writer(self) -> Any:
+        unsent = self._unsent.pop(0) if len(self._unsent) > 1 else self._unsent[0]
+        return SimpleNamespace(_pos=64 if unsent else 8)
+
+    @property
+    def state(self) -> int:
+        return self._states.pop(0) if len(self._states) > 1 else self._states[0]
+
+    def put_cancel(self) -> None:
+        self.sent += 1
+
+    def process_cancel(self) -> None:  # pragma: no cover - reading here is the bug
+        raise AssertionError("the watcher must not read the run thread's socket")
+
+
+def _tds_cursor(session: _TdsSession) -> Any:
+    return SimpleNamespace(_session=session, cancel=session.process_cancel)
+
+
+def test_sql_server_sends_the_attention_once_the_run_is_reading_and_never_reads() -> None:
+    from pytds import tds_base
+
+    session = _TdsSession([tds_base.TDS_PENDING, tds_base.TDS_PENDING, tds_base.TDS_READING])
+    assert cancel_statement(_driver_connection("pytds.tds_socket"), _tds_cursor(session)) is True
+    assert session.sent == 1
+    # Blocked before its first token, python-tds is still PENDING: sent once its buffer is empty.
+    flushing = _TdsSession([tds_base.TDS_PENDING], unsent=[True, True, True, False])
+    assert cancel_statement(_driver_connection("pytds.tds_socket"), _tds_cursor(flushing)) is True
+    assert flushing.sent == 1
+    assert flushing._unsent == [False]
+
+
+def test_sql_server_sends_no_second_attention_and_none_to_an_idle_session() -> None:
+    from pytds import tds_base
+
+    pending = _TdsSession([tds_base.TDS_READING], in_cancel=True)
+    assert cancel_statement(_driver_connection("pytds.tds_socket"), _tds_cursor(pending)) is True
+    assert pending.sent == 0
+    idle = _TdsSession([tds_base.TDS_IDLE])
+    assert cancel_statement(_driver_connection("pytds.tds_socket"), _tds_cursor(idle)) is False
+    assert idle.sent == 0
+    closed = SimpleNamespace(_session=None)
+    assert cancel_statement(_driver_connection("pytds.tds_socket"), closed) is False
+
+
+def test_a_raw_cursor_is_tracked_while_it_runs_and_refused_once_cancelled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stopped: list[Any] = []
+
+    def fake_cancel(_conn: Any, cursor: Any) -> bool:
+        stopped.append(cursor)
+        return True
+
+    monkeypatch.setattr(statement_cancel, "cancel_statement", fake_cancel)
+    with statement_cancel.tracked_cursor("raw", "outside"):
+        pass  # no run on this thread: nothing to track
+    with watch_for_cancel(lambda: False, poll_s=60) as scope:
+        assert statement_cancel.run_cancelled() is False
+        with statement_cancel.tracked_cursor("raw", "arrow-read"):
+            assert scope.cancel() == 1
+        assert statement_cancel.run_cancelled() is True
+        with pytest.raises(RunCancelledError), statement_cancel.tracked_cursor("raw", "next"):
+            pass
+    assert stopped == ["arrow-read"]
+    assert statement_cancel.run_cancelled() is False
+
+
+def test_a_failing_statement_raises_its_own_error_and_is_no_longer_tracked() -> None:
+    from sqlalchemy.exc import OperationalError
+
+    engine = create_engine("sqlite://")
+    with watch_for_cancel(lambda: False, poll_s=60) as scope:
+        with engine.connect() as conn, pytest.raises(OperationalError, match="no such table"):
+            conn.execute(text("SELECT * FROM missing"))
+        assert scope.cancel() == 0

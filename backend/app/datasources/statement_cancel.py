@@ -12,6 +12,7 @@ DataQ's own database engine is excluded: the run still persists its outcome thro
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -27,6 +28,8 @@ log = get_logger(__name__)
 #: How often the watcher reads the run's status.
 CANCEL_POLL_S = 2.0
 _JOIN_S = 5.0
+_TDS_SETTLE_S = 2.0
+_TDS_HEADER = 8
 
 
 class RunCancelledError(SafeMonitorError, RuntimeError):
@@ -46,12 +49,14 @@ class StatementScope:
         self.cancelled = False
 
     def started(self, conn: Any, cursor: Any) -> None:
-        if conn.engine is self._exclude:
-            return
+        if conn.engine is not self._exclude:
+            self.track(conn.connection.dbapi_connection, cursor)
+
+    def track(self, dbapi_connection: Any, cursor: Any) -> None:
         with self._lock:
             if self.cancelled:
                 raise RunCancelledError
-            self._active[id(cursor)] = (conn.connection.dbapi_connection, cursor)
+            self._active[id(cursor)] = (dbapi_connection, cursor)
 
     def finished(self, cursor: Any) -> None:
         with self._lock:
@@ -86,6 +91,26 @@ def _scope() -> StatementScope | None:
     return _SCOPES.get(threading.get_ident())
 
 
+def run_cancelled() -> bool:
+    """Was the run executing on this thread cancelled? For work SQLAlchemy never sees."""
+    scope = _scope()
+    return scope is not None and scope.cancelled
+
+
+@contextmanager
+def tracked_cursor(dbapi_connection: Any, cursor: Any) -> Iterator[None]:
+    """Track a statement sent on a raw DB-API cursor, which SQLAlchemy's events never see."""
+    scope = _scope()
+    if scope is None:
+        yield
+        return
+    scope.track(dbapi_connection, cursor)
+    try:
+        yield
+    finally:
+        scope.finished(cursor)
+
+
 def _before(conn: Any, cursor: Any, *_: Any) -> None:
     scope = _scope()
     if scope is not None:
@@ -99,9 +124,12 @@ def _after(_conn: Any, cursor: Any, *_: Any) -> None:
 
 
 def _error(context: Any) -> None:
+    # `ExceptionContext.cursor` is declared but never set (SQLAlchemy 2.0): read it off the
+    # execution context, which a failed connect or pre-ping does not have.
+    cursor = getattr(context.execution_context, "cursor", None)
     scope = _scope()
-    if scope is not None and context.cursor is not None:
-        scope.finished(context.cursor)
+    if scope is not None and cursor is not None:
+        scope.finished(cursor)
 
 
 def _listen() -> None:
@@ -125,11 +153,39 @@ def cancel_statement(dbapi_connection: Any, cursor: Any) -> bool:
     if driver == "pymysql":
         _kill_mysql_query(dbapi_connection)
         return True
+    if driver == "pytds":
+        return _send_tds_attention(cursor)
     cancel = getattr(cursor, "cancel", None)
-    if callable(cancel):  # Trino, Athena, Databricks, python-tds
+    if callable(cancel):  # Trino, Athena, Databricks, pyodbc
         cancel()
         return True
     return False
+
+
+def _send_tds_attention(cursor: Any) -> bool:
+    """Send TDS's attention signal and nothing more. `Cursor.cancel()` would also read the reply
+    off the socket the run's thread is blocked reading; that thread drains it instead. The
+    signal waits until the statement's last packet is on the wire (python-tds resets its write
+    buffer after each send), so the two never interleave."""
+    from pytds import tds_base
+
+    session = getattr(cursor, "_session", None)
+    if session is None:
+        return False
+    deadline = time.monotonic() + _TDS_SETTLE_S
+    while not _tds_sent(session, tds_base):
+        if session.state == tds_base.TDS_IDLE or time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
+    if not session.in_cancel:
+        session.put_cancel()
+    return True
+
+
+def _tds_sent(session: Any, tds_base: Any) -> bool:
+    if session.state == tds_base.TDS_READING:
+        return True
+    return bool(session.state == tds_base.TDS_PENDING and session._writer._pos == _TDS_HEADER)
 
 
 def _kill_mysql_query(dbapi_connection: Any) -> None:

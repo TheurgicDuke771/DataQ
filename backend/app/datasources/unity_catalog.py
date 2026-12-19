@@ -56,6 +56,7 @@ from backend.app.datasources.sql import (
     qualified_sql_name,
     quotes_reserved,
 )
+from backend.app.datasources.statement_cancel import tracked_cursor
 from backend.app.services.custom_sql import CUSTOM_SQL_EXPECTATION_TYPE, is_custom_sql
 from backend.app.services.failure_classifier import classify_failure_reason
 
@@ -611,8 +612,9 @@ class UnityCatalogCheckRunner:
         try:
             cursor = raw.cursor()
             try:
-                cursor.execute(statement)
-                return _fetchall_arrow(cursor)
+                with tracked_cursor(raw.dbapi_connection, cursor):
+                    cursor.execute(statement)
+                    return _fetchall_arrow(cursor)
             finally:
                 cursor.close()
         finally:
