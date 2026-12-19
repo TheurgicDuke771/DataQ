@@ -115,7 +115,9 @@ function ContractsTable({ contracts }: { contracts: Contract[] }) {
     },
   ];
   return (
+    // A floor, not max-content: long names and domains keep wrapping, and only a phone scrolls.
     <Table<Contract>
+      scroll={{ x: 720 }}
       rowKey="id"
       columns={columns}
       dataSource={contracts}
