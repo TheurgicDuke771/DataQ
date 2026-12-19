@@ -1,11 +1,11 @@
 import { DeleteOutlined, WarningOutlined } from '@ant-design/icons';
 import {
   App,
+  AutoComplete,
   Button,
   Card,
   Empty,
   Flex,
-  Input,
   Select,
   Switch,
   Tag,
@@ -13,9 +13,10 @@ import {
   Typography,
 } from 'antd';
 import SimpleList from '../SimpleList';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { CONNECTION_ENVS, type ConnectionEnv, ENV_COLORS, envLabel } from '../../api/connections';
+import { listPipelines, type PipelineRun } from '../../api/runs';
 import { listSuites, type Suite } from '../../api/suites';
 import {
   createTriggerBinding,
@@ -301,6 +302,20 @@ function AddTrigger({
   const [upstreamId, setUpstreamId] = useState<string>();
   const [adding, setAdding] = useState(false);
   const isSuite = provider === SUITE_TRIGGER_PROVIDER;
+  // Fetched per provider and env, so the listing's cap applies to them alone. Best-effort:
+  // without it the id is typed, as for a pipeline DataQ has not seen run yet.
+  const [seen, setSeen] = useState<PipelineRun[]>([]);
+  useEffect(() => {
+    if (!provider || isSuite) return;
+    const controller = new AbortController();
+    listPipelines({ provider, env }, controller.signal).then(setSeen, () => {
+      if (!controller.signal.aborted) setSeen([]);
+    });
+    return () => controller.abort();
+  }, [provider, env, isSuite]);
+  const suggestions = knownPipelineOptions(seen, provider, env);
+  // The suggestion the list has highlighted, which Enter picks.
+  const highlighted = useRef<string | null>(null);
   const ready = isSuite ? Boolean(upstreamId) : Boolean(provider && env && pipelineId.trim());
 
   const onAdd = async () => {
@@ -353,13 +368,25 @@ function AddTrigger({
         />
       ) : (
         <>
-          <Input
+          <AutoComplete
             value={pipelineId}
-            onChange={(e) => setPipelineId(e.target.value)}
+            onChange={setPipelineId}
+            options={suggestions}
+            showSearch={{ filterOption: (input, option) => matchesId(option?.value, input) }}
+            onActive={(value) => {
+              highlighted.current = typeof value === 'string' ? value : null;
+            }}
+            // Enter on a highlighted suggestion other than the id already typed picks it;
+            // otherwise it adds. The list's open state is read from the field as rendered.
+            onInputKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              const listShown = e.currentTarget.getAttribute('aria-expanded') === 'true';
+              const pick = highlighted.current;
+              if (!(listShown && pick !== null && pick !== pipelineId.trim())) void onAdd();
+            }}
             placeholder="Pipeline / DAG id"
             aria-label="Pipeline / DAG id"
             style={{ flex: 1, minWidth: 160 }}
-            onPressEnter={onAdd}
           />
           <Select
             value={env}
@@ -376,4 +403,39 @@ function AddTrigger({
       </Button>
     </Flex>
   );
+}
+
+function matchesId(id: unknown, typed: string): boolean {
+  return String(id ?? '')
+    .toLowerCase()
+    .includes(typed.trim().toLowerCase());
+}
+
+/** The ids DataQ has seen run for `provider` (and `env`, once chosen), each with the envs it ran in. */
+function knownPipelineOptions(
+  seen: PipelineRun[],
+  provider: TriggerProvider | undefined,
+  env: ConnectionEnv | undefined,
+) {
+  const envsById = new Map<string, Set<string>>();
+  for (const p of seen) {
+    if (p.provider !== provider || (env && p.env !== env)) continue;
+    envsById.set(
+      p.pipeline_or_dag_id,
+      (envsById.get(p.pipeline_or_dag_id) ?? new Set()).add(p.env),
+    );
+  }
+  return [...envsById]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, envs]) => ({
+      value: id,
+      label: (
+        <Flex justify="space-between" gap={12}>
+          <span>{id}</span>
+          <Typography.Text type="secondary">
+            {[...envs].map((e) => envLabel(e as ConnectionEnv)).join(', ')}
+          </Typography.Text>
+        </Flex>
+      ),
+    }));
 }
