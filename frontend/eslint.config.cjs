@@ -125,6 +125,7 @@ module.exports = tseslint.config(
     // everything else goes through them.
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
+      'src/components/shared/Dropdown.tsx',
       'src/components/shared/Modal.tsx',
       'src/components/shared/Popconfirm.tsx',
       'src/hooks/useAppModal.ts',
@@ -142,6 +143,12 @@ module.exports = tseslint.config(
             },
             {
               name: 'antd',
+              importNames: ['Dropdown'],
+              message:
+                "Use Dropdown from 'components/shared/Dropdown' (focus returns to its trigger).",
+            },
+            {
+              name: 'antd',
               importNames: ['Popconfirm'],
               message:
                 "Use Popconfirm from 'components/shared/Popconfirm' (keyboard focus, #1672).",
@@ -152,6 +159,16 @@ module.exports = tseslint.config(
               group: ['antd/es/modal', 'antd/es/modal/*', 'antd/lib/modal', 'antd/lib/modal/*'],
               message:
                 "Use Modal from 'components/shared/Modal' (fades instead of zooming, #2466).",
+            },
+            {
+              group: [
+                'antd/es/dropdown',
+                'antd/es/dropdown/*',
+                'antd/lib/dropdown',
+                'antd/lib/dropdown/*',
+              ],
+              message:
+                "Use Dropdown from 'components/shared/Dropdown' (focus returns to its trigger).",
             },
             {
               group: [
@@ -180,6 +197,12 @@ module.exports = tseslint.config(
           selector: "MemberExpression[property.name='modal'][object.callee.property.name='useApp']",
           message:
             'Use useAppModal() instead of App.useApp().modal (fades instead of zooming, #2466).',
+        },
+        {
+          // antd deprecates the row's index as `rowKey`'s second argument.
+          selector:
+            "JSXAttribute[name.name='rowKey'] > JSXExpressionContainer > :function[params.length>1]",
+          message: "Key rows by position with positionKey() from 'utils/positionKey'.",
         },
       ],
     },

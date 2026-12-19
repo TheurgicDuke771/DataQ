@@ -168,6 +168,9 @@ function ScheduleTable({
     {
       title: 'Status',
       dataIndex: 'enabled',
+      // Pinned, so the switch stays in view while a narrow table scrolls, and the pin's edge
+      // shadow shows there is more to scroll to.
+      fixed: 'right',
       render: (enabled: boolean, s) =>
         canManage ? (
           <Switch
@@ -187,6 +190,7 @@ function ScheduleTable({
             title: '',
             key: 'actions',
             width: 48,
+            fixed: 'right' as const,
             render: (_: unknown, s: Schedule) => (
               <Button
                 size="small"

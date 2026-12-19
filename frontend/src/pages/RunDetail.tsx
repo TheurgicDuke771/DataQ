@@ -1,18 +1,8 @@
+import { positionKey } from '../utils/positionKey';
+import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '@ant-design/icons';
-import {
-  Alert,
-  Button,
-  Card,
-  Dropdown,
-  Empty,
-  Flex,
-  Spin,
-  Table,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { Alert, Button, Card, Empty, Flex, Spin, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -607,7 +597,7 @@ function SampleFailures({
         <>
           <Table<Record<string, unknown>>
             scroll={{ x: 'max-content' }}
-            rowKey={(_, i) => String(i)}
+            rowKey={positionKey(displayRows)}
             size="small"
             columns={columns}
             dataSource={displayRows}

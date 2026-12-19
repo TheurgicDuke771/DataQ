@@ -15,6 +15,7 @@ import {
   type IncidentDetail,
   type IncidentEvidence,
 } from '../../api/incidents';
+import { positionKey } from '../../utils/positionKey';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { AsyncBody } from '../AsyncBody';
 import { MetricValue } from '../results/MetricValue';
@@ -282,7 +283,7 @@ function SiblingChecksSection({ siblings }: { siblings: EvidenceSiblingCheck[] |
         <Table<EvidenceSiblingCheck>
           scroll={{ x: 'max-content' }}
           size="small"
-          rowKey={(_, index) => String(index)}
+          rowKey={positionKey(siblings)}
           pagination={false}
           columns={columns}
           dataSource={siblings}

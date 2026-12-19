@@ -18,6 +18,7 @@ import {
   profileColumns,
   type ProfileResult,
 } from '../../api/suites';
+import { positionKey } from '../../utils/positionKey';
 import { formatScalar } from '../results/resultsFormat';
 import { extractProfileTarget } from './columnTarget';
 import { errorMessage } from '../../utils/errors';
@@ -178,7 +179,7 @@ function ProfileView({ result }: { result: ProfileResult }) {
           scroll={{ x: 'max-content' }}
           size="small"
           pagination={false}
-          rowKey={(_, i) => String(i)}
+          rowKey={positionKey(col.top_values)}
           dataSource={col.top_values}
           columns={[
             { title: 'Top value', dataIndex: 'value', render: (v: unknown) => formatScalar(v) },
