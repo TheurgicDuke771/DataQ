@@ -106,8 +106,9 @@ function SignInAccess({ config }: { config: WorkspaceConfig }) {
           }
         />
       )}
+      {/* A floor, not max-content: the Values tags keep wrapping, and only a phone scrolls. */}
       <Table<SignupAllowlist>
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: 480 }}
         aria-label="Sign-in allowlists"
         size="small"
         pagination={false}
