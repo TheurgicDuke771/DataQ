@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 16 (2026-12-15): the weekly milestones: 0 · v1.5 (unscheduled): 6 · Parked (blocked on cloud infrastructure): 10. |
+| **Open issues** | 21 (2026-12-19): the weekly milestones: 0 · v1.5: 11 (the 6 unscheduled, 4 campaign findings that wait on an owner decision or a design, and the rest of #3120 from the UI pass) · Parked (blocked on cloud infrastructure): 10. |
 
 ## Before kickoff (2026-12-10)
 
@@ -128,7 +128,60 @@ Outside the plan:
 | ✅ | Pair and multicolumn-sum checks no longer error on Arrow-typed frames with nulls (Parquet, JSON, Iceberg, the UC frame) ([#3084](https://github.com/TheurgicDuke771/DataQ/issues/3084), found here) | [#3091](https://github.com/TheurgicDuke771/DataQ/pull/3091) |
 | ✅ | `between` on an Arrow numeric column compares in one vectorized pass: 25 checks on 6M Parquet rows 9.3 → 1.1 s ([#3085](https://github.com/TheurgicDuke771/DataQ/issues/3085), found here) | [#3092](https://github.com/TheurgicDuke771/DataQ/pull/3092) |
 | ✅ | An unhashed audit event dated after the chain started is reported as `broken`, not counted as history ([#3083](https://github.com/TheurgicDuke771/DataQ/issues/3083), found here) | [#3093](https://github.com/TheurgicDuke771/DataQ/pull/3093) |
+| ✅ | The schedules table fits its panel again: a skipped tick is a note under *Last run*, not its own column ([#3094](https://github.com/TheurgicDuke771/DataQ/issues/3094), found here) | [#3095](https://github.com/TheurgicDuke771/DataQ/pull/3095) |
 | ✅ | Ten Dependabot bumps, checked together locally; `databricks-sql-connector` 4.11.0 live-matched against 4.10.0 on the Free Edition workspace | [#3072](https://github.com/TheurgicDuke771/DataQ/pull/3072), [#3073](https://github.com/TheurgicDuke771/DataQ/pull/3073), [#3075](https://github.com/TheurgicDuke771/DataQ/pull/3075), [#3077](https://github.com/TheurgicDuke771/DataQ/pull/3077), [#3078](https://github.com/TheurgicDuke771/DataQ/pull/3078), [#3079](https://github.com/TheurgicDuke771/DataQ/pull/3079), [#3081](https://github.com/TheurgicDuke771/DataQ/pull/3081), [#3087](https://github.com/TheurgicDuke771/DataQ/pull/3087), [#3088](https://github.com/TheurgicDuke771/DataQ/pull/3088), [#3089](https://github.com/TheurgicDuke771/DataQ/pull/3089) |
+
+## v1.5 — real-world test campaign (2026-12-17 → 12-18)
+
+Milestone `v1.5 — research, then build`. ETL/ELT scenarios run end to end against the
+contributor stack, the prebuilt-image stack, the local emulators and the live lanes: retail
+loads through Airflow, dbt and the flat-file stores, outages of the broker, database and
+secret store, an upgrade from `v1.4.0` with a rollback, and scale (5M rows pushed down,
+a file over the scan cap, a 24-run burst). Live lanes on `main`: GCS emulator, Babelfish
+(`mssql`), Trino, the BigQuery emulator and sandbox, and Unity Catalog on the Free Edition
+workspace. Every finding was fixed in its own PR or filed.
+
+| | Item | PR |
+|---|---|---|
+| ✅ | Real-commit tests name their scratch databases and roles per xdist worker, so `pytest -n` no longer collides ([#3096](https://github.com/TheurgicDuke771/DataQ/issues/3096)) | [#3099](https://github.com/TheurgicDuke771/DataQ/pull/3099) |
+| ✅ | `get_pipeline_status` says why a pipeline run failed, so *why did pipeline Y fail* has an answer ([#3101](https://github.com/TheurgicDuke771/DataQ/issues/3101)) | [#3105](https://github.com/TheurgicDuke771/DataQ/pull/3105) |
+| ✅ | A failed run of a bound pipeline alerts the workspace channels within a second, once per outage; a cancelled run neither raises nor clears it ([#3097](https://github.com/TheurgicDuke771/DataQ/issues/3097)) | [#3108](https://github.com/TheurgicDuke771/DataQ/pull/3108) |
+| ✅ | Unity Catalog: every workspace connect is bounded to 10 minutes per request, and a host that does not resolve fails at once with a reason ([#3103](https://github.com/TheurgicDuke771/DataQ/issues/3103)) | [#3109](https://github.com/TheurgicDuke771/DataQ/pull/3109) |
+| ✅ | Comparison: the schema diff lists only one-sided columns, and columns on both sides that were not compared are their own field ([#3100](https://github.com/TheurgicDuke771/DataQ/issues/3100)) | [#3110](https://github.com/TheurgicDuke771/DataQ/pull/3110) |
+| ✅ | The advisory-lock test counts its own backend's lock, not the cluster's ([#3111](https://github.com/TheurgicDuke771/DataQ/issues/3111), found here) | [#3112](https://github.com/TheurgicDuke771/DataQ/pull/3112) |
+| ✅ | A missing stored credential reads as missing, with what to do, on every door: runs, browse, profile, comparison (naming the side), inventory sync and orchestration polls ([#3098](https://github.com/TheurgicDuke771/DataQ/issues/3098)) | [#3113](https://github.com/TheurgicDuke771/DataQ/pull/3113) |
+| ✅ | The dbt test-results import's changelog entry says how to roll it back | [#3114](https://github.com/TheurgicDuke771/DataQ/pull/3114) |
+| ✅ | The new-check and new-connection picker tiles are keyboard buttons named by their visible text, and a pick moves focus to the next step ([#3116](https://github.com/TheurgicDuke771/DataQ/issues/3116), from the UI pass) | [#3125](https://github.com/TheurgicDuke771/DataQ/pull/3125) |
+| ✅ | **Test** and the edit re-test name a missing credential and its fix ([#3124](https://github.com/TheurgicDuke771/DataQ/issues/3124), found verifying [#3113](https://github.com/TheurgicDuke771/DataQ/pull/3113) live) | [#3126](https://github.com/TheurgicDuke771/DataQ/pull/3126) |
+| ✅ | An expanded comparison row no longer widens Run detail to ~500,000 px: the expanded row is sized by the table's columns (`contain: inline-size`), on the run comparison too ([#3115](https://github.com/TheurgicDuke771/DataQ/issues/3115), from the UI pass) | [#3127](https://github.com/TheurgicDuke771/DataQ/pull/3127) |
+| ✅ | The header account menu is a keyboard button, so Sign out is reachable without a mouse ([#3128](https://github.com/TheurgicDuke771/DataQ/issues/3128), found checking [#3116](https://github.com/TheurgicDuke771/DataQ/issues/3116)) | [#3129](https://github.com/TheurgicDuke771/DataQ/pull/3129) |
+| ✅ | The header shows the avatar alone below 768 px, its name kept for screen readers ([#3117](https://github.com/TheurgicDuke771/DataQ/issues/3117)) | [#3130](https://github.com/TheurgicDuke771/DataQ/pull/3130) |
+| ✅ | Panel subtitles wrap instead of clipping at phone widths, through one shared panel title; the first phone-width layout e2e ([#3118](https://github.com/TheurgicDuke771/DataQ/issues/3118)) | [#3131](https://github.com/TheurgicDuke771/DataQ/pull/3131) |
+| ✅ | A selected suite shows alone below 768 px, under an *All suites* link, without remounting across the breakpoint ([#3119](https://github.com/TheurgicDuke771/DataQ/issues/3119)) | [#3132](https://github.com/TheurgicDuke771/DataQ/pull/3132) |
+| ✅ | A comparison's Reconciliation panel lists its schema diff: compared, one-sided and not-compared columns ([#3121](https://github.com/TheurgicDuke771/DataQ/issues/3121)) | [#3133](https://github.com/TheurgicDuke771/DataQ/pull/3133) |
+| ✅ | The pipeline-runs *Failure reason* sits next to *Status* (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3134](https://github.com/TheurgicDuke771/DataQ/pull/3134) |
+| ✅ | The inventory sweep's broken-connection test commits its setup and runs both orders; it flaked when the broken connection came first ([#3135](https://github.com/TheurgicDuke771/DataQ/issues/3135), found in CI here) | [#3136](https://github.com/TheurgicDuke771/DataQ/pull/3136) |
+| ✅ | A dialog opened from a menu returns focus to the menu's button; every menu goes through a shared `Dropdown` (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3138](https://github.com/TheurgicDuke771/DataQ/pull/3138) |
+| ✅ | Position-only table rows are keyed without antd's deprecated index argument, at four tables, with an ESLint rule against it (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3139](https://github.com/TheurgicDuke771/DataQ/pull/3139) |
+| ✅ | A schedule's *Status* switch stays in view at phone widths: *Status* and Remove are pinned right (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3140](https://github.com/TheurgicDuke771/DataQ/pull/3140) |
+| ✅ | The Triggers panel suggests the pipeline ids DataQ has seen run, per provider and env (part of [#3122](https://github.com/TheurgicDuke771/DataQ/issues/3122)) | [#3141](https://github.com/TheurgicDuke771/DataQ/pull/3141) |
+| ✅ | The freshness check editor shows the bound pipeline's cadence and offers its fail threshold ([#3122](https://github.com/TheurgicDuke771/DataQ/issues/3122)) | [#3142](https://github.com/TheurgicDuke771/DataQ/pull/3142) |
+| ✅ | Four routes no longer overflow `main` sideways at 390 px; a wide allowlist or contract table scrolls inside its card ([#3143](https://github.com/TheurgicDuke771/DataQ/issues/3143)) | [#3144](https://github.com/TheurgicDuke771/DataQ/pull/3144) |
+| ✅ | A phone-width Playwright project (Pixel 7) runs the layout spec and the axe scan on every PR ([#3123](https://github.com/TheurgicDuke771/DataQ/issues/3123)) | [#3145](https://github.com/TheurgicDuke771/DataQ/pull/3145) |
+
+Filed, waiting on an owner decision or a design: [#3102](https://github.com/TheurgicDuke771/DataQ/issues/3102) (anomaly checks on row counts,
+freshness and per-period metrics have no spread floor), [#3104](https://github.com/TheurgicDuke771/DataQ/issues/3104) (the prebuilt-image stack
+re-runs the dev seed on every start), [#3106](https://github.com/TheurgicDuke771/DataQ/issues/3106) (P1: a uniqueness check on Postgres degrades
+to a quadratic plan past ~0.5M rows), [#3107](https://github.com/TheurgicDuke771/DataQ/issues/3107) (cancelling a running run never stops it).
+
+The UI pass (desktop 1440 px and phone 390 and 360 px, 24 routes, and a backend↔frontend
+parity audit) found no broken call and no page overflow. It filed [#3115](https://github.com/TheurgicDuke771/DataQ/issues/3115), [#3116](https://github.com/TheurgicDuke771/DataQ/issues/3116), [#3117](https://github.com/TheurgicDuke771/DataQ/issues/3117), [#3118](https://github.com/TheurgicDuke771/DataQ/issues/3118), [#3119](https://github.com/TheurgicDuke771/DataQ/issues/3119), [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120), [#3121](https://github.com/TheurgicDuke771/DataQ/issues/3121), [#3122](https://github.com/TheurgicDuke771/DataQ/issues/3122), [#3123](https://github.com/TheurgicDuke771/DataQ/issues/3123), and checking a fix found [#3128](https://github.com/TheurgicDuke771/DataQ/issues/3128). The P2 items are a
+comparison row that widens Run detail to ~500,000 px, and new-check tiles that a keyboard
+cannot reach. The rest are phone-width layout fixes, two parity gaps, and a phone-width e2e
+project.
+Building #3123 found [#3143](https://github.com/TheurgicDuke771/DataQ/issues/3143) (four routes overflow at 390 px), now fixed. All are
+fixed except #3120's tap targets (meets AA; 44 px is an app-wide choice, filed for a decision on
+the issue).
 
 ## Updating this file
 
