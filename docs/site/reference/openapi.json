@@ -26106,7 +26106,7 @@
     },
     "/api/v1/runs/{run_id}/cancel": {
       "post": {
-        "description": "Cancel a non-terminal run. `edit`-gated (same capability as triggering).\n\nMarks the run `cancelled` and best-effort revokes its Celery task; an\nalready-finished run (succeeded/failed/cancelled) -> 409. Cancel may RACE a\nfast run to completion \u2014 a 200 is not a guarantee the run stopped.",
+        "description": "Cancel a non-terminal run. `edit`-gated (same capability as triggering).\n\nMarks the run `cancelled` at once and revokes its Celery task, which stops a queued run.\nA run already executing is told to stop within about two seconds (the worker polls its\nstatus). The datasource statement in flight is then cancelled through its driver on\nPostgreSQL, Redshift, MySQL/MariaDB, Trino, Athena and Databricks; on SQL Server the\ndriver sends the cancel signal (an engine that ignores it, such as Babelfish, runs the\nstatement on). No later statement starts. On Snowflake and BigQuery the statement in\nflight runs to its end or the query limit. A Databricks DQX job is cancelled at its next\nstatus check (about ten seconds). A file or Iceberg run finishes its batch of expectation\nchecks, which are validated together, before it stops. The database may still be working\nfor a few seconds after the run reads `cancelled`. An already-finished\nrun (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200\ndoes not mean the run stopped before it finished.",
         "operationId": "cancel_run",
         "parameters": [
           {

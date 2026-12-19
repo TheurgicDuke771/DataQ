@@ -90,9 +90,18 @@ def sync_detailed(
 
      Cancel a non-terminal run. `edit`-gated (same capability as triggering).
 
-    Marks the run `cancelled` and best-effort revokes its Celery task; an
-    already-finished run (succeeded/failed/cancelled) -> 409. Cancel may RACE a
-    fast run to completion — a 200 is not a guarantee the run stopped.
+    Marks the run `cancelled` at once and revokes its Celery task, which stops a queued run.
+    A run already executing is told to stop within about two seconds (the worker polls its
+    status). The datasource statement in flight is then cancelled through its driver on
+    PostgreSQL, Redshift, MySQL/MariaDB, Trino, Athena and Databricks; on SQL Server the
+    driver sends the cancel signal (an engine that ignores it, such as Babelfish, runs the
+    statement on). No later statement starts. On Snowflake and BigQuery the statement in
+    flight runs to its end or the query limit. A Databricks DQX job is cancelled at its next
+    status check (about ten seconds). A file or Iceberg run finishes its batch of expectation
+    checks, which are validated together, before it stops. The database may still be working
+    for a few seconds after the run reads `cancelled`. An already-finished
+    run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
+    does not mean the run stopped before it finished.
 
     Args:
         run_id (UUID):
@@ -125,9 +134,18 @@ def sync(
 
      Cancel a non-terminal run. `edit`-gated (same capability as triggering).
 
-    Marks the run `cancelled` and best-effort revokes its Celery task; an
-    already-finished run (succeeded/failed/cancelled) -> 409. Cancel may RACE a
-    fast run to completion — a 200 is not a guarantee the run stopped.
+    Marks the run `cancelled` at once and revokes its Celery task, which stops a queued run.
+    A run already executing is told to stop within about two seconds (the worker polls its
+    status). The datasource statement in flight is then cancelled through its driver on
+    PostgreSQL, Redshift, MySQL/MariaDB, Trino, Athena and Databricks; on SQL Server the
+    driver sends the cancel signal (an engine that ignores it, such as Babelfish, runs the
+    statement on). No later statement starts. On Snowflake and BigQuery the statement in
+    flight runs to its end or the query limit. A Databricks DQX job is cancelled at its next
+    status check (about ten seconds). A file or Iceberg run finishes its batch of expectation
+    checks, which are validated together, before it stops. The database may still be working
+    for a few seconds after the run reads `cancelled`. An already-finished
+    run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
+    does not mean the run stopped before it finished.
 
     Args:
         run_id (UUID):
@@ -155,9 +173,18 @@ async def asyncio_detailed(
 
      Cancel a non-terminal run. `edit`-gated (same capability as triggering).
 
-    Marks the run `cancelled` and best-effort revokes its Celery task; an
-    already-finished run (succeeded/failed/cancelled) -> 409. Cancel may RACE a
-    fast run to completion — a 200 is not a guarantee the run stopped.
+    Marks the run `cancelled` at once and revokes its Celery task, which stops a queued run.
+    A run already executing is told to stop within about two seconds (the worker polls its
+    status). The datasource statement in flight is then cancelled through its driver on
+    PostgreSQL, Redshift, MySQL/MariaDB, Trino, Athena and Databricks; on SQL Server the
+    driver sends the cancel signal (an engine that ignores it, such as Babelfish, runs the
+    statement on). No later statement starts. On Snowflake and BigQuery the statement in
+    flight runs to its end or the query limit. A Databricks DQX job is cancelled at its next
+    status check (about ten seconds). A file or Iceberg run finishes its batch of expectation
+    checks, which are validated together, before it stops. The database may still be working
+    for a few seconds after the run reads `cancelled`. An already-finished
+    run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
+    does not mean the run stopped before it finished.
 
     Args:
         run_id (UUID):
@@ -188,9 +215,18 @@ async def asyncio(
 
      Cancel a non-terminal run. `edit`-gated (same capability as triggering).
 
-    Marks the run `cancelled` and best-effort revokes its Celery task; an
-    already-finished run (succeeded/failed/cancelled) -> 409. Cancel may RACE a
-    fast run to completion — a 200 is not a guarantee the run stopped.
+    Marks the run `cancelled` at once and revokes its Celery task, which stops a queued run.
+    A run already executing is told to stop within about two seconds (the worker polls its
+    status). The datasource statement in flight is then cancelled through its driver on
+    PostgreSQL, Redshift, MySQL/MariaDB, Trino, Athena and Databricks; on SQL Server the
+    driver sends the cancel signal (an engine that ignores it, such as Babelfish, runs the
+    statement on). No later statement starts. On Snowflake and BigQuery the statement in
+    flight runs to its end or the query limit. A Databricks DQX job is cancelled at its next
+    status check (about ten seconds). A file or Iceberg run finishes its batch of expectation
+    checks, which are validated together, before it stops. The database may still be working
+    for a few seconds after the run reads `cancelled`. An already-finished
+    run (succeeded/failed/cancelled) -> 409. Cancel may race a fast run to completion: a 200
+    does not mean the run stopped before it finished.
 
     Args:
         run_id (UUID):

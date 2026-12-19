@@ -9,8 +9,11 @@ bypass the privilege filtering this adapter relies on.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import secrets
+import threading
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -28,6 +31,7 @@ from backend.app.datasources.expectation_allowlist import (
 )
 from backend.app.datasources.registry import build_check_runner, get_connection_adapter
 from backend.app.datasources.sql_engines import SQL_ENGINES
+from backend.app.datasources.statement_cancel import watch_for_cancel
 from backend.app.db.models import Check, Connection, Result, Run, Suite, User
 from backend.app.lineage.warehouse import get_table_enumerator
 from backend.app.services import (
@@ -402,6 +406,50 @@ def test_failing_rows_carry_the_identifier_column_as_their_locator(pg: PgTarget)
     assert (result.sample_failures or {})["unexpected_index_list"] == [
         {"order_id": 3, "email": None}
     ]
+
+
+def test_a_cancel_stops_the_statement_in_flight(pg: PgTarget) -> None:
+    """A cancelled run's running statement is cancelled on the server, and no new one starts
+    (#3107): reading the view sleeps 60 s, and the run is cancelled after one."""
+    assert TEST_DATABASE_URL is not None
+    admin = create_engine(TEST_DATABASE_URL)
+    view = f'"{pg.schema}".slow_rows'
+    with admin.begin() as conn:
+        conn.execute(text(f"CREATE VIEW {view} AS SELECT 1 AS id, pg_sleep(60)::text AS x"))
+        conn.execute(text(f"GRANT SELECT ON {view} TO {pg.role}"))
+    cancelled = threading.Event()
+    timer = threading.Timer(1.0, cancelled.set)
+    runner = _runner(pg)
+    started = time.monotonic()
+    try:
+        timer.start()
+        with watch_for_cancel(cancelled.is_set, poll_s=0.2):
+            with contextlib.suppress(Exception):
+                runner.run_checks(
+                    table="slow_rows",
+                    schema=pg.schema,
+                    checks=[
+                        CheckSpec("expect_column_values_to_not_be_null", {"column": "x"}),
+                        CheckSpec("expect_column_values_to_not_be_null", {"column": "id"}),
+                    ],
+                )
+        elapsed = time.monotonic() - started
+        with admin.connect() as conn:
+            in_flight = conn.execute(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity"
+                    " WHERE usename = :role AND state = 'active'"
+                ),
+                {"role": pg.role},
+            ).scalar_one()
+    finally:
+        timer.cancel()
+        runner.close()
+        with admin.begin() as conn:
+            conn.execute(text(f"DROP VIEW {view}"))
+        admin.dispose()
+    assert elapsed < 15, elapsed
+    assert in_flight == 0
 
 
 def test_a_uniqueness_check_over_many_duplicates_is_one_linear_pass(pg: PgTarget) -> None:

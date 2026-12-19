@@ -25,6 +25,7 @@ from backend.app.core.errors import DataQError
 from backend.app.core.logging import get_logger
 from backend.app.datasources.base import CheckOutcome
 from backend.app.datasources.sql import is_sql_identifier
+from backend.app.datasources.statement_cancel import RunCancelledError, run_cancelled
 from backend.app.services.failure_classifier import safe_failure_reason
 
 log = get_logger(__name__)
@@ -623,6 +624,8 @@ class DqxJobs:
                 return payload
             if time.monotonic() > deadline:
                 raise TimeoutError("the dqx job did not finish in time")
+            if run_cancelled():
+                raise RunCancelledError
             sleep(_POLL_SECONDS)
 
 
@@ -683,7 +686,7 @@ def run_dqx_batch(
         payload = jobs.wait(run_id)
     except Exception as exc:
         if run_id is not None:
-            # Abandoned (timeout, sustained poll failure): stop the job so it stops billing.
+            # Abandoned (cancelled, timeout, sustained poll failure): stop it billing.
             _best_effort(jobs.cancel, run_id)
         reason = safe_failure_reason(exc)
         log.warning("dqx_batch_failed", error_type=type(exc).__name__, checks=len(specs))

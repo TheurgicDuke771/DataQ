@@ -82,6 +82,9 @@ class FakeSession:
     def close(self) -> None:
         self.closed = True
 
+    def get_bind(self) -> None:
+        return None
+
 
 def _sess(session: FakeSession) -> Session:
     """Type a ``FakeSession`` test double as ``Session`` for ``_run_suite``'s
