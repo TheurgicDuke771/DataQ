@@ -3039,7 +3039,9 @@ Open a suite and choose **Add check**. Pick a **category**, then the type, then 
 **Dry-run** previews pass/fail against live data without storing anything (expectations,
 aggregate, schema-drift, anomaly and PII-drift checks; not freshness, volume, comparison or DQX
 checks), and the **column
-profiler** (nulls, distinct count, min/max, top values) helps place thresholds.
+profiler** (nulls, distinct count, min/max, top values) helps place thresholds. On a
+**freshness** check in a suite a pipeline triggers, the editor also shows how often that
+pipeline lands and offers a fail threshold: its longest gap between successful runs plus 25%.
 
 Categories: *Column values*, *Table shape*, *Freshness*, *Volume*, *Aggregate*, *Schema*,
 *Anomaly*, *Privacy* (PII drift), *Custom SQL*, *Comparison*, plus *Snowflake DMF* on Snowflake
@@ -5343,6 +5345,7 @@ section below.
 ### Added
 
 - **The Triggers panel suggests pipeline ids.** The *Pipeline / DAG id* field lists the pipelines DataQ has already seen run for the chosen provider, and environment once one is picked, each with the environments it ran in. A typo there used to give a trigger that never fired, with nothing to report it. An id DataQ has not seen yet can still be typed in full.
+- **The freshness check editor suggests a threshold from the pipeline's cadence.** In a suite a pipeline triggers, a freshness check shows how often that pipeline lands and its longest gap between successful runs, and offers that gap plus 25% as the fail threshold in one click. With too few runs yet, it says so.
 - **Run detail shows how a comparison's schemas lined up.** A comparison check's Reconciliation panel now has a **Columns** section: the columns it compared, those only in the source or only in the target, and those on both sides that its column list left out. Before, these were only in the raw result.
 - **A suite's own failed alert destination shows on its Notifications panel.** When the last run alert to a suite's own Teams, Slack or email destination (its older per-suite value or the workspace default) failed, the panel names it with the reason, so anyone who can view the suite sees it without Admin → Overview. The suite's notification config in the REST API gains `deliveries`, the delivery state of each of those destinations, `never_attempted` included.
 - **A run alert whose delivery provably reached nothing is retried once in the same run.** When a Teams, Slack or webhook receiver could not be reached or answered 408, 429 or 503, or an SMTP server failed before taking the message or refused it for now (4xx), DataQ tries that destination again two seconds later and records the second attempt's outcome. A gateway error (500, 502, 504) or a timeout after the request went out is not retried, so a receiver that already posted the alert never posts it twice; nor are refusals, certificate failures, blocked hosts or missing secrets. No retry starts more than 20 seconds after the alert began sending, across all its channels. A destination that still fails is retried on the next run of the same failure, as before.

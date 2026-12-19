@@ -4642,7 +4642,9 @@ check, and a sample larger than the data is reported as a complete read.</p>
 <strong>Dry-run</strong> previews pass/fail against live data without storing anything (expectations,
 aggregate, schema-drift, anomaly and PII-drift checks; not freshness, volume, comparison or DQX
 checks), and the <strong>column
-profiler</strong> (nulls, distinct count, min/max, top values) helps place thresholds.</p>
+profiler</strong> (nulls, distinct count, min/max, top values) helps place thresholds. On a
+<strong>freshness</strong> check in a suite a pipeline triggers, the editor also shows how often that
+pipeline lands and offers a fail threshold: its longest gap between successful runs plus 25%.</p>
 <p>Categories: <em>Column values</em>, <em>Table shape</em>, <em>Freshness</em>, <em>Volume</em>, <em>Aggregate</em>, <em>Schema</em>,
 <em>Anomaly</em>, <em>Privacy</em> (PII drift), <em>Custom SQL</em>, <em>Comparison</em>, plus <em>Snowflake DMF</em> on Snowflake
 and <em>Databricks DQX</em> on Unity Catalog. A category is offered only where it can run (see the

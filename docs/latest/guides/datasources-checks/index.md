@@ -695,7 +695,9 @@ Open a suite and choose **Add check**. Pick a **category**, then the type, then 
 **Dry-run** previews pass/fail against live data without storing anything (expectations,
 aggregate, schema-drift, anomaly and PII-drift checks; not freshness, volume, comparison or DQX
 checks), and the **column
-profiler** (nulls, distinct count, min/max, top values) helps place thresholds.
+profiler** (nulls, distinct count, min/max, top values) helps place thresholds. On a
+**freshness** check in a suite a pipeline triggers, the editor also shows how often that
+pipeline lands and offers a fail threshold: its longest gap between successful runs plus 25%.
 
 Categories: *Column values*, *Table shape*, *Freshness*, *Volume*, *Aggregate*, *Schema*,
 *Anomaly*, *Privacy* (PII drift), *Custom SQL*, *Comparison*, plus *Snowflake DMF* on Snowflake
