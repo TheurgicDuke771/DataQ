@@ -4247,13 +4247,17 @@ below share.</p>
   self-generated certificate fails them.</li>
 <li><strong>Read only, UTC.</strong> Every session runs <code>SET SESSION TRANSACTION READ ONLY</code> and
   <code>time_zone = '+00:00'</code>, so <code>TIMESTAMP</code> values come back in UTC (<code>DATETIME</code> is read as UTC).</li>
-<li><strong>One exception:</strong> GX checks uniqueness on MySQL by copying the column into session temporary
-  tables, which a read-only transaction refuses. <em>Column values unique</em> therefore runs on its own
-  session without the read-only setting, and needs <code>CREATE TEMPORARY TABLES</code>. No SQL you wrote
-  runs there. Without the grant that one check errors.</li>
+<li><strong>Uniqueness stays read-only.</strong> DataQ counts <em>Column values unique</em> itself, in the read-only
+  session, so the login needs only <code>SELECT</code> and <code>SHOW VIEW</code>. The one exception is a uniqueness
+  check with options other than <code>column</code> and <code>mostly</code>, such as a <code>row_condition</code>: GX evaluates it
+  by copying the column into session temporary tables, which a read-only transaction refuses, so
+  it runs on its own session without the read-only setting and needs <code>CREATE TEMPORARY TABLES</code>.
+  No SQL you wrote runs there.</li>
 </ul>
 <div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">'dataq_reader'</span><span class="o">@</span><span class="s1">'%'</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">'…'</span><span class="p">;</span>
-<span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="k">SHOW</span><span class="w"> </span><span class="k">VIEW</span><span class="p">,</span><span class="w"> </span><span class="k">CREATE</span><span class="w"> </span><span class="k">TEMPORARY</span><span class="w"> </span><span class="n">TABLES</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">shop</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">'dataq_reader'</span><span class="o">@</span><span class="s1">'%'</span><span class="p">;</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="k">SHOW</span><span class="w"> </span><span class="k">VIEW</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">shop</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">'dataq_reader'</span><span class="o">@</span><span class="s1">'%'</span><span class="p">;</span>
+<span class="c1">-- only for uniqueness checks with a row_condition:</span>
+<span class="k">GRANT</span><span class="w"> </span><span class="k">CREATE</span><span class="w"> </span><span class="k">TEMPORARY</span><span class="w"> </span><span class="n">TABLES</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">shop</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">'dataq_reader'</span><span class="o">@</span><span class="s1">'%'</span><span class="p">;</span>
 </code></pre></div>
 <ul>
 <li><strong>Collation decides equality.</strong> Under the default case-insensitive collation, <code>'a'</code> and <code>'A'</code>
@@ -4664,6 +4668,11 @@ thresholds mean pass/fail.</p>
 <li><strong>Tolerance (<code>mostly</code>)</strong> is a fraction: <code>0.95</code> passes if 95% of rows conform. It moves the line
   at which the check passes; it does not change the unexpected-% the bands read, so a warn band
   below your tolerance can still warn on a passing run.</li>
+<li><strong>Uniqueness on the generic SQL engines</strong> (PostgreSQL, MySQL/MariaDB, Trino, SQL Server,
+  Athena, Redshift and BigQuery): DataQ counts <em>Column values unique</em> itself, in one <code>GROUP BY</code>
+  over the table, so its time grows with the table and not with the number of duplicates. Every
+  row that holds a duplicated value is unexpected; a null never is, and the unexpected-% is over
+  the non-null rows.</li>
 <li><strong>Negative rules:</strong> <em>Column values not in set</em>, <em>do not match regex</em>, <em>match none of a list of
   regexes</em>, and <em>Column values null</em> (for a column that must stay empty).</li>
 <li><strong>Across columns:</strong> <em>Compound columns unique</em> (a multi-column key), <em>Column A greater than

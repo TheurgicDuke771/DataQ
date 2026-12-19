@@ -2645,14 +2645,18 @@ Any MySQL 8 or MariaDB 10.6+ server, through the MIT-licensed PyMySQL driver.
   self-generated certificate fails them.
 - **Read only, UTC.** Every session runs `SET SESSION TRANSACTION READ ONLY` and
   `time_zone = '+00:00'`, so `TIMESTAMP` values come back in UTC (`DATETIME` is read as UTC).
-- **One exception:** GX checks uniqueness on MySQL by copying the column into session temporary
-  tables, which a read-only transaction refuses. *Column values unique* therefore runs on its own
-  session without the read-only setting, and needs `CREATE TEMPORARY TABLES`. No SQL you wrote
-  runs there. Without the grant that one check errors.
+- **Uniqueness stays read-only.** DataQ counts *Column values unique* itself, in the read-only
+  session, so the login needs only `SELECT` and `SHOW VIEW`. The one exception is a uniqueness
+  check with options other than `column` and `mostly`, such as a `row_condition`: GX evaluates it
+  by copying the column into session temporary tables, which a read-only transaction refuses, so
+  it runs on its own session without the read-only setting and needs `CREATE TEMPORARY TABLES`.
+  No SQL you wrote runs there.
 
   ```sql
   CREATE USER 'dataq_reader'@'%' IDENTIFIED BY '…';
-  GRANT SELECT, SHOW VIEW, CREATE TEMPORARY TABLES ON shop.* TO 'dataq_reader'@'%';
+  GRANT SELECT, SHOW VIEW ON shop.* TO 'dataq_reader'@'%';
+  -- only for uniqueness checks with a row_condition:
+  GRANT CREATE TEMPORARY TABLES ON shop.* TO 'dataq_reader'@'%';
   ```
 
 - **Collation decides equality.** Under the default case-insensitive collation, `'a'` and `'A'`
@@ -3065,6 +3069,11 @@ thresholds mean pass/fail.
 - **Tolerance (`mostly`)** is a fraction: `0.95` passes if 95% of rows conform. It moves the line
   at which the check passes; it does not change the unexpected-% the bands read, so a warn band
   below your tolerance can still warn on a passing run.
+- **Uniqueness on the generic SQL engines** (PostgreSQL, MySQL/MariaDB, Trino, SQL Server,
+  Athena, Redshift and BigQuery): DataQ counts *Column values unique* itself, in one `GROUP BY`
+  over the table, so its time grows with the table and not with the number of duplicates. Every
+  row that holds a duplicated value is unexpected; a null never is, and the unexpected-% is over
+  the non-null rows.
 - **Negative rules:** *Column values not in set*, *do not match regex*, *match none of a list of
   regexes*, and *Column values null* (for a column that must stay empty).
 - **Across columns:** *Compound columns unique* (a multi-column key), *Column A greater than
@@ -5449,6 +5458,7 @@ section below.
 - **The header no longer squeezes your name at phone widths.** Below 768 px the account button shows only your avatar; the name stays available to screen readers. On wider screens a long name is cut off with an ellipsis instead of wrapping.
 - **A check or a connection can be created from the keyboard.** The new-check category and expectation tiles and the new-connection source cards are buttons now: Tab reaches each one, it shows a focus ring, and Enter or Space picks it; focus then moves to the next step's heading. Before, they answered only a mouse click.
 - **Expanding a comparison check on Run detail keeps the table on screen.** The Reconciliation panel's counts made the results table about 500,000 px wide, so its counts and sample tables sat far off to the right. An expanded row on Run detail and on the run comparison is now as wide as the table's columns, and its sample tables scroll within it.
+- **A uniqueness check on a large table with many duplicates finishes in seconds.** On PostgreSQL, MySQL/MariaDB, Trino, SQL Server, Athena, Redshift and BigQuery, DataQ now counts *Column values unique* itself, in one `GROUP BY` over the table. Before, Great Expectations' query could rescan the duplicated values once for every row. On PostgreSQL a table of a few hundred thousand rows with many duplicates then ran past the query limit and held a worker the whole time. Results are unchanged. On MySQL and MariaDB the check also no longer needs `CREATE TEMPORARY TABLES`, unless it sets options other than `column` and `mostly`.
 - **A Databricks workspace whose host does not resolve now fails a run at once, instead of holding a worker for up to an hour.** A mistyped workspace URL or a deleted workspace used to be retried by the connector for 900 seconds on every request, and one run makes several, so its suite stayed running while the rest of the workspace queued. The connection test and the run now say the host name does not resolve, before the first attempt; behind an HTTPS proxy only the proxy resolves it, so that case is still retried. Every request to a Unity Catalog workspace, from the connection test, a run, the profiler or Great Expectations, now retries for at most 10 minutes, which still covers a stopped pro or classic SQL warehouse starting.
 - **An assistant asked why a pipeline failed can now say why.** The MCP `get_pipeline_status` tool returned each pipeline run's status but not the reason the orchestrator sent, though **Results → Pipeline runs** and `GET /api/v1/pipeline_runs` showed it. Each run now carries `failure_reason`: ADF's error message, or the `error` an Airflow or dbt callback posted. It is null when none was sent, as for an Airflow or dbt run seen only by polling.
 - **A comparison check that names its `columns` no longer reports a schema difference that isn't there.** Its `columns_only_in_source` and `columns_only_in_target` listed every shared column the check left out, so identical tables read as if their schemas differed, to a person and to an assistant reading the run through MCP. They now list only the columns that exist on one side, and a new `columns_not_compared` names the shared columns the check skipped. The column-grain error for "no shared column" now names the one-sided columns of both sides.
