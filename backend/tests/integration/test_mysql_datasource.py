@@ -340,7 +340,7 @@ def test_every_sql_capable_type_runs_with_the_expected_verdict(my: MyTarget) -> 
 
 def test_uniqueness_runs_off_the_read_only_session_and_reports_its_rows(my: MyTarget) -> None:
     """GX's MySQL uniqueness check builds session TEMPORARY tables, which a read-only transaction
-    refuses — it errored on every run until it got its own session (live-found)."""
+    refuses (live-found); DataQ's own count needs none."""
     [result] = _run(
         my,
         "Orders",
@@ -365,13 +365,16 @@ def test_uniqueness_follows_the_column_collation(my: MyTarget) -> None:
     assert result.success is False
 
 
-def test_without_the_temporary_table_grant_only_uniqueness_errors(my: MyTarget) -> None:
+def test_uniqueness_needs_no_temporary_table_grant(my: MyTarget) -> None:
+    """DataQ counts duplicates itself (#3106), in the read-only session, so the login needs no
+    CREATE TEMPORARY TABLES; GX's own uniqueness errored without it."""
     checks = [
         CheckSpec("expect_column_values_to_be_unique", {"column": "CustomerId"}),
         CheckSpec("expect_column_values_to_not_be_null", {"column": "email"}),
     ]
     unique, not_null = _run(my, "Orders", checks, config={"user": my.no_temp_user}).checks
-    assert unique.errored
+    assert not unique.errored, unique.error_message
+    assert unique.success is False
     assert not not_null.errored and not_null.success is False
 
 

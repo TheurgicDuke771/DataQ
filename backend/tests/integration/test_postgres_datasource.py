@@ -452,6 +452,47 @@ def test_a_cancel_stops_the_statement_in_flight(pg: PgTarget) -> None:
     assert in_flight == 0
 
 
+def test_a_uniqueness_check_over_many_duplicates_is_one_linear_pass(pg: PgTarget) -> None:
+    """GX counts duplicates with a per-row SubPlan once the duplicated values outgrow `work_mem`,
+    so its cost is rows times duplicated values: here about 10 s, against the role's own 3 s
+    limit, which DataQ keeps (#3106). The native GROUP BY reads the table once."""
+    assert TEST_DATABASE_URL is not None
+    admin = create_engine(TEST_DATABASE_URL)
+    table = f'"{pg.schema}".dup_keys'
+    with admin.begin() as conn:
+        conn.execute(
+            text(
+                f"CREATE TABLE {table} AS"
+                " SELECT g AS id, g % 20000 AS k FROM generate_series(1, 40000) g"
+            )
+        )
+        conn.execute(text(f"GRANT SELECT ON {table} TO {pg.role}"))
+        conn.execute(text(f"ANALYZE {table}"))
+        conn.execute(text(f"ALTER ROLE {pg.role} SET work_mem = '64kB'"))
+        conn.execute(text(f"ALTER ROLE {pg.role} SET statement_timeout = '3s'"))
+    runner = _runner(pg)
+    try:
+        [result] = runner.run_checks(
+            table="dup_keys",
+            schema=pg.schema,
+            checks=[CheckSpec("expect_column_values_to_be_unique", {"column": "k"})],
+            index_columns=["id"],
+        ).checks
+    finally:
+        runner.close()
+        with admin.begin() as conn:
+            conn.execute(text(f"ALTER ROLE {pg.role} RESET work_mem"))
+            conn.execute(text(f"ALTER ROLE {pg.role} RESET statement_timeout"))
+            conn.execute(text(f"DROP TABLE {table}"))
+        admin.dispose()
+    assert not result.errored, result.error_message
+    assert result.success is False
+    sample = result.sample_failures or {}
+    assert sample["unexpected_count"] == 40000
+    assert sample["unexpected_percent"] == 100.0
+    assert len(sample["unexpected_index_list"]) == 20
+
+
 def test_a_finished_run_leaves_no_server_session_open(pg: PgTarget) -> None:
     """GX builds a fresh engine per execution engine and never disposes it: each run used to
     leave one idle backend behind until garbage collection (live-found — three runs, three
