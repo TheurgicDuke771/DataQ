@@ -195,6 +195,9 @@ Server containers all run locally; `--profile demo` adds a seeded sample warehou
 - **Migrations are additive only**: no drop, rename or `NOT NULL` without a default in the
   release whose code needs it. An `ALTER` on a hot table can wait on a worker's lock; the
   recovery is in `deploy/README.md`.
-- **Remove demo fixtures** before customer-facing use. The local bootstrap seeds them, and a
-  restored database or seeded environment can carry them into a deployment.
+- **Remove demo fixtures** before customer-facing use. The contributor bootstrap
+  (`scripts/setup.sh`) seeds them, and a restored database or seeded environment can carry
+  them into a deployment. The prebuilt-image stack seeds none; its `--profile demo` sample
+  re-creates itself on every start with that profile, so delete it and start without the
+  profile.
 - Upgrades, backups and rollback: [Upgrade, back up & roll back](backup-restore-upgrade.md).
