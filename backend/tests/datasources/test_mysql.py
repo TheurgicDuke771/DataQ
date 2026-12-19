@@ -175,6 +175,10 @@ def test_mysql_failures_are_classified(message: str, category: FailureCategory, 
     assert is_auth_failure(exc) is auth
 
 
+#: A uniqueness check DataQ does not count itself (#3106), so GX's temp-table path still runs it.
+_GX_UNIQUE = CheckSpec("expect_column_values_to_be_unique", {"column": "b", "row_condition": "x"})
+
+
 class TestTempTableSplit:
     """The run path's routing, with the GX batch stubbed: which session each check lands on."""
 
@@ -195,7 +199,7 @@ class TestTempTableSplit:
         calls: list[tuple[bool, list[str]]] = []
         checks = [
             CheckSpec("expect_column_values_to_not_be_null", {"column": "a"}),
-            CheckSpec("expect_column_values_to_be_unique", {"column": "b"}),
+            _GX_UNIQUE,
             CheckSpec(CUSTOM_SQL_EXPECTATION_TYPE, {"unexpected_rows_query": "SELECT 1"}),
         ]
         outcome = self._runner(calls).run_checks(table="t", schema=None, checks=checks)
@@ -216,10 +220,31 @@ class TestTempTableSplit:
 
     def test_a_suite_of_only_the_type_never_opens_a_guarded_batch(self) -> None:
         calls: list[tuple[bool, list[str]]] = []
-        checks = [CheckSpec("expect_column_values_to_be_unique", {"column": "a"})]
-        outcome = self._runner(calls).run_checks(table="t", schema=None, checks=checks)
+        outcome = self._runner(calls).run_checks(table="t", schema=None, checks=[_GX_UNIQUE])
         assert calls == [(False, ["expect_column_values_to_be_unique"])]
         assert outcome.success is False
+
+    def test_a_uniqueness_check_dataq_counts_never_reaches_a_gx_batch(self) -> None:
+        calls: list[tuple[bool, list[str]]] = []
+        runner = self._runner(calls)
+        native: list[list[str]] = []
+
+        def fake_native(*, checks: list[CheckSpec], **_: Any) -> list[CheckOutcome]:
+            native.append([c.kwargs["column"] for c in checks])
+            return [CheckOutcome(c.expectation_type, success=True) for c in checks]
+
+        runner._run_native_unique = fake_native  # type: ignore[method-assign]
+        checks = [
+            CheckSpec("expect_column_values_to_be_unique", {"column": "a"}),
+            CheckSpec("expect_column_values_to_not_be_null", {"column": "a"}),
+            CheckSpec("expect_column_values_to_be_unique", {"column": "c", "mostly": 0.9}),
+        ]
+        outcome = runner.run_checks(table="t", schema=None, checks=checks)
+        assert native == [["a", "c"]]
+        assert calls == [(True, ["expect_column_values_to_not_be_null"])]
+        assert [o.expectation_type for o in outcome.checks] == [c.expectation_type for c in checks]
+        # The stubbed guarded batch passes, the native checks pass: the suite passes.
+        assert outcome.success is True
 
 
 def test_a_failed_engine_dispose_is_logged_not_raised() -> None:
