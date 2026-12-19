@@ -116,6 +116,7 @@ function ContractsTable({ contracts }: { contracts: Contract[] }) {
   ];
   return (
     <Table<Contract>
+      scroll={{ x: 'max-content' }}
       rowKey="id"
       columns={columns}
       dataSource={contracts}

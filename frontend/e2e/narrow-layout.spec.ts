@@ -48,4 +48,46 @@ test.describe('narrow layout (390px)', () => {
       await page.request.delete(`/api/v1/schedules/${id}`);
     }
   });
+
+  // Every main route fits the phone's width: whatever scrolls sideways does so inside its own
+  // scroller, never the page.
+  for (const route of [
+    '/dashboard',
+    '/assets',
+    '/connections',
+    '/suites',
+    '/suites/:id',
+    '/contracts',
+    '/results',
+    '/results/:id',
+    '/profile',
+    '/admin/settings',
+  ]) {
+    test(`${route} does not scroll the page sideways`, async ({ page }) => {
+      let path = route;
+      if (route === '/suites/:id') {
+        const suites = (await (await page.request.get('/api/v1/suites')).json()) as {
+          id: string;
+        }[];
+        path = `/suites/${suites[0].id}`;
+      } else if (route === '/results/:id') {
+        const runs = (await (await page.request.get('/api/v1/runs?limit=1')).json()) as {
+          id: string;
+        }[];
+        path = `/results/${runs[0].id}`;
+      }
+      await page.goto(path);
+      await expect(page.locator('main#dq-main h3, main#dq-main h4').first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      // The content area scrolls on its own (`main` is overflow: auto), so the document alone
+      // never overflows: measure both.
+      const overflow = await page.evaluate(() =>
+        [document.documentElement, document.querySelector('main#dq-main')]
+          .filter((el): el is HTMLElement => el instanceof HTMLElement)
+          .filter((el) => el.scrollWidth > el.clientWidth)
+          .map((el) => `${el.tagName.toLowerCase()} ${el.scrollWidth}px in ${el.clientWidth}px`),
+      );
+      expect(overflow).toEqual([]);
+    });
+  }
 });

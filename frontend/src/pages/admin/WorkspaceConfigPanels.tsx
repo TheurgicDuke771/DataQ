@@ -107,6 +107,7 @@ function SignInAccess({ config }: { config: WorkspaceConfig }) {
         />
       )}
       <Table<SignupAllowlist>
+        scroll={{ x: 'max-content' }}
         aria-label="Sign-in allowlists"
         size="small"
         pagination={false}

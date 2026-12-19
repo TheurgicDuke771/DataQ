@@ -104,10 +104,12 @@ function SimpleListItem({ children, actions, onClick, className, style }: Simple
               minWidth:0 the content shrinks to a sliver before the actions
               ever wrap (#692). */}
           <div style={{ flex: '1 1 auto', minWidth: 'min(100%, 180px)' }}>{children}</div>
+          {/* Wraps within the row once the actions alone are wider than it (a phone). */}
           <Flex
             align="center"
+            wrap
             gap={token.paddingSM}
-            style={{ flexShrink: 0, marginInlineStart: 'auto' }}
+            style={{ flexShrink: 0, maxWidth: '100%', marginInlineStart: 'auto' }}
           >
             {actions}
           </Flex>
