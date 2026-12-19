@@ -58,7 +58,9 @@ async function checkRoute(theme: Theme, page: Page, route: string, loaded: Loade
   await settle(page);
   // A dark scan that silently rendered light would pass for the wrong reason.
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-  const surface = theme === 'dark' ? `${route}@dark` : route;
+  // The phone project's scans are their own surfaces: its layout is not the desktop one.
+  const mobile = test.info().project.name === 'mobile' ? '@mobile' : '';
+  const surface = `${route}${theme === 'dark' ? '@dark' : ''}${mobile}`;
   const results = await new AxeBuilder({ page }).options({ ancestry: true }).analyze();
   const gated = filterGated(results.violations as AxeViolationLike[]);
   const records = toRecords(surface, gated);
