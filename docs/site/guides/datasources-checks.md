@@ -301,14 +301,18 @@ Any MySQL 8 or MariaDB 10.6+ server, through the MIT-licensed PyMySQL driver.
   self-generated certificate fails them.
 - **Read only, UTC.** Every session runs `SET SESSION TRANSACTION READ ONLY` and
   `time_zone = '+00:00'`, so `TIMESTAMP` values come back in UTC (`DATETIME` is read as UTC).
-- **One exception:** GX checks uniqueness on MySQL by copying the column into session temporary
-  tables, which a read-only transaction refuses. *Column values unique* therefore runs on its own
-  session without the read-only setting, and needs `CREATE TEMPORARY TABLES`. No SQL you wrote
-  runs there. Without the grant that one check errors.
+- **Uniqueness stays read-only.** DataQ counts *Column values unique* itself, in the read-only
+  session, so the login needs only `SELECT` and `SHOW VIEW`. The one exception is a uniqueness
+  check with options other than `column` and `mostly`, such as a `row_condition`: GX evaluates it
+  by copying the column into session temporary tables, which a read-only transaction refuses, so
+  it runs on its own session without the read-only setting and needs `CREATE TEMPORARY TABLES`.
+  No SQL you wrote runs there.
 
   ```sql
   CREATE USER 'dataq_reader'@'%' IDENTIFIED BY '…';
-  GRANT SELECT, SHOW VIEW, CREATE TEMPORARY TABLES ON shop.* TO 'dataq_reader'@'%';
+  GRANT SELECT, SHOW VIEW ON shop.* TO 'dataq_reader'@'%';
+  -- only for uniqueness checks with a row_condition:
+  GRANT CREATE TEMPORARY TABLES ON shop.* TO 'dataq_reader'@'%';
   ```
 
 - **Collation decides equality.** Under the default case-insensitive collation, `'a'` and `'A'`
@@ -721,6 +725,11 @@ thresholds mean pass/fail.
 - **Tolerance (`mostly`)** is a fraction: `0.95` passes if 95% of rows conform. It moves the line
   at which the check passes; it does not change the unexpected-% the bands read, so a warn band
   below your tolerance can still warn on a passing run.
+- **Uniqueness on the generic SQL engines** (PostgreSQL, MySQL/MariaDB, Trino, SQL Server,
+  Athena, Redshift and BigQuery): DataQ counts *Column values unique* itself, in one `GROUP BY`
+  over the table, so its time grows with the table and not with the number of duplicates. Every
+  row that holds a duplicated value is unexpected; a null never is, and the unexpected-% is over
+  the non-null rows.
 - **Negative rules:** *Column values not in set*, *do not match regex*, *match none of a list of
   regexes*, and *Column values null* (for a column that must stay empty).
 - **Across columns:** *Compound columns unique* (a multi-column key), *Column A greater than

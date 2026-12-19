@@ -36,9 +36,11 @@ from backend.app.datasources.base import (
     ValueSignalGate,
 )
 from backend.app.datasources.monitors import AGGREGATE, FRESHNESS, VOLUME, run_monitors_over_engine
+from backend.app.datasources.native_unique import evaluate_unique, is_native_unique
 from backend.app.datasources.query_timeout import query_timeout_s
 from backend.app.datasources.sql import (
     LazyEngine,
+    core_table,
     is_sql_identifier,
     object_type,
     quotes_reserved,
@@ -639,6 +641,90 @@ class GenericSqlCheckRunner:
             # An engine with no default schema refuses an unqualified target here, with its own
             # message, rather than in a driver error once the session is open.
             _ = self._config.default_schema
+        native = [i for i, spec in enumerate(checks) if is_native_unique(spec)]
+        if not native:
+            return self._run_gx_checks(
+                table=table,
+                schema=schema,
+                checks=checks,
+                index_columns=index_columns,
+                value_signal_gate=value_signal_gate,
+            )
+        by_position = dict(
+            zip(
+                native,
+                self._run_native_unique(
+                    table=table,
+                    schema=schema,
+                    checks=[checks[i] for i in native],
+                    index_columns=index_columns,
+                    value_signal_gate=value_signal_gate,
+                ),
+                strict=True,
+            )
+        )
+        rest = [i for i in range(len(checks)) if i not in by_position]
+        success = all(by_position[i].success for i in native)
+        if rest:
+            outcome = self._run_gx_checks(
+                table=table,
+                schema=schema,
+                checks=[checks[i] for i in rest],
+                index_columns=index_columns,
+                value_signal_gate=value_signal_gate,
+            )
+            success = success and outcome.success
+            by_position.update(zip(rest, outcome.checks, strict=True))
+        return SuiteOutcome(success=success, checks=[by_position[i] for i in range(len(checks))])
+
+    def _run_native_unique(
+        self,
+        *,
+        table: str,
+        schema: str | None,
+        checks: list[CheckSpec],
+        index_columns: list[str] | None,
+        value_signal_gate: ValueSignalGate | None,
+    ) -> list[CheckOutcome]:
+        """The uniqueness checks GX would plan as a per-row SubPlan (#3106), one connection.
+
+        The target is probed first, so a missing table fails the run as GX's asset check does,
+        while a missing column stays that check's error."""
+        from sqlalchemy import false, literal, select
+
+        from backend.app.datasources import gx_runner
+
+        engine = self._engine.get()
+        target = core_table(
+            table=table,
+            schema=schema or self._config.default_schema,
+            catalog=None,
+            dialect=engine.dialect,
+        )
+        with engine.connect() as conn:
+            conn.execute(select(literal(1)).select_from(target).where(false())).all()
+            return [
+                evaluate_unique(
+                    conn,
+                    target=target,
+                    spec=spec,
+                    index_columns=index_columns,
+                    value_signal_gate=value_signal_gate,
+                    value_signal_summary=gx_runner._value_signal_summary_by_column,
+                    population_row_cap=gx_runner._VALUE_SIGNAL_SUMMARY_ROW_CAP,
+                )
+                for spec in checks
+            ]
+
+    def _run_gx_checks(
+        self,
+        *,
+        table: str,
+        schema: str | None,
+        checks: list[CheckSpec],
+        index_columns: list[str] | None,
+        value_signal_gate: ValueSignalGate | None,
+    ) -> SuiteOutcome:
         temp_types = self._spec.temp_table_types
         writable = [i for i, spec in enumerate(checks) if spec.expectation_type in temp_types]
         if not writable:
