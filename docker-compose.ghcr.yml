@@ -254,13 +254,14 @@ services:
       local-ca:
         condition: service_completed_successfully
 
-  # One-shot: migrate to head THEN seed the dev user + probe fixtures + demo data (seed_dev is
-  # idempotent, safe to re-run on every `up`). api/worker gate on its successful completion so the
-  # stack never serves an un-migrated/empty schema.
+  # One-shot: migrate to head, then create the user row for the sign-in address and nothing
+  # else, so what an operator deletes stays deleted across restarts and upgrades. Sample data
+  # is `--profile demo` alone. api/worker gate on its successful completion so the stack never
+  # serves an un-migrated schema.
   migrate:
     image: *backend-image
     restart: "no"
-    command: sh -c "cd backend && alembic upgrade head && cd .. && python -m backend.scripts.seed_dev"
+    command: sh -c "cd backend && alembic upgrade head && cd .. && python -m backend.scripts.seed_operator"
     environment: *app-env
     volumes: *app-volumes
     depends_on:
