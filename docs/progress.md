@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 23 (2026-12-19): the weekly milestones: 0 · v1.5: 13 (the 6 unscheduled, 4 campaign findings that wait on an owner decision or a design, and 3 from the UI pass: the rest of #3120, #3122 and #3123) · Parked (blocked on cloud infrastructure): 10. |
+| **Open issues** | 21 (2026-12-19): the weekly milestones: 0 · v1.5: 11 (the 6 unscheduled, 4 campaign findings that wait on an owner decision or a design, and the rest of #3120 from the UI pass) · Parked (blocked on cloud infrastructure): 10. |
 
 ## Before kickoff (2026-12-10)
 
@@ -161,6 +161,13 @@ workspace. Every finding was fixed in its own PR or filed.
 | ✅ | A comparison's Reconciliation panel lists its schema diff: compared, one-sided and not-compared columns ([#3121](https://github.com/TheurgicDuke771/DataQ/issues/3121)) | [#3133](https://github.com/TheurgicDuke771/DataQ/pull/3133) |
 | ✅ | The pipeline-runs *Failure reason* sits next to *Status* (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3134](https://github.com/TheurgicDuke771/DataQ/pull/3134) |
 | ✅ | The inventory sweep's broken-connection test commits its setup and runs both orders; it flaked when the broken connection came first ([#3135](https://github.com/TheurgicDuke771/DataQ/issues/3135), found in CI here) | [#3136](https://github.com/TheurgicDuke771/DataQ/pull/3136) |
+| ✅ | A dialog opened from a menu returns focus to the menu's button; every menu goes through a shared `Dropdown` (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3138](https://github.com/TheurgicDuke771/DataQ/pull/3138) |
+| ✅ | Position-only table rows are keyed without antd's deprecated index argument, at four tables, with an ESLint rule against it (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3139](https://github.com/TheurgicDuke771/DataQ/pull/3139) |
+| ✅ | A schedule's *Status* switch stays in view at phone widths: *Status* and Remove are pinned right (part of [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120)) | [#3140](https://github.com/TheurgicDuke771/DataQ/pull/3140) |
+| ✅ | The Triggers panel suggests the pipeline ids DataQ has seen run, per provider and env (part of [#3122](https://github.com/TheurgicDuke771/DataQ/issues/3122)) | [#3141](https://github.com/TheurgicDuke771/DataQ/pull/3141) |
+| ✅ | The freshness check editor shows the bound pipeline's cadence and offers its fail threshold ([#3122](https://github.com/TheurgicDuke771/DataQ/issues/3122)) | [#3142](https://github.com/TheurgicDuke771/DataQ/pull/3142) |
+| ✅ | Four routes no longer overflow `main` sideways at 390 px; a wide allowlist or contract table scrolls inside its card ([#3143](https://github.com/TheurgicDuke771/DataQ/issues/3143)) | [#3144](https://github.com/TheurgicDuke771/DataQ/pull/3144) |
+| ✅ | A phone-width Playwright project (Pixel 7) runs the layout spec and the axe scan on every PR ([#3123](https://github.com/TheurgicDuke771/DataQ/issues/3123)) | [#3145](https://github.com/TheurgicDuke771/DataQ/pull/3145) |
 
 Filed, waiting on an owner decision or a design: [#3102](https://github.com/TheurgicDuke771/DataQ/issues/3102) (anomaly checks on row counts,
 freshness and per-period metrics have no spread floor), [#3104](https://github.com/TheurgicDuke771/DataQ/issues/3104) (the prebuilt-image stack
@@ -172,8 +179,9 @@ parity audit) found no broken call and no page overflow. It filed [#3115](https:
 comparison row that widens Run detail to ~500,000 px, and new-check tiles that a keyboard
 cannot reach. The rest are phone-width layout fixes, two parity gaps, and a phone-width e2e
 project.
-All are fixed except the rest of #3120, #3122 (a pipeline-id picker and a cadence hint) and
-#3123 (the phone-width e2e project).
+Building #3123 found [#3143](https://github.com/TheurgicDuke771/DataQ/issues/3143) (four routes overflow at 390 px), now fixed. All are
+fixed except #3120's tap targets (meets AA; 44 px is an app-wide choice, filed for a decision on
+the issue).
 
 ## Updating this file
 
