@@ -28,6 +28,7 @@ import {
   updateCheck,
   WITHHELD_VALUE,
 } from '../api/suites';
+import { FreshnessCadenceHint } from '../components/checks/FreshnessCadenceHint';
 import { buildCheckPayload, configToForm } from '../components/checks/checkForm';
 import {
   ConfigFieldItem,
@@ -402,6 +403,7 @@ function CheckEditForm({
         )}
 
         {!spec?.noThresholds && <SeverityThresholdFields monitor={spec?.thresholds} />}
+        {suiteId && spec?.kind === 'freshness' && <FreshnessCadenceHint suiteId={suiteId} />}
 
         {!isComparison && (
           <Form.Item>

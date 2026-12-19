@@ -2,6 +2,7 @@ import { DownloadOutlined } from '@ant-design/icons';
 import { App, Button, Descriptions, Flex, Table, Typography } from 'antd';
 import { useState } from 'react';
 
+import { positionKey } from '../../utils/positionKey';
 import { downloadComparisonReport, type Result } from '../../api/runs';
 
 /** The comparison bucket keys, in stable display order (ADR 0015 §4). */
@@ -140,7 +141,7 @@ export function ComparisonResultDetail({ runId, result }: { runId: string; resul
             <Typography.Text type="secondary">{label} (sample)</Typography.Text>
             <Table
               size="small"
-              rowKey={(_, i) => `${key}-${i}`}
+              rowKey={positionKey(rows, `${key}-`)}
               pagination={false}
               scroll={{ x: 'max-content' }}
               columns={columns.map((c) => ({

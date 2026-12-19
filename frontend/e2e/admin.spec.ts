@@ -61,6 +61,33 @@ test.describe('Admin control centre', () => {
     ).toBeVisible();
   });
 
+  test('a long sign-in allowlist wraps its values instead of widening the table', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route('**/api/v1/admin/workspace-config', async (route) => {
+      const response = await route.fetch();
+      const config = (await response.json()) as {
+        signup_allowlists: { values: string[] }[];
+      };
+      config.signup_allowlists[0].values = Array.from(
+        { length: 30 },
+        (_, i) => `person-${i}@example.org`,
+      );
+      await route.fulfill({ response, json: config });
+    });
+    await page.goto('/admin/settings');
+    const scroller = page
+      .getByRole('table', { name: 'Sign-in allowlists' })
+      .locator('xpath=ancestor::div[contains(@class, "ant-table-content")]');
+    await expect(page.getByText('person-29@example.org')).toBeVisible();
+    const { scrollWidth, clientWidth } = await scroller.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  });
+
   test('deep-links straight into a sub-page and switches tabs by URL', async ({ page }) => {
     await page.goto('/admin/suites');
     await expect(page.getByRole('tab', { name: 'Suites' })).toHaveAttribute(

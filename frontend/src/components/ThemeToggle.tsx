@@ -1,8 +1,9 @@
 import { CheckOutlined, DesktopOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons';
-import { Button, Dropdown, Tooltip } from 'antd';
+import { Button, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ReactNode } from 'react';
 
+import { Dropdown } from './shared/Dropdown';
 import { useThemeMode } from '../themeMode/useThemeMode';
 import type { ThemeModePreference } from '../themeMode/themeModeContext';
 
