@@ -97,7 +97,15 @@ def _seed(db: str, hidden: str) -> list[str]:
     ]
 
 
-@pytest.fixture(scope="module", params=_URLS or ["unset"])
+def _server_id(url: str) -> str:
+    """The test ID of one server: its host and port, never the admin URL's credentials."""
+    parsed = make_url(url)
+    return f"{parsed.host}:{parsed.port or 3306}"
+
+
+@pytest.fixture(
+    scope="module", params=_URLS or ["unset"], ids=[_server_id(u) for u in _URLS] or ["unset"]
+)
 def my(request: pytest.FixtureRequest) -> Iterator[MyTarget]:
     raw_url = make_url(request.param)
     sslmode = raw_url.query.get("dq_sslmode", "require")
