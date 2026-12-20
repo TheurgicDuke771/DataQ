@@ -342,6 +342,8 @@ def test_volume_above_ceiling_is_excess_pct() -> None:
         ({"min_rows": True}, "min_rows must be a whole number"),
         ({"max_rows": 2.5}, "max_rows must be a whole number"),
         ({"min_rows": "many"}, "min_rows must be a whole number"),
+        ({"max_rows": float("inf")}, "max_rows must be a whole number"),
+        ({"min_rows": float("nan")}, "min_rows must be a whole number"),
     ],
 )
 def test_volume_bad_range_raises_naming_the_key(config: dict[str, object], message: str) -> None:
