@@ -1,5 +1,6 @@
 # The pinned client generator (#1829). scripts/generate-dataq-client.py runs it in its own
 # throwaway environment (uvx), never beside the backend: 0.29.x requires httpx<0.29, which the
 # backend's httpx pin rules out. Staying on 0.29.x keeps the published client on httpx (0.30
-# switches it to httpx2). CI audits this file on its own.
+# switches it to httpx2). Its dependencies resolve as of DEPENDENCIES_AS_OF in that script; CI audits
+# that same resolution.
 openapi-python-client==0.29.1     # MIT — generates src/dataq_client/generated from the OpenAPI spec

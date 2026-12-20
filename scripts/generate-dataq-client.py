@@ -2,6 +2,7 @@
 
     python scripts/generate-dataq-client.py          # rewrite packages/dataq-client/.../generated
     python scripts/generate-dataq-client.py --check  # fail if the committed client is stale
+    python scripts/generate-dataq-client.py --requirements OUT  # the generator's env, for pip-audit
 
 The spec is `docs/site/reference/openapi.json`, itself checked against the app in CI, so a route
 change must regenerate both. Generation runs into a temporary directory and is compared file by
@@ -10,7 +11,8 @@ file, so `--check` never touches the tree.
 The generator (pinned in packages/dataq-client/generator.txt) runs through `uvx` in an environment
 of its own, since its httpx range excludes the backend's. Its post-hooks format with ruff, so that
 environment gets the ruff version uv.lock pins: the output must not depend on which ruff the
-generator happens to resolve.
+generator happens to resolve. Everything else in it resolves as of a fixed date, so the same
+releases run everywhere until that date is moved.
 """
 
 from __future__ import annotations
@@ -28,6 +30,10 @@ PACKAGE = ROOT / "packages" / "dataq-client"
 TARGET = PACKAGE / "src" / "dataq_client" / "generated"
 SPEC = ROOT / "docs" / "site" / "reference" / "openapi.json"
 GENERATOR_PIN = PACKAGE / "generator.txt"
+# The generator's dependencies resolve to the newest releases uploaded before this. Move it when the
+# audit names one of them or the pin needs a later release; keep it a week or more in the past, so a
+# compromised release has had time to be found.
+DEPENDENCIES_AS_OF = "2026-12-13T00:00:00Z"
 
 
 def generator_requirement() -> str:
@@ -52,6 +58,11 @@ def _generate(into: Path) -> None:
     subprocess.run(  # noqa: S603  # nosec B603 B607 — fixed argv, no shell
         [  # noqa: S607 — uvx from uv, which every env this runs in has (ADR 0054)
             "uvx",
+            "--exclude-newer",
+            DEPENDENCIES_AS_OF,
+            # Pinned by uv.lock instead, whose ruff may be newer than the date.
+            "--exclude-newer-package",
+            "ruff=false",
             "--from",
             generator_requirement(),
             "--with",
@@ -74,6 +85,32 @@ def _generate(into: Path) -> None:
     )
 
 
+def _write_requirements(out: Path) -> None:
+    """The releases `_generate` runs, hashed: what the audit must cover, not a later resolution."""
+    subprocess.run(  # noqa: S603  # nosec B603 B607 — fixed argv, no shell
+        [  # noqa: S607 — uv, which every env this runs in has (ADR 0054)
+            "uv",
+            "pip",
+            "compile",
+            "--quiet",
+            "--no-config",
+            "--upgrade",  # ignore the versions in an OUT that already exists
+            "--exclude-newer",
+            DEPENDENCIES_AS_OF,
+            "--exclude-newer-package",
+            "ruff=false",
+            "--generate-hashes",
+            "--output-file",
+            str(out),
+            str(GENERATOR_PIN),
+            "-",
+        ],
+        check=True,
+        input=f"ruff=={locked_ruff()}\n",
+        text=True,
+    )
+
+
 def _differences(left: Path, right: Path) -> list[str]:
     compared = filecmp.dircmp(left, right, ignore=["__pycache__", ".ruff_cache"])
     found = [f"only in the fresh client: {n}" for n in compared.left_only]
@@ -85,6 +122,11 @@ def _differences(left: Path, right: Path) -> list[str]:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["--requirements"]:
+        if len(sys.argv) != 3:
+            raise SystemExit("--requirements takes the file to write")
+        _write_requirements(Path(sys.argv[2]))
+        return 0
     check = "--check" in sys.argv[1:]
     with tempfile.TemporaryDirectory() as tmp:
         fresh = Path(tmp) / "generated"
