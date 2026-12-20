@@ -3,11 +3,14 @@
 import json
 from typing import Any
 
-from backend.app.core.errors import jsonable_errors
+import pytest
+
+from backend.app.core.errors import error_envelope, jsonable_errors
 
 
-def _dumps(value: Any) -> str:
-    return json.dumps(value)  # raises TypeError if anything non-JSON survives
+def _dumps(value: Any) -> bytes:
+    """As `JSONResponse` renders: raises if anything the response cannot carry survives."""
+    return json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
 
 
 def test_plain_scalars_pass_through() -> None:
@@ -45,3 +48,27 @@ def test_arbitrary_object_is_stringified() -> None:
     out = jsonable_errors({"x": Weird()})
     _dumps(out)
     assert out == {"x": "weird!"}
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        (float("nan"), "nan"),
+        (float("inf"), "inf"),
+        (float("-inf"), "-inf"),
+        ("\ud800", "\\ud800"),
+        (ValueError("\udfff"), "\\udfff"),
+    ],
+)
+def test_a_value_no_response_can_carry_is_spelled_out(value: object, shown: str) -> None:
+    out = jsonable_errors([{"input": value}])
+    _dumps(out)
+    assert out == [{"input": shown}]
+
+
+def test_the_envelope_is_encodable_whatever_it_quotes() -> None:
+    """`DataQError` carries caller values in its message and detail, not only pydantic's errors."""
+    body = error_envelope("x", "kind '\ud800' 🦄", {"\ud800": float("nan"), "ok": [1.5, "é"]})
+    _dumps(body)
+    assert body["error"]["message"] == "kind '\\ud800' 🦄"
+    assert body["error"]["detail"] == {"\\ud800": "nan", "ok": [1.5, "é"]}

@@ -12,6 +12,7 @@ from typing import Any
 import yaml
 
 from backend.app.core.errors import DataQError
+from backend.app.core.jsonsafe import text_problem
 
 #: Deeper than any suite document nests (document → checks → check → config → list →
 #: mapping is 6), and far below the depth at which PyYAML's recursive composer fails.
@@ -124,12 +125,10 @@ def _check_json_compatible(value: Any, path: str) -> None:
             )
         return
     if isinstance(value, str):
-        # A "\0" escape in a quoted scalar becomes a real NUL here, after the request
-        # body's own NUL check has already run.
-        if "\x00" in value:
-            raise SuiteDocumentYamlInvalidError(
-                f"{path}: NUL (\\x00) characters are not allowed", detail={"path": path}
-            )
+        # A "\0" or "\ud800" escape in a quoted scalar becomes the real character here,
+        # after the request body's own check has already run.
+        if problem := text_problem(value):
+            raise SuiteDocumentYamlInvalidError(f"{path}: {problem}", detail={"path": path})
         return
     if isinstance(value, list):
         for index, item in enumerate(value):

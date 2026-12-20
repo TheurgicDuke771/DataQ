@@ -85,6 +85,7 @@ def test_scalars_follow_json_rules_not_yaml_1_1(written: str, value: object) -> 
         ('a: "x\\0y"', "NUL"),
         ('"k\\0": 1', "NUL"),
         ("a: 1e999", "NaN and infinity"),
+        ('a: "\\ud800"', "unpaired surrogate"),
     ],
 )
 def test_refuses_what_json_cannot_express(text: str, fragment: str) -> None:

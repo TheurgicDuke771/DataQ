@@ -21,6 +21,50 @@ def bytes_to_hex(value: bytes | bytearray | memoryview) -> str:
     return value.hex()
 
 
+def text_problem(text: str) -> str | None:
+    """Why Postgres cannot store ``text`` (and, for a surrogate, why no response can carry it)."""
+    if "\x00" in text:
+        return "NUL (\\x00) characters are not allowed"
+    try:
+        text.encode()
+    except UnicodeEncodeError:  # JSON can spell one: "\ud800"
+        return "unpaired surrogate characters are not allowed"
+    return None
+
+
+def unstorable_value(value: Any, path: str = "") -> tuple[str, str] | None:
+    """The first value within a parsed request that Postgres cannot store: ``(path, reason)``.
+
+    Python's JSON parser takes ``NaN`` and reads ``1e400`` as infinity; JSONB holds neither.
+    """
+    reason: str | None = None
+    if isinstance(value, str):
+        reason = text_problem(value)
+    elif isinstance(value, float):
+        reason = None if math.isfinite(value) else "NaN and infinity are not allowed"
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            # A bad key is reported at its parent: the path itself has to be printable.
+            if isinstance(key, str) and (reason := text_problem(key)):
+                break
+            if found := unstorable_value(item, f"{path}.{key}" if path else str(key)):
+                return found
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for index, item in enumerate(value):
+            if found := unstorable_value(item, f"{path}[{index}]"):
+                return found
+    return (path, reason) if reason else None
+
+
+def unstorable_message(value: Any) -> str | None:
+    """`unstorable_value` as one line for the caller, or ``None`` when all of it can be stored."""
+    found = unstorable_value(value)
+    if found is None:
+        return None
+    path, reason = found
+    return f"{path}: {reason}" if path else reason
+
+
 def sanitize_json(value: Any) -> Any:
     """Recursively coerce numpy scalars to native Python and replace non-finite
     floats with ``None``; leave the rest intact.
