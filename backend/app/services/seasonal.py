@@ -227,6 +227,9 @@ class YearlyScore:
     #: ``|value - centre| / spread`` is the z-score.
     centre: float | None = None
     spread: float | None = None
+    #: The spread the history alone gave, and the floor it is never taken below (#3102).
+    raw_spread: float | None = None
+    spread_floor: float = 0.0
     degenerate: bool = False
     #: Set when the run's day is inside a declared period.
     declared: DeclaredEffect | None = None
@@ -452,6 +455,9 @@ class History:
             # The earlier years did not agree exactly on how big this time of year is; that
             # disagreement is uncertainty about what to expect, on top of ordinary noise.
             spread = math.hypot(spread, statistics.stdev(ratios) * level)
+        raw_spread = spread
+        floor = self._params.spread_floor_at(centre)
+        spread = max(spread, floor)
         # A series that repeats exactly leaves a spread of rounding error, not of data:
         # dividing by it would turn a difference in the fifteenth decimal into a verdict.
         negligible = _NEGLIGIBLE * max(1.0, abs(expected))
@@ -471,6 +477,8 @@ class History:
             z_score=z_score,
             centre=centre,
             spread=spread,
+            raw_spread=raw_spread,
+            spread_floor=floor,
             degenerate=degenerate,
             declared=effect,
             excluded_from_level=excluded,
@@ -513,6 +521,9 @@ class History:
         spread = noise * factor if factor > 0 else noise
         if len(ratios) > 1:
             spread = math.hypot(spread, statistics.stdev(ratios) * level)
+        raw_spread = spread
+        floor = self._params.spread_floor_at(expected)
+        spread = max(spread, floor)
         if effect is not None:
             effect = DeclaredEffect(
                 entry=effect.entry,
@@ -539,6 +550,8 @@ class History:
             z_score=z_score,
             centre=expected,
             spread=spread,
+            raw_spread=raw_spread,
+            spread_floor=floor,
             degenerate=degenerate,
             declared=effect,
             basis="runs",

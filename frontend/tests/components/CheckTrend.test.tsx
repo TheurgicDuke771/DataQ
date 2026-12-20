@@ -190,6 +190,36 @@ describe('CheckTrend', () => {
     expect(screen.getByText(/3 points/)).toBeInTheDocument();
   });
 
+  it('draws the band at the spread floor when the history barely moves, and says so', async () => {
+    mockHistory.mockResolvedValue([
+      { run_id: 'r1', status: 'pass', metric_value: 0.5, created_at: '2026-06-10T00:00:00Z' },
+    ]);
+    mockBaseline.mockResolvedValue({
+      kind: 'anomaly',
+      captured_at: '2026-06-10T00:00:00Z',
+      baseline: {
+        version: 1,
+        target_metric: 'row_count',
+        observations: [
+          { ts: '2026-06-08T00:00:00Z', value: 1000 },
+          { ts: '2026-06-09T00:00:00Z', value: 1000 },
+          { ts: '2026-06-10T00:00:00Z', value: 1000 },
+        ],
+      },
+    });
+    render(
+      <CheckTrend
+        suiteId="s1"
+        check={{ ...anomalyCheck, config: { target_metric: 'row_count' } }}
+      />,
+    );
+
+    // A steady 1000 has no spread of its own; the 0.2% default floor gives σ = 2, as the backend
+    // scores it, instead of a zero-width band.
+    expect(await screen.findByText(/σ=2\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/the spread floor; the history’s own is 0\.00/)).toBeInTheDocument();
+  });
+
   it('computes the seasonal anomaly band from only the current UTC weekday, mirroring eligible_values', async () => {
     // Pin "now" to a Friday (UTC) so the weekday filter is deterministic.
     vi.useFakeTimers({ toFake: ['Date'] });
