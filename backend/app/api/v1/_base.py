@@ -9,6 +9,7 @@ from typing import Annotated, Any, Final, Protocol
 from fastapi import Response
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+from backend.app.core.jsonsafe import unstorable_message
 from backend.app.db.models import TAG_NAME_MAX_LENGTH
 from backend.app.services import paging
 
@@ -94,9 +95,20 @@ class ApiRequestModel(ApiModel):
     A model used to shape BOTH directions (e.g. a suite's export document, also
     accepted back on import) is not a request model here — split into a
     request-only variant instead of subclassing this for a response.
+
+    It also refuses, naming the field, what JSON text can spell and Postgres cannot
+    store: NaN, infinity (``1e400``) and an unpaired surrogate. Not on `ApiModel`: a
+    response holding a NaN serializes it as null, and must not become a 500.
     """
 
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_unstorable(cls, data: Any) -> Any:
+        if problem := unstorable_message(data):
+            raise ValueError(problem)
+        return data
 
 
 def updated_by_email(db: Any, row: Any) -> str | None:

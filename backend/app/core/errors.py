@@ -1,3 +1,4 @@
+import math
 from typing import Any
 
 from fastapi import FastAPI, Request, status
@@ -47,8 +48,12 @@ class SafeMonitorError(Exception):
 
 
 def error_envelope(code: str, message: str, detail: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The one shape of an error body. It quotes what the caller sent, so it is made encodable here:
+    a body that fails to encode turns the 4xx into a 500."""
     return ErrorResponse(
-        error=ErrorBody(code=code, message=message, detail=detail or {})
+        error=ErrorBody(
+            code=code, message=_encodable(message), detail=jsonable_errors(detail or {})
+        )
     ).model_dump()
 
 
@@ -69,19 +74,29 @@ async def _http_exception_handler(_request: Request, exc: Exception) -> JSONResp
     )
 
 
+def _encodable(text: str) -> str:
+    """``text`` with an unpaired surrogate, which UTF-8 cannot carry, spelled as its escape."""
+    return text.encode("utf-8", "backslashreplace").decode()
+
+
 def jsonable_errors(value: Any) -> Any:
     """Coerce a Pydantic error structure to JSON-safe types. `exc.errors()` is
     not JSON-clean: `ctx` can carry live exception objects (e.g. the ValueError
     a model_validator raised) and `input` echoes the raw payload, which can hold
-    non-JSON scalars (#371). Stringify anything that isn't plainly serializable.
+    non-JSON scalars (#371), NaN and infinity among them. Stringify anything that
+    isn't plainly serializable.
     """
-    if value is None or isinstance(value, (str, int, float, bool)):
+    if isinstance(value, str):
+        return _encodable(value)
+    if value is None or isinstance(value, (int, bool)):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
         return value
     if isinstance(value, dict):
-        return {str(k): jsonable_errors(v) for k, v in value.items()}
+        return {_encodable(str(k)): jsonable_errors(v) for k, v in value.items()}
     if isinstance(value, (list, tuple, set, frozenset)):
         return [jsonable_errors(v) for v in value]
-    return str(value)
+    return _encodable(str(value))
 
 
 async def _validation_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
@@ -91,7 +106,7 @@ async def _validation_exception_handler(_request: Request, exc: Exception) -> JS
         content=error_envelope(
             "validation_error",
             "Request validation failed",
-            {"errors": jsonable_errors(exc.errors())},
+            {"errors": exc.errors()},
         ),
     )
 

@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backend.app.core.jsonsafe import sanitize_json
+from backend.app.core.jsonsafe import sanitize_json, unstorable_message, unstorable_value
 
 
 def test_nan_becomes_none() -> None:
@@ -419,3 +419,28 @@ def test_datetime64_edges() -> None:
     assert sanitize_json(np.datetime64("2026-09", "M")) == "2026-09-01"
     # Beyond datetime's range: numpy's own spelling rather than a crash.
     assert sanitize_json(np.datetime64("12000-01-01T00:00:00", "s")) == "12000-01-01T00:00:00"
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ({"a": {"b": [1, float("nan")]}}, "a.b[1]: NaN and infinity are not allowed"),
+        ({"max": float("-inf")}, "max: NaN and infinity are not allowed"),
+        ({"a": ["ok", "\x00"]}, "a[1]: NUL (\\x00) characters are not allowed"),
+        ({"a": "\ud800"}, "a: unpaired surrogate characters are not allowed"),
+        # A bad key is reported at its parent, so the message itself can be sent.
+        ({"a": {"\ud800": 1}}, "a: unpaired surrogate characters are not allowed"),
+        ({"\x00": 1}, "NUL (\\x00) characters are not allowed"),
+        (float("inf"), "NaN and infinity are not allowed"),
+    ],
+)
+def test_an_unstorable_value_is_named_by_its_path(value: object, message: str) -> None:
+    assert unstorable_message(value) == message
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, True, 10**400, -1.5, 1e308, "🦄 café", {"a": [{"b": None}], 1: ("x",)}, {}, []],
+)
+def test_a_storable_value_is_accepted(value: object) -> None:
+    assert unstorable_value(value) is None

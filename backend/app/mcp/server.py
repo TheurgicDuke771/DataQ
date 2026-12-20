@@ -31,12 +31,12 @@ from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.app.api.v1._base import contains_nul
 from backend.app.contracts import redaction as _contract_redaction
 from backend.app.contracts.export import export_contract as _export_contract
 from backend.app.core import usage_telemetry
 from backend.app.core.config import get_settings
 from backend.app.core.errors import DataQError
+from backend.app.core.jsonsafe import unstorable_message
 from backend.app.core.logging import get_logger
 from backend.app.core.roles import (
     DEFAULT_WORKSPACE_ROLE,
@@ -182,27 +182,13 @@ def _dec(value: float | None) -> Decimal | None:
     return Decimal(str(value)) if value is not None else None
 
 
-def _reject_nul(
-    *,
-    name: str,
-    expectation_type: str,
-    kind: str,
-    config: dict[str, Any],
-    dimension: str = "",
-) -> None:
-    """NUL (\\x00) can't be stored by Postgres (text or JSONB) — reject it here
-    like the REST boundary does (`ApiModel`, #567), instead of surfacing the
-    driver's ValueError as an opaque tool failure."""
-    if contains_nul(
-        {
-            "name": name,
-            "expectation_type": expectation_type,
-            "kind": kind,
-            "dimension": dimension,
-            **config,
-        }
-    ):
-        raise ToolError("NUL (\\x00) characters are not allowed in check fields")
+def _refuse_unstorable(**fields: Any) -> None:
+    """Refuse, naming the field, a value Postgres cannot store (NUL, an unpaired
+    surrogate, NaN, infinity), as the REST boundary does (`ApiRequestModel`, #567),
+    instead of surfacing the driver's error as an opaque tool failure. Pass a dict
+    argument as one field: merged in, one of its keys would shadow another field."""
+    if problem := unstorable_message(fields):
+        raise ToolError(problem)
 
 
 def _require_role(user: User, minimum: str) -> None:
@@ -270,17 +256,15 @@ def _validate_import_document(
     gets from Pydantic and MCP would otherwise get from nothing.
 
     Two failure modes, both of which would surface as internal errors rather than
-    actionable ones: a check missing a key the service indexes directly, and a NUL
-    anywhere in the document (Postgres cannot store it in text or JSONB, and the
-    driver raises `ValueError`).
+    actionable ones: a check missing a key the service indexes directly, and a value
+    anywhere in the document that Postgres cannot store (`_refuse_unstorable`).
 
-    The NUL screen covers the CHECKS too, not just the suite name. `create_check`
+    That screen covers the CHECKS too, not just the suite name. `create_check`
     screens exactly these fields; import is the second door to the same rows, and
     a guard applied at one door and not its sibling is the shape this track has
     now hit three times.
     """
-    if contains_nul({"name": name, "description": description or ""}):
-        raise ToolError("NUL (\\x00) characters are not allowed in the suite name or description")
+    _refuse_unstorable(name=name, description=description)
     for index, check in enumerate(checks):
         if not isinstance(check, dict):
             raise ToolError(f"checks[{index}] must be an object, got {type(check).__name__}")
@@ -291,13 +275,7 @@ def _validate_import_document(
                 "Pass the check objects from `export_suite` unchanged — thresholds "
                 "must be present even when null."
             )
-        _reject_nul(
-            name=str(check["name"]),
-            expectation_type=str(check["expectation_type"]),
-            kind=str(check["kind"]),
-            config=check["config"] if isinstance(check["config"], dict) else {},
-            dimension=str(check.get("dimension") or ""),
-        )
+        _refuse_unstorable(**{f"checks[{index}]": check})
 
 
 #: `detail` keys the service layer uses for "here are the values that WOULD be accepted"
@@ -3182,12 +3160,15 @@ def create_check(
     runs or results.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
-    _reject_nul(
+    _refuse_unstorable(
         name=name,
         expectation_type=expectation_type,
         kind=kind,
-        config=config or {},
-        dimension=dimension or "",
+        config=config,
+        dimension=dimension,
+        warn_threshold=warn_threshold,
+        fail_threshold=fail_threshold,
+        critical_threshold=critical_threshold,
     )
     with _ctx() as (session, user), _service_errors():
         require_permission(session, sid, user.id, minimum="edit")
@@ -3339,12 +3320,14 @@ def update_check(
     """
     sid = _parse_uuid(suite_id, field="suite_id")
     cid = _parse_uuid(check_id, field="check_id")
-    _reject_nul(
-        name=name or "",
-        expectation_type=expectation_type or "",
-        kind="",
-        config=config or {},
-        dimension=dimension or "",
+    _refuse_unstorable(
+        name=name,
+        expectation_type=expectation_type,
+        config=config,
+        dimension=dimension,
+        warn_threshold=warn_threshold,
+        fail_threshold=fail_threshold,
+        critical_threshold=critical_threshold,
     )
     supplied = {"warn": warn_threshold, "fail": fail_threshold, "critical": critical_threshold}
     cleared = set(clear_thresholds or ())
@@ -3615,7 +3598,14 @@ def dryrun_check(
     only then create. Requires edit access to the suite.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
-    _reject_nul(name="", expectation_type=expectation_type, kind=kind, config=config or {})
+    _refuse_unstorable(
+        expectation_type=expectation_type,
+        kind=kind,
+        config=config,
+        warn_threshold=warn_threshold,
+        fail_threshold=fail_threshold,
+        critical_threshold=critical_threshold,
+    )
     with _ctx() as (session, user), _service_errors():
         suite = require_permission(session, sid, user.id, minimum="edit")
         import_guard.refuse_imported_suite(suite, action="dry-run a check")
@@ -3763,8 +3753,7 @@ def create_schedule(
     # timezone" — which sends an assistant looking for a zone-name typo that isn't
     # there. Guarding one door and not its sibling is this surface's recurring
     # defect; here it was inverted, with the newer door the guarded one.
-    if contains_nul({"cron": cron, "timezone": timezone}):
-        raise ToolError("NUL (\\x00) characters are not allowed in a schedule's fields")
+    _refuse_unstorable(cron=cron, timezone=timezone)
     with _ctx() as (session, user), _service_errors():
         # `create_schedule` gates internally, but gating here too keeps the
         # authz visible at the tool — and is what the RBAC sweep enters.
@@ -3845,8 +3834,7 @@ def update_schedule(
     # Same boundary rejection every other free-text tool argument gets: NUL can't
     # be stored by Postgres and the driver's ValueError would escape
     # `_service_errors` as an opaque internal failure (#567).
-    if contains_nul({"cron": cron or "", "timezone": timezone or ""}):
-        raise ToolError("NUL (\\x00) characters are not allowed in a schedule's fields")
+    _refuse_unstorable(cron=cron, timezone=timezone)
     with _ctx() as (session, user), _service_errors():
         # `update_schedule` resolves the schedule and gates on ITS suite (404 for a
         # caller who cannot see that suite), so the id alone is not a way in.
@@ -3978,10 +3966,7 @@ def create_trigger_binding(
     # NUL can't be stored by Postgres and the driver's ValueError would escape
     # `_service_errors` — the same boundary rejection every other free-text tool
     # argument gets (#567).
-    if contains_nul(
-        {"pipeline_or_dag_id": pipeline_or_dag_id, "provider": provider, "env": env or ""}
-    ):
-        raise ToolError("NUL (\\x00) characters are not allowed in a trigger binding")
+    _refuse_unstorable(pipeline_or_dag_id=pipeline_or_dag_id, provider=provider, env=env)
     if provider != SUITE_TRIGGER_PROVIDER and env is None:
         raise ToolError("env is required for an orchestration provider")
     with _ctx() as (session, user), _service_errors():
@@ -4468,11 +4453,7 @@ def update_suite(
     Requires edit access to the suite.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
-    # Namespaced, NOT merged into one dict: a `target` key called "name" would
-    # shadow the suite name and slip a NUL past the check — #567's class defeated
-    # by dict-merge shadowing rather than by a missing guard.
-    if contains_nul({"name": name or "", "description": description or "", "target": target or {}}):
-        raise ToolError("NUL (\\x00) characters are not allowed in a suite's fields")
+    _refuse_unstorable(name=name, description=description, target=target)
     # Through the REST route's own request model, not a hand-rolled check: it is
     # what validates `file_format`, caps every string, and rejects unknown keys.
     # Passing the raw dict to the service saved an `xlsx` file_format that then
@@ -4617,10 +4598,7 @@ def set_column_policy(
     Requires edit access.
     """
     sid = _parse_uuid(suite_id, field="suite_id")
-    # Namespaced for the same reason as `update_suite`: a PII column literally
-    # named "identifier_column" would otherwise shadow the checked value.
-    if contains_nul({"identifier_column": identifier_column or "", "pii_columns": pii_columns}):
-        raise ToolError("NUL (\\x00) characters are not allowed in a column policy")
+    _refuse_unstorable(identifier_column=identifier_column, pii_columns=pii_columns)
     with _ctx() as (session, user), _service_errors():
         require_permission(session, sid, user.id, minimum="edit")
         suite = suite_service.set_column_policy(
@@ -5696,8 +5674,7 @@ def ack_incident(
     Requires edit access to the incident's suite.
     """
     iid = _parse_uuid(incident_id, field="incident_id")
-    if contains_nul({"note": note or ""}):
-        raise ToolError("NUL (\\x00) characters are not allowed in a note")
+    _refuse_unstorable(note=note)
     with _ctx() as (session, user), _service_errors():
         incident = incident_service.load_visible_incident(
             session, iid, user_id=user.id, for_action=True
@@ -5750,8 +5727,7 @@ def resolve_incident(
     Requires edit access to the incident's suite.
     """
     iid = _parse_uuid(incident_id, field="incident_id")
-    if contains_nul({"note": note or ""}):
-        raise ToolError("NUL (\\x00) characters are not allowed in a note")
+    _refuse_unstorable(note=note)
     with _ctx() as (session, user), _service_errors():
         incident = incident_service.load_visible_incident(
             session, iid, user_id=user.id, for_action=True
@@ -6024,8 +6000,7 @@ def list_columns(
 def _parse_suite_target(target: dict[str, Any] | None) -> dict[str, Any] | None:
     """Validate a raw target dict through the REST route's own `SuiteTarget` model.
 
-    Imported at call time to keep the API layer out of this module's import graph
-    (it already borrows `contains_nul` from `api.v1._base` the same way).
+    Imported at call time to keep the API layer out of this module's import graph.
 
     Worth routing through rather than trusting the service: `suite_service`
     validates the target's *field combination* per connection type, but
