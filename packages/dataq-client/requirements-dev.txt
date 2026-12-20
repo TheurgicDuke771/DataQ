@@ -1,12 +1,10 @@
-# Tooling for the dataq-client package (#1829): the generator its CI drift check reruns, and the
-# package's own test/type/build tools.
+# Tooling for the dataq-client package (#1829): its own test and build tools. The generator its
+# CI drift check reruns is pinned in generator.txt and runs in its own environment.
 #
 # ruff and mypy are not re-listed here (#2533): they come from the backend's `tooling` dependency
 # group in pyproject.toml / uv.lock (CI: `uv export --only-group tooling`; locally, `uv sync`
-# installs them). The generator's post-hook formats with ruff, so its output depends on the ruff
-# version, and a second pin drifted on every Dependabot bump of the first. A ruff bump in the lock
-# can therefore regenerate models — the drift check fails until
-# `python scripts/generate-dataq-client.py` is re-run.
-openapi-python-client==0.29.1     # MIT — generates src/dataq_client/generated from the OpenAPI spec
+# installs them). The generator's post-hook formats with ruff, so the generator script runs it
+# with the ruff version uv.lock pins. A ruff bump in the lock can therefore regenerate models —
+# the drift check fails until `python scripts/generate-dataq-client.py` is re-run.
 pytest==9.1.1                     # the client's own pin
 build==1.3.0                      # MIT — builds the wheel CI checks and the release workflow publishes
