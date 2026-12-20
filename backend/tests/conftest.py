@@ -1,6 +1,7 @@
 """Shared pytest fixtures."""
 
 import os
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -501,6 +502,14 @@ def _infra_status() -> list[tuple[str, str | None]]:
             (f"secret store ({store_mode})", store_reason),
         ]
     return _INFRA_STATUS_CACHE
+
+
+def pytest_make_parametrize_id(val: object) -> str | None:
+    """Mask a URL's credentials in a generated test ID: pytest prints IDs on failure, with `-v` and
+    in JUnit reports. Masked rather than refused: a refusal makes xdist print the ID itself."""
+    if isinstance(val, str) and re.search(r"://\S*@", val):
+        return re.sub(r"://\S*@", "://***@", val)
+    return None
 
 
 def pytest_report_header() -> list[str]:
