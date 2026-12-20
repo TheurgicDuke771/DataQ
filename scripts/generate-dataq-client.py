@@ -6,6 +6,11 @@
 The spec is `docs/site/reference/openapi.json`, itself checked against the app in CI, so a route
 change must regenerate both. Generation runs into a temporary directory and is compared file by
 file, so `--check` never touches the tree.
+
+The generator (pinned in packages/dataq-client/generator.txt) runs through `uvx` in an environment
+of its own, since its httpx range excludes the backend's. Its post-hooks format with ruff, so that
+environment gets the ruff version uv.lock pins: the output must not depend on which ruff the
+generator happens to resolve.
 """
 
 from __future__ import annotations
@@ -15,17 +20,42 @@ import shutil
 import subprocess  # nosec B404 — runs the pinned generator, fixed argv
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "packages" / "dataq-client"
 TARGET = PACKAGE / "src" / "dataq_client" / "generated"
 SPEC = ROOT / "docs" / "site" / "reference" / "openapi.json"
+GENERATOR_PIN = PACKAGE / "generator.txt"
+
+
+def generator_requirement() -> str:
+    """The one requirement line generator.txt pins, without its comment."""
+    lines = [line.split("#", 1)[0].strip() for line in GENERATOR_PIN.read_text().splitlines()]
+    pins = [line for line in lines if line]
+    if len(pins) != 1 or "==" not in pins[0]:
+        raise SystemExit(f"{GENERATOR_PIN.name} must pin exactly one requirement with ==")
+    return pins[0]
+
+
+def locked_ruff() -> str:
+    """The ruff version uv.lock pins: the one the backend formats and lints with (#2533)."""
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    versions = {p["version"] for p in lock["package"] if p["name"] == "ruff"}
+    if len(versions) != 1:
+        raise SystemExit(f"uv.lock must pin one ruff version, found {sorted(versions)}")
+    return str(versions.pop())
 
 
 def _generate(into: Path) -> None:
     subprocess.run(  # noqa: S603  # nosec B603 B607 — fixed argv, no shell
-        [  # noqa: S607 — the pinned generator on PATH (packages/dataq-client/requirements-dev.txt)
+        [  # noqa: S607 — uvx from uv, which every env this runs in has (ADR 0054)
+            "uvx",
+            "--from",
+            generator_requirement(),
+            "--with",
+            f"ruff=={locked_ruff()}",
             "openapi-python-client",
             "generate",
             "--path",
