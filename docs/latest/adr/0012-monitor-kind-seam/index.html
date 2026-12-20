@@ -2571,6 +2571,16 @@ window of the check's OWN raw measurements (<code>row_count</code> or
 read from a sibling check), an optional day-of-week seasonality filter, and the
 absolute z-score as the ADR-0016-banded <code>metric_value</code>. No ML dependency; every
 number behind a verdict is persisted in <code>observed_value</code>.</p>
+<p><strong>Amended 2026-12-20.</strong> The z-score's spread has a floor, as the column profile's already
+had (ADR 0047): on a series that barely moves, a change of a few rows scored a fail, and a
+series that never moved failed at the degenerate value on any change. A count or a sum is
+scored as if its spread were never below 0.2% of its mean, a freshness age as if never below
+15 minutes, in the plain and the yearly scoring alike. The defaults are kept low on purpose:
+a floor also delays a real incident on a large or fast-loading table by as much. A check overrides the default with
+<code>spread_floor_pct</code> or <code>spread_floor_hours</code> (0 restores the series' own spread). The result
+keeps <code>stddev</code> as the spread the run was scored against, so <code>|value - mean| / stddev</code> is
+still the z-score, and adds <code>raw_stddev</code> and <code>spread_floor</code>. This changes verdicts on
+existing checks; the owner chose a default floor with a per-check override over either alone.</p>
 <p>Two consequences worth recording against this ADR's own claims. First, the
 <code>metric_value</code> column pays off exactly as predicted here ("v1.1 anomaly
 baselines read one indexed NUMERIC column") — but the baseline is stored as a

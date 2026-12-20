@@ -3305,6 +3305,29 @@ history learned something it should not have (a bad load, a backfill), an editor
 **Re-baseline** the check from the suite page; attached seasonal periods are kept. The **trend
 view** overlays the learned band on the metric history.
 
+**Spread floor.** On a table that barely moves, the standard deviation is tiny, and a change of a
+few rows would score a huge z-score. So the spread a run is scored against is never taken as
+less than a floor:
+
+| Metric | Default floor | Set it with |
+|---|---|---|
+| `row_count`, `period_row_count`, `period_sum` | 0.2% of the mean | `spread_floor_pct` (0–100) |
+| `freshness_age_hours` | 0.25 hours (15 minutes) | `spread_floor_hours` (0–720) |
+
+The floor matters only where the table's own swing is smaller. With the defaults:
+
+- a steady 68,000-row table needs a change of about 400 rows (0.6%) to reach a z-score of 3,
+  where 38 rows used to fail it;
+- a 200-row table whose count never moves reaches a z-score of 2.5 when one row is added, a
+  warning at most, where it used to fail at once;
+- a steady 100-million-row table still reaches a z-score of 4 at a loss of 0.8%;
+- a table loaded every 15 minutes reaches a z-score of 4 when its age is an hour above normal.
+
+A higher floor quietens a noisy-in-small-ways table but delays a real incident by as much; set
+the key to `0` to score the series' own spread alone. The result reports the spread the run was scored against (`stddev`), the
+series' own (`raw_stddev`) and the floor (`spread_floor`). `column_profile` keeps its own floors
+(below) and refuses both keys.
+
 #### Column profile
 
 One query per run measures each column's null percentage and distinct count, each with its own
@@ -5448,6 +5471,7 @@ section below.
 ### Changed
 
 - **A failed pipeline run's reason sits next to its status.** On **Results → Pipeline runs**, the *Failure reason* column now follows *Status* instead of coming last, where it needed a horizontal scroll even on a wide screen.
+- **An anomaly check no longer fails a steady table for a trivial change.** A row count, a per-period count or sum is now scored as if its spread were never below 0.2% of its mean, and a freshness age as if never below 15 minutes. Before, a table that moved by ±10 rows failed on a 38-row change, and a table whose count never moved failed on one added row. Set `spread_floor_pct` or `spread_floor_hours` on a check to change its floor, or `0` to score its history's own spread as before; the check editor has both fields. Results report the spread the run was scored against (`stddev`), the history's own (`raw_stddev`) and the floor (`spread_floor`), and the trend view draws its band at the same floor. Existing checks on near-steady tables may now pass where they failed.
 - A value-range check (`expect_column_values_to_be_between`) on a number column of a Parquet or JSON object, an Iceberg table or a Unity Catalog frame now compares the whole column at once instead of one cell at a time. At the scan cap a 25-check suite on 6M Parquet rows takes 1.1 s instead of 9.3 s. Results are unchanged.
 - A dbt test-results import whose artefacts a newer build has already replaced is recorded as not imported (`superseded`) after an hour, instead of being retried for 24 hours. The hour covers an overlapping run whose upload lands after the newer one's.
 - **OpenLineage events say more about each check.** They now carry every check's name and `status` (`pass`, `fail`, `error` or `skip`; errored and skipped checks used to be left out), the number it measured and its thresholds, and null counts per column beside the row count. No data values are sent: an aggregate such as a sum or a maximum is left out. A receiver that reads only `success` sees an errored or skipped check as `false`, as the OpenLineage standard requires. The [orchestration guide](../guides/orchestration.md#sending-dataqs-results-to-a-catalog-openlineage-emission) shows how to send them to Marquez and DataHub.
@@ -7124,7 +7148,7 @@ Is today's value unusual against a rolling baseline of this check's own history?
 
 | Check | Type | What it checks | Dimension | Parameters | Thresholds | Runs on |
 |---|---|---|---|---|---|---|
-| **Anomaly** | `monitor:anomaly` | Learns a rolling baseline (mean/stddev) from this check’s own metric history and flags how far this run deviates (a z-score). Reports skip, never a fake pass/fail, until enough history accrues. | — (set it yourself) | `target_metric`, `date_column`, `value_column`, `period` *(optional)*, `timezone` *(optional)*, `settle_hours` *(optional)*, `backfill` *(optional)*, `column`, `window` *(optional)*, `min_points` *(optional)*, `seasonality` *(optional)*, `yearly` *(optional)*, `seasonal_periods` *(optional)* | warn / fail / critical (fail or critical required) | Snowflake, Unity Catalog, PostgreSQL, MySQL / MariaDB, Trino, SQL Server, Amazon Athena, Amazon Redshift, Google BigQuery |
+| **Anomaly** | `monitor:anomaly` | Learns a rolling baseline (mean/stddev) from this check’s own metric history and flags how far this run deviates (a z-score). Reports skip, never a fake pass/fail, until enough history accrues. | — (set it yourself) | `target_metric`, `date_column`, `value_column`, `period` *(optional)*, `timezone` *(optional)*, `settle_hours` *(optional)*, `backfill` *(optional)*, `column`, `window` *(optional)*, `min_points` *(optional)*, `seasonality` *(optional)*, `spread_floor_pct` *(optional)*, `spread_floor_hours` *(optional)*, `yearly` *(optional)*, `seasonal_periods` *(optional)* | warn / fail / critical (fail or critical required) | Snowflake, Unity Catalog, PostgreSQL, MySQL / MariaDB, Trino, SQL Server, Amazon Athena, Amazon Redshift, Google BigQuery |
 
 ### Examples
 
@@ -14941,6 +14965,17 @@ None of these is in v1 scope (v1 is the four named datasources + two orchestrati
 > read from a sibling check), an optional day-of-week seasonality filter, and the
 > absolute z-score as the ADR-0016-banded `metric_value`. No ML dependency; every
 > number behind a verdict is persisted in `observed_value`.
+>
+> **Amended 2026-12-20.** The z-score's spread has a floor, as the column profile's already
+> had (ADR 0047): on a series that barely moves, a change of a few rows scored a fail, and a
+> series that never moved failed at the degenerate value on any change. A count or a sum is
+> scored as if its spread were never below 0.2% of its mean, a freshness age as if never below
+> 15 minutes, in the plain and the yearly scoring alike. The defaults are kept low on purpose:
+> a floor also delays a real incident on a large or fast-loading table by as much. A check overrides the default with
+> `spread_floor_pct` or `spread_floor_hours` (0 restores the series' own spread). The result
+> keeps `stddev` as the spread the run was scored against, so `|value - mean| / stddev` is
+> still the z-score, and adds `raw_stddev` and `spread_floor`. This changes verdicts on
+> existing checks; the owner chose a default floor with a per-check override over either alone.
 >
 > Two consequences worth recording against this ADR's own claims. First, the
 > `metric_value` column pays off exactly as predicted here ("v1.1 anomaly

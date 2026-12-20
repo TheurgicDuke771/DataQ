@@ -4930,6 +4930,43 @@ anomaly. Below <code>min_points</code> of history the check reports <strong>skip
 history learned something it should not have (a bad load, a backfill), an editor can
 <strong>Re-baseline</strong> the check from the suite page; attached seasonal periods are kept. The <strong>trend
 view</strong> overlays the learned band on the metric history.</p>
+<p><strong>Spread floor.</strong> On a table that barely moves, the standard deviation is tiny, and a change of a
+few rows would score a huge z-score. So the spread a run is scored against is never taken as
+less than a floor:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Default floor</th>
+<th>Set it with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>row_count</code>, <code>period_row_count</code>, <code>period_sum</code></td>
+<td>0.2% of the mean</td>
+<td><code>spread_floor_pct</code> (0–100)</td>
+</tr>
+<tr>
+<td><code>freshness_age_hours</code></td>
+<td>0.25 hours (15 minutes)</td>
+<td><code>spread_floor_hours</code> (0–720)</td>
+</tr>
+</tbody>
+</table>
+<p>The floor matters only where the table's own swing is smaller. With the defaults:</p>
+<ul>
+<li>a steady 68,000-row table needs a change of about 400 rows (0.6%) to reach a z-score of 3,
+  where 38 rows used to fail it;</li>
+<li>a 200-row table whose count never moves reaches a z-score of 2.5 when one row is added, a
+  warning at most, where it used to fail at once;</li>
+<li>a steady 100-million-row table still reaches a z-score of 4 at a loss of 0.8%;</li>
+<li>a table loaded every 15 minutes reaches a z-score of 4 when its age is an hour above normal.</li>
+</ul>
+<p>A higher floor quietens a noisy-in-small-ways table but delays a real incident by as much; set
+the key to <code>0</code> to score the series' own spread alone. The result reports the spread the run was scored against (<code>stddev</code>), the
+series' own (<code>raw_stddev</code>) and the floor (<code>spread_floor</code>). <code>column_profile</code> keeps its own floors
+(below) and refuses both keys.</p>
 <h4 id="column-profile">Column profile<a class="headerlink" href="#column-profile" title="Permanent link">¶</a></h4>
 <p>One query per run measures each column's null percentage and distinct count, each with its own
 history. The result names the columns that moved, largest deviation first; its metric is the
