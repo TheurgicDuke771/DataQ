@@ -171,7 +171,7 @@ def _volume_bound(config: dict[str, Any], key: str) -> int | None:
         raise MonitorConfigError(f"volume {key} must be a whole number, not {value!r}")
     try:
         number = int(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:  # OverflowError: JSON 1e400 is inf
         raise MonitorConfigError(f"volume {key} must be a whole number: {_echo(config)}") from exc
     if number != value and not (isinstance(value, str) and value.strip() == str(number)):
         raise MonitorConfigError(f"volume {key} must be a whole number: {_echo(config)}")
@@ -1003,7 +1003,11 @@ def _aggregate_bound(config: dict[str, Any], key: str) -> float | None:
     raw = config.get(key)
     if raw is None:
         return None
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+    try:
+        finite = isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw)
+    except OverflowError:  # an int past float range
+        finite = False
+    if not finite:
         raise MonitorConfigError(f"aggregate {key} must be a finite number: {_echo(raw)}")
     return float(raw)
 

@@ -3504,6 +3504,36 @@ def test_create_aggregate_with_malformed_config_rejected(
     assert resp.json()["error"]["code"] == "check_config_invalid"
 
 
+@pytest.mark.parametrize(
+    ("path", "kind", "config", "bound"),
+    [
+        ("checks", "aggregate", '"aggregate": "mean", "column": "amount", "min_value": ', 10**400),
+        (
+            "checks/dryrun",
+            "aggregate",
+            '"aggregate": "mean", "column": "amount", "min_value": ',
+            10**400,
+        ),
+        ("checks", "volume", '"min_rows": ', "1e400"),
+    ],
+    ids=["aggregate", "aggregate dry-run", "volume"],
+)
+def test_a_monitor_bound_past_float_range_is_a_422(
+    client: TestClient, db_session: Any, path: str, kind: str, config: str, bound: object
+) -> None:
+    sid = _suite_id(client, db_session, target=_SF_TARGET)
+    name = '"name": "bound", ' if path == "checks" else ""
+    # Raw JSON: 1e400, which the server reads as infinity, is not something the client encodes.
+    resp = client.post(
+        f"/api/v1/suites/{sid}/{path}",
+        content=f'{{{name}"kind": "{kind}", "expectation_type": "monitor:{kind}", '
+        f'"config": {{{config}{bound}}}}}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert resp.status_code == 422, resp.text
+    assert "number" in resp.json()["error"]["message"]
+
+
 @pytest.mark.parametrize("conn_type", ["mysql", "trino", "athena"])
 def test_median_is_refused_where_the_engine_has_no_exact_median(
     client: TestClient, db_session: Any, conn_type: str
