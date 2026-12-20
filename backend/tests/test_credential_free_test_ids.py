@@ -17,6 +17,8 @@ _PASSWORD = "Sentinel-pw"
 
 def test_the_mysql_lane_names_its_servers_without_their_credentials() -> None:
     urls = [f"mysql+pymysql://root:{_PASSWORD}@127.0.0.1:{port}" for port in (3307, 3308)]
+    # A plain run: as a "worker", its conftest would split this worker's databases again.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_XDIST_")}
     proc = subprocess.run(
         [
             sys.executable,
@@ -24,7 +26,7 @@ def test_the_mysql_lane_names_its_servers_without_their_credentials() -> None:
             "backend/tests/integration/test_mysql_datasource.py",
         ],
         cwd=_ROOT,
-        env={**os.environ, "MYSQL_TEST_URLS": ",".join(urls)},
+        env={**env, "MYSQL_TEST_URLS": ",".join(urls)},
         capture_output=True,
         text=True,
         check=False,
