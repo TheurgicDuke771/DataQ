@@ -19,9 +19,11 @@ from backend.app.core.secrets import SecretStore, get_secret_store
 from backend.app.db.session import get_db
 from backend.app.orchestration.base import (
     AlertPing,
+    MalformedEventError,
     OrchestrationProvider,
     RunUpdate,
     WebhookAuthDescriptor,
+    identifier_problem,
 )
 from backend.app.orchestration.registry import get_orchestration_provider
 from backend.app.services import webhook_secret_service
@@ -59,6 +61,8 @@ async def _ack_event(
     secret_store: SecretStore,
 ) -> EventAck:
     """Provider-agnostic tail of both webhook routes: persist or poll-now."""
+    if problem := identifier_problem(update):
+        raise MalformedEventError(f"event {problem}")
     if isinstance(update, AlertPing):
         log.info(
             "orchestration_alert_ping",

@@ -8,6 +8,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
 
 from backend.app.core.errors import DataQError
+from backend.app.core.jsonsafe import storable_text, text_problem
+from backend.app.db.models import PIPELINE_FAILURE_REASON_MAX_LENGTH, PIPELINE_RUN_ID_MAX_LENGTH
 from backend.app.lineage.identity import NodeIdentity
 
 if TYPE_CHECKING:
@@ -32,6 +34,15 @@ class RunUpdate:
     started_at: datetime | None = None
     finished_at: datetime | None = None
     failure_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        # Whatever the orchestrator wrote as the reason, it never decides whether the failure
+        # is recorded: one over-long message would otherwise fail its whole poll, every poll.
+        if self.failure_reason is not None:
+            reason = storable_text(str(self.failure_reason))
+            if len(reason) > PIPELINE_FAILURE_REASON_MAX_LENGTH:
+                reason = reason[: PIPELINE_FAILURE_REASON_MAX_LENGTH - 1] + "…"
+            object.__setattr__(self, "failure_reason", reason)
 
 
 #: A test outcome, normalised: the provider's own word for each maps onto one of these.
@@ -117,6 +128,28 @@ class AlertPing:
     resource_name: str | None = None  # e.g. the ADF factory name, when derivable
     pipeline_or_dag_id: str | None = None  # alert dimension, when present
     fired_at: datetime | None = None
+
+
+def identifier_problem(update: RunUpdate | AlertPing) -> str | None:
+    """Why an observation's identifiers cannot be stored or matched, naming the one at fault.
+
+    Unlike the failure reason they are not repaired: a cleaned or cut id names another run."""
+    named: list[tuple[str, str | None, int | None]] = [
+        ("resource name", update.resource_name, None)
+    ]
+    if isinstance(update, RunUpdate):  # an alert's pipeline is only logged
+        named += [
+            ("pipeline or DAG id", update.pipeline_or_dag_id, PIPELINE_RUN_ID_MAX_LENGTH),
+            ("run id", update.provider_run_id, PIPELINE_RUN_ID_MAX_LENGTH),
+        ]
+    for name, value, limit in named:
+        if value is None:
+            continue
+        if problem := text_problem(value):
+            return f"{name}: {problem}"
+        if limit is not None and len(value) > limit:
+            return f"{name}: longer than {limit} characters"
+    return None
 
 
 @dataclass(frozen=True)

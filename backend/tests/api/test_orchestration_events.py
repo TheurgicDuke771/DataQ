@@ -314,3 +314,68 @@ def test_an_alert_inside_the_window_still_polls(
     resp = api.post(_URL, params={"token": _SECRET}, json=edge)
     assert resp.json() == {"status": "reconciling", "triggered": 0}
     assert sent == ["poll_orchestration_runs"]
+
+
+@pytest.mark.parametrize(
+    ("reason", "stored"),
+    [
+        ("boom\x00 \ud800 end", "boom\ufffd \ufffd end"),
+        ("x" * 5000, "x" * 2047 + "…"),
+        ({"code": 1}, "{'code': 1}"),
+    ],
+    ids=["unstorable characters", "over-long", "not text"],
+)
+def test_a_failure_is_recorded_whatever_its_message_holds(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any, reason: Any, stored: str
+) -> None:
+    api, _ = client
+    _seed_adf_connection(db_session)
+    event = {**_EVENT, "status": "Failed", "message": reason}
+    resp = api.post(_URL, params={"token": _SECRET}, content=json.dumps(event))
+    assert resp.status_code == 200, resp.text
+    run = db_session.scalars(select(PipelineRun)).one()
+    assert run.status == "failed"
+    assert run.failure_reason == stored
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "problem"),
+    [
+        ("factoryName", "a\x00", "resource name: NUL"),
+        ("pipelineName", "\ud800", "pipeline or DAG id: unpaired surrogate"),
+        ("pipelineName", "p" * 257, "pipeline or DAG id: longer than 256"),
+        ("runId", "r\x00", "run id: NUL"),
+        ("runId", "r" * 257, "run id: longer than 256"),
+    ],
+)
+def test_an_identifier_that_cannot_be_stored_is_a_422_naming_it(
+    client: tuple[TestClient, FakeSecretStore],
+    db_session: Any,
+    field: str,
+    value: str,
+    problem: str,
+) -> None:
+    api, _ = client
+    _seed_adf_connection(db_session)
+    event = {**_EVENT, "status": "Failed", field: value}
+    resp = api.post(_URL, params={"token": _SECRET}, content=json.dumps(event))
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["error"]["code"] == "orchestration_event_malformed"
+    assert resp.json()["error"]["message"].startswith(f"event {problem}")
+    assert db_session.scalars(select(PipelineRun)).all() == []
+
+
+def test_an_alert_naming_an_unmatchable_factory_starts_no_poll(
+    client: tuple[TestClient, FakeSecretStore], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api, _ = client
+    sent: list[Any] = []
+    from backend.app.worker.celery_app import celery_app
+
+    monkeypatch.setattr(celery_app, "send_task", lambda name, **kw: sent.append(name))
+    event = _fresh_alert()
+    target = event["data"]["essentials"]["alertTargetIDs"][0]
+    event["data"]["essentials"]["alertTargetIDs"] = [f"{target}\x00"]
+    resp = api.post(_URL, params={"token": _SECRET}, json=event)
+    assert resp.status_code == 422
+    assert sent == []

@@ -1231,6 +1231,10 @@ class Notification(Base):
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+PIPELINE_RUN_ID_MAX_LENGTH = 256
+PIPELINE_FAILURE_REASON_MAX_LENGTH = 2048
+
+
 class PipelineRun(Base):
     __tablename__ = "pipeline_runs"
     __table_args__ = (
@@ -1264,13 +1268,15 @@ class PipelineRun(Base):
     connection_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("connections.id", ondelete="CASCADE"), nullable=False
     )
-    provider_run_id: Mapped[str] = mapped_column(String(256), nullable=False)
-    pipeline_or_dag_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    provider_run_id: Mapped[str] = mapped_column(String(PIPELINE_RUN_ID_MAX_LENGTH), nullable=False)
+    pipeline_or_dag_id: Mapped[str] = mapped_column(
+        String(PIPELINE_RUN_ID_MAX_LENGTH), nullable=False
+    )
     env: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure_reason: Mapped[str | None] = mapped_column(String(2048))
+    failure_reason: Mapped[str | None] = mapped_column(String(PIPELINE_FAILURE_REASON_MAX_LENGTH))
     last_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
     #: Set while a finished run's test artifacts have not arrived; the retry gives up 24 hours
