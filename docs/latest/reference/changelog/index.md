@@ -114,6 +114,7 @@ section below.
 
 ### Fixed
 
+- **A monitor bound too large for a number is refused instead of failing the request.** An `aggregate` bound written as an integer beyond the floating-point range, or a `volume` bound such as `1e400`, made creating, editing or previewing the check answer with a server error. It now answers `422` and names the bound.
 - **Four pages no longer slide sideways on a phone.** At phone widths, a suite's check actions now wrap inside their row, and the Contracts and the sign-in allowlist tables scroll inside their own frames. Long suite descriptions under *Profile* are cut short with an ellipsis. Before, each of these was wider than the screen, so the whole page moved sideways under the finger.
 - **Sign out can be reached from the keyboard.** The account menu in the header is a button now: Tab reaches it, Enter or Space opens it, and it tells assistive technology whether its menu is open. Before, only a mouse click opened it, so a keyboard user could not sign out.
 - **Testing a connection whose credential is missing says how to fix it.** **Test** on a connection, and the re-test when an edit is saved, said only that the credential "could not be resolved". They now give the same reason as runs and browsing: the credential is missing from the secret store, and an admin re-enters it with **Re-authenticate**.
