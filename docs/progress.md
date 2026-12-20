@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 21 (2026-12-19): the weekly milestones: 0 · v1.5: 11 (the 6 unscheduled, 4 campaign findings that wait on an owner decision or a design, and the rest of #3120 from the UI pass) · Parked (blocked on cloud infrastructure): 10. |
+| **Open issues** | 18 (2026-12-20): the weekly milestones: 0 · v1.5: 7 (the unscheduled ones and #3147, #3151, #3153 from reviews) · Parked (blocked on cloud infrastructure): 11. |
 
 ## Before kickoff (2026-12-10)
 
@@ -169,10 +169,17 @@ workspace. Every finding was fixed in its own PR or filed.
 | ✅ | Four routes no longer overflow `main` sideways at 390 px; a wide allowlist or contract table scrolls inside its card ([#3143](https://github.com/TheurgicDuke771/DataQ/issues/3143)) | [#3144](https://github.com/TheurgicDuke771/DataQ/pull/3144) |
 | ✅ | A phone-width Playwright project (Pixel 7) runs the layout spec and the axe scan on every PR ([#3123](https://github.com/TheurgicDuke771/DataQ/issues/3123)) | [#3145](https://github.com/TheurgicDuke771/DataQ/pull/3145) |
 
-Filed, waiting on an owner decision or a design: [#3102](https://github.com/TheurgicDuke771/DataQ/issues/3102) (anomaly checks on row counts,
-freshness and per-period metrics have no spread floor), [#3104](https://github.com/TheurgicDuke771/DataQ/issues/3104) (the prebuilt-image stack
-re-runs the dev seed on every start), [#3106](https://github.com/TheurgicDuke771/DataQ/issues/3106) (P1: a uniqueness check on Postgres degrades
-to a quadratic plan past ~0.5M rows), [#3107](https://github.com/TheurgicDuke771/DataQ/issues/3107) (cancelling a running run never stops it).
+Built after the owner's decisions (2026-12-19), each recorded on its issue:
+
+| | Item | PR |
+|---|---|---|
+| ✅ | A uniqueness check on the generic SQL engines is counted in one `GROUP BY`, not GX's per-row `NOT IN` (live: 10 s → 6 ms on Postgres) ([#3106](https://github.com/TheurgicDuke771/DataQ/issues/3106)) | [#3146](https://github.com/TheurgicDuke771/DataQ/pull/3146) |
+| ✅ | Cancelling a running run cancels its query in flight within about two seconds; SQL Server gets only the attention signal (live on PostgreSQL, MariaDB and Babelfish) ([#3107](https://github.com/TheurgicDuke771/DataQ/issues/3107)) | [#3148](https://github.com/TheurgicDuke771/DataQ/pull/3148) |
+| ✅ | The prebuilt-image stack seeds only the operator's sign-in, and never touches an existing user ([#3104](https://github.com/TheurgicDuke771/DataQ/issues/3104)) | [#3149](https://github.com/TheurgicDuke771/DataQ/pull/3149) |
+| ✅ | Anomaly checks on counts, sums and freshness have a spread floor (0.2% of the mean, 15 minutes) with a per-check override ([#3102](https://github.com/TheurgicDuke771/DataQ/issues/3102)) | [#3150](https://github.com/TheurgicDuke771/DataQ/pull/3150) |
+| ✅ | The pinned client generator runs in its own uvx environment with the locked ruff ([#2941](https://github.com/TheurgicDuke771/DataQ/issues/2941)) | [#3152](https://github.com/TheurgicDuke771/DataQ/pull/3152) |
+
+Filed from those reviews: [#3147](https://github.com/TheurgicDuke771/DataQ/issues/3147) (the MySQL lane's test ids print its admin URL), [#3151](https://github.com/TheurgicDuke771/DataQ/issues/3151) (a huge integer aggregate bound is a 500), [#3153](https://github.com/TheurgicDuke771/DataQ/issues/3153) (the client generator's own dependencies are not hashed). [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120) closed (tap targets kept); [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) (Snowflake connector 5) parked.
 
 The UI pass (desktop 1440 px and phone 390 and 360 px, 24 routes, and a backend↔frontend
 parity audit) found no broken call and no page overflow. It filed [#3115](https://github.com/TheurgicDuke771/DataQ/issues/3115), [#3116](https://github.com/TheurgicDuke771/DataQ/issues/3116), [#3117](https://github.com/TheurgicDuke771/DataQ/issues/3117), [#3118](https://github.com/TheurgicDuke771/DataQ/issues/3118), [#3119](https://github.com/TheurgicDuke771/DataQ/issues/3119), [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120), [#3121](https://github.com/TheurgicDuke771/DataQ/issues/3121), [#3122](https://github.com/TheurgicDuke771/DataQ/issues/3122), [#3123](https://github.com/TheurgicDuke771/DataQ/issues/3123), and checking a fix found [#3128](https://github.com/TheurgicDuke771/DataQ/issues/3128). The P2 items are a
