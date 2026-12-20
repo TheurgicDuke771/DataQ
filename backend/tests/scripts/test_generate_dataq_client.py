@@ -34,14 +34,48 @@ def test_the_generator_runs_through_uvx_with_its_pin_and_the_locked_ruff(
     monkeypatch.setattr(subprocess, "run", fake_run)
     gen._generate(tmp_path / "out")
     argv = seen[0]
-    assert argv[:5] == [
+    assert argv[:9] == [
         "uvx",
+        "--exclude-newer",
+        gen.DEPENDENCIES_AS_OF,
+        "--exclude-newer-package",
+        "ruff=false",
         "--from",
         "openapi-python-client==0.29.1",
         "--with",
         f"ruff=={gen.locked_ruff()}",
     ]
-    assert argv[5:7] == ["openapi-python-client", "generate"]
+    assert argv[9:11] == ["openapi-python-client", "generate"]
+
+
+def test_the_audited_requirements_resolve_as_the_generator_does(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Same date, same ruff exemption, same two pins: else the audit covers releases nobody runs."""
+    gen = _load()
+    seen: list[tuple[list[str], dict[str, Any]]] = []
+
+    def fake_run(argv: list[str], **kw: Any) -> None:
+        seen.append((argv, kw))
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("sys.argv", ["generate", "--requirements", str(tmp_path / "out.txt")])
+    assert gen.main() == 0
+    ((argv, kw),) = seen
+    assert argv[:3] == ["uv", "pip", "compile"]
+    assert "--generate-hashes" in argv
+    assert argv[argv.index("--exclude-newer") + 1] == gen.DEPENDENCIES_AS_OF
+    assert argv[argv.index("--exclude-newer-package") + 1] == "ruff=false"
+    assert argv[argv.index("--output-file") + 1] == str(tmp_path / "out.txt")
+    assert argv[-2:] == [str(gen.GENERATOR_PIN), "-"]
+    assert kw["input"] == f"ruff=={gen.locked_ruff()}\n"
+
+
+def test_ci_audits_the_requirements_the_script_writes() -> None:
+    ci = (_ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    assert 'generate-dataq-client.py --requirements "$RUNNER_TEMP/generator.txt"' in ci
+    assert '--disable-pip -r "$RUNNER_TEMP/generator.txt"' in ci
+    assert "-r packages/dataq-client/generator.txt" not in ci
 
 
 def test_the_ruff_is_the_one_the_backend_lock_pins() -> None:
