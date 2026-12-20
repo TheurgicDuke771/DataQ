@@ -1,6 +1,7 @@
 """DB-backed tests for the MCP tools (real Postgres)."""
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -659,6 +660,71 @@ def test_create_check_rejects_nul_bytes(db_session: Any, monkeypatch: Any) -> No
             expectation_type="expect_column_values_to_be_in_set",
             config={"column": "status", "value_set": ["ok", "bad\x00value"]},
         )
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        (float("nan"), "NaN and infinity"),
+        (float("inf"), "NaN and infinity"),
+        ("\ud800", "surrogate"),
+    ],
+    ids=["nan", "inf", "surrogate"],
+)
+def test_every_check_door_refuses_a_value_postgres_cannot_store(
+    db_session: Any, monkeypatch: Any, value: Any, reason: str
+) -> None:
+    """JSONB holds none of these: each tool names the field instead of failing in the driver."""
+    user = _user(db_session)
+    suite = _suite(db_session, user)
+    check = _check(db_session, suite)
+    _as(monkeypatch, db_session, user)
+    between = "expect_column_values_to_be_between"
+    config = {"column": "AMOUNT", "max_value": value}
+    document = {
+        "name": "c",
+        "kind": "expectation",
+        "expectation_type": between,
+        "config": config,
+        "warn_threshold": None,
+        "fail_threshold": None,
+        "critical_threshold": None,
+    }
+    calls: list[Callable[[], Any]] = [
+        lambda: server.create_check(
+            str(suite.id), name="c", expectation_type=between, config=config
+        ),
+        lambda: server.update_check(str(suite.id), str(check.id), config=config),
+        lambda: server.dryrun_check(str(suite.id), expectation_type=between, config=config),
+        lambda: server.import_suite(str(suite.connection_id), name="s", checks=[document]),
+    ]
+    for call in calls:
+        with pytest.raises(ToolError, match=rf"config\.max_value: .*{reason}"):
+            call()
+
+
+@pytest.mark.parametrize("tier", ["warn_threshold", "fail_threshold", "critical_threshold"])
+def test_every_check_door_refuses_a_non_finite_threshold(
+    db_session: Any, monkeypatch: Any, tier: str
+) -> None:
+    user = _user(db_session)
+    suite = _suite(db_session, user)
+    check = _check(db_session, suite)
+    _as(monkeypatch, db_session, user)
+    not_null = "expect_column_values_to_not_be_null"
+    bad: dict[str, Any] = {tier: float("nan")}
+    calls: list[Callable[[], Any]] = [
+        lambda: server.create_check(
+            str(suite.id), name="c", expectation_type=not_null, config={"column": "A"}, **bad
+        ),
+        lambda: server.update_check(str(suite.id), str(check.id), **bad),
+        lambda: server.dryrun_check(
+            str(suite.id), expectation_type=not_null, config={"column": "A"}, **bad
+        ),
+    ]
+    for call in calls:
+        with pytest.raises(ToolError, match=f"{tier}: NaN and infinity"):
+            call()
 
 
 def test_create_check_rejects_oversized_name_or_type(db_session: Any, monkeypatch: Any) -> None:

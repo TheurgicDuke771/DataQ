@@ -3531,7 +3531,7 @@ def test_a_monitor_bound_past_float_range_is_a_422(
         headers={"Content-Type": "application/json"},
     )
     assert resp.status_code == 422, resp.text
-    assert "number" in resp.json()["error"]["message"]
+    assert "min_" in resp.text
 
 
 @pytest.mark.parametrize("conn_type", ["mysql", "trino", "athena"])
