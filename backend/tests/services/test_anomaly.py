@@ -100,33 +100,42 @@ def test_score_refuses_fewer_than_two_priors() -> None:
 
 
 def test_a_near_steady_count_is_not_failed_for_a_few_dozen_rows() -> None:
-    """The live case: ~67,700 rows moving ±10 a load; a 38-row change scored z = 3.56."""
+    """The live case: ~67,700 rows moving ±10 a load; a 38-row change scored z = 3.56 and a
+    205-row one z = 10.7. The default floor is 0.2% of the mean, about 135 rows."""
     priors = [67_700.0, 67_710.0, 67_695.0, 67_705.0, 67_690.0]
-    payload = build_score_payload(67_738.0, priors, _params(window=5, min_points=3))
+    params = _params(window=5, min_points=3)
+    payload = build_score_payload(67_738.0, priors, params)
     assert payload["raw_stddev"] == pytest.approx(7.905694, rel=1e-6)
-    assert payload["spread_floor"] == pytest.approx(677.0, rel=1e-6)
+    assert payload["spread_floor"] == pytest.approx(135.4, rel=1e-6)
     assert payload["stddev"] == payload["spread_floor"]
-    assert payload["z_score"] < 0.1
+    assert payload["z_score"] < 0.3
     assert payload["degenerate_stddev"] is False
+    assert build_score_payload(67_905.0, priors, params)["z_score"] < 2
 
 
-def test_a_steady_dimension_table_gaining_one_row_is_not_a_degenerate_fail() -> None:
+def test_a_steady_dimension_table_gaining_one_row_warns_at_most() -> None:
     payload = build_score_payload(201.0, [200.0, 200.0, 200.0], _params(min_points=3))
-    assert (payload["raw_stddev"], payload["stddev"]) == (0.0, 2.0)
-    assert payload["z_score"] == pytest.approx(0.5)
+    assert (payload["raw_stddev"], payload["stddev"]) == (0.0, 0.4)
+    assert payload["z_score"] == pytest.approx(2.5)
     assert payload["degenerate_stddev"] is False
 
 
-def test_a_real_drop_on_a_steady_table_still_fails() -> None:
-    payload = build_score_payload(9_000.0, [10_000.0] * 5, _params(min_points=3))
-    assert payload["z_score"] == pytest.approx(10.0)
+def test_a_one_percent_loss_on_a_large_steady_table_still_fails() -> None:
+    payload = build_score_payload(99_000_000.0, [100_000_000.0] * 5, _params(min_points=3))
+    assert payload["z_score"] == pytest.approx(5.0)
 
 
 def test_freshness_age_is_floored_in_hours() -> None:
     params = _params(target_metric="freshness_age_hours", column="loaded_at", min_points=3)
     payload = build_score_payload(2.5, [2.0, 2.0, 2.1], params)
-    assert payload["spread_floor"] == 1.0
-    assert payload["z_score"] == pytest.approx(abs(2.5 - 2.0333333) / 1.0, rel=1e-6)
+    assert payload["spread_floor"] == 0.25
+    assert payload["z_score"] == pytest.approx(abs(2.5 - 2.0333333) / 0.25, rel=1e-6)
+
+
+def test_an_hour_stall_on_a_fifteen_minute_table_still_fails() -> None:
+    params = _params(target_metric="freshness_age_hours", column="loaded_at", min_points=3)
+    payload = build_score_payload(1.0, [0.1, 0.12, 0.08, 0.11, 0.09], params)
+    assert payload["z_score"] == pytest.approx((1.0 - 0.1) / 0.25)
 
 
 def test_a_check_sets_its_own_floor_or_switches_it_off() -> None:
@@ -153,6 +162,7 @@ def test_a_check_sets_its_own_floor_or_switches_it_off() -> None:
         ({"spread_floor_pct": float("nan")}, "must be a number"),
         ({"spread_floor_pct": -1}, "between 0 and 100"),
         ({"spread_floor_pct": 101}, "between 0 and 100"),
+        ({"spread_floor_pct": 10**400}, "between 0 and 100"),
         (
             {"target_metric": "freshness_age_hours", "column": "t", "spread_floor_hours": 721},
             "between 0 and 720",

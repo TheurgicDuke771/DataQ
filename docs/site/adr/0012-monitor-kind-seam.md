@@ -30,8 +30,9 @@
 > **Amended 2026-12-20.** The z-score's spread has a floor, as the column profile's already
 > had (ADR 0047): on a series that barely moves, a change of a few rows scored a fail, and a
 > series that never moved failed at the degenerate value on any change. A count or a sum is
-> scored as if its spread were never below 1% of its mean, a freshness age as if never below
-> 1 hour, in the plain and the yearly scoring alike. A check overrides the default with
+> scored as if its spread were never below 0.2% of its mean, a freshness age as if never below
+> 15 minutes, in the plain and the yearly scoring alike. The defaults are kept low on purpose:
+> a floor also delays a real incident on a large or fast-loading table by as much. A check overrides the default with
 > `spread_floor_pct` or `spread_floor_hours` (0 restores the series' own spread). The result
 > keeps `stddev` as the spread the run was scored against, so `|value - mean| / stddev` is
 > still the z-score, and adds `raw_stddev` and `spread_floor`. This changes verdicts on

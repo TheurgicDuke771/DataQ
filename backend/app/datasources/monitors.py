@@ -392,9 +392,10 @@ WHOLE_TABLE_YEARLY_METRICS = (ROW_COUNT_METRIC, FRESHNESS_AGE_METRIC)
 YEARLY_METRICS = (*WHOLE_TABLE_YEARLY_METRICS, *PERIOD_METRICS)
 #: Spread floors (#3102), so a steady series is not failed for a trivial change: a count or a
 #: sum is scored as if its spread were never below this percent of its mean, a freshness age as
-#: if never below this many hours. A check sets its own with the key named for the unit.
-SPREAD_FLOOR_PCT_DEFAULT = 1.0
-SPREAD_FLOOR_HOURS_DEFAULT = 1.0
+#: if never below this many hours. Kept low, since a floor also delays a real incident on a
+#: large or fast-loading table. A check sets its own with the key named for the unit.
+SPREAD_FLOOR_PCT_DEFAULT = 0.2
+SPREAD_FLOOR_HOURS_DEFAULT = 0.25
 SPREAD_FLOOR_PCT_KEY = "spread_floor_pct"
 SPREAD_FLOOR_HOURS_KEY = "spread_floor_hours"
 _SPREAD_FLOOR_BOUNDS = {SPREAD_FLOOR_PCT_KEY: 100.0, SPREAD_FLOOR_HOURS_KEY: 720.0}
@@ -565,7 +566,13 @@ def _spread_floor(config: dict[str, Any], target_metric: str) -> float:
             if key == SPREAD_FLOOR_HOURS_KEY
             else SPREAD_FLOOR_PCT_DEFAULT
         )
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+    # NaN is refused before the bounds, which it would slip past; an int is compared as is,
+    # since converting a huge one to float overflows.
+    if (
+        isinstance(raw, bool)
+        or not isinstance(raw, (int, float))
+        or (isinstance(raw, float) and not math.isfinite(raw))
+    ):
         raise MonitorConfigError(f"anomaly {key} must be a number: {_echo(raw)}")
     high = _SPREAD_FLOOR_BOUNDS[key]
     if not 0 <= raw <= high:

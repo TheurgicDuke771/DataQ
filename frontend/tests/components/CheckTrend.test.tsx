@@ -201,9 +201,9 @@ describe('CheckTrend', () => {
         version: 1,
         target_metric: 'row_count',
         observations: [
-          { ts: '2026-06-08T00:00:00Z', value: 200 },
-          { ts: '2026-06-09T00:00:00Z', value: 200 },
-          { ts: '2026-06-10T00:00:00Z', value: 200 },
+          { ts: '2026-06-08T00:00:00Z', value: 1000 },
+          { ts: '2026-06-09T00:00:00Z', value: 1000 },
+          { ts: '2026-06-10T00:00:00Z', value: 1000 },
         ],
       },
     });
@@ -214,7 +214,7 @@ describe('CheckTrend', () => {
       />,
     );
 
-    // A steady 200 has no spread of its own; the 1% default floor gives σ = 2, as the backend
+    // A steady 1000 has no spread of its own; the 0.2% default floor gives σ = 2, as the backend
     // scores it, instead of a zero-width band.
     expect(await screen.findByText(/σ=2\.00/)).toBeInTheDocument();
     expect(screen.getByText(/the spread floor; the history’s own is 0\.00/)).toBeInTheDocument();

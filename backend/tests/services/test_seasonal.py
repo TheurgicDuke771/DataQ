@@ -342,13 +342,14 @@ def test_a_history_with_no_spread_scores_zero_or_the_fixed_degenerate_value() ->
     assert moved.z_score == monitors.ANOMALY_DEGENERATE_Z
 
 
-def test_the_default_floor_scores_a_steady_history_against_one_percent_of_the_expected() -> None:
+def test_the_default_floor_scores_a_steady_history_against_a_fifth_of_a_percent() -> None:
     points = dict.fromkeys(_series(date(2024, 10, 1), date(2025, 11, 26)), 100.0)
 
     moved = History(points, _params()).score(date(2025, 11, 26), 101.0)
 
-    assert (moved.raw_spread, moved.spread, moved.spread_floor) == (0.0, 1.0, 1.0)
-    assert moved.z_score == pytest.approx(1.0)
+    assert moved.raw_spread == 0.0
+    assert moved.spread == moved.spread_floor == pytest.approx(0.2)
+    assert moved.z_score == pytest.approx(5.0)
     assert moved.degenerate is False
 
 
@@ -462,9 +463,9 @@ def test_a_seeded_check_judges_its_first_sale_against_last_years(
     }
     # `mean` and `stddev` are what the run was scored against. This table repeats exactly
     # (last year's Saturdays explain this year's), so nothing is left over as spread and the
-    # floor, 1% of the expected 240, stands in for it.
-    assert (observed["mean"], observed["deviation"], observed["stddev"]) == (240.0, 0.0, 2.4)
-    assert (observed["raw_stddev"], observed["spread_floor"]) == (0.0, 2.4)
+    # floor, 0.2% of the expected 240, stands in for it.
+    assert (observed["mean"], observed["deviation"], observed["stddev"]) == (240.0, 0.0, 0.48)
+    assert (observed["raw_stddev"], observed["spread_floor"]) == (0.0, 0.48)
     assert observed["degenerate_stddev"] is False
     assert outcome.metric_value is not None and outcome.metric_value < 1
     assert outcome.expected_value["yearly"] is True
