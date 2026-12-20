@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 18 (2026-12-20): the weekly milestones: 0 · v1.5: 7 (the unscheduled ones and #3147, #3151, #3153 from reviews) · Parked (blocked on cloud infrastructure): 11. |
+| **Open issues** | 16 (2026-12-20): the weekly milestones: 0 · v1.5: 5 (the unscheduled ones and #3155, found fixing #3151) · Parked (blocked on cloud infrastructure): 11. |
 
 ## Before kickoff (2026-12-10)
 
@@ -179,7 +179,15 @@ Built after the owner's decisions (2026-12-19), each recorded on its issue:
 | ✅ | Anomaly checks on counts, sums and freshness have a spread floor (0.2% of the mean, 15 minutes) with a per-check override ([#3102](https://github.com/TheurgicDuke771/DataQ/issues/3102)) | [#3150](https://github.com/TheurgicDuke771/DataQ/pull/3150) |
 | ✅ | The pinned client generator runs in its own uvx environment with the locked ruff ([#2941](https://github.com/TheurgicDuke771/DataQ/issues/2941)) | [#3152](https://github.com/TheurgicDuke771/DataQ/pull/3152) |
 
-Filed from those reviews: [#3147](https://github.com/TheurgicDuke771/DataQ/issues/3147) (the MySQL lane's test ids print its admin URL), [#3151](https://github.com/TheurgicDuke771/DataQ/issues/3151) (a huge integer aggregate bound is a 500), [#3153](https://github.com/TheurgicDuke771/DataQ/issues/3153) (the client generator's own dependencies are not hashed). [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120) closed (tap targets kept); [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) (Snowflake connector 5) parked.
+Filed from those reviews, and built on 2026-12-20:
+
+| | Item | PR |
+|---|---|---|
+| ✅ | The MySQL lane names its servers by host and port, and URL credentials are masked in every generated test ID ([#3147](https://github.com/TheurgicDuke771/DataQ/issues/3147)) | [#3157](https://github.com/TheurgicDuke771/DataQ/pull/3157) |
+| ✅ | An aggregate bound past float range, or a volume bound of `1e400`, is a 422, not a 500 ([#3151](https://github.com/TheurgicDuke771/DataQ/issues/3151)) | [#3156](https://github.com/TheurgicDuke771/DataQ/pull/3156) |
+| ✅ | The client generator's dependencies resolve as of one fixed date (owner's choice), and the audit covers those exact releases ([#3153](https://github.com/TheurgicDuke771/DataQ/issues/3153)) | [#3158](https://github.com/TheurgicDuke771/DataQ/pull/3158) |
+
+Filed: [#3155](https://github.com/TheurgicDuke771/DataQ/issues/3155) (a NaN or infinite number in any validated request body is a 500). [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120) closed (tap targets kept); [#2275](https://github.com/TheurgicDuke771/DataQ/issues/2275) (Snowflake connector 5) parked.
 
 The UI pass (desktop 1440 px and phone 390 and 360 px, 24 routes, and a backend↔frontend
 parity audit) found no broken call and no page overflow. It filed [#3115](https://github.com/TheurgicDuke771/DataQ/issues/3115), [#3116](https://github.com/TheurgicDuke771/DataQ/issues/3116), [#3117](https://github.com/TheurgicDuke771/DataQ/issues/3117), [#3118](https://github.com/TheurgicDuke771/DataQ/issues/3118), [#3119](https://github.com/TheurgicDuke771/DataQ/issues/3119), [#3120](https://github.com/TheurgicDuke771/DataQ/issues/3120), [#3121](https://github.com/TheurgicDuke771/DataQ/issues/3121), [#3122](https://github.com/TheurgicDuke771/DataQ/issues/3122), [#3123](https://github.com/TheurgicDuke771/DataQ/issues/3123), and checking a fix found [#3128](https://github.com/TheurgicDuke771/DataQ/issues/3128). The P2 items are a
