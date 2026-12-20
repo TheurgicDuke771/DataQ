@@ -47,9 +47,11 @@ login, which the fixture waits out.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import os
 import socket
+import threading
 import time
 import uuid
 from decimal import Decimal
@@ -61,7 +63,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 
 from backend.app.datasources import generic_sql
 from backend.app.datasources.base import CheckSpec, MonitorSpec
@@ -73,6 +76,7 @@ from backend.app.datasources.generic_sql import KnownDatasourceLimitationError
 from backend.app.datasources.mssql import FABRIC_PYTDS_LIMITATION
 from backend.app.datasources.registry import build_check_runner, get_connection_adapter
 from backend.app.datasources.sql_engines import SQL_ENGINES
+from backend.app.datasources.statement_cancel import RunCancelledError, watch_for_cancel
 from backend.app.db.models import Check, Connection, Result, Run, Suite, User
 from backend.app.lineage.warehouse import get_table_enumerator
 from backend.app.services import browse_service, profile_service, run_service, schema_drift
@@ -592,6 +596,37 @@ def test_comparison_queries_read_through_t_sql_derived_table_rules() -> None:
             read("SELECT OrderId, Amount * 2 FROM dbo.Orders")
     with pytest.raises(DatasetReadUnsupportedError, match="as a subquery"):
         read("WITH c AS (SELECT OrderId FROM dbo.Orders) SELECT OrderId FROM c")
+
+
+@_pytds_only
+def test_a_cancel_sends_the_attention_and_leaves_the_session_usable() -> None:
+    """The watcher sends TDS's attention and never reads the socket the run's thread is blocked
+    on (#3107): the run's thread drains the reply and the same session answers the next query.
+    SQL Server stops the statement on the attention; Babelfish runs it to the end, so the time
+    bound applies only off Babelfish. (Babelfish has no WAITFOR: a few-second cross join.)"""
+    runner = _runner()
+    cancelled = threading.Event()
+    timer = threading.Timer(0.5, cancelled.set)
+    try:
+        with runner._engine.get().connect() as conn:
+            started = time.monotonic()
+            timer.start()
+            with watch_for_cancel(cancelled.is_set, poll_s=0.1) as scope:
+                with contextlib.suppress(DBAPIError):  # SQL Server reports the cancel
+                    conn.exec_driver_sql(
+                        "SELECT COUNT_BIG(*) FROM sys.all_objects a CROSS JOIN sys.all_objects b"
+                        " CROSS JOIN (SELECT TOP 100 object_id FROM sys.all_objects) c"
+                    )
+                with pytest.raises(RunCancelledError):
+                    conn.execute(text("SELECT 1"))
+            elapsed = time.monotonic() - started
+            assert scope.cancelled
+            assert conn.execute(text("SELECT 2")).scalar() == 2
+    finally:
+        timer.cancel()
+        runner.close()
+    if _env("SERVER") != "babelfish":
+        assert elapsed < 0.5 + 5, elapsed
 
 
 def test_columns_schema_drift_and_comparison_reads() -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -21,6 +22,7 @@ from backend.app.datasources.flatfile import BatchNotFoundError
 from backend.app.datasources.iceberg import iceberg_catalog_scope
 from backend.app.datasources.monitors import STATEFUL_MONITOR_KINDS
 from backend.app.datasources.registry import build_check_runner, owned_runner
+from backend.app.datasources.statement_cancel import watch_for_cancel
 from backend.app.db.models import (
     ORCHESTRATION_PROVIDERS,
     Connection,
@@ -270,20 +272,32 @@ def _run_suite(session: Session, *, run_id: uuid.UUID) -> str:
                     run=run,
                 )
 
-            run_service.execute_run(
-                session,
-                run=run,
-                checks=checks,
-                runner=runner,
-                table=table,
-                schema=target.schema,
-                index_columns=index_columns,
-                comparison_executor=comparison_executor,
-                stateful_monitor_executor=stateful_monitor_executor,
-                value_signal_gate=value_signal_gate,
-                coverage=coverage,
-            )
+            # A cancel stops the statement in flight, not only the phases after it (#3107).
+            with watch_for_cancel(_cancel_probe(run.id), exclude=session.get_bind()):
+                run_service.execute_run(
+                    session,
+                    run=run,
+                    checks=checks,
+                    runner=runner,
+                    table=table,
+                    schema=target.schema,
+                    index_columns=index_columns,
+                    comparison_executor=comparison_executor,
+                    stateful_monitor_executor=stateful_monitor_executor,
+                    value_signal_gate=value_signal_gate,
+                    coverage=coverage,
+                )
             return str(run.status)
+
+
+def _cancel_probe(run_id: uuid.UUID) -> Callable[[], bool]:
+    """Whether the run was cancelled, read in a session of its own (the watcher's thread)."""
+
+    def probe() -> bool:
+        with get_session() as session:
+            return session.scalar(select(Run.status).where(Run.id == run_id)) == "cancelled"
+
+    return probe
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]  # celery task decorator is unannotated
