@@ -172,9 +172,10 @@ Every check runs on every PR and blocks merge.
     must exit 0 — not by its "no failed test" warnings, which bandit prints for every line of a
     multi-line node.
 17. **Dependency CVEs:** `pip-audit` over every version `uv.lock` pins (all groups, via
-    `uv export`), `packages/dataq-client/requirements-dev.txt` and the client generator's own pin
-    (`packages/dataq-client/generator.txt`), and `node scripts/audit_bulk.cjs
-    --audit-level=high` in `frontend/` (npm's bulk advisory endpoint; the legacy one behind
+    `uv export`), `packages/dataq-client/requirements-dev.txt` and the client generator's own
+    environment (`packages/dataq-client/generator.txt`, resolved as of `DEPENDENCIES_AS_OF` in
+    `scripts/generate-dataq-client.py`: move that date to take a fix), and
+    `node scripts/audit_bulk.cjs --audit-level=high` in `frontend/` (npm's bulk advisory endpoint; the legacy one behind
     `pnpm audit` is retired), plus Dependabot version and security updates. An advisory
     with no fixed release is accepted only by the owner. It is ignored by ID in the CI step,
     with a comment naming its tracking issue and why DataQ is or isn't exposed. The

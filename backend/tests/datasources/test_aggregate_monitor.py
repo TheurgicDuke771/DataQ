@@ -82,6 +82,8 @@ def test_params_keep_only_the_bounds_that_are_set() -> None:
         _cfg(min_value=True),  # bool is an int subclass
         _cfg(min_value=float("nan")),
         _cfg(min_value=float("inf")),
+        _cfg(min_value=10**400),  # an int past float range
+        _cfg(warn_max=-(10**400)),
         _cfg(min_value=0, max=5),  # a typo'd key must not be silently ignored
     ],
 )

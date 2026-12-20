@@ -192,7 +192,8 @@ jobs:
           audit() {
             pip-audit "${ignores[@]}" --disable-pip -r "$RUNNER_TEMP/lock.txt" \
               && pip-audit "${ignores[@]}" -r packages/dataq-client/requirements-dev.txt \
-              && pip-audit "${ignores[@]}" -r packages/dataq-client/generator.txt
+              && python scripts/generate-dataq-client.py --requirements "$RUNNER_TEMP/generator.txt" \
+              && pip-audit "${ignores[@]}" --disable-pip -r "$RUNNER_TEMP/generator.txt"
           }
           for attempt in 1 2 3 4; do
             if audit; then
