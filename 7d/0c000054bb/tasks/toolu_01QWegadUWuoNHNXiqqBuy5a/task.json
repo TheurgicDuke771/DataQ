@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01QWegadUWuoNHNXiqqBuy5a",
+  "agent_id": "a02943a33b35219f4",
+  "subagent_type": "orchestration-abstraction-guard",
+  "task_description": "Orchestration abstraction audit PR 3108",
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 39748,
+    "cache_read_tokens": 171708,
+    "output_tokens": 1236,
+    "api_call_count": 6
+  },
+  "started_at": "2026-12-18T17:15:40.592063+05:30",
+  "completed_at": "2026-12-18T17:15:58.517393+05:30"
+}

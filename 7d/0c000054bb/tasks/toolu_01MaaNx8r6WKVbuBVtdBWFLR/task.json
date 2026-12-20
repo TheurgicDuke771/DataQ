@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01MaaNx8r6WKVbuBVtdBWFLR",
+  "agent_id": "acf59115ea549cd28",
+  "task_description": "Summarize PR 3105 changes",
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 66534,
+    "cache_read_tokens": 52762,
+    "output_tokens": 1147,
+    "api_call_count": 2
+  },
+  "started_at": "2026-12-18T16:33:06.66108+05:30",
+  "completed_at": "2026-12-18T16:33:19.656645+05:30"
+}

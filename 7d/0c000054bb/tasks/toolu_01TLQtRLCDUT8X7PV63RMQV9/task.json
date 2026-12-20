@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01TLQtRLCDUT8X7PV63RMQV9",
+  "agent_id": "a85fe816b4d66377b",
+  "task_description": "Check PR 3105 eligibility",
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 63644,
+    "cache_read_tokens": 52887,
+    "output_tokens": 784,
+    "api_call_count": 2
+  },
+  "started_at": "2026-12-18T16:33:06.997297+05:30",
+  "completed_at": "2026-12-18T16:33:15.335391+05:30"
+}

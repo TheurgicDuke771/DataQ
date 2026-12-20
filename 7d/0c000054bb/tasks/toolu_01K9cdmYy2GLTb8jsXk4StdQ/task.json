@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01K9cdmYy2GLTb8jsXk4StdQ",
+  "agent_id": "a5beb2161c79b89c7",
+  "task_description": "Logic and security review PR 3105",
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 80413,
+    "cache_read_tokens": 786400,
+    "output_tokens": 4853,
+    "api_call_count": 12
+  },
+  "started_at": "2026-12-18T16:33:38.216613+05:30",
+  "completed_at": "2026-12-18T16:34:40.861874+05:30"
+}

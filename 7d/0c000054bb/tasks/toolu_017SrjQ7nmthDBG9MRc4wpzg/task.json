@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_017SrjQ7nmthDBG9MRc4wpzg",
+  "agent_id": "a5dbc5f1175e22270",
+  "task_description": "List relevant CLAUDE.md paths",
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 63361,
+    "cache_read_tokens": 52942,
+    "output_tokens": 551,
+    "api_call_count": 2
+  },
+  "started_at": "2026-12-18T16:33:06.997292+05:30",
+  "completed_at": "2026-12-18T16:33:12.184097+05:30"
+}

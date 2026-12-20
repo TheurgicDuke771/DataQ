@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01UhxbJD5Fn1JUVVZbQZLFq6",
+  "agent_id": "a8d6ded46baaf9ffa",
+  "subagent_type": "driver-boundary-guard",
+  "task_description": "Driver-boundary audit PR 3109",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 52061,
+    "cache_read_tokens": 292440,
+    "output_tokens": 5869,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-18T20:50:08.96261+05:30",
+  "completed_at": "2026-12-18T20:50:58.919519+05:30"
+}
