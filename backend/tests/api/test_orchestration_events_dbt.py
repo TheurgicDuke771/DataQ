@@ -273,3 +273,52 @@ def test_callback_for_an_unknown_project_is_ignored(
     assert resp.status_code == 200
     assert resp.json() == {"status": "ignored", "triggered": 0}
     assert db_session.scalars(select(PipelineRun)).all() == []
+
+
+@pytest.mark.parametrize(
+    ("reason", "stored"),
+    [
+        ("boom\x00 \ud800 end", "boom\ufffd \ufffd end"),
+        ("x" * 5000, "x" * 2047 + "…"),
+        ({"code": 1}, "{'code': 1}"),
+    ],
+    ids=["unstorable characters", "over-long", "not text"],
+)
+def test_a_failure_is_recorded_whatever_its_message_holds(
+    client: tuple[TestClient, FakeSecretStore], db_session: Any, reason: Any, stored: str
+) -> None:
+    api, _ = client
+    _seed_dbt_connection(db_session)
+    event = {**_CALLBACK, "status": "error", "error": reason}
+    resp = _post(api, json.dumps(event).encode(), _sign(json.dumps(event).encode()))
+    assert resp.status_code == 200, resp.text
+    run = db_session.scalars(select(PipelineRun)).one()
+    assert run.status == "failed"
+    assert run.failure_reason == stored
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "problem"),
+    [
+        ("project_name", "a\x00", "resource name: NUL"),
+        ("job_name", "\ud800", "pipeline or DAG id: unpaired surrogate"),
+        ("job_name", "p" * 257, "pipeline or DAG id: longer than 256"),
+        ("invocation_id", "r\x00", "run id: NUL"),
+        ("invocation_id", "r" * 257, "run id: longer than 256"),
+    ],
+)
+def test_an_identifier_that_cannot_be_stored_is_a_422_naming_it(
+    client: tuple[TestClient, FakeSecretStore],
+    db_session: Any,
+    field: str,
+    value: str,
+    problem: str,
+) -> None:
+    api, _ = client
+    _seed_dbt_connection(db_session)
+    event = {**_CALLBACK, "status": "error", field: value}
+    resp = _post(api, json.dumps(event).encode(), _sign(json.dumps(event).encode()))
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["error"]["code"] == "orchestration_event_malformed"
+    assert resp.json()["error"]["message"].startswith(f"event {problem}")
+    assert db_session.scalars(select(PipelineRun)).all() == []

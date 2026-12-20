@@ -26,7 +26,13 @@ from backend.app.db.models import (
     Suite,
     TriggerBinding,
 )
-from backend.app.orchestration.base import AlertPing, OrchestrationProvider, RunUpdate
+from backend.app.orchestration.base import (
+    AlertPing,
+    MalformedEventError,
+    OrchestrationProvider,
+    RunUpdate,
+    identifier_problem,
+)
 from backend.app.orchestration.registry import get_orchestration_provider
 from backend.app.services import import_guard, paging, run_dispatch, workspace_health_service
 from backend.app.services.connection_lock import lock_connection as _lock_connection
@@ -213,6 +219,8 @@ def _maybe_enrich(
         detailed = provider_impl.fetch_run_detail(
             dict(connection.config), secret, update.provider_run_id
         )
+        if problem := identifier_problem(detailed):
+            raise MalformedEventError(problem)
     except NotImplementedError:
         # Provider has no REST enrichment (e.g. Airflow — its signed callback is
         # already authoritative). Not an error; use the parsed update as-is.
@@ -540,6 +548,11 @@ def ingest_polled_runs(
     failure_seen: RunUpdate | None = None
     skipped = 0
     for update in updates:
+        if problem := identifier_problem(update):
+            # One run that cannot be stored must not cost the batch its others.
+            log.warning("orchestration_polled_run_skipped", provider=provider, reason=problem)
+            skipped += 1
+            continue
         existing = session.execute(
             select(PipelineRun.status, PipelineRun.last_updated_at).where(
                 PipelineRun.provider == provider,

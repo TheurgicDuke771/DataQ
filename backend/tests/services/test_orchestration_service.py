@@ -1015,3 +1015,39 @@ def test_a_baseline_request_that_cannot_be_sent_does_not_fail_the_ingest(
         secret_store=FakeSecretStore({f"conn-{conn.id}": "sas"}),
     )
     assert result.pipeline_run is not None and result.pipeline_run.status == "failed"
+
+
+def test_one_unstorable_polled_run_does_not_cost_the_batch_its_others(db_session: Any) -> None:
+    """Every poll while the run was in the window used to fail on it, so nothing recovered."""
+    conn = _adf_connection(db_session)
+    result = ingest_polled_runs(
+        db_session,
+        provider_impl=_FakeProvider(),
+        connection=conn,
+        updates=[
+            _update(provider_run_id="long-reason", failure_reason="x" * 5000),
+            _update(provider_run_id="bad\x00id"),
+            _update(provider_run_id="r" * 257),
+            _update(provider_run_id="good"),
+        ],
+        skip_updated_since=datetime.now(UTC) - timedelta(minutes=15),
+    )
+    assert [r.provider_run_id for r in result.pipeline_runs] == ["long-reason", "good"]
+    assert result.skipped == 2
+
+
+def test_an_enriched_run_with_an_unstorable_id_falls_back_to_the_event(db_session: Any) -> None:
+    conn = _adf_connection_with_secret(db_session)
+    result = ingest_event(
+        db_session,
+        provider_impl=_FakeProvider(detail=_update(pipeline_or_dag_id="p" * 257)),
+        update=_update(),
+        secret_store=FakeSecretStore({f"conn-{conn.id}": "sp"}),
+    )
+    assert result.pipeline_run is not None
+    assert result.pipeline_run.pipeline_or_dag_id == "load_finance"
+
+
+def test_a_failure_reason_at_the_column_limit_is_kept_whole() -> None:
+    assert _update(failure_reason="x" * 2048).failure_reason == "x" * 2048
+    assert _update(failure_reason=None).failure_reason is None

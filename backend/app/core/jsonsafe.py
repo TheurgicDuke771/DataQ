@@ -32,6 +32,11 @@ def text_problem(text: str) -> str | None:
     return None
 
 
+def storable_text(text: str) -> str:
+    """``text`` with each character Postgres cannot store replaced by U+FFFD."""
+    return re.sub("[\x00\ud800-\udfff]", "\ufffd", text)
+
+
 def unstorable_value(value: Any, path: str = "") -> tuple[str, str] | None:
     """The first value within a parsed request that Postgres cannot store: ``(path, reason)``.
 
