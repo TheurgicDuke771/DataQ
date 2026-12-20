@@ -222,6 +222,8 @@ def test_monitor_fields_match_engine_config_keys() -> None:
         "seasonal_periods",
         "seasonality",
         "settle_hours",
+        "spread_floor_hours",
+        "spread_floor_pct",
         "target_metric",
         "timezone",
         "value_column",

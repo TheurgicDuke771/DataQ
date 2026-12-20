@@ -3029,6 +3029,14 @@ def create_check(
       runs report ``skip``, not a false anomaly.
     - ``seasonality`` (optional): set to compare against the same day-of-week
       rather than a flat rolling window.
+    - ``spread_floor_pct`` (optional, ``row_count`` and the per-period metrics,
+      0 to 100, default 0.2) / ``spread_floor_hours`` (optional, ``freshness_age_hours``,
+      0 to 720, default 0.25): the spread a run is scored against is never taken below
+      this percent of the mean / this many hours, so a steady table is not failed
+      for a trivial change; ``0`` scores the series' own spread alone. Refused on
+      a metric it does not fit, and on ``column_profile``. ``observed_value``
+      reports ``stddev`` (what the run was scored against), ``raw_stddev`` and
+      ``spread_floor``.
     - ``yearly`` (optional; accepted on ``row_count``, ``freshness_age_hours`` and
       the per-period metrics, refused on ``column_profile``): also compare with
       the same time in earlier years, for data with a yearly rhythm ('sales

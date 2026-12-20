@@ -356,6 +356,8 @@
       "window",
       "min_points",
       "seasonality",
+      "spread_floor_pct",
+      "spread_floor_hours",
       "yearly",
       "seasonal_periods"
     ],

@@ -1004,6 +1004,30 @@ export const EXPECTATION_CATALOG: ExpectationSpec[] = [
         help: 'Score against history from the same weekday instead of the raw rolling window (retains window × 7 observations).',
       },
       {
+        name: 'spread_floor_pct',
+        label: 'Spread floor (% of the mean)',
+        type: 'number',
+        optional: true,
+        min: 0,
+        max: 100,
+        step: 0.1,
+        // No pre-fill: an empty field leaves the key out, so the check follows the default.
+        help: 'The spread a run is scored against is never taken below this percent of the mean, so a table that barely moves is not failed for a change of a few rows. 0 scores the history’s own spread alone. Empty: the default, 0.2%.',
+        showWhen: { field: 'target_metric', oneOf: ['row_count', ...PERIOD_METRICS] },
+      },
+      {
+        name: 'spread_floor_hours',
+        label: 'Spread floor (hours)',
+        type: 'number',
+        optional: true,
+        min: 0,
+        max: 720,
+        step: 0.25,
+        // No pre-fill: an empty field leaves the key out, so the check follows the default.
+        help: 'The spread a run is scored against is never taken below this many hours, so a pipeline that lands like clockwork is not failed for a few minutes’ delay. 0 scores the history’s own spread alone. Empty: the default, 0.25 (15 minutes).',
+        showWhen: { field: 'target_metric', equals: 'freshness_age_hours' },
+      },
+      {
         name: 'yearly',
         label: 'Yearly seasonality',
         type: 'boolean',

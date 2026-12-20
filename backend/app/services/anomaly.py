@@ -701,17 +701,20 @@ class _Seeding:
     report: dict[str, Any]
 
 
-def score(value: float, priors: list[float]) -> tuple[float, float, float, bool]:
-    """``(z_score, mean, stddev, degenerate)`` for a value against its priors."""
+def score(
+    value: float, priors: list[float], *, floor: float = 0.0
+) -> tuple[float, float, float, bool]:
+    """``(z_score, mean, spread, degenerate)`` for a value against its priors: the spread is
+    their stddev, never taken below ``floor``."""
     if len(priors) < 2:
         raise MonitorConfigError(
             f"anomaly scoring needs at least 2 prior points, got {len(priors)}"
         )
     mean = statistics.fmean(priors)
-    stddev = statistics.stdev(priors)
-    if stddev == 0.0:
-        return (0.0 if value == mean else ANOMALY_DEGENERATE_Z), mean, stddev, True
-    return abs(value - mean) / stddev, mean, stddev, False
+    spread = max(statistics.stdev(priors), floor)
+    if spread == 0.0:
+        return (0.0 if value == mean else ANOMALY_DEGENERATE_Z), mean, spread, True
+    return abs(value - mean) / spread, mean, spread, False
 
 
 def build_score_payload(value: float, priors: list[float], params: AnomalyParams) -> dict[str, Any]:
@@ -728,12 +731,17 @@ def build_score_payload(value: float, priors: list[float], params: AnomalyParams
         payload["insufficient_history"] = True
         payload["reason"] = "insufficient_history"
         return payload
-    z_score, mean, stddev, degenerate = score(value, priors)
+    floor = params.spread_floor_at(statistics.fmean(priors))
+    z_score, mean, spread, degenerate = score(value, priors, floor=floor)
     payload.update(
         {
             "z_score": round(z_score, 6),
             "mean": round(mean, 6),
-            "stddev": round(stddev, 6),
+            # What the run was scored against, so `|value - mean| / stddev` is the z-score;
+            # the series' own spread beside it, and the floor that may have replaced it.
+            "stddev": round(spread, 6),
+            "raw_stddev": round(statistics.stdev(priors), 6),
+            "spread_floor": round(floor, 6),
             "deviation": round(value - mean, 6),
             "degenerate_stddev": degenerate,
         }
@@ -983,6 +991,8 @@ def build_anomaly_executor(
                         "z_score": round(compared.z_score or 0.0, 6),
                         "mean": round(compared.centre, 6),
                         "stddev": round(compared.spread or 0.0, 6),
+                        "raw_stddev": round(compared.raw_spread or 0.0, 6),
+                        "spread_floor": round(compared.spread_floor, 6),
                         "deviation": round(value - compared.centre, 6),
                         "degenerate_stddev": compared.degenerate,
                     }
