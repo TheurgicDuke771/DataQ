@@ -18,8 +18,9 @@ mkdir -p "$frontend/test-results"
 # to it; on Linux the host's loopback is shared directly.
 network=()
 if [ "$(uname -s)" = Linux ]; then network=(--network host -e SR_FORWARD=0); fi
+# The image has Chromium and Firefox; Orca has no WebKit browser to read.
 docker run --rm "${network[@]}" \
   -e SR_PORT="$port" -e SR_BASE_URL="http://127.0.0.1:${port}/" -e SR_FULL_STACK=1 \
   -v "$frontend/e2e-sr:/sr/e2e-sr:ro" \
   -v "$frontend/test-results:/sr/test-results" \
-  dataq-sr-orca "$@"
+  dataq-sr-orca --project=chromium --project=firefox "$@"
