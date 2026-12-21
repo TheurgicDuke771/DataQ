@@ -40,6 +40,17 @@ async function tabThrough(page: Page, onStop?: () => Promise<void>): Promise<str
     // Round: focus left the page or came back to the first stop. Any other repeat is a loop
     // that never reaches the rest of the page.
     if (stop === null || stop === stops[0]) return stops;
+    // Firefox can move a Tab past the last control into its own toolbar and leave
+    // activeElement where it was. That is leaving the page if the next Tab comes back round to
+    // the top; a control that keeps focus through more presses is a trap.
+    if (stop === stops.at(-1) && stops.length > 1) {
+      for (let extra = 0; extra < 3; extra++) {
+        await page.keyboard.press('Tab');
+        const next = await focused(page);
+        if (next === null || next === stops[0]) return stops;
+        if (next !== stop) break;
+      }
+    }
     expect(stops, `focus loops back to stop ${stops.indexOf(stop) + 1}`).not.toContain(stop);
     stops.push(stop);
     await onStop?.();
@@ -70,7 +81,11 @@ test.describe('WCAG 2.1: keyboard (2.1.1, 2.1.2, 3.2.1)', () => {
 /** The box a person sees for the focused element: a visually hidden input's wrapper. */
 async function visibleBox(page: Page) {
   return page.evaluate(() => {
-    let el = document.activeElement as HTMLElement | null;
+    // A composite field draws its focus on the wrapper, not on the input inside it.
+    const wrapper = document.activeElement?.closest<HTMLElement>(
+      '.ant-select, .ant-picker, .ant-input-affix-wrapper, .ant-input-number',
+    );
+    let el = wrapper ?? (document.activeElement as HTMLElement | null);
     for (let i = 0; el && i < 4; i++, el = el.parentElement) {
       const r = el.getBoundingClientRect();
       if (r.width > 2 && r.height > 2 && getComputedStyle(el).opacity !== '0') {
@@ -79,6 +94,57 @@ async function visibleBox(page: Page) {
     }
     return null;
   });
+}
+
+/**
+ * The focused element's box once it stops moving. Content above it can still be loading when
+ * Tab lands (WebKit, admin settings), and a picture cut from the old place shows no focus.
+ */
+async function settledBox(page: Page) {
+  let last = await visibleBox(page);
+  for (let i = 0; i < 10 && last; i++) {
+    await page.waitForTimeout(100);
+    const next = await visibleBox(page);
+    if (next && next.x === last.x && next.y === last.y && next.width === last.width) return next;
+    last = next;
+  }
+  return last;
+}
+
+/**
+ * A picture of `clip` once it stops changing. A focus style applied from a React state update
+ * (an Ant Design Select's focused class) can land after the first frame, notably in WebKit.
+ */
+async function settledShot(
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+): Promise<Buffer> {
+  let last = await page.screenshot({ clip, animations: 'disabled' });
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(100);
+    const next = await page.screenshot({ clip, animations: 'disabled' });
+    if (next.equals(last)) return next;
+    last = next;
+  }
+  return last;
+}
+
+const COMPOSITE = '.ant-select, .ant-picker, .ant-input-affix-wrapper, .ant-input-number';
+
+/** Wait (up to 1 s) until the last focused element's composite wrapper is, or is not, focused. */
+async function wrapperFocused(page: Page, want: boolean) {
+  await page
+    .waitForFunction(
+      ([selector, wanted]) => {
+        const last = (window as unknown as { dqLast?: HTMLElement }).dqLast;
+        const el = wanted ? document.activeElement : last;
+        const w = el?.closest(selector as string);
+        return !w || /-focused\b/.test(w.className) === wanted;
+      },
+      [COMPOSITE, want] as const,
+      { timeout: 1_000 },
+    )
+    .catch(() => undefined);
 }
 
 test.describe('WCAG 2.1: focus visible (2.4.7)', () => {
@@ -94,7 +160,10 @@ test.describe('WCAG 2.1: focus visible (2.4.7)', () => {
         await open(page, url);
         const invisible: string[] = [];
         await tabThrough(page, async () => {
-          const box = await visibleBox(page);
+          // A composite field shows focus once React marks its wrapper focused, and stops
+          // showing it once React clears the mark, so wait for each before its picture.
+          await wrapperFocused(page, true);
+          const box = await settledBox(page);
           if (!box) return;
           const x = Math.max(0, box.x - 6);
           const y = Math.max(0, box.y - 6);
@@ -105,18 +174,23 @@ test.describe('WCAG 2.1: focus visible (2.4.7)', () => {
             height: Math.min(viewport.height - y, box.height + 12),
           };
           if (clip.width <= 0 || clip.height <= 0) return;
-          await page.waitForTimeout(150);
-          const shown = await page.screenshot({ clip, animations: 'disabled' });
+          const shown = await settledShot(page, clip);
           const stop = await focused(page);
           await page.evaluate(() => {
             const el = document.activeElement as HTMLElement;
             (window as unknown as { dqLast: HTMLElement }).dqLast = el;
             el.blur();
           });
-          await page.waitForTimeout(150);
-          const hidden = await page.screenshot({ clip, animations: 'disabled' });
+          await wrapperFocused(page, false);
+          const hidden = await settledShot(page, clip);
           await page.evaluate(() => (window as unknown as { dqLast: HTMLElement }).dqLast.focus());
-          if (shown.equals(hidden)) invisible.push(stop ?? '?');
+          if (shown.equals(hidden)) {
+            invisible.push(stop ?? '?');
+            await test.info().attach(`no visible focus: ${stop}`, {
+              body: shown,
+              contentType: 'image/png',
+            });
+          }
         });
         expect(invisible, `${name}: Tab stops with no visible focus`).toEqual([]);
       });
@@ -157,9 +231,10 @@ test.describe('WCAG 2.1: content on hover or focus (1.4.13)', () => {
     }[];
     const suite = suites.find((s) => s.name === 'Orders volume');
     if (!suite) throw new Error('seeded suite "Orders volume" not found');
+    const name = `wcag disabled ${Date.now()}`;
     const created = await request.post(`/api/v1/suites/${suite.id}/checks`, {
       data: {
-        name: `wcag disabled ${Date.now()}`,
+        name,
         expectation_type: 'expect_column_values_to_not_be_null',
         config: { column: 'id' },
         enabled: false,
@@ -169,7 +244,11 @@ test.describe('WCAG 2.1: content on hover or focus (1.4.13)', () => {
     const check = (await created.json()) as { id: string };
     try {
       await open(page, `/suites/${suite.id}`);
-      const badge = page.getByText('Disabled', { exact: true });
+      // This test's own check: another run's disabled check may be in the same suite.
+      const badge = page
+        .getByRole('listitem')
+        .filter({ hasText: name })
+        .getByText('Disabled', { exact: true });
       const tip = page.getByRole('tooltip').filter({ hasText: 'runs skip this check' });
 
       await badge.hover();
