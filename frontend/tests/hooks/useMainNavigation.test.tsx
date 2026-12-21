@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useRef } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useEffect, useRef, useState } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -67,6 +67,8 @@ function Nav() {
       <button onClick={() => navigate('/a')}>to a</button>
       <button onClick={() => navigate('/b')}>to b</button>
       <button onClick={() => navigate('/form')}>to form</button>
+      <button onClick={() => navigate('/titled')}>to titled</button>
+      <button onClick={() => navigate('/loading')}>to loading</button>
       <button onClick={() => navigate('/a?tab=2', { replace: true })}>replace query</button>
       <button onClick={() => navigate(-1)}>back</button>
       <button onClick={() => navigate(1)}>forward</button>
@@ -78,6 +80,16 @@ function InPageControl() {
   const navigate = useNavigate();
   // Stays mounted across the change, like a suite in the master list or an admin tab.
   return <button onClick={() => navigate('/b')}>in-page b</button>;
+}
+
+/** A page whose title renders only once its data has loaded. */
+function LoadingPage() {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLoaded(true), 10);
+    return () => clearTimeout(timer);
+  }, []);
+  return loaded ? <h1>Loaded page</h1> : <p>loading</p>;
 }
 
 function Shell() {
@@ -93,6 +105,8 @@ function Shell() {
           <Route path="/b" element={<p>page b</p>} />
           {/* A page that focuses its own field on mount. */}
           <Route path="/form" element={<input aria-label="name" autoFocus />} />
+          <Route path="/titled" element={<h1>Titled page</h1>} />
+          <Route path="/loading" element={<LoadingPage />} />
         </Routes>
       </main>
     </>
@@ -125,6 +139,31 @@ describe('useMainNavigation', () => {
     expect(screen.getByText('page b')).toBeInTheDocument();
     expect(main.scrollTop).toBe(0);
     expect(main).toHaveFocus();
+  });
+
+  it("moves focus on to the new page's h1, so a screen reader says its name", () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'to titled' }));
+    const title = screen.getByRole('heading', { level: 1, name: 'Titled page' });
+    expect(title).toHaveFocus();
+    expect(title).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('waits on <main> for an h1 the page renders once it has loaded', async () => {
+    const { main } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'to loading' }));
+    expect(main).toHaveFocus();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Loaded page' });
+    await waitFor(() => expect(title).toHaveFocus());
+  });
+
+  it('leaves focus where the user moved it before the h1 rendered', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'to loading' }));
+    const control = screen.getByRole('button', { name: 'in-page b' });
+    control.focus();
+    await screen.findByRole('heading', { level: 1, name: 'Loaded page' });
+    expect(control).toHaveFocus();
   });
 
   it('returns Back and Forward to the offset each entry was left at', () => {
