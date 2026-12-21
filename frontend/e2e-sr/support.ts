@@ -1,4 +1,3 @@
-import { orcaKeyCodeCommands, voiceOverKeyCodeCommands } from '@guidepup/guidepup';
 import { screenReaderTest as test } from '@guidepup/playwright';
 import { expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -20,21 +19,6 @@ export async function open(page: Page, path: string): Promise<void> {
   await page.goto(url(path), { waitUntil: 'load' });
   await expect(page.getByRole('main')).toBeVisible();
   await page.waitForLoadState('networkidle');
-}
-
-/** Reloads `path` and puts the reader back at the top of the page for a second walk. Finding
- *  the browser again misfires after a reload: Orca's title check in Chromium Alt+Tabs away from
- *  it, and VoiceOver's Item Chooser in WebKit no longer lists "web content". Their window still
- *  has focus, so they only move to the top of the page; NVDA goes the whole way round. */
-export async function reopen(page: Page, screenReader: Reader, path: string): Promise<void> {
-  await open(page, path);
-  if (reader === 'nvda') return screenReader.navigateToWebContent();
-  await page.locator('body').focus();
-  await screenReader.perform(
-    reader === 'orca'
-      ? orcaKeyCodeCommands.CaretNavigator.StartOfFile
-      : voiceOverKeyCodeCommands.moveToAreaTop,
-  );
 }
 
 /** Writes a transcript to test-results/screen-readers/<project>/spoken/<reader>-<browser>-<name>.json. */

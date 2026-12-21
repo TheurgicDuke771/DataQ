@@ -1,4 +1,4 @@
-import { expect, heard, open, record, reopen, steps, test } from './support';
+import { expect, heard, open, record, steps, test } from './support';
 
 // What NVDA, VoiceOver and Orca say on a few DataQ screens that the static demo also has. The
 // transcripts are the evidence for the conformance report; the assertions are only the few that
@@ -6,12 +6,15 @@ import { expect, heard, open, record, reopen, steps, test } from './support';
 
 test.use({ screenReaderStartOptions: { capture: true } });
 
+// Landmarks and headings are walked in separate tests, each from a freshly loaded page: a second
+// walk in the same test needs the reader to find the reloaded page again, which Orca in Chromium
+// and VoiceOver in WebKit get wrong, and NVDA's cursor is left past the title by the first walk.
 for (const [name, path] of [
   ['dashboard', '/'],
   ['suites', '/suites'],
   ['admin-settings', '/admin/settings'],
 ] as const) {
-  test(`${name}: landmarks and headings`, async ({ page, screenReader, browserName }) => {
+  test(`${name}: landmarks`, async ({ page, screenReader, browserName }) => {
     // Orca's next-landmark command in Firefox re-reads the banner and never moves on, while the
     // same page in Chromium walks banner, complementary, main: a reader and browser limit.
     test.fail(
@@ -21,11 +24,15 @@ for (const [name, path] of [
     await open(page, path);
     await screenReader.navigateToWebContent();
     const landmarks = await steps(screenReader, () => screenReader.nextLandmark(), 4);
-    // A fresh load for the headings: the landmark walk leaves NVDA's cursor past the title.
-    await reopen(page, screenReader, path);
-    const headings = await steps(screenReader, () => screenReader.nextHeading(), 6);
-    record(name, { landmarks, headings });
+    record(`${name}-landmarks`, { landmarks });
     expect(landmarks.join(' '), 'the main landmark is announced').toMatch(/\bmain\b/i);
+  });
+
+  test(`${name}: headings`, async ({ page, screenReader }) => {
+    await open(page, path);
+    await screenReader.navigateToWebContent();
+    const headings = await steps(screenReader, () => screenReader.nextHeading(), 6);
+    record(`${name}-headings`, { headings });
     // "Heading not found" is not a heading: match each reader's announcement of a real one.
     expect(headings.join(' '), 'a heading is reachable').toMatch(
       /heading(,| level)? .*?\d|heading \d|level \d/i,
