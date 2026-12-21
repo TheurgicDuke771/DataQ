@@ -327,7 +327,7 @@ test.describe('Keyboard: dialogs and saves keep focus', () => {
     await page.keyboard.type('kb channel');
     await page.keyboard.press('Enter');
     await expect(
-      page.getByRole('alert').filter({ hasText: 'Promoted to "kb channel"' }),
+      page.locator('.dq-announcer').filter({ hasText: 'Promoted to "kb channel"' }),
     ).toBeVisible();
     // The promote removed the card the trigger sat in.
     await expect(trigger).toHaveCount(0);
@@ -347,7 +347,7 @@ test.describe('Keyboard: dialogs and saves keep focus', () => {
       await toggle.focus();
       await page.keyboard.press('Space');
       await expect(
-        page.getByRole('alert').filter({ hasText: /Usage telemetry turned/ }),
+        page.locator('.dq-announcer').filter({ hasText: /Usage telemetry turned/ }),
       ).toBeVisible();
       await expect(toggle).toBeEnabled();
       await expect(toggle).toBeFocused();
@@ -379,7 +379,7 @@ test.describe('Keyboard: dialogs and saves keep focus', () => {
       await block.getByRole('button', { name: 'Save' }).focus();
       await page.keyboard.press('Enter');
       await expect(
-        page.getByRole('alert').filter({ hasText: 'Saved for this table' }),
+        page.locator('.dq-announcer').filter({ hasText: 'Saved for this table' }),
       ).toBeVisible();
       await expect
         .poll(() =>
@@ -432,7 +432,7 @@ test.describe('Keyboard: dialogs and saves keep focus', () => {
     await panel.getByRole('button', { name: 'Dismiss: contact' }).click();
     await page.getByRole('tooltip').getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(
-      page.getByRole('alert').filter({ hasText: 'contact: detection dismissed' }),
+      page.locator('.dq-announcer').filter({ hasText: 'contact: detection dismissed' }),
     ).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Restore masking: contact' })).toBeFocused();
   });

@@ -1,0 +1,54 @@
+import { useEffect, useRef } from 'react';
+
+const NOTICE = '.ant-message-notice, .ant-notification-notice';
+const URGENT =
+  '.ant-message-error, .ant-message-warning, .ant-notification-notice-error, .ant-notification-notice-warning';
+
+/**
+ * Says every toast (antd `message` and `notification`) through live regions that are in the page
+ * from the first render. antd inserts each toast as a new `role="alert"`, which Orca does not
+ * read; a region whose text changes, every reader does. The toast stops being an alert, so the
+ * readers that do read one don't say it twice. The regions have no role of their own: they add
+ * no alert or status to the page.
+ */
+export function ToastAnnouncer() {
+  const polite = useRef<HTMLDivElement>(null);
+  const assertive = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const announce = (notice: Element) => {
+      const text = notice.textContent?.trim();
+      const region = notice.querySelector(URGENT) ? assertive.current : polite.current;
+      if (!text || !region) return;
+      if (notice.getAttribute('role') === 'alert') notice.setAttribute('role', 'none');
+      // Emptied first, so the same message twice in a row is said twice.
+      region.textContent = '';
+      const timer = setTimeout(() => {
+        region.textContent = text;
+        timers.delete(timer);
+      }, 50);
+      timers.add(timer);
+    };
+    const observer = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.matches(NOTICE)) announce(node);
+          else node.querySelectorAll(NOTICE).forEach(announce);
+        }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      timers.forEach(clearTimeout);
+    };
+  }, []);
+
+  return (
+    <>
+      <div ref={polite} className="dq-sr-only dq-announcer" aria-live="polite" aria-atomic />
+      <div ref={assertive} className="dq-sr-only dq-announcer" aria-live="assertive" aria-atomic />
+    </>
+  );
+}
