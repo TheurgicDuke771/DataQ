@@ -172,7 +172,7 @@ function ChannelTable({
         ),
     },
     {
-      title: '',
+      title: <span className="dq-sr-only">Actions</span>,
       key: 'actions',
       width: 80,
       render: (_, c) => (

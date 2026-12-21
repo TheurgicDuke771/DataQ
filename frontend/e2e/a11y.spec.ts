@@ -56,6 +56,20 @@ type Loaded = Locator | typeof STATIC;
 async function checkRoute(theme: Theme, page: Page, route: string, loaded: Loaded): Promise<void> {
   if (loaded !== STATIC) await expect(loaded.first()).toBeVisible();
   await settle(page);
+  // Every column header has a name, if only a visually hidden one ("Actions", "Details").
+  const unnamed = await page
+    .locator('th')
+    .evaluateAll(
+      (cells) =>
+        cells.filter(
+          (th) =>
+            th.checkVisibility() &&
+            !th.textContent?.trim() &&
+            !th.getAttribute('aria-label') &&
+            !th.querySelector('input, [aria-label]'),
+        ).length,
+    );
+  expect(unnamed, `${route}: table header cells with no name`).toBe(0);
   // A dark scan that silently rendered light would pass for the wrong reason.
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   // The phone project's scans are their own surfaces: its layout is not the desktop one.
