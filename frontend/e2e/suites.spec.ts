@@ -14,7 +14,7 @@ test.describe('Suites page', () => {
 
     // Selection is the route now — the URL carries the suite id (deep-linkable).
     await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
-    // Detail panel renders the suite title (h4) and its seeded checks.
+    // Detail panel renders the suite title (h2) and its seeded checks.
     await expect(page.getByRole('heading', { name: 'Orders quality', level: 2 })).toBeVisible();
     await expect(page.getByText('order_id not null')).toBeVisible();
     await expect(page.getByText('amount in range')).toBeVisible();

@@ -77,7 +77,7 @@ test.describe('narrow layout (390px)', () => {
         path = `/results/${runs[0].id}`;
       }
       await page.goto(path);
-      await expect(page.locator('main#dq-main h3, main#dq-main h4').first()).toBeVisible();
+      await expect(page.locator('main#dq-main h1').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
       // The content area scrolls on its own (`main` is overflow: auto), so the document alone
       // never overflows: measure both.
