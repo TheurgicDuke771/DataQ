@@ -846,12 +846,14 @@ jobs:
         working-directory: frontend
         run: pnpm exec playwright install chromium
 
-      - uses: guidepup/setup-action@acf1a64cc26292ebe0db6a28d1341bd1bae93c65 # 0.21.0
-
-      - name: Install the screen reader's Guidepup assets
+      - name: Prepare the screen reader
         working-directory: frontend
-        # The action prepares the OS; the reader build and preferences Guidepup pins come from here.
-        run: pnpm dlx @guidepup/setup@0.30.0 install
+        # Guidepup's own CI steps, at the setup release that matches @guidepup/guidepup: `setup`
+        # configures the OS for automation (on macOS it also gives VoiceOver the local
+        # preferences Guidepup expects), and `install` fetches the reader build Guidepup pins.
+        run: |
+          npx --yes @guidepup/setup@0.30.0 setup --ci
+          npx --yes @guidepup/setup@0.30.0 install
 
       - name: ${{ matrix.reader }} reads the demo
         working-directory: frontend
@@ -907,7 +909,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends dbus-x11 dconf-cli libglib2.0-bin orca \
             pulseaudio python3-dasbus x11-utils xauth xdotool xvfb speech-dispatcher at-spi2-core
           pnpm exec playwright install --with-deps chromium
-          pnpm dlx @guidepup/setup@0.30.0 install
+          npx --yes @guidepup/setup@0.30.0 install
 
       - name: Orca reads the full stack
         working-directory: frontend
