@@ -260,6 +260,12 @@ a:focus-visible,
   transform: translateY(0);
 }
 
+/* antd draws a table's no-rows text in the disabled colour (black at 25 %) whenever the text
+   is a plain string: secondary text keeps it readable (WCAG 1.4.3). */
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-placeholder {
+  color: var(--dq-muted);
+}
+
 /* The link inside a click-to-open table row: reads as the row's text until hovered or focused. */
 .dq-row-link {
   color: inherit;
