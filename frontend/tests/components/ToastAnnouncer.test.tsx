@@ -66,4 +66,24 @@ describe('ToastAnnouncer', () => {
       screen.queryAllByRole('alert').filter((el) => el.textContent?.includes('Check saved')),
     ).toEqual([]);
   });
+
+  it('says a toast once when its list and the toast arrive in the same batch', async () => {
+    const { polite } = setup();
+    const said: string[] = [];
+    new MutationObserver(() => {
+      if (polite.textContent) said.push(polite.textContent);
+    }).observe(polite, { childList: true, characterData: true, subtree: true });
+    act(() => {
+      // antd adds its message list and then the toast inside it, before any observer runs.
+      const list = document.createElement('div');
+      document.body.append(list);
+      const notice = document.createElement('div');
+      notice.className = 'ant-message-notice';
+      notice.textContent = 'Saved for this table';
+      list.append(notice);
+    });
+    await waitFor(() => expect(polite).toHaveTextContent('Saved for this table'));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(said).toEqual(['Saved for this table']);
+  });
 });

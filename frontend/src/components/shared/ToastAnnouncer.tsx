@@ -17,12 +17,15 @@ export function ToastAnnouncer() {
 
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
+    // antd adds its list and then the toast inside it in one batch: both records reach the toast.
+    const said = new WeakSet<Element>();
     const announce = (notice: Element) => {
       const text = notice.textContent?.trim();
       // A message marks its type inside the notice; a notification on the notice itself.
       const urgent = notice.matches(URGENT) || notice.querySelector(URGENT);
       const region = urgent ? assertive.current : polite.current;
-      if (!text || !region) return;
+      if (!text || !region || said.has(notice)) return;
+      said.add(notice);
       if (notice.getAttribute('role') === 'alert') notice.setAttribute('role', 'none');
       // Emptied first, so the same message twice in a row is said twice.
       region.textContent = '';
