@@ -38,6 +38,8 @@ export default withGuidepup({
             command: 'pnpm dev --host 127.0.0.1 --port 3000 --strictPort',
             url: 'http://127.0.0.1:3000/',
             cwd: '..',
+            // The CI stack signs in by dev-bypass, as the e2e lane's dev server does.
+            env: { VITE_AUTH_DEV_BYPASS: 'true' },
           }
         : undefined,
 });
