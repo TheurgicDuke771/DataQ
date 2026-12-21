@@ -9,7 +9,9 @@ export default withGuidepup({
   outputDir: '../test-results/screen-readers',
   reportSlowTests: null,
   timeout: 4 * 60 * 1000,
-  retries: process.env.CI ? 1 : 0,
+  // Guidepup's own VoiceOver setting: on a hosted macOS runner VoiceOver sometimes fails to
+  // start (an osascript time-out) or to find the window's web content, twice in a row.
+  retries: process.env.CI ? 2 : 0,
   workers: 1,
   reporter: [['line'], ['html', { open: 'never', outputFolder: '../playwright-report-sr' }]],
   // The browsers Guidepup can put a reader in front of: Chrome for Testing, Playwright's
