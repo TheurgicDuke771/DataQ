@@ -24,6 +24,7 @@ import { ScalarValue } from '../components/results/ScalarValue';
 import { boundedTextStyle } from '../components/shared/ellipsisColumn';
 import { ResultStatusTag, RunStatusTag } from '../components/shared/StatusTag';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { ExpandRowNames, NamedExpandIcon } from '../components/shared/namedExpandIcon';
 
 /** The row filters, in display order. `all` is every row; the others match `delta.status_change`,
  *  with `changed` covering every status transition (improved, regressed, or through skip/error). */
@@ -368,32 +369,35 @@ function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
   ];
 
   return (
-    <Table<ComparisonRow>
-      rowKey="check_id"
-      size="small"
-      columns={columns}
-      dataSource={rows}
-      pagination={false}
-      scroll={{ x: 'max-content' }}
-      locale={{ emptyText: 'No checks match this filter.' }}
-      expandable={{
-        columnTitle: <span className="dq-sr-only">Details</span>,
-        rowExpandable: (row) => Boolean(row.base?.observed_value || row.target?.observed_value),
-        expandedRowRender: (row) => (
-          <div
-            className="dq-expanded-row"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-              gap: 12,
-            }}
-          >
-            <SideDetail side="Base" value={row.base} />
-            <SideDetail side="Target" value={row.target} />
-          </div>
-        ),
-      }}
-    />
+    <ExpandRowNames<ComparisonRow> nameOf={(row) => row.label}>
+      <Table<ComparisonRow>
+        rowKey="check_id"
+        size="small"
+        columns={columns}
+        dataSource={rows}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        locale={{ emptyText: 'No checks match this filter.' }}
+        components={{ ExpandIcon: NamedExpandIcon }}
+        expandable={{
+          columnTitle: <span className="dq-sr-only">Details</span>,
+          rowExpandable: (row) => Boolean(row.base?.observed_value || row.target?.observed_value),
+          expandedRowRender: (row) => (
+            <div
+              className="dq-expanded-row"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: 12,
+              }}
+            >
+              <SideDetail side="Base" value={row.base} />
+              <SideDetail side="Target" value={row.target} />
+            </div>
+          ),
+        }}
+      />
+    </ExpandRowNames>
   );
 }
 
