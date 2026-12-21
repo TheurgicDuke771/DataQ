@@ -1,0 +1,43 @@
+import { withGuidepup } from '@guidepup/playwright';
+import { devices } from '@playwright/test';
+
+// Real screen readers, driven by Guidepup: NVDA on Windows, VoiceOver on macOS and Orca on
+// Linux, whichever the machine has. Run by the weekly CI lane and `orca/run.sh`, never by
+// `pnpm e2e`; see README.md.
+export default withGuidepup({
+  testDir: '.',
+  outputDir: '../test-results/screen-readers',
+  reportSlowTests: null,
+  timeout: 4 * 60 * 1000,
+  retries: process.env.CI ? 1 : 0,
+  workers: 1,
+  reporter: [['line'], ['html', { open: 'never', outputFolder: '../playwright-report-sr' }]],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        headless: false,
+        // Chromium turns its accessibility tree on only if a reader is running when it starts,
+        // and the browser starts before the first test's reader does.
+        launchOptions: { args: ['--force-renderer-accessibility'] },
+      },
+    },
+  ],
+  // SR_SERVE picks what CI serves: the built demo, or the dev server in front of a running API.
+  // Unset, the app is already running at SR_BASE_URL.
+  webServer:
+    process.env.SR_SERVE === 'demo'
+      ? {
+          command: 'node e2e-demo/pages-server.mjs',
+          url: 'http://127.0.0.1:4173/DataQ/demo/',
+          cwd: '..',
+        }
+      : process.env.SR_SERVE === 'dev'
+        ? {
+            command: 'pnpm dev --host 127.0.0.1 --port 3000 --strictPort',
+            url: 'http://127.0.0.1:3000/',
+            cwd: '..',
+          }
+        : undefined,
+});

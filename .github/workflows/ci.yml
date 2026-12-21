@@ -811,6 +811,123 @@ jobs:
           [ "$active" = "0" ] || { echo "::error::docs.yml stayed busy for 20 minutes"; exit 1; }
           gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f demo_only=true
 
+  # ── Real screen readers, weekly (#2520) ─────────────────────────────────── NVDA and VoiceOver
+  # read this run's built demo (Windows and macOS runners have no service containers); Orca reads
+  # the full stack. The transcripts are the conformance report's evidence. See frontend/e2e-sr/.
+  screen-readers-demo:
+    name: Screen readers — ${{ matrix.reader }} (weekly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: frontend-demo
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - reader: NVDA
+            os: windows-2025
+          - reader: VoiceOver
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - *e2e-setup-pnpm
+
+      - *e2e-setup-node
+
+      - *e2e-install-frontend
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: demo-site
+          path: frontend/dist-demo
+
+      - name: Install Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install chromium
+
+      - uses: guidepup/setup-action@acf1a64cc26292ebe0db6a28d1341bd1bae93c65 # 0.21.0
+
+      - name: ${{ matrix.reader }} reads the demo
+        working-directory: frontend
+        env:
+          SR_SERVE: demo
+        run: pnpm exec playwright test -c e2e-sr/playwright.config.ts
+
+      - name: Upload the transcripts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-reader-${{ matrix.reader }}
+          path: |
+            frontend/test-results/screen-readers/
+            frontend/playwright-report-sr/
+          retention-days: 30
+
+  screen-readers-orca:
+    name: Screen readers — Orca, full stack (weekly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # Guidepup drives Orca on Ubuntu 26.04 and later.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    services: *e2e-services
+    env: *e2e-env
+    steps:
+      - uses: actions/checkout@v7
+
+      - *e2e-setup-python
+
+      - *setup-uv
+
+      - *e2e-install-backend
+
+      - *e2e-openbao
+
+      - *e2e-seed
+
+      - *e2e-api
+
+      - *e2e-setup-pnpm
+
+      - *e2e-setup-node
+
+      - *e2e-install-frontend
+
+      - name: Install Orca and Chromium
+        working-directory: frontend
+        # Orca, its speech and accessibility services, and an X server: test tools on the runner,
+        # never DataQ dependencies.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dbus-x11 dconf-cli libglib2.0-bin orca \
+            pulseaudio python3-dasbus x11-utils xauth xdotool xvfb speech-dispatcher at-spi2-core
+          pnpm exec playwright install --with-deps chromium
+          pnpm dlx @guidepup/setup@0.30.0 install
+
+      - name: Orca reads the full stack
+        working-directory: frontend
+        env:
+          SR_SERVE: dev
+          SR_BASE_URL: http://127.0.0.1:3000/
+          VITE_API_PROXY_TARGET: http://localhost:8000
+        # Playwright launches the browser before Guidepup starts its own X server, so the session
+        # gets one first.
+        run: |
+          Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)"
+          pnpm exec playwright test -c e2e-sr/playwright.config.ts
+
+      - name: Upload the transcripts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-reader-Orca
+          path: |
+            frontend/test-results/screen-readers/
+            frontend/playwright-report-sr/
+          retention-days: 30
+
   frontend-audit:
     # Job name kept verbatim: it is the pinned required-check context on the main ruleset (same rule
     # as the `secrets` job) — renaming it un-gates the branch.
