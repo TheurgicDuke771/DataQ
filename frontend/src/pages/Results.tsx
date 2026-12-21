@@ -196,6 +196,7 @@ function RunsTab({
   if (state.status === 'error' && runsData === null) {
     return (
       <PageError
+        headingLevel={2}
         error={state.error}
         kind={state.kind}
         httpStatus={state.httpStatus}
@@ -407,6 +408,7 @@ function PipelineRunsTab({
   if (state.status === 'error') {
     return (
       <PageError
+        headingLevel={2}
         error={state.error}
         kind={state.kind}
         httpStatus={state.httpStatus}

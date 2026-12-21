@@ -108,6 +108,7 @@ function CheckEditView({ suiteId, checkId }: { suiteId?: string; checkId?: strin
       {state.status === 'loading' && <Spin description="Loading check…" />}
       {state.status === 'error' && (
         <PageError
+          headingLevel={2}
           error={state.error}
           kind={state.kind}
           httpStatus={state.httpStatus}

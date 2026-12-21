@@ -168,6 +168,7 @@ function AssetsTreeView({
   });
   return (
     <AsyncBody
+      headingLevel={2}
       state={state}
       loadingText="Loading assets…"
       errorTitle="Failed to load assets"
@@ -246,6 +247,7 @@ function AssetsTableView({
 
   return (
     <AsyncBody
+      headingLevel={2}
       state={state}
       loadingText="Loading assets…"
       errorTitle="Failed to load assets"

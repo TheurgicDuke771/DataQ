@@ -52,6 +52,7 @@ function ConnectionEditView({ connectionId }: { connectionId?: string }) {
       {state.status === 'loading' && <Spin description="Loading connection…" />}
       {state.status === 'error' && (
         <PageError
+          headingLevel={2}
           error={state.error}
           kind={state.kind}
           httpStatus={state.httpStatus}

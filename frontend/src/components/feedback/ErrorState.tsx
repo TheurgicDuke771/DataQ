@@ -66,20 +66,28 @@ interface ErrorStateProps {
   requestId?: string;
   /** A retry handler; when present, the primary action calls it. */
   onRetry?: () => void;
+  /** 1 when the error replaces the page; 2 when it renders under the page's own heading. */
+  headingLevel?: 1 | 2;
 }
 
 /**
  * The one in-brand error page (ADR 0022 ErrorState), switchable across the 4xx / 5xx the app
  * surfaces.
  */
-export function ErrorState({ code, message, requestId, onRetry }: ErrorStateProps) {
+export function ErrorState({
+  code,
+  message,
+  requestId,
+  onRetry,
+  headingLevel = 1,
+}: ErrorStateProps) {
+  const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const entry = CATALOG[code];
   const isServer = code >= 500;
   return (
     <Result
       status={entry.status}
-      // The error replaces the page, so its title is the page's h1.
-      title={<h1 className="dq-result-heading">{entry.title}</h1>}
+      title={<Heading className="dq-result-heading">{entry.title}</Heading>}
       subTitle={message ?? entry.subTitle}
       extra={
         <>

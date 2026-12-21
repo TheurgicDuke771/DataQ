@@ -42,6 +42,7 @@ function SuiteEditView({ suiteId }: { suiteId?: string }) {
       {state.status === 'loading' && <Spin description="Loading suite…" />}
       {state.status === 'error' && (
         <PageError
+          headingLevel={2}
           error={state.error}
           kind={state.kind}
           httpStatus={state.httpStatus}

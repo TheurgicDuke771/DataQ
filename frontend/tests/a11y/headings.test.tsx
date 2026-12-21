@@ -63,4 +63,14 @@ describe('headings', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: '404 — Not found' })).toBeTruthy();
   });
+
+  it('give an error under the page heading an h2, so the page keeps one h1', () => {
+    render(
+      <MemoryRouter>
+        <ErrorState code={500} headingLevel={2} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: /^500/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
 });
