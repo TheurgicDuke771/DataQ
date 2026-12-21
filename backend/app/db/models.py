@@ -132,6 +132,10 @@ TRIGGER_PROVIDERS = (*ORCHESTRATION_PROVIDERS, SUITE_TRIGGER_PROVIDER)
 #: `runs.triggered_by` prefix of a test-results import run (ADR 0057), not a binding provider:
 #: `import:<provider>:<job>:<invocation_id>`. The dedup index covers it with the providers.
 IMPORT_RUN_PREFIX = "import"
+PIPELINE_RUN_ID_MAX_LENGTH = 256
+PIPELINE_FAILURE_REASON_MAX_LENGTH = 2048
+#: The longest marker is the import's: its prefix and provider, then two such ids.
+TRIGGERED_BY_MAX_LENGTH = 576
 #: Predicate of the partial unique index `uq_runs_suite_triggered_by` (#308): one run per suite
 #: and marker, for every provider's marker and the import's. `orchestration_service` names it in
 #: ON CONFLICT, so the two cannot drift.
@@ -1020,7 +1024,7 @@ class Run(Base):
         UUID(as_uuid=True), ForeignKey("assets.id", ondelete="SET NULL")
     )
     status: Mapped[str] = mapped_column(String(16), nullable=False)
-    triggered_by: Mapped[str | None] = mapped_column(String(256))
+    triggered_by: Mapped[str | None] = mapped_column(String(TRIGGERED_BY_MAX_LENGTH))
     # Captured at dispatch so cancel can revoke a still-queued task.
     celery_task_id: Mapped[str | None] = mapped_column(String(155))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1229,10 +1233,6 @@ class Notification(Base):
     deep_link: Mapped[str] = mapped_column(String(512), nullable=False)
     created_at: Mapped[datetime] = _created_at()
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-PIPELINE_RUN_ID_MAX_LENGTH = 256
-PIPELINE_FAILURE_REASON_MAX_LENGTH = 2048
 
 
 class PipelineRun(Base):

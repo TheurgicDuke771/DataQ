@@ -18,6 +18,7 @@ from backend.app.db.models import (
     EXTERNAL_ENGINE,
     IMPORTED_KIND,
     IMPORTED_ORIGIN,
+    PIPELINE_RUN_ID_MAX_LENGTH,
     Asset,
     Check,
     Connection,
@@ -689,3 +690,16 @@ def test_a_run_with_no_times_is_still_dated(world: _World, tmp_path: Path, hooks
     report = importer.import_batch(world.db, connection=world.dbt, batch=undated)
     run = world.db.get(Run, report.run_ids[0])
     assert run is not None and run.started_at is not None and run.finished_at is not None
+
+
+def test_an_import_with_the_longest_ids_writes_its_runs(
+    world: _World, tmp_path: Path, hooks: Any
+) -> None:
+    long_job, long_run = "j" * PIPELINE_RUN_ID_MAX_LENGTH, "i" * PIPELINE_RUN_ID_MAX_LENGTH
+    batch = dataclasses.replace(
+        _real_batch(tmp_path), pipeline_or_dag_id=long_job, provider_run_id=long_run
+    )
+    report = importer.import_batch(world.db, connection=world.dbt, batch=batch)
+    assert report.run_ids
+    markers = set(world.db.scalars(select(Run.triggered_by).where(Run.id.in_(report.run_ids))))
+    assert markers == {f"import:dbt:{long_job}:{long_run}"}
