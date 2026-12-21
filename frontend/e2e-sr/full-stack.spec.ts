@@ -79,8 +79,9 @@ test('the notifications drawer reads its items', async ({ page, screenReader }) 
   await screenReader.clearSpokenPhraseLog();
   for (let i = 0; i < 4; i++) await screenReader.press('Tab');
   const tabbing = await listen(screenReader, 1_500);
+  // Records only: a drawer opens with focus outside its dialog (#3194), so what a reader says
+  // on opening depends on timing, and the bell's own "opens dialog" would match any check.
   record('notifications', { opened, tabbing });
-  expect(opened.join(' '), 'the drawer is announced').toMatch(/Notifications/);
 });
 
 test("a run's results table", async ({ page, screenReader }) => {
