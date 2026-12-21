@@ -14,7 +14,11 @@ docker build -q -t dataq-sr-orca \
   --build-arg GUIDEPUP_SETUP="${GUIDEPUP_SETUP:-0.30.0}" \
   "$here" >/dev/null
 mkdir -p "$frontend/test-results"
-docker run --rm \
+# Docker Desktop reaches the host's loopback as host.docker.internal, so the container forwards
+# to it; on Linux the host's loopback is shared directly.
+network=()
+if [ "$(uname -s)" = Linux ]; then network=(--network host -e SR_FORWARD=0); fi
+docker run --rm "${network[@]}" \
   -e SR_PORT="$port" -e SR_BASE_URL="http://127.0.0.1:${port}/" \
   -v "$frontend/e2e-sr:/sr/e2e-sr:ro" \
   -v "$frontend/test-results:/sr/test-results" \
