@@ -284,7 +284,7 @@ test.describe('Admin control centre', () => {
     // the server's refusal is what the test is about, not the confirmation step.
     await page.getByRole('dialog').getByRole('button', { name: 'Demote me' }).click();
 
-    await expect(page.getByText(/dev-bypass identity/i)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(/dev-bypass identity/i)).toBeVisible();
     await expect(row).toContainText('admin');
   });
 

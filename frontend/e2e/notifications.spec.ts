@@ -50,7 +50,7 @@ test.describe('Suite notifications panel', () => {
     await threshold.press('Enter');
 
     await panel.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Notifications saved')).toBeVisible();
+    await expect(page.locator('.ant-message').getByText('Notifications saved')).toBeVisible();
 
     // Reload → the form re-seeds from the API with the saved values.
     await page.reload();
