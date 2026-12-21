@@ -1,4 +1,4 @@
-import { expect, heard, open, record, steps, test } from './support';
+import { enter, expect, heard, open, record, steps, test } from './support';
 
 // What NVDA, VoiceOver and Orca say on a few DataQ screens that the static demo also has. The
 // transcripts are the evidence for the conformance report; the assertions are only the few that
@@ -22,7 +22,7 @@ for (const [name, path] of [
       'Orca landmark navigation in Firefox stays on the banner',
     );
     await open(page, path);
-    await screenReader.navigateToWebContent();
+    await enter(page, screenReader);
     const landmarks = await steps(screenReader, () => screenReader.nextLandmark(), 4);
     record(`${name}-landmarks`, { landmarks });
     expect(landmarks.join(' '), 'the main landmark is announced').toMatch(/\bmain\b/i);
@@ -30,7 +30,7 @@ for (const [name, path] of [
 
   test(`${name}: headings`, async ({ page, screenReader }) => {
     await open(page, path);
-    await screenReader.navigateToWebContent();
+    await enter(page, screenReader);
     const headings = await steps(screenReader, () => screenReader.nextHeading(), 6);
     record(`${name}-headings`, { headings });
     // "Heading not found" is not a heading: match each reader's announcement of a real one.
@@ -42,7 +42,7 @@ for (const [name, path] of [
 
 test('a dialog is announced by name when it opens', async ({ page, screenReader }) => {
   await open(page, '/admin/settings');
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   // The reader presses the keys: Orca follows real key events, not focus moved by script.
   await page.getByRole('button', { name: /New channel/ }).focus();
   await screenReader.clearSpokenPhraseLog();
@@ -58,7 +58,7 @@ test('a dialog is announced by name when it opens', async ({ page, screenReader 
 
 test('a field in error is announced with its error', async ({ page, screenReader }) => {
   await open(page, '/suites/new');
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   await page.getByRole('button', { name: /Create & add checks/ }).click();
   await expect(page.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
   await page.getByLabel('Name').focus();

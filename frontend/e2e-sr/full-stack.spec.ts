@@ -1,4 +1,4 @@
-import { expect, fullStack, listen, open, record, test, url } from './support';
+import { enter, expect, fullStack, listen, open, record, test, url } from './support';
 import type { Page } from '@playwright/test';
 
 // Flows the static demo cannot show, because they need the API: a run, a confirmation, search,
@@ -20,7 +20,7 @@ async function suitePath(page: Page, name: string): Promise<string> {
 
 test('a started run is announced', async ({ page, screenReader }) => {
   await open(page, await suitePath(page, 'Orders quality'));
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   await page.getByRole('button', { name: /Run$/ }).first().focus();
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Enter');
@@ -31,7 +31,7 @@ test('a started run is announced', async ({ page, screenReader }) => {
 
 test('a delete asks first, and Escape returns to the button', async ({ page, screenReader }) => {
   await open(page, await suitePath(page, 'Orders quality'));
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   await page.getByRole('button', { name: 'Delete', exact: true }).focus();
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Enter');
@@ -46,7 +46,7 @@ test('a delete asks first, and Escape returns to the button', async ({ page, scr
 
 test('search reads its results', async ({ page, screenReader }) => {
   await open(page, '/dashboard');
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   await page
     .getByRole('button', { name: /Search/ })
     .first()
@@ -68,7 +68,7 @@ test('search reads its results', async ({ page, screenReader }) => {
 
 test('the notifications drawer reads its items', async ({ page, screenReader }) => {
   await open(page, '/dashboard');
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   await page
     .getByRole('button', { name: /Notifications/ })
     .first()
@@ -86,7 +86,7 @@ test('the notifications drawer reads its items', async ({ page, screenReader }) 
 
 test("a run's results table", async ({ page, screenReader }) => {
   await open(page, '/results');
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   await screenReader.clearSpokenPhraseLog();
   for (let i = 0; i < 4; i++) await screenReader.nextHeading();
   const headings = [...(await screenReader.spokenPhraseLog())];
@@ -101,7 +101,7 @@ test('saving a check', async ({ page, screenReader }) => {
   test.fail(true, 'antd inserts the save toast as a new alert, which Orca does not read (#3202)');
   const suite = await suitePath(page, 'Orders quality');
   await open(page, suite);
-  await screenReader.navigateToWebContent();
+  await enter(page, screenReader);
   await page.getByRole('button', { name: /^Edit order_id not null$/ }).focus();
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Enter');

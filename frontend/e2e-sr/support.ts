@@ -21,6 +21,31 @@ export async function open(page: Page, path: string): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 
+type Swallow = { dqSwallow?: (e: Event) => void };
+
+/**
+ * Puts the reader at the top of the page. Guidepup ends by clicking `body`, which lands in the
+ * middle of the page: on a dashboard card, that click opened an asset instead. It opens nothing.
+ */
+export async function enter(page: Page, screenReader: Reader): Promise<void> {
+  await page.evaluate(() => {
+    const swallow = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    (window as Swallow).dqSwallow = swallow;
+    document.addEventListener('click', swallow, true);
+  });
+  try {
+    await screenReader.navigateToWebContent();
+  } finally {
+    await page.evaluate(() => {
+      const swallow = (window as Swallow).dqSwallow;
+      if (swallow) document.removeEventListener('click', swallow, true);
+    });
+  }
+}
+
 /** Writes a transcript to test-results/screen-readers/<project>/spoken/<reader>-<browser>-<name>.json. */
 export function record(name: string, transcript: Record<string, string[]>): void {
   const { project } = test.info();
