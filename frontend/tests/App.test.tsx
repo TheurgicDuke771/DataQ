@@ -180,9 +180,7 @@ describe('App shell', () => {
     // '/results-export' starts with '/results' but is NOT under it — plain
     // startsWith would mis-highlight Results; segment-boundary matching must not.
     renderAt('/results-export');
-    await waitFor(() =>
-      expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0),
-    );
+    await waitFor(() => expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0));
   });
 
   it('opens the account menu: identity, DEV BYPASS tag, disabled sign-out', async () => {
