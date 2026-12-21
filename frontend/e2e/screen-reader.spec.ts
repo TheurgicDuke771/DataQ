@@ -17,6 +17,9 @@ async function open(page: Page, url: string): Promise<void> {
 }
 
 test.describe('Screen reader: landmarks and headings', () => {
+  // Each test walks every route, as the WCAG keyboard walk does.
+  test.beforeEach(() => test.setTimeout(240_000));
+
   test('every route announces its banner and main landmarks', async ({ page, request }) => {
     for (const [name, url] of await routes(request)) {
       await open(page, url);
