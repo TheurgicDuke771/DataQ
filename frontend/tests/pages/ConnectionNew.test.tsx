@@ -63,7 +63,8 @@ describe('ConnectionNew', () => {
     card.focus();
     await user.keyboard('{Enter}');
     expect(screen.queryByRole('button', { name: 'Snowflake' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'New Snowflake connection' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'New Snowflake connection' });
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 
   it('creates a dbt orchestration connection with a jobs list and no secret (file://)', async () => {
