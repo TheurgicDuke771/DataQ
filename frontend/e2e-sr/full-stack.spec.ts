@@ -98,6 +98,7 @@ test("a run's results table", async ({ page, screenReader }) => {
 });
 
 test('saving a check', async ({ page, screenReader }) => {
+  test.fail(true, 'antd inserts the save toast as a new alert, which Orca does not read (#3202)');
   const suite = await suitePath(page, 'Orders quality');
   await open(page, suite);
   await screenReader.navigateToWebContent();
@@ -109,7 +110,8 @@ test('saving a check', async ({ page, screenReader }) => {
   await page.getByRole('button', { name: /^Save/ }).first().focus();
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Enter');
-  await expect(page.getByRole('alert').filter({ hasText: 'saved' })).toBeVisible();
+  await expect(page.locator('.ant-message-notice').filter({ hasText: 'saved' })).toBeVisible();
   const saved = await listen(screenReader, 4_000);
   record('check-save', { opened, saved });
+  expect(saved.join(' '), 'the save is announced').toMatch(/: saved/);
 });
