@@ -12,14 +12,19 @@ The model of a screen reader that runs on every PR is `e2e/screen-reader.spec.ts
 Screen Reader). This lane is the real thing, so it runs weekly and on a manual CI run, not in
 `pnpm e2e`.
 
-| Where              | Reader    | App                    | How                       |
-| ------------------ | --------- | ---------------------- | ------------------------- |
-| CI, `windows-2025` | NVDA      | this run's built demo  | `screen-readers-demo` job |
-| CI, `macos-15`     | VoiceOver | this run's built demo  | `screen-readers-demo` job |
-| CI, `ubuntu-26.04` | Orca      | the full stack, seeded | `screen-readers-orca` job |
-| Your machine       | Orca      | a local full stack     | `orca/run.sh` (Docker)    |
+| Where              | Reader    | Browsers                                              | App                    | Specs                    |
+| ------------------ | --------- | ----------------------------------------------------- | ---------------------- | ------------------------ |
+| CI, `windows-2025` | NVDA      | Chrome for Testing, Firefox                           | this run's built demo  | `screen-readers.spec.ts` |
+| CI, `macos-15`     | VoiceOver | WebKit (Safari's engine), Chrome for Testing, Firefox | this run's built demo  | `screen-readers.spec.ts` |
+| CI, `ubuntu-26.04` | Orca      | Chrome for Testing, Firefox                           | the full stack, seeded | both                     |
+| Your machine       | Orca      | Chrome for Testing, Firefox                           | a local full stack     | both, via `orca/run.sh`  |
 
-Each CI job uploads its transcripts as the `screen-reader-<reader>` artifact.
+`full-stack.spec.ts` covers what the demo cannot: a run starting, a delete confirmation, search,
+notifications, a run's results and saving a check. It runs only with `SR_FULL_STACK=1`.
+Guidepup's fixture finds the browser window by engine, so branded Chrome, Edge and Safari itself
+are out of reach; the engines are the same.
+
+Each CI job uploads its transcripts as the `screen-reader-<reader>[-<browser>]` artifact.
 
 ## Orca locally
 

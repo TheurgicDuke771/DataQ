@@ -12,6 +12,8 @@ export default withGuidepup({
   retries: process.env.CI ? 1 : 0,
   workers: 1,
   reporter: [['line'], ['html', { open: 'never', outputFolder: '../playwright-report-sr' }]],
+  // The browsers Guidepup can put a reader in front of: Chrome for Testing, Playwright's
+  // Firefox and Playwright's WebKit (Safari's engine). CI picks one per job with --project.
   projects: [
     {
       name: 'chromium',
@@ -23,6 +25,8 @@ export default withGuidepup({
         launchOptions: { args: ['--force-renderer-accessibility'] },
       },
     },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], headless: false } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], headless: false } },
   ],
   // SR_SERVE picks what CI serves: the built demo, or the dev server in front of a running API.
   // Unset, the app is already running at SR_BASE_URL.

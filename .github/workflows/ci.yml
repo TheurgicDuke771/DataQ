@@ -815,17 +815,20 @@ jobs:
   # read this run's built demo (Windows and macOS runners have no service containers); Orca reads
   # the full stack. The transcripts are the conformance report's evidence. See frontend/e2e-sr/.
   screen-readers-demo:
-    name: Screen readers — ${{ matrix.reader }} (weekly)
+    name: Screen readers — ${{ matrix.reader }} + ${{ matrix.browser }} (weekly)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: frontend-demo
     strategy:
       fail-fast: false
       matrix:
+        # Guidepup puts a reader in front of Chrome for Testing, Playwright's Firefox and
+        # Playwright's WebKit (Safari's engine, the browser VoiceOver users mostly have).
         include:
-          - reader: NVDA
-            os: windows-2025
-          - reader: VoiceOver
-            os: macos-15
+          - { reader: NVDA, os: windows-2025, browser: chromium }
+          - { reader: NVDA, os: windows-2025, browser: firefox }
+          - { reader: VoiceOver, os: macos-15, browser: webkit }
+          - { reader: VoiceOver, os: macos-15, browser: chromium }
+          - { reader: VoiceOver, os: macos-15, browser: firefox }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -842,9 +845,9 @@ jobs:
           name: demo-site
           path: frontend/dist-demo
 
-      - name: Install Chromium
+      - name: Install ${{ matrix.browser }}
         working-directory: frontend
-        run: pnpm exec playwright install chromium
+        run: pnpm exec playwright install ${{ matrix.browser }}
 
       - name: Prepare the screen reader
         working-directory: frontend
@@ -855,24 +858,24 @@ jobs:
           npx --yes @guidepup/setup@0.30.0 setup --ci
           npx --yes @guidepup/setup@0.30.0 install
 
-      - name: ${{ matrix.reader }} reads the demo
+      - name: ${{ matrix.reader }} reads the demo in ${{ matrix.browser }}
         working-directory: frontend
         env:
           SR_SERVE: demo
-        run: pnpm exec playwright test -c e2e-sr/playwright.config.ts
+        run: pnpm exec playwright test -c e2e-sr/playwright.config.ts --project=${{ matrix.browser }}
 
       - name: Upload the transcripts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: screen-reader-${{ matrix.reader }}
+          name: screen-reader-${{ matrix.reader }}-${{ matrix.browser }}
           path: |
             frontend/test-results/screen-readers/
             frontend/playwright-report-sr/
           retention-days: 30
 
   screen-readers-orca:
-    name: Screen readers — Orca, full stack (weekly)
+    name: Screen readers — Orca + chromium, firefox, full stack (weekly)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     # Guidepup drives Orca on Ubuntu 26.04 and later.
     runs-on: ubuntu-26.04
@@ -908,7 +911,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends dbus-x11 dconf-cli libglib2.0-bin orca \
             pulseaudio python3-dasbus x11-utils xauth xdotool xvfb speech-dispatcher at-spi2-core
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install --with-deps chromium firefox
           npx --yes @guidepup/setup@0.30.0 install
 
       - name: Orca reads the full stack
@@ -916,6 +919,7 @@ jobs:
         env:
           SR_SERVE: dev
           SR_BASE_URL: http://127.0.0.1:3000/
+          SR_FULL_STACK: "1"
           VITE_API_PROXY_TARGET: http://localhost:8000
         # Playwright launches the browser before Guidepup starts its own X server, so the session
         # gets one first.
@@ -923,7 +927,7 @@ jobs:
           Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
           export DISPLAY=:99
           eval "$(dbus-launch --sh-syntax)"
-          pnpm exec playwright test -c e2e-sr/playwright.config.ts
+          pnpm exec playwright test -c e2e-sr/playwright.config.ts --project=chromium --project=firefox
 
       - name: Upload the transcripts
         if: ${{ !cancelled() }}

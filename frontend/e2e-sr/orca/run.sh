@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the real-screen-reader spec with Orca in a Linux container against a local full stack,
+# Run the real-screen-reader specs with Orca in a Linux container against a local full stack,
 # changing nothing on the host: `scripts/docs/capture-stack.sh start`, then
 # `frontend/e2e-sr/orca/run.sh`. Transcripts land in frontend/test-results/screen-readers/.
 set -euo pipefail
@@ -19,7 +19,7 @@ mkdir -p "$frontend/test-results"
 network=()
 if [ "$(uname -s)" = Linux ]; then network=(--network host -e SR_FORWARD=0); fi
 docker run --rm "${network[@]}" \
-  -e SR_PORT="$port" -e SR_BASE_URL="http://127.0.0.1:${port}/" \
+  -e SR_PORT="$port" -e SR_BASE_URL="http://127.0.0.1:${port}/" -e SR_FULL_STACK=1 \
   -v "$frontend/e2e-sr:/sr/e2e-sr:ro" \
   -v "$frontend/test-results:/sr/test-results" \
   dataq-sr-orca "$@"

@@ -11,7 +11,7 @@ WORKDIR /sr
 RUN npm init -y >/dev/null \
     && npm install --save-exact "@playwright/test@${PLAYWRIGHT}" "@guidepup/guidepup@${GUIDEPUP}" \
          "@guidepup/playwright@${GUIDEPUP_PLAYWRIGHT}" \
-    && npx playwright install --with-deps chromium \
+    && npx playwright install --with-deps chromium firefox \
     && npx --yes "@guidepup/setup@${GUIDEPUP_SETUP}" install
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
