@@ -8,7 +8,18 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from backend.app.db.models import Connection, PipelineRun, Run, Suite, TriggerBinding, User
+from backend.app.db.models import (
+    ORCHESTRATION_PROVIDERS,
+    PIPELINE_RUN_ID_MAX_LENGTH,
+    TRIGGER_PROVIDERS,
+    TRIGGERED_BY_MAX_LENGTH,
+    Connection,
+    PipelineRun,
+    Run,
+    Suite,
+    TriggerBinding,
+    User,
+)
 from backend.app.orchestration.adf import AdfProvider
 from backend.app.orchestration.base import RunUpdate
 from backend.app.orchestration.dbt import DbtProvider
@@ -16,7 +27,9 @@ from backend.app.services.orchestration_service import (
     ingest_event,
     ingest_polled_runs,
     record_pipeline_event,
+    trigger_marker,
 )
+from backend.app.services.test_results_import import import_marker
 from backend.tests.support.fake_secret_store import FakeSecretStore
 
 _ADF_CONFIG = {
@@ -1051,3 +1064,48 @@ def test_an_enriched_run_with_an_unstorable_id_falls_back_to_the_event(db_sessio
 def test_a_failure_reason_at_the_column_limit_is_kept_whole() -> None:
     assert _update(failure_reason="x" * 2048).failure_reason == "x" * 2048
     assert _update(failure_reason=None).failure_reason is None
+
+
+_LONGEST_PIPELINE = "p" * PIPELINE_RUN_ID_MAX_LENGTH
+_LONGEST_RUN = "r" * PIPELINE_RUN_ID_MAX_LENGTH
+
+
+def test_every_marker_of_the_longest_ids_fits_the_column() -> None:
+    markers = [trigger_marker(p, _LONGEST_PIPELINE, _LONGEST_RUN) for p in TRIGGER_PROVIDERS]
+    markers += [import_marker(p, _LONGEST_PIPELINE, _LONGEST_RUN) for p in ORCHESTRATION_PROVIDERS]
+    assert max(map(len, markers)) <= TRIGGERED_BY_MAX_LENGTH
+
+
+@pytest.mark.parametrize("door", ["event", "poll"])
+def test_a_run_with_the_longest_ids_starts_its_bound_suite(
+    db_session: Any, door: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A marker longer than 256 used to fail the insert: the suite never started, and a poll
+    lost the runs after it."""
+    from backend.app.worker.celery_app import celery_app
+
+    monkeypatch.setattr(celery_app, "send_task", lambda *a, **k: None)
+    conn = _adf_connection(db_session)
+    suite = _suite(db_session, conn)
+    _binding(db_session, suite=suite, pipeline=_LONGEST_PIPELINE, env=conn.env)
+    update = _update(
+        pipeline_or_dag_id=_LONGEST_PIPELINE, provider_run_id=_LONGEST_RUN, status="succeeded"
+    )
+    if door == "event":
+        ingest_event(
+            db_session,
+            provider_impl=_FakeProvider(),
+            update=update,
+            secret_store=FakeSecretStore({}),
+        )
+    else:
+        result = ingest_polled_runs(
+            db_session,
+            provider_impl=_FakeProvider(),
+            connection=conn,
+            updates=[update, _update(provider_run_id="next")],
+            skip_updated_since=datetime.now(UTC) - timedelta(minutes=15),
+        )
+        assert len(result.pipeline_runs) == 2
+    run = db_session.scalars(select(Run).where(Run.suite_id == suite.id)).one()
+    assert run.triggered_by == trigger_marker("adf", _LONGEST_PIPELINE, _LONGEST_RUN)

@@ -9,7 +9,17 @@ import pytest
 from sqlalchemy import func, select
 
 from backend.app.core.errors import DataQError
-from backend.app.db.models import Check, Connection, Result, Run, Share, Suite, TriggerBinding, User
+from backend.app.db.models import (
+    PIPELINE_RUN_ID_MAX_LENGTH,
+    Check,
+    Connection,
+    Result,
+    Run,
+    Share,
+    Suite,
+    TriggerBinding,
+    User,
+)
 from backend.app.orchestration.adf import AdfProvider
 from backend.app.orchestration.base import RunUpdate
 from backend.app.services import gate_service
@@ -276,3 +286,21 @@ def test_an_unknown_fail_on_is_refused(
     owner, _ = owner_and_suite
     with pytest.raises(DataQError, match="fail_on"):
         _gate(db_session, owner, fail_on="pass")
+
+
+def test_a_gate_with_the_longest_ids_starts_its_run(db_session: Any) -> None:
+    owner = _user(db_session)
+    conn = _connection(db_session, owner)
+    pipeline, run_id = "p" * PIPELINE_RUN_ID_MAX_LENGTH, "r" * PIPELINE_RUN_ID_MAX_LENGTH
+    suite = Suite(name="long", connection_id=conn.id, created_by=owner.id)
+    db_session.add(suite)
+    db_session.flush()
+    db_session.add(
+        TriggerBinding(
+            provider="adf", pipeline_or_dag_id=pipeline, env="dev", suite_id=suite.id, enabled=True
+        )
+    )
+    db_session.commit()
+    _gate(db_session, owner, pipeline_or_dag_id=pipeline, provider_run_id=run_id)
+    run = db_session.scalars(select(Run).where(Run.suite_id == suite.id)).one()
+    assert run.triggered_by == f"adf:{pipeline}:{run_id}"
