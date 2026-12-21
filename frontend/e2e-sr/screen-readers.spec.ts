@@ -1,4 +1,4 @@
-import { expect, heard, open, record, steps, test } from './support';
+import { expect, heard, open, record, reopen, steps, test } from './support';
 
 // What NVDA, VoiceOver and Orca say on a few DataQ screens that the static demo also has. The
 // transcripts are the evidence for the conformance report; the assertions are only the few that
@@ -22,8 +22,7 @@ for (const [name, path] of [
     await screenReader.navigateToWebContent();
     const landmarks = await steps(screenReader, () => screenReader.nextLandmark(), 4);
     // A fresh load for the headings: the landmark walk leaves NVDA's cursor past the title.
-    await open(page, path);
-    await screenReader.navigateToWebContent();
+    await reopen(page, screenReader, path);
     const headings = await steps(screenReader, () => screenReader.nextHeading(), 6);
     record(name, { landmarks, headings });
     expect(landmarks.join(' '), 'the main landmark is announced').toMatch(/\bmain\b/i);
@@ -42,11 +41,12 @@ test('a dialog is announced by name when it opens', async ({ page, screenReader 
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Enter');
   await expect(page.getByRole('dialog', { name: 'New channel' })).toBeVisible();
-  // NVDA reads "New channel, dialog"; Orca reads the dialog's text; VoiceOver only the field.
-  // What every reader says is the field focus lands on, inside the dialog.
-  const said = await heard(screenReader, /Channel name/);
+  // NVDA reads "New channel, dialog" and the field; Orca the dialog's text; VoiceOver in Firefox
+  // only the field, and in Chromium that its cursor is "inside of a dialog".
+  const inside = /Channel name|inside of a dialog/;
+  const said = await heard(screenReader, inside);
   record('dialog', { said });
-  expect(said.join(' '), 'focus is announced inside the dialog').toMatch(/Channel name/);
+  expect(said.join(' '), 'focus is announced inside the dialog').toMatch(inside);
 });
 
 test('a field in error is announced with its error', async ({ page, screenReader }) => {

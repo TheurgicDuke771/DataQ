@@ -1,3 +1,4 @@
+import { orcaKeyCodeCommands } from '@guidepup/guidepup';
 import { screenReaderTest as test } from '@guidepup/playwright';
 import { expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -19,6 +20,16 @@ export async function open(page: Page, path: string): Promise<void> {
   await page.goto(url(path), { waitUntil: 'load' });
   await expect(page.getByRole('main')).toBeVisible();
   await page.waitForLoadState('networkidle');
+}
+
+/** Reloads `path` and puts the reader back at the top of the page for a second walk. Orca's
+ *  window check (its title report, then Alt+Tab) misfires on a reload in Chromium and tabs away
+ *  from the browser, so Orca, whose window already has focus, only moves its caret. */
+export async function reopen(page: Page, screenReader: Reader, path: string): Promise<void> {
+  await open(page, path);
+  if (reader !== 'orca') return screenReader.navigateToWebContent();
+  await page.locator('body').focus();
+  await screenReader.perform(orcaKeyCodeCommands.CaretNavigator.StartOfFile);
 }
 
 /** Writes a transcript to test-results/screen-readers/<project>/spoken/<reader>-<browser>-<name>.json. */
