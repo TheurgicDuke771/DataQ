@@ -126,6 +126,7 @@ module.exports = tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
       'src/components/shared/Dropdown.tsx',
+      'src/components/shared/Drawer.tsx',
       'src/components/shared/Modal.tsx',
       'src/components/shared/Popconfirm.tsx',
       'src/hooks/useAppModal.ts',
@@ -146,6 +147,12 @@ module.exports = tseslint.config(
               importNames: ['Dropdown'],
               message:
                 "Use Dropdown from 'components/shared/Dropdown' (focus returns to its trigger).",
+            },
+            {
+              name: 'antd',
+              importNames: ['Drawer'],
+              message:
+                "Use Drawer from 'components/shared/Drawer' (focus starts inside its dialog).",
             },
             {
               name: 'antd',

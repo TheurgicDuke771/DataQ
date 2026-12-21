@@ -402,3 +402,9 @@ a:focus-visible,
 .dq-expanded-row {
   contain: inline-size;
 }
+
+/* A drawer's dialog takes focus when it opens (components/shared/Drawer.tsx); it is a
+   container, not a control, so it draws no focus ring. */
+.ant-drawer-section[tabindex='-1']:focus {
+  outline: none;
+}

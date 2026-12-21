@@ -6,7 +6,6 @@ import {
   App,
   Button,
   Card,
-  Drawer,
   Flex,
   Form,
   Input,
@@ -15,6 +14,7 @@ import {
   Switch,
   Typography,
 } from 'antd';
+import { Drawer } from '../components/shared/Drawer';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
