@@ -402,3 +402,11 @@ a:focus-visible,
 .dq-expanded-row {
   contain: inline-size;
 }
+
+/* Results: the switch that pauses the runs tables' refresh, beside Run now. */
+.dq-auto-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
