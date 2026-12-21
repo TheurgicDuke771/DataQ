@@ -848,6 +848,11 @@ jobs:
 
       - uses: guidepup/setup-action@acf1a64cc26292ebe0db6a28d1341bd1bae93c65 # 0.21.0
 
+      - name: Install the screen reader's Guidepup assets
+        working-directory: frontend
+        # The action prepares the OS; the reader build and preferences Guidepup pins come from here.
+        run: pnpm dlx @guidepup/setup@0.30.0 install
+
       - name: ${{ matrix.reader }} reads the demo
         working-directory: frontend
         env:
