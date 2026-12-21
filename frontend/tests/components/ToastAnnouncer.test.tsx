@@ -5,11 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { ToastAnnouncer } from '../../src/components/shared/ToastAnnouncer';
 
 function Toasts() {
-  const { message } = AntApp.useApp();
+  const { message, notification } = AntApp.useApp();
   return (
     <>
       <button onClick={() => void message.success('Check saved')}>save</button>
       <button onClick={() => void message.error('Could not save: name is taken')}>fail</button>
+      <button onClick={() => notification.warning({ title: 'Delivery failed' })}>warn</button>
     </>
   );
 }
@@ -42,6 +43,13 @@ describe('ToastAnnouncer', () => {
     const { polite, urgent } = setup();
     act(() => screen.getByText('fail').click());
     await waitFor(() => expect(urgent).toHaveTextContent('Could not save: name is taken'));
+    expect(polite).toHaveTextContent('');
+  });
+
+  it('says a warning notification through the assertive region', async () => {
+    const { polite, urgent } = setup();
+    act(() => screen.getByText('warn').click());
+    await waitFor(() => expect(urgent).toHaveTextContent('Delivery failed'));
     expect(polite).toHaveTextContent('');
   });
 

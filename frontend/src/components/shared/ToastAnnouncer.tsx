@@ -19,7 +19,9 @@ export function ToastAnnouncer() {
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const announce = (notice: Element) => {
       const text = notice.textContent?.trim();
-      const region = notice.querySelector(URGENT) ? assertive.current : polite.current;
+      // A message marks its type inside the notice; a notification on the notice itself.
+      const urgent = notice.matches(URGENT) || notice.querySelector(URGENT);
+      const region = urgent ? assertive.current : polite.current;
       if (!text || !region) return;
       if (notice.getAttribute('role') === 'alert') notice.setAttribute('role', 'none');
       // Emptied first, so the same message twice in a row is said twice.
