@@ -1,5 +1,6 @@
 import { ApartmentOutlined } from '@ant-design/icons';
-import { Alert, Card, Flex, Tag, Typography } from 'antd';
+import { Alert, Flex, Tag, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useId, useMemo } from 'react';
 
 import type {

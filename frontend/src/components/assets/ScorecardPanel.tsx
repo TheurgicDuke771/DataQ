@@ -1,4 +1,5 @@
-import { Alert, Card, Empty, Flex, Progress, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Empty, Flex, Progress, Space, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../shared/Card';
 
 import type { Scorecard } from '../../api/assets';
 import { SEVERITY_SCALE } from '../../theme';

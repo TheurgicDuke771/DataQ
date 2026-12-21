@@ -402,3 +402,16 @@ a:focus-visible,
 .dq-expanded-row {
   contain: inline-size;
 }
+
+/* A card title is a heading (components/shared/Card.tsx): it keeps the head's ellipsis. */
+.dq-card-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* An error page's title is its h1 (ErrorState) and keeps Ant Design's Result type. */
+.dq-result-heading {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}

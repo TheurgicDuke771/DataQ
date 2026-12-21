@@ -1,5 +1,6 @@
 import { ArrowRightOutlined, DatabaseOutlined } from '@ant-design/icons';
-import { Card, Empty, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Empty, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useNavigate } from 'react-router-dom';
 
 import { type AssetSummary, listAssets } from '../../api/assets';

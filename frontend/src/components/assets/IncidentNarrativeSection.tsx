@@ -1,5 +1,6 @@
 import { InfoCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Flex, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Flex, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useEffect, useRef, useState } from 'react';
 
 import { getIncidentNarrative, type IncidentNarrativeRead } from '../../api/incidents';
@@ -9,6 +10,7 @@ import { errorMessage, fetchFailure } from '../../utils/errors';
 import { formatTimestamp } from '../results/resultsFormat';
 import { AiCaveat } from '../shared/AiCaveat';
 import SimpleList from '../SimpleList';
+import { SectionHeading } from '../layout/Headings';
 
 const CONFIDENCE_COLORS: Record<string, string> = {
   high: 'green',
@@ -68,9 +70,7 @@ export function IncidentNarrativeSection({ incidentId }: { incidentId: string })
     <div data-testid="incident-narrative">
       <Flex justify="space-between" align="center" wrap gap={8} style={{ marginBottom: 8 }}>
         <Flex align="center" gap={6}>
-          <Typography.Title level={5} style={{ margin: 0 }}>
-            Root-cause narrative
-          </Typography.Title>
+          <SectionHeading size={5}>Root-cause narrative</SectionHeading>
           <Tooltip
             title="The model sees the stored evidence card — check and asset identifiers,
               statuses, metric values, and this check's observed/expected values after the same

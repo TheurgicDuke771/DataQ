@@ -1,6 +1,8 @@
 import { FallOutlined, RiseOutlined } from '@ant-design/icons';
-import { Card, Flex, Progress, Skeleton, Typography } from 'antd';
+import { Flex, Progress, Skeleton, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import type { ReactNode } from 'react';
+import { Figure } from '../layout/Headings';
 
 /**
  * A single KPI tile on the dashboard (prototype `MetricCard`): a label, a large value, an optional
@@ -95,12 +97,9 @@ export function MetricCard({
           <Skeleton.Input active size="large" style={{ width: 96 }} />
         ) : (
           <Flex align="baseline" gap={6}>
-            <Typography.Title
-              level={2}
-              style={{ margin: 0, lineHeight: 1, color: 'var(--dq-ink)' }}
-            >
+            <Figure size={2} style={{ lineHeight: 1, color: 'var(--dq-ink)' }}>
               {value === null ? '—' : value}
-            </Typography.Title>
+            </Figure>
             {unit && value !== null && (
               <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                 {unit}

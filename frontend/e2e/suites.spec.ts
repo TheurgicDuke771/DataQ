@@ -6,7 +6,7 @@ import { submitNewCheck } from './support/checks';
 test.describe('Suites page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/suites');
-    await expect(page.getByRole('heading', { name: 'Suites', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Suites', level: 1 })).toBeVisible();
   });
 
   test('selecting a seeded suite shows its checks', async ({ page }) => {
@@ -15,7 +15,7 @@ test.describe('Suites page', () => {
     // Selection is the route now — the URL carries the suite id (deep-linkable).
     await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
     // Detail panel renders the suite title (h4) and its seeded checks.
-    await expect(page.getByRole('heading', { name: 'Orders quality', level: 4 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Orders quality', level: 2 })).toBeVisible();
     await expect(page.getByText('order_id not null')).toBeVisible();
     await expect(page.getByText('amount in range')).toBeVisible();
     // The expectation type is surfaced under each check name.
@@ -156,7 +156,7 @@ test.describe('Suites page', () => {
     const item = page.getByText(name, { exact: true });
     await expect(item).toBeVisible();
     await item.click();
-    await expect(page.getByRole('heading', { name, level: 4 })).toBeVisible();
+    await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
 
     // Delete it via the detail action → confirm modal → the list row disappears.
     await page.getByRole('button', { name: 'Delete' }).click();

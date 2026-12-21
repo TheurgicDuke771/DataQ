@@ -127,6 +127,7 @@ module.exports = tseslint.config(
     ignores: [
       'src/components/shared/Dropdown.tsx',
       'src/components/shared/Modal.tsx',
+      'src/components/shared/Card.tsx',
       'src/components/shared/Popconfirm.tsx',
       'src/hooks/useAppModal.ts',
     ],
@@ -146,6 +147,11 @@ module.exports = tseslint.config(
               importNames: ['Dropdown'],
               message:
                 "Use Dropdown from 'components/shared/Dropdown' (focus returns to its trigger).",
+            },
+            {
+              name: 'antd',
+              importNames: ['Card'],
+              message: "Use Card from 'components/shared/Card' (its title is a heading).",
             },
             {
               name: 'antd',

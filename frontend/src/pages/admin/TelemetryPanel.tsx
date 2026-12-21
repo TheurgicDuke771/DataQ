@@ -1,4 +1,5 @@
-import { Alert, App, Card, Collapse, Flex, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Collapse, Flex, Switch, Table, Tag, Typography } from 'antd';
+import { Card } from '../../components/shared/Card';
 import { useEffect, useRef, useState } from 'react';
 
 import {

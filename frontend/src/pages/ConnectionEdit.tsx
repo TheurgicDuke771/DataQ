@@ -1,7 +1,8 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
 import { HistoryOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Spin, Typography } from 'antd';
+import { Button, Flex, Spin } from 'antd';
+import { Card } from '../components/shared/Card';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -11,6 +12,7 @@ import { Page } from '../components/layout/Page';
 import { ConnectionForm } from '../components/connections/ConnectionForm';
 import { ConnectionHistoryDrawer } from '../components/connections/ConnectionHistoryDrawer';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { PageHeading } from '../components/layout/Headings';
 
 /** Dedicated full-page edit-connection flow (ADR 0022 — replaces the edit drawer). */
 export function ConnectionEdit() {
@@ -32,11 +34,11 @@ function ConnectionEditView({ connectionId }: { connectionId?: string }) {
   return (
     <Page width={'form'}>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
+        <PageHeading>
           {state.status === 'ok'
             ? `Edit ${CONNECTION_TYPE_LABELS[state.data.type]} connection`
             : 'Edit connection'}
-        </Typography.Title>
+        </PageHeading>
         <Flex gap={8}>
           {state.status === 'ok' && (
             <Button icon={<HistoryOutlined />} onClick={() => setHistoryOpen(true)}>

@@ -78,7 +78,8 @@ export function ErrorState({ code, message, requestId, onRetry }: ErrorStateProp
   return (
     <Result
       status={entry.status}
-      title={entry.title}
+      // The error replaces the page, so its title is the page's h1.
+      title={<h1 className="dq-result-heading">{entry.title}</h1>}
       subTitle={message ?? entry.subTitle}
       extra={
         <>

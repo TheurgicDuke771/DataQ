@@ -98,6 +98,6 @@ test.describe('narrow layout (390px)', () => {
     }[];
     await page.goto(`/suites/${suites[0].id}`);
     await expect(page.getByRole('link', { name: 'All suites' })).toBeInViewport();
-    await expect(page.getByRole('heading', { name: suites[0].name, level: 4 })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: suites[0].name, level: 2 })).toBeInViewport();
   });
 });

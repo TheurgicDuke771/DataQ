@@ -1,5 +1,6 @@
 import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Flex, Input, Spin, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, Input, Spin, Tag, Typography } from 'antd';
+import { Card } from '../../components/shared/Card';
 import { useState } from 'react';
 
 import { type AdminWebhook, listAdminWebhooks } from '../../api/admin';
