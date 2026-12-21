@@ -1,6 +1,6 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { HistoryOutlined } from '@ant-design/icons';
+import { HistoryOutlined } from '../components/shared/icons';
 import { Button, Card, Flex, Spin, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';

@@ -1,6 +1,6 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { DownloadOutlined } from '@ant-design/icons';
+import { DownloadOutlined } from '../components/shared/icons';
 import { Alert, App, Button, Card, Flex, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 

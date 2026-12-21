@@ -8,7 +8,7 @@ import {
   StopOutlined,
   SyncOutlined,
   WarningOutlined,
-} from '@ant-design/icons';
+} from './icons';
 import { Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 
