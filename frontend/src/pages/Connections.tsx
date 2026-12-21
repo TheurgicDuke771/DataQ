@@ -209,7 +209,7 @@ function ConnectionsBody({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))',
               gap: 16,
             }}
           >
@@ -337,7 +337,7 @@ function ConnectionCard({
 
         {/* Identity: name + type (· Orchestration for providers). */}
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
-          <Typography.Text strong ellipsis style={{ fontSize: 15 }}>
+          <Typography.Text strong className="dq-wrap" style={{ fontSize: 15 }}>
             {connection.name}
           </Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>

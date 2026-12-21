@@ -186,11 +186,11 @@ function AssetHealthBody({
               style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: 6 }}
             >
               <Flex vertical gap={0} style={{ minWidth: 0 }}>
-                <Typography.Text strong ellipsis style={{ maxWidth: 360 }}>
+                <Typography.Text strong className="dq-wrap" style={{ maxWidth: 360 }}>
                   {a.name}
                 </Typography.Text>
                 <Tooltip title={a.namespace}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+                  <Typography.Text type="secondary" className="dq-wrap" style={{ fontSize: 12 }}>
                     {namespaceLabel(a.namespace)}
                   </Typography.Text>
                 </Tooltip>

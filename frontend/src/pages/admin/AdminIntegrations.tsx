@@ -70,7 +70,7 @@ function WebhookRow({ webhook }: { webhook: AdminWebhook }) {
       size="small"
       type="inner"
       title={
-        <Flex align="center" gap={8}>
+        <Flex align="center" gap={8} wrap>
           <Tag color={secretBearing ? 'geekblue' : 'cyan'}>{PROVIDER_LABELS[webhook.provider]}</Tag>
           {/* The auth mode is what tells an operator whether a leaked URL is
               itself a credential, so it belongs in the header, not the footnote. */}

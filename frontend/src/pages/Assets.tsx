@@ -338,6 +338,7 @@ function AssetsTree({ assets, onOpen }: { assets: AssetSummary[]; onOpen: (id: s
 
   return (
     <Tree
+      className="dq-asset-tree"
       showLine
       showIcon
       defaultExpandedKeys={defaultExpandedKeys}
@@ -355,8 +356,8 @@ function AssetsTree({ assets, onOpen }: { assets: AssetSummary[]; onOpen: (id: s
 function toDataNode(node: AssetTreeNode): DataNode {
   const icon = node.kind ? KIND_ICON[node.kind] : undefined;
   const title = node.asset ? (
-    <Flex align="center" gap={8} style={{ minWidth: 0 }}>
-      <span>{node.label}</span>
+    <Flex align="center" gap={8} wrap style={{ minWidth: 0 }}>
+      <span className="dq-wrap">{node.label}</span>
       {node.asset.env && <Tag style={{ marginInlineEnd: 0 }}>{node.asset.env}</Tag>}
       <AssetHealthTag summary={node.asset} />
     </Flex>
