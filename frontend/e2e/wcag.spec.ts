@@ -168,12 +168,21 @@ test.describe('WCAG 2.1: content on hover or focus (1.4.13)', () => {
     expect(created.status()).toBe(201);
     const check = (await created.json()) as { id: string };
     try {
-      await page.goto(`/suites/${suite.id}`);
+      await open(page, `/suites/${suite.id}`);
       const badge = page.getByText('Disabled', { exact: true });
       const tip = page.getByRole('tooltip').filter({ hasText: 'runs skip this check' });
 
       await badge.hover();
       await expect(tip).toBeVisible();
+      // Move once the tooltip has finished opening: mid-zoom its box is still growing.
+      const sample = async () => JSON.stringify(await tip.boundingBox());
+      let last = '';
+      await expect
+        .poll(async () => {
+          const [prev, now] = [last, (last = await sample())];
+          return now !== 'null' && now === prev;
+        })
+        .toBe(true);
       const box = await tip.boundingBox();
       if (!box) throw new Error('the tooltip has no box');
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
