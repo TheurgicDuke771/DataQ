@@ -27,7 +27,7 @@ test('a session revoked server-side drops the app to sign-in on the next navigat
 
   await page.goto('/suites');
   await expect(page.getByLabel('Email address')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Suites', level: 3 })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Suites', level: 1 })).toHaveCount(0);
 });
 
 test('a revoked session drops the app WITHOUT a navigation, on the next API 401', async ({

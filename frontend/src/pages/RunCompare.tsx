@@ -1,5 +1,6 @@
 import { ArrowLeftOutlined, SwapOutlined } from '../components/shared/icons';
-import { Alert, Button, Card, Flex, Radio, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, Radio, Spin, Table, Tag, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -24,6 +25,7 @@ import { ScalarValue } from '../components/results/ScalarValue';
 import { boundedTextStyle } from '../components/shared/ellipsisColumn';
 import { ResultStatusTag, RunStatusTag } from '../components/shared/StatusTag';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { PageHeading } from '../components/layout/Headings';
 
 /** The row filters, in display order. `all` is every row; the others match `delta.status_change`,
  *  with `changed` covering every status transition (improved, regressed, or through skip/error). */
@@ -141,9 +143,7 @@ function RunCompareBody({
   return (
     <Flex vertical gap={16}>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Compare runs{suiteName ? ` — ${suiteName}` : ''}
-        </Typography.Title>
+        <PageHeading>Compare runs{suiteName ? ` — ${suiteName}` : ''}</PageHeading>
         <Button
           icon={<SwapOutlined />}
           onClick={() => navigate(`/results/${target.id}/compare/${base.id}`)}

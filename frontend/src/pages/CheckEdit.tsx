@@ -5,7 +5,6 @@ import {
   Alert,
   App,
   Button,
-  Card,
   Drawer,
   Flex,
   Form,
@@ -15,6 +14,7 @@ import {
   Switch,
   Typography,
 } from 'antd';
+import { Card } from '../components/shared/Card';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -55,6 +55,7 @@ import { TagPicker } from '../components/shared/TagPicker';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { apiFieldError } from '../utils/fieldErrors';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { PageHeading } from '../components/layout/Headings';
 
 /** Dedicated full-page edit-check flow (ADR 0022 — replaces the edit drawer). */
 
@@ -98,15 +99,16 @@ function CheckEditView({ suiteId, checkId }: { suiteId?: string; checkId?: strin
   return (
     <Page width={'form'}>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
+        <PageHeading>
           {state.status === 'ok' ? `Edit “${state.data.check.name}”` : 'Edit check'}
-        </Typography.Title>
+        </PageHeading>
         <Button onClick={back}>Cancel</Button>
       </Flex>
 
       {state.status === 'loading' && <Spin description="Loading check…" />}
       {state.status === 'error' && (
         <PageError
+          headingLevel={2}
           error={state.error}
           kind={state.kind}
           httpStatus={state.httpStatus}

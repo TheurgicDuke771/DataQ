@@ -2,19 +2,8 @@ import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
 import { ArrowLeftOutlined, PlayCircleOutlined } from '../components/shared/icons';
-import {
-  App,
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Flex,
-  Grid,
-  Spin,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { App, Alert, Button, Checkbox, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import { EmptyState } from '../components/shared/EmptyState';
 import SimpleList from '../components/SimpleList';
 import { useEffect, useState } from 'react';
@@ -85,6 +74,7 @@ import { RowLink } from '../components/shared/RowLink';
 import { TagChips } from '../components/shared/TagChips';
 import { TagFilter } from '../components/shared/TagFilter';
 import { useAppModal } from '../hooks/useAppModal';
+import { PageHeading, SectionHeading } from '../components/layout/Headings';
 
 /** What the re-baseline confirm says is dropped, and what the next run does about it. */
 function rebaselineCopy(kind: string): string {
@@ -191,9 +181,7 @@ export function Suites() {
   return (
     <Page>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Suites
-        </Typography.Title>
+        <PageHeading>Suites</PageHeading>
         <Flex gap={8} align="center">
           {/* Viewers cannot create or import a suite (ADR 0033) — both would
               make them an owner, which the capability matrix forbids. Hidden
@@ -301,6 +289,7 @@ function SuitesBody({
   if (state.status === 'error') {
     return (
       <PageError
+        headingLevel={2}
         error={state.error}
         kind={state.kind}
         httpStatus={state.httpStatus}
@@ -576,9 +565,7 @@ function SuiteDetail({
           their own line instead of squeezing the title to char-per-line (#617). */}
       <Flex justify="space-between" align="flex-start" gap={12} wrap>
         <Flex vertical gap={6} style={{ minWidth: 200 }}>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            {suite.name}
-          </Typography.Title>
+          <SectionHeading>{suite.name}</SectionHeading>
           {connection ? (
             <Flex gap={8} align="center" wrap>
               <Typography.Text type="secondary">

@@ -3,7 +3,6 @@ import {
   Alert,
   App,
   Button,
-  Card,
   Checkbox,
   Empty,
   Flex,
@@ -14,6 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { Card } from '../shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 

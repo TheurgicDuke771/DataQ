@@ -3,7 +3,6 @@ import {
   App,
   AutoComplete,
   Button,
-  Card,
   Empty,
   Flex,
   Select,
@@ -12,6 +11,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
+import { Card } from '../shared/Card';
 import SimpleList from '../SimpleList';
 import { useEffect, useRef, useState } from 'react';
 

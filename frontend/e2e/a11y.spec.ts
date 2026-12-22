@@ -56,6 +56,9 @@ type Loaded = Locator | typeof STATIC;
 async function checkRoute(theme: Theme, page: Page, route: string, loaded: Loaded): Promise<void> {
   if (loaded !== STATIC) await expect(loaded.first()).toBeVisible();
   await settle(page);
+  // One h1 per page: the outline a screen-reader user moves through starts there.
+  // (The print-only run report's own h1 is hidden, so the role query leaves it out.)
+  await expect(page.getByRole('heading', { level: 1 }), `${route}: one h1`).toHaveCount(1);
   // A dark scan that silently rendered light would pass for the wrong reason.
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   // The phone project's scans are their own surfaces: its layout is not the desktop one.
@@ -78,7 +81,7 @@ function defineScans(mode: Theme): void {
 
     test('dashboard', async ({ page }) => {
       await page.goto('/dashboard');
-      await expect(page.getByRole('heading', { name: 'Dashboard', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
       const suitePerformance = page.locator('.ant-card').filter({ hasText: /Suite Performance/i });
       await checkRoute(
         mode,
@@ -101,13 +104,13 @@ function defineScans(mode: Theme): void {
 
     test('connections', async ({ page }) => {
       await page.goto('/connections');
-      await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();
       await checkRoute(mode, page, 'route:/connections', page.getByText('snowflake-analytics'));
     });
 
     test('suites list', async ({ page }) => {
       await page.goto('/suites');
-      await expect(page.getByRole('heading', { name: 'Suites', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Suites', level: 1 })).toBeVisible();
       await checkRoute(mode, page, 'route:/suites', page.getByText('Orders quality'));
     });
 
@@ -115,13 +118,13 @@ function defineScans(mode: Theme): void {
       await page.goto('/suites');
       await page.getByText('Orders quality').click();
       await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
-      await expect(page.getByRole('heading', { name: 'Orders quality', level: 4 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Orders quality', level: 2 })).toBeVisible();
       await checkRoute(mode, page, 'route:/suites/:id', page.getByText('order_id not null'));
     });
 
     test('results', async ({ page }) => {
       await page.goto('/results');
-      await expect(page.getByRole('heading', { name: 'Results', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Results', level: 1 })).toBeVisible();
       await expect(page.locator('tr.ant-table-row').first()).toBeVisible();
       await checkRoute(mode, page, 'route:/results', page.locator('tr.ant-table-row'));
     });
@@ -158,13 +161,13 @@ function defineScans(mode: Theme): void {
 
     test('assets', async ({ page }) => {
       await page.goto('/assets');
-      await expect(page.getByRole('heading', { name: 'Assets', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Assets', level: 1 })).toBeVisible();
       await checkRoute(mode, page, 'route:/assets', page.getByRole('treeitem', { name: /ORDERS/ }));
     });
 
     test('contracts', async ({ page }) => {
       await page.goto('/contracts');
-      await expect(page.getByRole('heading', { name: 'Data contracts', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Data contracts', level: 1 })).toBeVisible();
       await checkRoute(mode, page, 'route:/contracts', page.getByText('Orders delivery'));
     });
 
@@ -190,14 +193,14 @@ function defineScans(mode: Theme): void {
       test(`admin ${sub}`, async ({ page }) => {
         // dev-bypass is workspace-admin in this lane (CI + compose parity, see e2e/README.md).
         await page.goto(`/admin/${sub}`);
-        await expect(page.getByRole('heading', { name: 'Admin', level: 3 })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible();
         await checkRoute(mode, page, `route:/admin/${sub}`, adminLoaded[sub](page));
       });
     }
 
     test('profile', async ({ page }) => {
       await page.goto('/profile');
-      await expect(page.getByRole('heading', { name: 'Profile', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
       await checkRoute(mode, page, 'route:/profile', page.getByLabel('Suites by access level'));
     });
 

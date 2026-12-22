@@ -113,7 +113,7 @@ test.describe('Keyboard navigation', () => {
     const other = page.locator('.dq-suite-row a.dq-row-link', { hasText: 'Orders volume' });
     await other.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Orders volume', level: 4 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Orders volume', level: 2 })).toBeVisible();
     // Selecting a suite navigates without going anywhere: the list is still there, so focus
     // must not be taken off it.
     await expect(other).toBeFocused();

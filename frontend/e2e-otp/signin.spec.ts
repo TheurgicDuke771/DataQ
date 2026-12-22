@@ -105,7 +105,7 @@ test('answers identically for an address that cannot sign in (anti-enumeration)'
 test('a deep link while signed out lands on sign-in, not on the page', async ({ page }) => {
   await page.goto('/results');
   await expect(page.getByLabel('Email address')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Results', level: 3 })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Results', level: 1 })).toHaveCount(0);
 });
 
 test('an OTP user gets the same role-gated nav as any other identity', async ({ page, signIn }) => {
@@ -116,7 +116,7 @@ test('an OTP user gets the same role-gated nav as any other identity', async ({ 
   await expect(page.getByRole('link', { name: 'Admin' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Profile' }).click();
-  await expect(page.getByRole('heading', { name: 'Profile', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
   // The Profile page names the mode it is actually running in (#618).
   await expect(page.getByText('Email one-time code')).toBeVisible();
 });

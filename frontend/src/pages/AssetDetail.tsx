@@ -1,7 +1,8 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
 import { ArrowLeftOutlined, EditOutlined, UserOutlined } from '../components/shared/icons';
-import { App, Button, Card, Flex, Input, Select, Table, Tag, Tooltip, Typography } from 'antd';
+import { App, Button, Flex, Input, Select, Table, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -33,6 +34,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { errorMessage } from '../utils/errors';
 import { Modal } from '../components/shared/Modal';
 import { uuidOrNull } from '../utils/uuid';
+import { PageHeading } from '../components/layout/Headings';
 
 /**
  * Asset detail (`/assets/:assetId`, #760) — identity header, health across the composing suites
@@ -111,9 +113,7 @@ function AssetDetailBody({
     <Flex vertical gap={20}>
       <Flex justify="space-between" align="flex-start" gap={12} wrap>
         <Flex vertical gap={4} style={{ minWidth: 0 }}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            {summary.name}
-          </Typography.Title>
+          <PageHeading>{summary.name}</PageHeading>
           {/* The human label reads; the raw OL namespace stays the identity, so it's
               what `copyable` copies and what the tooltip reveals (#830). */}
           <Tooltip title={summary.namespace}>
