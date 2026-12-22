@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_014qJHCYr3DKMVvgv7gGdCgz",
+  "agent_id": "abc5730c0bec52632",
+  "subagent_type": "general-purpose",
+  "task_description": "CLAUDE.md compliance review A",
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 70842,
+    "cache_read_tokens": 187203,
+    "output_tokens": 1582,
+    "api_call_count": 4
+  },
+  "started_at": "2026-12-22T21:34:27.750511+05:30",
+  "completed_at": "2026-12-22T21:34:49.866235+05:30"
+}

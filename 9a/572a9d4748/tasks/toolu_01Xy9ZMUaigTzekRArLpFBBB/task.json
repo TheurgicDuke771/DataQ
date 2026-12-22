@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Xy9ZMUaigTzekRArLpFBBB",
+  "agent_id": "a9db3e4d47868eb84",
+  "subagent_type": "general-purpose",
+  "task_description": "Logic and accuracy review",
+  "token_usage": {
+    "input_tokens": 42,
+    "cache_creation_tokens": 119400,
+    "cache_read_tokens": 1939368,
+    "output_tokens": 10656,
+    "api_call_count": 21
+  },
+  "started_at": "2026-12-22T21:34:27.752837+05:30",
+  "completed_at": "2026-12-22T21:36:46.188688+05:30"
+}
