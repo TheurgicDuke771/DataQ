@@ -1,4 +1,4 @@
-import { TeamOutlined } from '@ant-design/icons';
+import { TeamOutlined } from '../shared/icons';
 import { Flex, Typography } from 'antd';
 
 import type { AssetDetail } from '../../api/assets';

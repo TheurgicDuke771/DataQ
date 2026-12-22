@@ -1,4 +1,4 @@
-import { PlayCircleOutlined } from '@ant-design/icons';
+import { PlayCircleOutlined } from '../components/shared/icons';
 import {
   Alert,
   Button,
@@ -57,6 +57,7 @@ import { WINDOW_PRESETS } from '../components/shared/windowPresets';
 import { RunChecksCell, RunStatusTag } from '../components/shared/StatusTag';
 import { RowLink } from '../components/shared/RowLink';
 import { ImportedTestsCell } from '../components/runs/ImportedTestsCell';
+import { PageHeading } from '../components/layout/Headings';
 
 const LIST_LIMIT = 200;
 
@@ -93,9 +94,7 @@ export function Results() {
   return (
     <Page>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Results
-        </Typography.Title>
+        <PageHeading>Results</PageHeading>
         <Button type="primary" icon={<PlayCircleOutlined />} onClick={() => setRunNowOpen(true)}>
           Run now
         </Button>
@@ -197,6 +196,7 @@ function RunsTab({
   if (state.status === 'error' && runsData === null) {
     return (
       <PageError
+        headingLevel={2}
         error={state.error}
         kind={state.kind}
         httpStatus={state.httpStatus}
@@ -408,6 +408,7 @@ function PipelineRunsTab({
   if (state.status === 'error') {
     return (
       <PageError
+        headingLevel={2}
         error={state.error}
         kind={state.kind}
         httpStatus={state.httpStatus}

@@ -5,14 +5,14 @@ import { expect, test } from '@playwright/test';
 test.describe('Connections page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/connections');
-    await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();
   });
 
   test('lists the seeded connections under the two kind sections', async ({ page }) => {
     // The two top-level kind sections (datasource vs orchestration) head one even
     // card grid each — the per-source avatar identifies the type (no sub-headings).
-    await expect(page.getByRole('heading', { name: 'Data sources', level: 4 })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Orchestration', level: 4 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Data sources', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Orchestration', level: 2 })).toBeVisible();
 
     // A datasource and an orchestration provider both render as cards.
     await expect(page.getByText('snowflake-analytics').first()).toBeVisible();
