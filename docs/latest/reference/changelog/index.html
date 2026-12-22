@@ -3196,6 +3196,7 @@ section below.</p>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
 <ul>
+<li><strong>A save that takes you to another page is announced after the new page's name.</strong> Saving a check returns to its suite and moves focus to the suite's heading; Orca could drop the "saved" message while focus moved. A message raised during a page change now waits until focus has landed on the new page's heading.</li>
 <li><strong>Buttons repeated on every row now say which row they act on.</strong> A screen reader listing the buttons on Connections or the admin Suites, Members and Integrations pages heard a column of identical names (Test, Transfer, Delete, Offboard, Run now, Copy). Each now names its row, with the environment where two connections share a name, for example "Test snowflake-analytics (qa)" and "Offboard ana@example.com".</li>
 <li><strong>The Results page's 30-second refresh can be paused.</strong> Once the Pipeline runs tab has started refreshing the runs tables, a "Refresh every 30 s" switch beside Run now stops and restarts it.</li>
 <li>The side navigation is now a list of links, with the current page marked for screen readers, instead of an application menu whose arrow keys did nothing.</li>
