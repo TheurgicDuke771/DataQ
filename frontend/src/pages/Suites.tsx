@@ -427,7 +427,7 @@ function SuiteGrid({
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
         gap: 16,
       }}
     >
@@ -474,18 +474,18 @@ function SuiteBrowseCard({
         </Flex>
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
           <RowLink to={`/suites/${suite.id}`} block>
-            <Typography.Text strong ellipsis style={{ fontSize: 15 }}>
+            <Typography.Text strong className="dq-wrap" style={{ fontSize: 15 }}>
               {suite.name}
             </Typography.Text>
           </RowLink>
-          <Typography.Text type="secondary" style={{ fontSize: 13 }} ellipsis>
+          <Typography.Text type="secondary" className="dq-wrap" style={{ fontSize: 13 }}>
             {conn ? `${conn.name} · ${CONNECTION_TYPE_LABELS[conn.type]}` : 'No connection'}
           </Typography.Text>
         </Flex>
         {suite.description && (
           <Typography.Paragraph
             type="secondary"
-            ellipsis={{ rows: 2 }}
+            className="dq-wrap"
             style={{ margin: 0, fontSize: 13 }}
           >
             {suite.description}

@@ -221,13 +221,13 @@ function OwnedSuites({ suites }: { suites: OwnedSuite[] }) {
       aria-label="Suites you own"
       renderItem={(suite) => (
         <SimpleList.Item style={{ paddingBlock: 8 }}>
-          {/* Capped at the row, so a long description ellipsizes instead of widening it. */}
+          {/* Capped at the row, so a long description wraps instead of widening it. */}
           <Flex vertical gap={2} style={{ minWidth: 0, maxWidth: '100%' }}>
             <Link to={`/suites/${suite.id}`} className="dq-text-link">
               {suite.name}
             </Link>
             {suite.description && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+              <Typography.Text type="secondary" className="dq-wrap" style={{ fontSize: 12 }}>
                 {suite.description}
               </Typography.Text>
             )}

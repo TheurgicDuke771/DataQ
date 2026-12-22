@@ -421,7 +421,7 @@ function CheckEditForm({
           <Switch aria-label="Enabled" />
         </Form.Item>
 
-        <Flex justify="space-between" align="center" gap={8}>
+        <Flex justify="space-between" align="center" gap={8} wrap>
           <Flex gap={8}>
             <Button icon={<HistoryOutlined />} onClick={() => setHistoryOpen(true)}>
               History

@@ -267,6 +267,42 @@ a:focus-visible,
   transform: translateY(0);
 }
 
+/* Reflow at 320 px (WCAG 1.4.10): text that would otherwise run past its box breaks inside it. */
+.dq-wrap {
+  overflow-wrap: anywhere;
+}
+
+/* A card header wraps rather than clipping its title and actions behind an ellipsis. */
+.ant-card .ant-card-head .ant-card-head-wrapper {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.ant-card .ant-card-head .ant-card-head-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Below `sm` the title takes its content's width, so the actions move under it instead of
+   squeezing it to a sliver. */
+@media (max-width: 575.98px) {
+  .ant-card .ant-card-head .ant-card-head-title {
+    flex: 1 1 auto;
+  }
+}
+
+/* A segmented control's options wrap onto a second row rather than running past a narrow pane. */
+.ant-segmented {
+  max-width: 100%;
+}
+.ant-segmented .ant-segmented-group {
+  flex-wrap: wrap;
+}
+
+/* An asset-tree row shrinks to the pane, so a long table name wraps instead of running past it. */
+.dq-asset-tree .ant-tree-treenode,
+.dq-asset-tree .ant-tree-node-content-wrapper {
+  min-width: 0;
+}
+
 /* antd draws a table's no-rows text in the disabled colour (black at 25 %) whenever the text
    is a plain string: secondary text keeps it readable (WCAG 1.4.3). */
 .ant-table-wrapper .ant-table-tbody > tr.ant-table-placeholder {

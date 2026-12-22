@@ -87,7 +87,7 @@ function SourceSection({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))',
           gap: 14,
         }}
       >
@@ -121,7 +121,7 @@ function SourceCard({
           <Typography.Text strong style={{ fontSize: 15 }}>
             {CONNECTION_TYPE_LABELS[type]}
           </Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 13 }} ellipsis>
+          <Typography.Text type="secondary" className="dq-wrap" style={{ fontSize: 13 }}>
             {CONNECTION_BLURB[type]}
           </Typography.Text>
         </Flex>
