@@ -455,6 +455,12 @@ a:focus-visible,
   contain: inline-size;
 }
 
+/* A page's h1 takes focus on a page change (useMainNavigation) so readers say its name; it is
+   not a control, so it draws no focus ring. */
+#dq-main h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 /* A card title is a heading (components/shared/Card.tsx): it keeps the head's ellipsis. */
 .dq-card-heading {
   overflow: hidden;
