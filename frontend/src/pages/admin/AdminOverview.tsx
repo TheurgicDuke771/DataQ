@@ -3,7 +3,7 @@ import {
   AppstoreOutlined,
   PlayCircleOutlined,
   TeamOutlined,
-} from '@ant-design/icons';
+} from '../../components/shared/icons';
 import { Alert, Button, Col, Flex, Row, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { useState } from 'react';

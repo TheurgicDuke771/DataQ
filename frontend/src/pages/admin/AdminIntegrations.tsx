@@ -1,4 +1,4 @@
-import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
+import { EyeInvisibleOutlined, EyeOutlined } from '../../components/shared/icons';
 import { Alert, Button, Card, Flex, Input, Spin, Tag, Typography } from 'antd';
 import { useState } from 'react';
 
