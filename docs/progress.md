@@ -229,6 +229,11 @@ weekly CI lane ([#3184](https://github.com/TheurgicDuke771/DataQ/pull/3184)). Ev
 `@guidepup/guidepup` pulled `plist` below 5.0.1 (GHSA-rwwr-mcmf-whxp); `plist` is floored at
 5.0.1 in `pnpm-overrides.json`.
 
+The reader lane on `main` after the merges (2026-12-22): NVDA and VoiceOver, every browser,
+passed; Orca passed everything but saving a check, where the move to the suite page's `h1` and
+the polite save message race and Orca can drop the message. Filed
+[#3215](https://github.com/TheurgicDuke771/DataQ/issues/3215); the report's 4.1.3 row needs a note until it is fixed.
+
 ## Updating this file
 
 When a PR merges: flip the row it implements (`⬜` → `✅`, or `🟡` if partial) and append
