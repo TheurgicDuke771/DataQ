@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "6473963dc1b7",
+  "strategy": "manual-commit",
+  "branch": "fix/3232-backup-test-tmp-leak",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "backend/tests/scripts/test_backup_local_script.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/64/73963dc1b7/0/metadata.json",
+      "transcript": "/64/73963dc1b7/0/full.jsonl",
+      "compact_transcript": "/64/73963dc1b7/0/transcript.jsonl",
+      "content_hash": "/64/73963dc1b7/0/content_hash.txt",
+      "prompt": "/64/73963dc1b7/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 80,
+    "cache_creation_tokens": 52552,
+    "cache_read_tokens": 10929498,
+    "output_tokens": 22458,
+    "api_call_count": 40
+  },
+  "redaction": {
+    "replacements": 131,
+    "layers": {
+      "betterleaks": 42,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 47,
+      "entropy": 14,
+      "key_context": 31,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
