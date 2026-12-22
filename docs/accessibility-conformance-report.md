@@ -3,8 +3,7 @@
 > **Internal draft, not published and not a conformance claim.** It follows the VPAT® 2.5
 > (WCAG edition) layout. Each level below is the level the product reaches **once the fix pull
 > requests listed under *Findings* are merged**; where `main` today falls short, the row says so.
-> Until those merge and one row (3.2.4) is reviewed, the marketing and docs copy keep claiming no
-> conformance level. On publication the report moves to `docs/site/security/compliance/` without
+> Until those merge, the marketing and docs copy keep claiming no conformance level. On publication the report moves to `docs/site/security/compliance/` without
 > the ticket and pull-request references, which published docs never carry.
 
 ## Product information
@@ -45,7 +44,7 @@ Safari's engine but not the whole browser.
 
 **Terms.** *Supports*: the functionality meets the criterion without known defects. *Partially
 Supports*: some functionality does not. *Does Not Support*: most does not. *Not Applicable*: the
-criterion does not apply. **Needs review**: nobody has evaluated the row yet.
+criterion does not apply.
 
 ## Findings
 
@@ -66,6 +65,7 @@ green, not yet merged.
 | #3203 | 2.4.3 | Orca | After a page change focus moved to `main`, so the reader did not say which page it was. | #3205: focus moves on to the new page's `h1` |
 | #3206 | 4.1.2 | Orca, keyboard | The side navigation was an ARIA menu that ignored arrow keys. | #3207: a list of links, the current page marked `aria-current` |
 | #3210 | 2.2.2 | a review of everything that updates on its own | The Results page reloads both runs tables every 30 seconds once Pipeline runs has been opened, with no way to pause. | #3211: a "Refresh every 30 s" switch |
+| #3212 | 2.4.6, 3.2.4 | a comparison of every button and link name across the 26 routes | Buttons repeated on every row had one name each (Test, Transfer, Delete, Offboard, Run now, Copy), so a reader's button list could not tell the rows apart. | #3213: each names its row, with the environment where two connections share a name, and an e2e guard against repeats |
 | #3195 | — | Virtual Screen Reader | Raised against the charts, then closed: each chart is named from its title, has a Table view, and is one Tab stop. | none needed |
 
 ## Keyboard access
@@ -199,11 +199,11 @@ Reader behaviour that is not a product defect:
 | 1.4.12 Text Spacing | Supports | With the criterion's spacing applied, no text is clipped or overlaps at 1280 or 320 px; suite cards wrap instead of cutting their text. *Main today: Partially Supports — suite cards end in an ellipsis (#3180).* |
 | 1.4.13 Content on Hover or Focus | Supports | A tooltip stays while the pointer moves onto it and while its trigger has focus, and closes on Escape with focus left in place. Every tooltip is the same component. |
 | 2.4.5 Multiple Ways | Supports | The side navigation, the command palette (search by name), and links between related pages (asset ↔ suite ↔ run). |
-| 2.4.6 Headings and Labels | Supports | Each page's `h1` names it and its `h2`s name its sections; labels describe their fields. *Main today: Partially Supports — heading levels do not follow the outline, and the 404 has no heading (#3181).* |
+| 2.4.6 Headings and Labels | Supports | Each page's `h1` names it and its `h2`s name its sections; labels describe their fields; a button repeated on each row names its row. *Main today: Partially Supports — heading levels do not follow the outline, the 404 has no heading (#3181), and row buttons share one name (#3212).* |
 | 2.4.7 Focus Visible | Supports | Every Tab stop looks different focused than blurred, on 13 routes, and in CI on one route per kind of control. |
 | 3.1.2 Language of Parts | Supports | All text is English; user data (table and column names) is shown as entered. |
 | 3.2.3 Consistent Navigation | Supports | One shell on every route: the same header, side navigation and order. |
-| 3.2.4 Consistent Identification | Needs review | The shared actions (Run, Edit, Delete, Share, Export) look consistent, but no systematic comparison has been made. |
+| 3.2.4 Consistent Identification | Supports | Every button and link name on the 26 routes was compared. The shared actions have one name, icon and style wherever they appear: Delete (danger, always confirmed), Edit (a pencil on inline field edits), Run on a suite and Run now on Results (primary, play icon), Share (the suite page only), Download (a download icon, for a run report or a contract file). Export is a different function from Download and named apart: it writes the suite as a document Import reads back. Buttons repeated per row name their row (#3212). |
 | 3.3.3 Error Suggestion | Supports | Field errors say what is needed; API refusals name the field and the reason. |
 | 3.3.4 Error Prevention (Legal, Financial, Data) | Supports | Deleting a connection, suite, check, schedule, member, notification channel or API key asks first, and the confirmation says what goes with it ("Deletes 4 checks, 4 runs and 8 results. This cannot be undone."). Nothing legal or financial is transacted. |
 | 4.1.3 Status Messages | Supports | Saves, warnings and errors are announced without moving focus, through live regions present from the first render: success politely, warnings and errors assertively. Run progress is a polite status region; Orca says "Run queued.". *Main today: Partially Supports — Orca does not announce toasts (#3202).* |
@@ -212,13 +212,12 @@ Reader behaviour that is not a product defect:
 
 1. **Merge the fixes.** In this order; the conflicts between them are mechanical (import lines,
    the shared stylesheet, the Results header): #3186, #3188, #3199, #3200, #3191, #3192 → #3207,
-   #3193 → #3205, #3196, #3197 → #3198, #3201, #3204, #3211. Then the test pull requests #3183
+   #3193 → #3205, #3196, #3197 → #3198, #3201, #3204, #3211, #3209 (a test-timing fix), #3213. Then the test pull requests #3183
    (Virtual Screen Reader) and #3184 (real readers), with their known-failure marks removed now
    that the fixes are in.
 2. **Re-run the reader lane on `main`** after the merges, and check the transcripts match the
    "after" column.
-3. **Review 3.2.4** (Consistent Identification).
-4. **Publish**: under `docs/site/security/compliance/`, add it to the nav, drop the ticket and
+3. **Publish**: under `docs/site/security/compliance/`, add it to the nav, drop the ticket and
    pull-request references, and change the marketing card and docs-landing row to the level the
    report supports.
 
