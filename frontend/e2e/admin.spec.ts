@@ -257,7 +257,7 @@ test.describe('Admin control centre', () => {
 
     await row.getByRole('combobox').click();
     await chooseRole(page, 'viewer');
-    await expect(page.getByText(/is now viewer/i)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(/is now viewer/i)).toBeVisible();
 
     // Reload to prove it PERSISTED, rather than merely rendering an optimistic
     // local update — and that the deep link comes back to the same tab.
@@ -268,7 +268,7 @@ test.describe('Admin control centre', () => {
     // Put it back, so the spec is re-runnable against a persistent stack.
     await reloaded.getByRole('combobox').click();
     await chooseRole(page, 'member');
-    await expect(page.getByText(/is now member/i)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(/is now member/i)).toBeVisible();
   });
 
   test('refuses to change the dev-bypass identity’s role, with a reason', async ({ page }) => {
@@ -284,7 +284,7 @@ test.describe('Admin control centre', () => {
     // the server's refusal is what the test is about, not the confirmation step.
     await page.getByRole('dialog').getByRole('button', { name: 'Demote me' }).click();
 
-    await expect(page.getByText(/dev-bypass identity/i)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(/dev-bypass identity/i)).toBeVisible();
     await expect(row).toContainText('admin');
   });
 
