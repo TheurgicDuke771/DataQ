@@ -63,6 +63,7 @@ lists which).
 
 - [Security & compliance](https://theurgicduke771.github.io/DataQ/docs/latest/security/index.md): What DataQ does with the data it sees, how it authenticates and authorises people, and
 - [Security & data handling](https://theurgicduke771.github.io/DataQ/docs/latest/security/overview/index.md): How DataQ authenticates users, stores secrets, handles the data it sees, and what it keeps.
+- [Accessibility conformance report (WCAG 2.1)](https://theurgicduke771.github.io/DataQ/docs/latest/security/compliance/accessibility-conformance-report/index.md): This report states how the DataQ web application conforms to the Web Content Accessibility
 - [Breach-notification runbook](https://theurgicduke771.github.io/DataQ/docs/latest/security/compliance/breach-notification-runbook/index.md): DataQ's own crown jewels, in blast-radius order:
 - [Data-subject-rights runbook](https://theurgicduke771.github.io/DataQ/docs/latest/security/compliance/data-subject-rights-runbook/index.md): DataQ has **no people-table**. The personal data it can hold incidentally lives in
 - [DPA / BAA templates (counsel-gated)](https://theurgicduke771.github.io/DataQ/docs/latest/security/compliance/dpa-baa-templates/index.md): deploying organization runs the software on its own infrastructure, and DataQ (the

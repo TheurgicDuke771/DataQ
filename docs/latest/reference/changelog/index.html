@@ -2240,6 +2240,8 @@
       
         
       
+        
+      
     
     
     
@@ -2440,6 +2442,34 @@
     
   
     Third-party notices &amp; SBOM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/accessibility-conformance-report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accessibility conformance report (WCAG 2.1)
   
 
     
@@ -3172,6 +3202,7 @@ section below.</p>
   the MCP notification tools, which say when a channel has never been tried.</li>
 <li><strong>A disaster-recovery guide.</strong> <em>Operate → Disaster recovery</em> says what each component's failure costs and what DataQ does about it on its own, sets out three reference tiers (one host, managed PostgreSQL with point-in-time recovery, high availability) with recovery-point and recovery-time ranges and what each range assumes, names what DataQ does not offer (multi-region failover, an SLA), and gives a restore drill to rehearse.</li>
 <li><strong>Compare with any run of a suite.</strong> A run's <strong>Compare with…</strong> menu still lists the 20 most recent other runs, and now ends with <strong>More runs…</strong>, which opens a picker over every run of the suite: paged, filterable by status, trigger and date, and never offering the run you are on. The earlier run is the base, as before. To back it, <code>GET /runs</code> takes <code>trigger</code> (the kind that started the run, such as <code>manual</code>, <code>schedule</code> or <code>adf</code>), <code>created_from</code> and <code>created_until</code>, and <code>exclude_run_id</code>; the Python client has the same parameters.</li>
+<li><strong>The WCAG 2.1 accessibility conformance report is published.</strong> It follows the VPAT® 2.5 layout and rates every Level A and AA criterion as supported or not applicable, with the evidence behind each: axe on every route in both themes, keyboard and browser tests, and NVDA, VoiceOver and Orca reading the app. It is in the security section's compliance pack.</li>
 <li><strong>The trend and run detail explain the yearly comparison on whole-table anomaly checks.</strong> A row-count or freshness-age check with yearly seasonality now plots each run's value with the expected value for its day and the band it was scored against, highlights attached calendar entries, outlines detected periods (which an admin can promote from there), and says in text how many runs had the yearly comparison and why the rest did not. The Table view lists each run's day, value, band and expected value. In run detail, <strong>How this run was judged</strong> shows the day the run counted as, the yearly comparison or why it did not apply, and the daily history behind it. A check's result history now carries each such run's day and measured value.</li>
 <li><strong>Detected seasonal periods on whole-table yearly checks.</strong> A row-count or freshness-age anomaly check with yearly seasonality on now reports the periods its daily history shows, read with the same thresholds and level as a per-period check, with days dated in the check's time zone and today left out until it ends. Its days cannot be seeded, so the seeded count is always zero. An admin can promote one to the calendar and attach it as on a per-period check. A whole-table check without yearly seasonality answers <code>yearly_off</code>.</li>
 </ul>

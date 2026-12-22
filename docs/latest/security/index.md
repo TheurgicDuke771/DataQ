@@ -18,14 +18,16 @@ the documents a privacy or security review will ask for.
 
     ---
 
-    Processor-side artifacts for GDPR, CCPA and HIPAA reviews.
+    Processor-side artifacts for GDPR, CCPA and HIPAA reviews, and the app's WCAG 2.1
+    accessibility conformance report.
 
     [:octicons-arrow-right-24: Sub-processors](compliance/sub-processors.md) ·
     [DPIA input sheet](compliance/dpia-input-sheet.md) ·
     [Data-subject rights](compliance/data-subject-rights-runbook.md) ·
     [Breach notification](compliance/breach-notification-runbook.md) ·
     [DPA / BAA templates](compliance/dpa-baa-templates.md) ·
-    [Third-party notices & SBOM](compliance/third-party-notices.md)
+    [Third-party notices & SBOM](compliance/third-party-notices.md) ·
+    [Accessibility (WCAG 2.1)](compliance/accessibility-conformance-report.md)
 
 </div>
 
