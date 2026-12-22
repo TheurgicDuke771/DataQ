@@ -6,6 +6,7 @@ import {
   Flex,
   Select,
   Spin,
+  Switch,
   Table,
   Tabs,
   Tag,
@@ -79,6 +80,10 @@ type DateWindow = (typeof DATE_WINDOWS)[number]['value'];
 
 export function Results() {
   const [runNowOpen, setRunNowOpen] = useState(false);
+  // The Pipeline runs tab starts a 30 s refresh of both tables the first time it opens, and it
+  // keeps going on the Runs tab; this switch pauses it (WCAG 2.2.2).
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
   // Runs fetch lifted from the tabs (#349): RunsTab and PipelineRunsTab both need the same
   // `listRuns` page — the latter only to correlate triggered DQ runs.
   const { state: runsState, reload: reloadRuns } = useAsyncData(() =>
@@ -95,13 +100,24 @@ export function Results() {
     <Page>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <PageHeading>Results</PageHeading>
-        <Button type="primary" icon={<PlayCircleOutlined />} onClick={() => setRunNowOpen(true)}>
-          Run now
-        </Button>
+        <Flex align="center" gap={16} wrap>
+          {refreshing && (
+            <label className="dq-auto-refresh">
+              <Switch size="small" checked={autoRefresh} onChange={setAutoRefresh} />
+              <Typography.Text type="secondary">Refresh every 30 s</Typography.Text>
+            </label>
+          )}
+          <Button type="primary" icon={<PlayCircleOutlined />} onClick={() => setRunNowOpen(true)}>
+            Run now
+          </Button>
+        </Flex>
       </Flex>
       <RunNowPanel open={runNowOpen} onClose={() => setRunNowOpen(false)} />
       <Tabs
         defaultActiveKey="runs"
+        onChange={(key) => {
+          if (key === 'pipelines') setRefreshing(true);
+        }}
         items={[
           {
             key: 'runs',
@@ -113,7 +129,13 @@ export function Results() {
           {
             key: 'pipelines',
             label: 'Pipeline runs',
-            children: <PipelineRunsTab runsState={runsState} reloadRuns={reloadRuns} />,
+            children: (
+              <PipelineRunsTab
+                runsState={runsState}
+                reloadRuns={reloadRuns}
+                autoRefresh={autoRefresh}
+              />
+            ),
           },
         ]}
       />
@@ -372,10 +394,12 @@ const PIPELINE_POLL_MS = 30_000;
 function PipelineRunsTab({
   runsState,
   reloadRuns,
+  autoRefresh = true,
   pollMs = PIPELINE_POLL_MS,
 }: {
   runsState: AsyncState<RunListPage>;
   reloadRuns: () => void;
+  autoRefresh?: boolean;
   pollMs?: number;
 }) {
   // Pipeline runs fetched locally; the DQ runs they may have triggered come from the parent (shared
@@ -387,12 +411,13 @@ function PipelineRunsTab({
   // Refresh both sources on the poll cadence; `reload` keeps the current rows
   // visible across the refetch (no flash back to the spinner).
   useEffect(() => {
+    if (!autoRefresh) return;
     const id = setInterval(() => {
       reload();
       reloadRuns();
     }, pollMs);
     return () => clearInterval(id);
-  }, [reload, reloadRuns, pollMs]);
+  }, [reload, reloadRuns, pollMs, autoRefresh]);
 
   // The server correlates pipeline runs to the DQ runs they spawned (one per
   // binding) and fails closed on a colliding trigger marker; this page only
