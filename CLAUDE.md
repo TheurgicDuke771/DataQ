@@ -144,8 +144,9 @@ Airflow and dbt callbacks need a snippet in the user's project (`integrations/`)
 A check has three independent axes:
 
 - **`kind`** — how the monitor works (ADR 0012): `expectation` (GX), `freshness`, `volume`,
-  `comparison` (ADR 0015), `schema_drift`, `anomaly` (rolling z-score, optional weekly and
-  yearly seasonality, ADR 0048), `pii_drift` (ADR 0049). Results carry a numeric
+  `aggregate` (a column statistic in two-sided bands), `comparison` (ADR 0015),
+  `schema_drift`, `anomaly` (rolling z-score, optional weekly and yearly seasonality,
+  ADR 0048), `pii_drift` (ADR 0049). Results carry a numeric
   `metric_value` and `duration_ms`.
 - **`engine`** — what evaluates it (ADR 0036), chosen per check and validated against the
   connection: `gx` everywhere, plus **DMF** on Snowflake and **DQX** on Unity Catalog. DQX is
@@ -300,7 +301,10 @@ OTLP (ADR 0055), per-destination delivery outcomes with one in-run retry; #2641 
 parked. Weeks 5–7: ADRs 0056 (incident ownership) and 0057 (dbt test-results import) were
 accepted by the owner on 2026-12-12 and both were built by 2026-12-13 (#2978, #2979 closed).
 The locally buildable v1.5 issues were all done by 2026-12-15 (progress.md), with the three
-found along the way (#3083–#3085); what stays open is unscheduled or parked on cloud infrastructure.
+found along the way (#3083–#3085). A real-world test campaign ran 2026-12-17 → 12-18; the
+WCAG 2.1 conformance report (#2520) was published 2026-12-22, and the same day every open
+Dependabot PR and CodeQL alert was cleared. What stays open is unscheduled or parked on cloud
+infrastructure.
 - **Active blockers:** none. The Databricks Free Edition warehouse starts again (owner signed in
   2026-12-11); it stays stopped by default.
 - **Accepted advisories:** none. `orjson`, which had four advisories with no fixed release,

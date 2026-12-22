@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 15 (2026-12-22): the weekly milestones: 0 · v1.5: 4 (#2520, the conformance report, waiting on the owner's edits before publication, and the unscheduled ones) · Parked (blocked on cloud infrastructure): 11. |
+| **Open issues** | 16 (2026-12-22): the weekly milestones: 0 · v1.5: 5 ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227) Orca + Firefox save announcement, [#3226](https://github.com/TheurgicDuke771/DataQ/issues/3226) configuration reference, and the unscheduled #717, #1689, #1690) · Parked (blocked on cloud infrastructure): 11. |
 
 ## Before kickoff (2026-12-10)
 
@@ -233,7 +233,22 @@ weekly CI lane ([#3184](https://github.com/TheurgicDuke771/DataQ/pull/3184)). Ev
 The reader lane on `main` after the merges (2026-12-22): NVDA and VoiceOver, every browser,
 passed; Orca passed everything but saving a check, where the move to the suite page's `h1` and
 the polite save message race and Orca can drop the message. Filed
-[#3215](https://github.com/TheurgicDuke771/DataQ/issues/3215); the report's 4.1.3 row needs a note until it is fixed.
+[#3215](https://github.com/TheurgicDuke771/DataQ/issues/3215) and fixed by [#3216](https://github.com/TheurgicDuke771/DataQ/pull/3216): an announcement
+made as the page changes waits until focus has landed on the new `h1`. All seven reader jobs
+then passed. After the 2026-12-22 dependency bumps, Orca in Firefox drops the message again
+([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227), being bisected).
+
+## v1.5 — dependency and CodeQL triage, docs audit (2026-12-22)
+
+| | Item | PR |
+|---|---|---|
+| ✅ | Eleven Dependabot bumps (codeql-action, antd, vite, Playwright, typescript-eslint, @types/react, ruff, pyathena, trino, boto3, mypy), merged one lockfile at a time; mypy 2.5's two new `no-any-return` errors fixed on its PR | [#3168](https://github.com/TheurgicDuke771/DataQ/pull/3168)–[#3178](https://github.com/TheurgicDuke771/DataQ/pull/3178) |
+| ✅ | CodeQL: a side effect in an assert, an import read only through a string `cast`, a needless lambda ([#3218](https://github.com/TheurgicDuke771/DataQ/issues/3218)) | [#3220](https://github.com/TheurgicDuke771/DataQ/pull/3220) |
+| ✅ | CodeQL: the `usage_telemetry` ↔ `telemetry_settings_service` import cycle; the stored opt-in is read in core ([#3219](https://github.com/TheurgicDuke771/DataQ/issues/3219)). The moved cache re-raised the "unused global" false positive, dismissed as #210 was | [#3221](https://github.com/TheurgicDuke771/DataQ/pull/3221) |
+| ✅ | Two flaky tests the bumps exposed: the CPU-bound publish test read runner preemption as broker wait ([#3222](https://github.com/TheurgicDuke771/DataQ/issues/3222)); CheckEdit counted two errors before both rendered ([#3223](https://github.com/TheurgicDuke771/DataQ/issues/3223)) | [#3224](https://github.com/TheurgicDuke771/DataQ/pull/3224), [#3225](https://github.com/TheurgicDuke771/DataQ/pull/3225) |
+| ✅ | Docs checked against the code (paths, routes, settings, counts, ADR index, versions, CLI): CLAUDE.md's check kinds and status, the overview's webhook routes, a stale engine comment, README's dbt-import line | this PR |
+| ⬜ | A configuration reference generated from `Settings`: 40 settings are documented only in the env templates ([#3226](https://github.com/TheurgicDuke771/DataQ/issues/3226)) | |
+| 🟡 | Orca + Firefox save announcement regressed after the bumps ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227)) | |
 
 ## Updating this file
 
