@@ -1,7 +1,7 @@
 import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { ArrowLeftOutlined, PlayCircleOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, PlayCircleOutlined } from '../components/shared/icons';
 import { App, Alert, Button, Checkbox, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
 import { Card } from '../components/shared/Card';
 import { EmptyState } from '../components/shared/EmptyState';

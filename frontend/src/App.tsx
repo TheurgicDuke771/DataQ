@@ -11,8 +11,8 @@ import {
   ReadOutlined,
   SafetyOutlined,
   UserOutlined,
-} from '@ant-design/icons';
-import { Avatar, Button, Drawer, Flex, Grid, Layout, Menu, Spin, Tag, Typography } from 'antd';
+} from './components/shared/icons';
+import { Avatar, Button, Drawer, Flex, Grid, Layout, Spin, Tag, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -38,6 +38,7 @@ import { ScrollableTableFocus } from './components/shared/ScrollableTableFocus';
 import { ADMIN_ROUTES, SETTINGS_REDIRECT_ROUTE } from './pages/admin/routes';
 import { SHELL } from './theme';
 import { PageTitle } from './components/shared/PageTitle';
+import { NavList, type NavItem } from './components/layout/NavList';
 import { DOCS_URL } from './utils/docs';
 
 // Route components are code-split so the initial bundle doesn't ship every page
@@ -80,36 +81,27 @@ const DemoBadge = IS_DEMO
 const { Header, Sider, Content } = Layout;
 
 // Primary nav (top of the sider).
-const NAV_ITEMS = [
-  { key: '/dashboard', icon: <DashboardOutlined />, label: <Link to="/dashboard">Dashboard</Link> },
-  { key: '/assets', icon: <DatabaseOutlined />, label: <Link to="/assets">Assets</Link> },
-  { key: '/connections', icon: <ApiOutlined />, label: <Link to="/connections">Connections</Link> },
-  { key: '/suites', icon: <ContainerOutlined />, label: <Link to="/suites">Suites</Link> },
-  {
-    key: '/contracts',
-    icon: <FileProtectOutlined />,
-    label: <Link to="/contracts">Contracts</Link>,
-  },
-  { key: '/results', icon: <BarChartOutlined />, label: <Link to="/results">Results</Link> },
-  { key: '/profile', icon: <UserOutlined />, label: <Link to="/profile">Profile</Link> },
+const NAV_ITEMS: NavItem[] = [
+  { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
+  { key: '/assets', icon: <DatabaseOutlined />, label: 'Assets' },
+  { key: '/connections', icon: <ApiOutlined />, label: 'Connections' },
+  { key: '/suites', icon: <ContainerOutlined />, label: 'Suites' },
+  { key: '/contracts', icon: <FileProtectOutlined />, label: 'Contracts' },
+  { key: '/results', icon: <BarChartOutlined />, label: 'Results' },
+  { key: '/profile', icon: <UserOutlined />, label: 'Profile' },
 ];
 // Footer nav (pinned to the bottom).
 // One entry, not two: /settings now redirects into /admin/settings (#1694).
-const ADMIN_FOOTER_ITEMS = [
-  { key: '/admin', icon: <SafetyOutlined />, label: <Link to="/admin">Admin</Link> },
-];
-// Published docs site. External link, opens in a new tab; never a "selected" nav key since it
+const ADMIN_FOOTER_ITEMS: NavItem[] = [{ key: '/admin', icon: <SafetyOutlined />, label: 'Admin' }];
+// Published docs site. External link, opens in a new tab; never the current page since it
 // leaves the app.
-const DOC_ITEM = {
+const DOC_ITEM: NavItem = {
   key: 'documentation',
   icon: <ReadOutlined />,
-  label: (
-    <a href={DOCS_URL} target="_blank" rel="noreferrer">
-      Documentation
-    </a>
-  ),
+  label: 'Documentation',
+  href: DOCS_URL,
 };
-// Keys that can be "selected" (the disabled Documentation placeholder can't).
+// Keys that can be the current page (the documentation link leaves the app).
 const SELECTABLE_KEYS = [...NAV_ITEMS, ...ADMIN_FOOTER_ITEMS].map((i) => i.key);
 
 export function App() {
@@ -214,6 +206,8 @@ export function App() {
               setDrawerOpen(false);
             }}
             style={{ borderInlineEnd: `1px solid var(--dq-border)`, height: '100%' }}
+            // The nav inside is the landmark; an <aside> around it would add a second one.
+            role="none"
           >
             {/* Desktop: the Sider *is* the nav. Narrow: it collapses to zero width
                 and the nav lives in the overlay Drawer below, so it never squeezes
@@ -405,24 +399,22 @@ function SideNav({
   onNavigate,
 }: {
   selectedKeys: string[];
-  footerItems: MenuProps['items'];
+  footerItems: NavItem[];
   onNavigate: () => void;
 }) {
   return (
-    <Flex vertical style={{ height: '100%' }}>
-      <Menu
-        mode="inline"
-        selectedKeys={selectedKeys}
+    <Flex vertical component="nav" aria-label="Main" style={{ height: '100%' }}>
+      <NavList
         items={NAV_ITEMS}
-        onClick={onNavigate}
-        style={{ borderInlineEnd: 0, paddingTop: 8, flex: 1, minHeight: 0, overflowY: 'auto' }}
+        currentKeys={selectedKeys}
+        onNavigate={onNavigate}
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}
       />
-      <Menu
-        mode="inline"
-        selectedKeys={selectedKeys}
+      <NavList
         items={footerItems}
-        onClick={onNavigate}
-        style={{ borderInlineEnd: 0, borderTop: `1px solid var(--dq-border)`, paddingBlock: 8 }}
+        currentKeys={selectedKeys}
+        onNavigate={onNavigate}
+        className="dq-nav-list--footer"
       />
     </Flex>
   );

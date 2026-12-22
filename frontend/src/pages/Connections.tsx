@@ -1,4 +1,4 @@
-import { MoreOutlined } from '@ant-design/icons';
+import { MoreOutlined } from '../components/shared/icons';
 import { App, Badge, Button, Divider, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
 import { Card } from '../components/shared/Card';
 import { useCallback, useState } from 'react';

@@ -1,4 +1,4 @@
-import { ArrowRightOutlined, DatabaseOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, DatabaseOutlined } from '../shared/icons';
 import { Empty, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
 import { Card } from '../shared/Card';
 import { useNavigate } from 'react-router-dom';

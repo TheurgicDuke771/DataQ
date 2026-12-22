@@ -1,4 +1,4 @@
-import { DeleteOutlined, WarningOutlined } from '@ant-design/icons';
+import { DeleteOutlined, WarningOutlined } from '../shared/icons';
 import {
   App,
   AutoComplete,

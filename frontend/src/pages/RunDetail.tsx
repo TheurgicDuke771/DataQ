@@ -1,7 +1,7 @@
 import { positionKey } from '../utils/positionKey';
 import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '../components/shared/icons';
 import { Alert, Button, Empty, Flex, Spin, Table, Tag, Tooltip, Typography } from 'antd';
 import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';

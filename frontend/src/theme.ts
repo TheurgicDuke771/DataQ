@@ -83,6 +83,9 @@ export function getAppTheme(mode: AppThemeMode): ThemeConfig {
       // 0.25 default is 1.8:1. Still visibly lighter than a 0.88 value.
       colorTextPlaceholder: mode === 'dark' ? 'rgba(255, 255, 255, 0.5)' : 'rgba(0, 0, 0, 0.55)',
       colorBgLayout: brand.canvas,
+      // A text field's border is all that marks where it is: 3:1 against the field and the
+      // surface around it (WCAG 1.4.11). antd's default is 1.4:1 light, 1.8:1 dark.
+      colorBorder: mode === 'dark' ? '#737373' : '#878787',
       borderRadius: 8,
       fontFamily:
         "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",

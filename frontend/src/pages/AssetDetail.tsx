@@ -1,6 +1,6 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { ArrowLeftOutlined, EditOutlined, UserOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, EditOutlined, UserOutlined } from '../components/shared/icons';
 import { App, Button, Flex, Input, Select, Table, Tag, Tooltip, Typography } from 'antd';
 import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';

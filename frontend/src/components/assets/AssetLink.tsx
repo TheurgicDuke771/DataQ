@@ -1,4 +1,4 @@
-import { DatabaseOutlined } from '@ant-design/icons';
+import { DatabaseOutlined } from '../shared/icons';
 import { Tag } from 'antd';
 import { useNavigate } from 'react-router-dom';
 
