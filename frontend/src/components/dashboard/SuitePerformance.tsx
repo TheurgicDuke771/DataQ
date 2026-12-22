@@ -1,4 +1,5 @@
-import { Card, Empty, Flex, Progress, Typography } from 'antd';
+import { Empty, Flex, Progress, Typography } from 'antd';
+import { Card } from '../shared/Card';
 
 import type { PerformanceState, SuitePerformance as SuitePerf } from '../../api/dashboard';
 import { SEVERITY_SCALE, SEVERITY_TEXT } from '../../theme';
@@ -51,7 +52,7 @@ export function SuitePerformance({ suites }: SuitePerformanceProps) {
           {suites.map((s) => (
             <div key={s.suite_id}>
               <Flex justify="space-between" align="center" style={{ marginBottom: 6 }} gap={8}>
-                <Typography.Text strong ellipsis style={{ fontSize: 14 }}>
+                <Typography.Text strong className="dq-wrap" style={{ fontSize: 14 }}>
                   {s.name}
                 </Typography.Text>
                 <Typography.Text strong style={{ fontSize: 13, color: STATE_TEXT_COLOR[s.state] }}>

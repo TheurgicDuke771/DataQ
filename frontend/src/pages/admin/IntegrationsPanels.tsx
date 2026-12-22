@@ -1,4 +1,5 @@
-import { App, Button, Card, Flex, Switch, Tag, Typography } from 'antd';
+import { App, Button, Flex, Switch, Tag, Typography } from 'antd';
+import { Card } from '../../components/shared/Card';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -260,7 +261,7 @@ export function InventorySyncSection() {
               render: (v: number | null) => v ?? '—',
             },
             {
-              title: '',
+              title: <span className="dq-sr-only">Actions</span>,
               key: 'run',
               render: (_: unknown, row) => (
                 <Button

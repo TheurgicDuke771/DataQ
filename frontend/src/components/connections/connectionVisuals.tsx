@@ -8,7 +8,7 @@ import {
   InboxOutlined,
   NodeIndexOutlined,
   TableOutlined,
-} from '@ant-design/icons';
+} from '../shared/icons';
 import { Flex } from 'antd';
 import type { ReactNode } from 'react';
 

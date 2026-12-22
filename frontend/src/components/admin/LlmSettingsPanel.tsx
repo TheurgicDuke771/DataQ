@@ -3,7 +3,6 @@ import {
   Alert,
   Badge,
   Button,
-  Card,
   Flex,
   Input,
   Select,
@@ -13,6 +12,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
+import { Card } from '../shared/Card';
 import { useState } from 'react';
 
 import { connectionOptionLabel, listConnections } from '../../api/connections';
