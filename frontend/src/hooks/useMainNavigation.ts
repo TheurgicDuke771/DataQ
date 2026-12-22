@@ -1,6 +1,8 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
+import { pageFocusMoving } from '../components/shared/pageFocus';
+
 // How long a Back/Forward restore keeps retrying while the page it returns to is still loading
 // its rows (a restore onto a page shorter than the offset is clamped by the browser).
 const RESTORE_MS = 3000;
@@ -34,13 +36,16 @@ function loadOffsets(): Map<string, number> {
 }
 
 /** Moves focus from <main> to the page's h1 once it renders, so a screen reader says the page's
- *  name rather than only "main". Gives up when focus leaves <main> first, or after a while. */
+ *  name rather than only "main". Gives up when focus leaves <main> first, or after a while.
+ *  Announcements wait until it has (pageFocus). */
 function focusHeadingWhenReady(main: HTMLElement): { stop: () => void } {
   const observer = new MutationObserver(() => attempt());
   const timer = setTimeout(() => stop(), HEADING_MS);
+  const landed = pageFocusMoving();
   function stop() {
     observer.disconnect();
     clearTimeout(timer);
+    landed();
   }
   function attempt() {
     if (document.activeElement !== main) return stop();
