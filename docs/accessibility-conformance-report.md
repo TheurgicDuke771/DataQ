@@ -59,9 +59,9 @@ Everything below is checked by a test that drives the keyboard alone (`keyboard.
   checkboxes and selects whose ring is drawn on a wrapper. The ring is 6.29 : 1 (light) and
   5.8 : 1 (dark) against the surface, and 5.76 and 6.34 : 1 against the canvas. A truncated
   asset name keeps a whole ring.
-- **Page changes.** After a link or a navigation item, focus moves to the new page's `h1`
- , so a reader says the page's name. A run opens at its top, and Back returns to where
-  the list was left. Every page sets its own document title.
+- **Page changes.** After a link or a navigation item, focus moves to the new page's `h1`, so
+  a reader says the page's name. A run opens at its top, and Back returns to where the list was
+  left. Every page sets its own document title.
 - **Side navigation.** A list of links in a navigation landmark named "Main": Tab steps through
   it, Enter follows a link, and the current page is marked.
 - **Tables and lists.** A run or asset opens from its table row by keyboard; a click on the row
