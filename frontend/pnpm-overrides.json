@@ -20,6 +20,10 @@
     "why": "GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w (#2893); replaces the minimatch@10 floor from #2606",
     "via": ["typescript-eslint"]
   },
+  "plist": {
+    "why": "GHSA-rwwr-mcmf-whxp (#3184); @guidepup/guidepup 0.41.1 asks for ^4.0.0 and loads it with require(), which Node 24 can do for plist 5's ES module",
+    "via": ["@guidepup/guidepup", "@guidepup/playwright"]
+  },
   "source-map-js": {
     "why": "GHSA-68fv-2mgg-jv7q (#2411)",
     "via": ["vite", "vitest"]
