@@ -12,7 +12,8 @@ import {
   SafetyOutlined,
   UserOutlined,
 } from './components/shared/icons';
-import { Avatar, Button, Drawer, Flex, Grid, Layout, Spin, Tag, Typography } from 'antd';
+import { Avatar, Button, Flex, Grid, Layout, Spin, Tag, Typography } from 'antd';
+import { Drawer } from './components/shared/Drawer';
 import type { MenuProps } from 'antd';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';

@@ -1,4 +1,5 @@
-import { App, Alert, Button, Drawer, Empty, Flex, Progress, Spin, Typography } from 'antd';
+import { App, Alert, Button, Empty, Flex, Progress, Spin, Typography } from 'antd';
+import { Drawer } from '../shared/Drawer';
 import SimpleList from '../SimpleList';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';

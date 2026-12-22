@@ -1,4 +1,5 @@
-import { Alert, Descriptions, Drawer, Empty, Flex, Table, Typography } from 'antd';
+import { Alert, Descriptions, Empty, Flex, Table, Typography } from 'antd';
+import { Drawer } from '../shared/Drawer';
 import type { ColumnsType } from 'antd/es/table';
 import type { ReactNode } from 'react';
 

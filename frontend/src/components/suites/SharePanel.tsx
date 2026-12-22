@@ -1,5 +1,6 @@
 import { DeleteOutlined } from '../shared/icons';
-import { App, Button, Drawer, Empty, Flex, Select, Tag, Tooltip } from 'antd';
+import { App, Button, Empty, Flex, Select, Tag, Tooltip } from 'antd';
+import { Drawer } from '../shared/Drawer';
 import SimpleList from '../SimpleList';
 import { useState } from 'react';
 

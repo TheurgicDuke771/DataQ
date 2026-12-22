@@ -1,16 +1,6 @@
 import { InboxOutlined } from '../shared/icons';
-import {
-  Alert,
-  App,
-  Button,
-  Descriptions,
-  Drawer,
-  Flex,
-  Form,
-  Select,
-  Typography,
-  Upload,
-} from 'antd';
+import { Alert, App, Button, Descriptions, Flex, Form, Select, Typography, Upload } from 'antd';
+import { Drawer } from '../shared/Drawer';
 import type { UploadFile } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
