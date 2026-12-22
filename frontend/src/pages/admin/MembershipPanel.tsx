@@ -177,7 +177,7 @@ const columns = (
       status === 'active' ? <Tag color="green">active</Tag> : <Tag>pending first sign-in</Tag>,
   },
   {
-    title: '',
+    title: <span className="dq-sr-only">Actions</span>,
     key: 'actions',
     render: (_, m) => (
       <Space>

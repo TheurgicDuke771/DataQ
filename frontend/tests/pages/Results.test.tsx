@@ -673,4 +673,42 @@ describe('Results page', () => {
     expect(screen.getByText('Orders quality')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
+
+  it('pauses the 30 s refresh from a switch that shows once the refresh has started', async () => {
+    vi.useFakeTimers();
+    mockListRuns.mockResolvedValue(runsPage([succeededRun]));
+    mockListSuites.mockResolvedValue([ordersSuite]);
+    mockListConnections.mockResolvedValue([snowflakeConn]);
+    mockListPipelineRuns.mockResolvedValue(pipelineRunsPage([pipelineRun]));
+    const tick = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+
+    renderResults();
+    await tick(0);
+    await vi.waitFor(() => expect(screen.getByText('Orders quality')).toBeInTheDocument());
+    // Nothing refreshes yet, so there is nothing to pause.
+    expect(screen.queryByRole('switch', { name: 'Refresh every 30 s' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
+    await tick(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Runs' }));
+    await tick(0);
+    const toggle = screen.getByRole('switch', { name: 'Refresh every 30 s' });
+    expect(toggle).toBeChecked();
+    await tick(30_000);
+    await vi.waitFor(() => expect(mockListPipelineRuns).toHaveBeenCalledTimes(2));
+    expect(mockListRuns).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    await tick(90_000);
+    expect(mockListPipelineRuns).toHaveBeenCalledTimes(2);
+    expect(mockListRuns).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(toggle);
+    await tick(30_000);
+    await vi.waitFor(() => expect(mockListPipelineRuns).toHaveBeenCalledTimes(3));
+  });
 });

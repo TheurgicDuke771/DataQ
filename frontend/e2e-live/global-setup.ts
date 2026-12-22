@@ -32,7 +32,7 @@ export default async function globalSetup(): Promise<void> {
   await page.goto(liveBaseURL);
   console.log('\n[live-smoke] Complete the sign-in in the opened browser…');
   // The post-login landing is the Dashboard; give MFA up to 5 minutes.
-  await page.getByRole('heading', { name: 'Dashboard', level: 3 }).waitFor({ timeout: 300_000 });
+  await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor({ timeout: 300_000 });
   const session: string = await page.evaluate(() => JSON.stringify({ ...sessionStorage }));
   fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
   // Temp-write + rename: atomic replace, and no write decision hangs off the

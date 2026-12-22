@@ -1,6 +1,7 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { Button, Card, Flex, Spin, Typography } from 'antd';
+import { Button, Flex, Spin } from 'antd';
+import { Card } from '../components/shared/Card';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { listConnections } from '../api/connections';
@@ -9,6 +10,7 @@ import { PageError } from '../components/feedback/PageError';
 import { Page } from '../components/layout/Page';
 import { SuiteForm } from '../components/suites/SuiteForm';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { PageHeading } from '../components/layout/Headings';
 
 /** Dedicated full-page edit-suite flow (ADR 0022 — replaces the edit drawer). */
 export function SuiteEdit() {
@@ -31,15 +33,16 @@ function SuiteEditView({ suiteId }: { suiteId?: string }) {
   return (
     <Page width={'form'}>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
+        <PageHeading>
           {state.status === 'ok' ? `Edit “${state.data.suite.name}”` : 'Edit suite'}
-        </Typography.Title>
+        </PageHeading>
         <Button onClick={back}>Cancel</Button>
       </Flex>
 
       {state.status === 'loading' && <Spin description="Loading suite…" />}
       {state.status === 'error' && (
         <PageError
+          headingLevel={2}
           error={state.error}
           kind={state.kind}
           httpStatus={state.httpStatus}

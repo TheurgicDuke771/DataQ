@@ -100,7 +100,13 @@ const userColumns = (
     title: 'Actions',
     key: 'actions',
     render: (_, u) => (
-      <Button size="small" type="text" danger onClick={() => onOffboard(u)}>
+      <Button
+        size="small"
+        type="text"
+        danger
+        aria-label={`Offboard ${u.email}`}
+        onClick={() => onOffboard(u)}
+      >
         Offboard
       </Button>
     ),

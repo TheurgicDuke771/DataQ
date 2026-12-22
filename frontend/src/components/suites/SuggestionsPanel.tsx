@@ -1,4 +1,5 @@
-import { App, Button, Card, Flex, List, Tag } from 'antd';
+import { App, Button, Flex, List, Tag } from 'antd';
+import { Card } from '../shared/Card';
 import { useState } from 'react';
 
 import {

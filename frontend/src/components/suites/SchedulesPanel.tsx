@@ -1,17 +1,6 @@
-import { DeleteOutlined } from '@ant-design/icons';
-import {
-  App,
-  Button,
-  Card,
-  Empty,
-  Flex,
-  Input,
-  Select,
-  Switch,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { DeleteOutlined } from '../shared/icons';
+import { App, Button, Empty, Flex, Input, Select, Switch, Table, Tag, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
 
@@ -187,7 +176,7 @@ function ScheduleTable({
     ...(canManage
       ? [
           {
-            title: '',
+            title: <span className="dq-sr-only">Actions</span>,
             key: 'actions',
             width: 48,
             fixed: 'right' as const,

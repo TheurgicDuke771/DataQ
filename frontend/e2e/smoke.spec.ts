@@ -17,9 +17,9 @@ test('app shell loads under dev-bypass and redirects to Dashboard', async ({ pag
 
 test('the sider navigates between Connections and Suites', async ({ page }) => {
   await page.goto('/connections');
-  await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();
 
   await page.getByRole('link', { name: 'Suites' }).click();
   await expect(page).toHaveURL(/\/suites$/);
-  await expect(page.getByRole('heading', { name: 'Suites', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Suites', level: 1 })).toBeVisible();
 });

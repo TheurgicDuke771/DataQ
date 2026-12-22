@@ -358,7 +358,7 @@ describe('RunDetail page', () => {
     await region.findByText('Orders quality');
     // The row still shows (by id) and is still expandable via sample_failures.
     expect(region.getByText('Deleted check (chk-gone)')).toBeInTheDocument();
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     // No CheckTrend: its Chart/Table view toggle never renders.
@@ -422,7 +422,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     // Count is surfaced; the masked cell value shows the shape, not real data.
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
@@ -460,7 +460,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     expect(region.getByText(/values shown/)).toBeInTheDocument();
@@ -488,7 +488,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     expect(region.getByText(/1 column redacted/)).toBeInTheDocument();
@@ -525,7 +525,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     const list = await region.findByRole('list', { name: 'Masked columns and why' });
     const items = within(list).getAllByRole('listitem');
@@ -544,7 +544,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     const list = await region.findByRole('list', { name: 'Masked columns and why' });
     const items = within(list).getAllByRole('listitem');
@@ -583,7 +583,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     // The identifier column header and a real PO value are visible — this is exactly what #1183
@@ -627,7 +627,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     // The header still reports the true total (45 rows) even though the table
@@ -651,7 +651,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     expect(region.queryByText(/more rows? not shown/)).not.toBeInTheDocument();
@@ -680,7 +680,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     expect(region.getAllByText('value').length).toBeGreaterThan(0);
@@ -714,7 +714,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     expect(region.getAllByText('value').length).toBeGreaterThan(0);
@@ -747,7 +747,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     expect(region.getByText(/partially redacted/)).toBeInTheDocument();
@@ -775,7 +775,7 @@ describe('RunDetail page', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText(/Failing rows/)).toBeInTheDocument();
     expect(region.queryByText(/values redacted/)).not.toBeInTheDocument();
@@ -1166,7 +1166,7 @@ describe('RunDetail page', () => {
 
       await region.findByText('0.115');
       expect(region.getByTestId('metric-value')).toHaveAttribute('title', '0.11474469305794606');
-      await user.click(region.getByRole('button', { name: /expand row/i }));
+      await user.click(region.getByRole('button', { name: /^Details for / }));
       const percent = await region.findByTestId('failing-percent');
       expect(percent).toHaveTextContent('0.0588%');
       expect(percent).toHaveAttribute('title', '0.05875440658049354%');
@@ -1382,7 +1382,7 @@ describe('RunDetail — anomaly cold-start hint (#593)', () => {
     const user = setupUser();
 
     await region.findByText('orders volume anomaly');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText('Collecting history: 3 of 7 points')).toBeInTheDocument();
   });
@@ -1430,7 +1430,7 @@ describe('RunDetail — anomaly cold-start hint (#593)', () => {
     const user = setupUser();
 
     await region.findByText('orders volume anomaly');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     expect(await region.findByText('No sample rows captured.')).toBeInTheDocument();
     expect(region.queryByText(/Collecting history/)).not.toBeInTheDocument();
@@ -1459,7 +1459,7 @@ describe('RunDetail — anomaly cold-start hint (#593)', () => {
     const user = setupUser();
 
     await region.findByText('order_id not null');
-    await user.click(region.getByRole('button', { name: /expand row/i }));
+    await user.click(region.getByRole('button', { name: /^Details for / }));
 
     await region.findByText('No sample rows captured.');
     expect(region.queryByText(/Collecting history/)).not.toBeInTheDocument();

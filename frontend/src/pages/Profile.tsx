@@ -1,4 +1,5 @@
-import { App, Avatar, Card, Descriptions, Flex, Spin, Tag, Typography } from 'antd';
+import { App, Avatar, Descriptions, Flex, Spin, Tag, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -19,6 +20,7 @@ import { PageError } from '../components/feedback/PageError';
 import { SimpleList } from '../components/SimpleList';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { errorMessage } from '../utils/errors';
+import { PageHeading } from '../components/layout/Headings';
 
 const ROLE_LABELS: Record<WorkspaceRole, string> = {
   admin: 'Workspace admin',
@@ -85,9 +87,7 @@ function ProfileBody({ me }: { me: MeResponse }) {
 
   return (
     <Page width="form" gap={16}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Profile
-      </Typography.Title>
+      <PageHeading>Profile</PageHeading>
 
       <Card>
         <Flex gap={16} align="center">
@@ -116,7 +116,7 @@ function ProfileBody({ me }: { me: MeResponse }) {
         </Flex>
       </Card>
 
-      <Card title={<CardHeading>Workspace</CardHeading>} size="small">
+      <Card title="Workspace" size="small">
         <Descriptions column={1} size="small">
           <Descriptions.Item label="Authentication">{authMethodLabel}</Descriptions.Item>
           <Descriptions.Item label="Role">{ROLE_LABELS[role]}</Descriptions.Item>
@@ -124,7 +124,7 @@ function ProfileBody({ me }: { me: MeResponse }) {
         </Descriptions>
       </Card>
 
-      <Card title={<CardHeading>Your access</CardHeading>} size="small">
+      <Card title="Your access" size="small">
         <Flex vertical gap={12}>
           <Typography.Text>{ROLE_SUMMARIES[role]}</Typography.Text>
           <AsyncBody
@@ -138,7 +138,7 @@ function ProfileBody({ me }: { me: MeResponse }) {
         </Flex>
       </Card>
 
-      <Card title={<CardHeading>Suites you own</CardHeading>} size="small">
+      <Card title="Suites you own" size="small">
         <AsyncBody
           state={access.state}
           loadingText="Loading your suites…"
@@ -151,15 +151,6 @@ function ProfileBody({ me }: { me: MeResponse }) {
 
       <ApiKeysPanel />
     </Page>
-  );
-}
-
-/** A real heading inside antd's Card title slot, so the page outline reads Profile → sections. */
-function CardHeading({ children }: { children: string }) {
-  return (
-    <Typography.Title level={4} style={{ margin: 0, fontSize: 'inherit', fontWeight: 600 }}>
-      {children}
-    </Typography.Title>
   );
 }
 
@@ -230,13 +221,13 @@ function OwnedSuites({ suites }: { suites: OwnedSuite[] }) {
       aria-label="Suites you own"
       renderItem={(suite) => (
         <SimpleList.Item style={{ paddingBlock: 8 }}>
-          {/* Capped at the row, so a long description ellipsizes instead of widening it. */}
+          {/* Capped at the row, so a long description wraps instead of widening it. */}
           <Flex vertical gap={2} style={{ minWidth: 0, maxWidth: '100%' }}>
             <Link to={`/suites/${suite.id}`} className="dq-text-link">
               {suite.name}
             </Link>
             {suite.description && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+              <Typography.Text type="secondary" className="dq-wrap" style={{ fontSize: 12 }}>
                 {suite.description}
               </Typography.Text>
             )}
