@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { describe, expect, it } from 'vitest';
 
+import { pageFocusMoving } from '../../src/components/shared/pageFocus';
 import { ToastAnnouncer } from '../../src/components/shared/ToastAnnouncer';
 
 function Toasts() {
@@ -51,6 +52,17 @@ describe('ToastAnnouncer', () => {
     act(() => screen.getByText('warn').click());
     await waitFor(() => expect(urgent).toHaveTextContent('Delivery failed'));
     expect(polite).toHaveTextContent('');
+  });
+
+  it('says a toast raised as the page changes once focus has moved to the new page', async () => {
+    const { polite } = setup();
+    const landed = pageFocusMoving();
+    act(() => screen.getByText('save').click());
+    await waitFor(() => expect(document.querySelector('.ant-message-notice')).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(polite).toHaveTextContent('');
+    landed();
+    await waitFor(() => expect(polite).toHaveTextContent('Check saved'));
   });
 
   it('takes the alert role off the toast, so it is said once', async () => {

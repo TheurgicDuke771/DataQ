@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { afterPageFocus } from './pageFocus';
+
 const NOTICE = '.ant-message-notice, .ant-notification-notice';
 const URGENT =
   '.ant-message-error, .ant-message-warning, .ant-notification-notice-error, .ant-notification-notice-warning';
@@ -9,7 +11,8 @@ const URGENT =
  * from the first render. antd inserts each toast as a new `role="alert"`, which Orca does not
  * read; a region whose text changes, every reader does. The toast stops being an alert, so the
  * readers that do read one don't say it twice. The regions have no role of their own: they add
- * no alert or status to the page.
+ * no alert or status to the page. A toast raised as the page changes is said once focus has
+ * moved to the new page, so the reader says the page's name and then the toast.
  */
 export function ToastAnnouncer() {
   const polite = useRef<HTMLDivElement>(null);
@@ -17,6 +20,7 @@ export function ToastAnnouncer() {
 
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
+    const pending = new Set<() => void>();
     // antd adds its list and then the toast inside it in one batch: both records reach the toast.
     const said = new WeakSet<Element>();
     const announce = (notice: Element) => {
@@ -30,8 +34,13 @@ export function ToastAnnouncer() {
       // Emptied first, so the same message twice in a row is said twice.
       region.textContent = '';
       const timer = setTimeout(() => {
-        region.textContent = text;
         timers.delete(timer);
+        let said = false;
+        const cancel = afterPageFocus(() => {
+          said = true;
+          region.textContent = text;
+        });
+        if (!said) pending.add(cancel);
       }, 50);
       timers.add(timer);
     };
@@ -47,6 +56,7 @@ export function ToastAnnouncer() {
     return () => {
       observer.disconnect();
       timers.forEach(clearTimeout);
+      pending.forEach((cancel) => cancel());
     };
   }, []);
 

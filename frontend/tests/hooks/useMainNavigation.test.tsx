@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { afterPageFocus } from '../../src/components/shared/pageFocus';
 import { useMainNavigation } from '../../src/hooks/useMainNavigation';
 
 // jsdom has no layout: scrollTop always reads 0. A store that clamps like a browser stands in —
@@ -155,6 +156,18 @@ describe('useMainNavigation', () => {
     expect(main).toHaveFocus();
     const title = await screen.findByRole('heading', { level: 1, name: 'Loaded page' });
     await waitFor(() => expect(title).toHaveFocus());
+  });
+
+  it('holds an announcement made as the page changes until the h1 has focus', async () => {
+    setup();
+    let focusedWhenSaid: Element | null = null;
+    fireEvent.click(screen.getByRole('button', { name: 'to loading' }));
+    afterPageFocus(() => {
+      focusedWhenSaid = document.activeElement;
+    });
+    expect(focusedWhenSaid).toBeNull();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Loaded page' });
+    await waitFor(() => expect(focusedWhenSaid).toBe(title));
   });
 
   it('leaves focus where the user moved it before the h1 rendered', async () => {
