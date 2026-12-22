@@ -1,4 +1,5 @@
-import { Card, type CardProps } from 'antd';
+import { type CardProps } from 'antd';
+import { Card } from '../shared/Card';
 import type { KeyboardEvent } from 'react';
 
 /** A card that picks something: a button to the keyboard and to assistive tech, a card to the eye. */

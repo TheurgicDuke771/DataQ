@@ -1,8 +1,9 @@
 import { positionKey } from '../utils/positionKey';
 import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Empty, Flex, Spin, Table, Tag, Tooltip, Typography } from 'antd';
+import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '../components/shared/icons';
+import { Alert, Button, Empty, Flex, Spin, Table, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -54,6 +55,8 @@ import { downloadCsv, downloadJson, toFilenameStem } from '../utils/download';
 import { formatSig, fullNumber } from '../utils/formatNumber';
 import { PageError } from '../components/feedback/PageError';
 import { ResultStatusTag, RunStatusTag } from '../components/shared/StatusTag';
+import { ExpandRowNames, NamedExpandIcon } from '../components/shared/namedExpandIcon';
+import { PageHeading } from '../components/layout/Headings';
 
 /** Tiers a result must breach for an incident to exist at all (`db.models.FAILING_TIERS`) — warn
  *  included, not just fail/critical (`incident_service._sync_incidents_for_run` opens/attaches on
@@ -222,9 +225,7 @@ function RunDetailBody({
     <Flex vertical gap={16}>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Flex align="center" gap={10} wrap style={{ minWidth: 0 }}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            {suiteName ?? `Run ${run.suite_id.slice(0, 8)}`}
-          </Typography.Title>
+          <PageHeading>{suiteName ?? `Run ${run.suite_id.slice(0, 8)}`}</PageHeading>
           {/* Links back to the asset this run executed against (#773). */}
           <AssetLink assetId={run.asset_id} />
         </Flex>
@@ -773,63 +774,69 @@ function ResultsTable({
     },
   ];
   return (
-    <Table
-      scroll={{ x: 'max-content' }}
-      rowKey="id"
-      size="small"
-      columns={columns}
-      dataSource={results}
-      pagination={false}
-      expandable={{
-        // Lazily fetch a check's metric trend only when its row is expanded — keyed by check_id so
-        // each row's chart fetches its own history.
-        expandedRowRender: (record) => {
-          const check = checks.get(record.check_id);
-          if (!check) {
-            // No known check (e.g. a deleted one) — nothing to trend against,
-            // fall back to just the failing-row sample.
+    <ExpandRowNames<Result>
+      nameOf={(r) => checks.get(r.check_id)?.name ?? checkLabel(undefined, r.check_id, checksKnown)}
+    >
+      <Table
+        scroll={{ x: 'max-content' }}
+        rowKey="id"
+        size="small"
+        columns={columns}
+        dataSource={results}
+        pagination={false}
+        components={{ ExpandIcon: NamedExpandIcon }}
+        expandable={{
+          columnTitle: <span className="dq-sr-only">Details</span>,
+          // Lazily fetch a check's metric trend only when its row is expanded — keyed by check_id so
+          // each row's chart fetches its own history.
+          expandedRowRender: (record) => {
+            const check = checks.get(record.check_id);
+            if (!check) {
+              // No known check (e.g. a deleted one) — nothing to trend against,
+              // fall back to just the failing-row sample.
+              return (
+                <div className="dq-expanded-row">
+                  <SampleFailures
+                    sample={record.sample_failures}
+                    redaction={record.redaction}
+                    redactedColumns={record.redacted_columns}
+                    redactionReasons={record.redaction_reasons}
+                  />
+                </div>
+              );
+            }
+            // Anomaly's cold-start skip (#593): honest "collecting history" beats
+            // making the author decode the raw observed_value JSON.
+            const coldStart =
+              check.kind === 'anomaly' ? anomalyColdStartHint(record.observed_value) : null;
             return (
-              <div className="dq-expanded-row">
-                <SampleFailures
-                  sample={record.sample_failures}
-                  redaction={record.redaction}
-                  redactedColumns={record.redacted_columns}
-                  redactionReasons={record.redaction_reasons}
-                />
-              </div>
+              <Flex vertical gap={16} className="dq-expanded-row">
+                <CheckTrend key={record.check_id} suiteId={suiteId} check={check} />
+                {coldStart && <Alert type="info" showIcon title={coldStart} />}
+                {check.kind === 'anomaly' && (
+                  <SeasonalResultSummary observed={record.observed_value} />
+                )}
+                {check.kind === 'comparison' ? (
+                  <ComparisonResultDetail runId={runId} result={record} />
+                ) : (
+                  <SampleFailures
+                    sample={record.sample_failures}
+                    redaction={record.redaction}
+                    redactedColumns={record.redacted_columns}
+                    redactionReasons={record.redaction_reasons}
+                  />
+                )}
+              </Flex>
             );
-          }
-          // Anomaly's cold-start skip (#593): honest "collecting history" beats
-          // making the author decode the raw observed_value JSON.
-          const coldStart =
-            check.kind === 'anomaly' ? anomalyColdStartHint(record.observed_value) : null;
-          return (
-            <Flex vertical gap={16} className="dq-expanded-row">
-              <CheckTrend key={record.check_id} suiteId={suiteId} check={check} />
-              {coldStart && <Alert type="info" showIcon title={coldStart} />}
-              {check.kind === 'anomaly' && (
-                <SeasonalResultSummary observed={record.observed_value} />
-              )}
-              {check.kind === 'comparison' ? (
-                <ComparisonResultDetail runId={runId} result={record} />
-              ) : (
-                <SampleFailures
-                  sample={record.sample_failures}
-                  redaction={record.redaction}
-                  redactedColumns={record.redacted_columns}
-                  redactionReasons={record.redaction_reasons}
-                />
-              )}
-            </Flex>
-          );
-        },
-        // Expandable when we can show a trend (known check), a failing sample, or the
-        // #1873 zero-sample suppression notice (also a null `sample_failures`).
-        rowExpandable: (record) =>
-          checks.has(record.check_id) ||
-          record.sample_failures !== null ||
-          record.redaction === 'zero_sample',
-      }}
-    />
+          },
+          // Expandable when we can show a trend (known check), a failing sample, or the
+          // #1873 zero-sample suppression notice (also a null `sample_failures`).
+          rowExpandable: (record) =>
+            checks.has(record.check_id) ||
+            record.sample_failures !== null ||
+            record.redaction === 'zero_sample',
+        }}
+      />
+    </ExpandRowNames>
   );
 }

@@ -1,4 +1,5 @@
-import { Alert, Card, List, Typography } from 'antd';
+import { Alert, List, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { Link } from 'react-router-dom';
 
 import type { InheritedClassification } from '../../api/assets';

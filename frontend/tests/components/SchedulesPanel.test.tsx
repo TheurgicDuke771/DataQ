@@ -60,6 +60,8 @@ describe('SchedulesPanel', () => {
     // An enabled schedule offers a Pause toggle, labelled by cron + timezone
     // (cron alone isn't unique — the same cron can run in two timezones).
     expect(screen.getByRole('switch', { name: 'Pause 0 9 * * 1-5 (UTC)' })).toBeInTheDocument();
+    // The actions column has a name for screen readers, though it shows none.
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
   });
 
   it.each([

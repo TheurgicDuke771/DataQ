@@ -1,4 +1,5 @@
-import { Alert, App, Button, Drawer, Empty, Flex, Space, Tag, Typography } from 'antd';
+import { Alert, App, Button, Empty, Flex, Space, Tag, Typography } from 'antd';
+import { Drawer } from '../shared/Drawer';
 import { useEffect, useRef, useState } from 'react';
 
 import {

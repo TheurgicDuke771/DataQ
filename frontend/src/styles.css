@@ -8,6 +8,8 @@
   --dq-primary: #4f46e5; /* indigo-600 — accents, focus ring */
   --dq-primary-soft: #c7d2fe;
   --dq-selected-bg: #eef0fe; /* the "selected" fill (nav / active row) */
+  --dq-nav-text: rgba(0, 0, 0, 0.88);
+  --dq-nav-hover: rgba(0, 0, 0, 0.06);
   --dq-row-hover: rgba(79, 70, 229, 0.04); /* a fainter hover tint, distinct from selected */
   --dq-canvas: #f4f5f7;
   --dq-border: #e6e8eb;
@@ -31,6 +33,9 @@
   --dq-delta-bad: #cf1322;
   --dq-critical: #eb2f96; /* chart severities beyond the good/warning/bad/neutral scale */
   --dq-error: #d4380d;
+  /* Behind white count text (the header's unread badge): 4.5:1 in both themes, so the dark
+     theme keeps this one rather than its brighter --dq-error. */
+  --dq-count-bg: #d4380d;
 
   /* Elevation — resting + interactive-hover (depth without heavy borders). */
   --dq-shadow-rest: 0 1px 3px rgba(16, 24, 40, 0.06);
@@ -51,6 +56,8 @@
     --dq-primary: #818cf8;
     --dq-primary-soft: #3730a3;
     --dq-selected-bg: rgba(129, 140, 248, 0.16);
+    --dq-nav-text: rgba(255, 255, 255, 0.85);
+    --dq-nav-hover: rgba(255, 255, 255, 0.12);
     --dq-row-hover: rgba(129, 140, 248, 0.08);
     --dq-canvas: #0d1117;
     --dq-border: #30363d;
@@ -260,6 +267,48 @@ a:focus-visible,
   transform: translateY(0);
 }
 
+/* Reflow at 320 px (WCAG 1.4.10): text that would otherwise run past its box breaks inside it. */
+.dq-wrap {
+  overflow-wrap: anywhere;
+}
+
+/* A card header wraps rather than clipping its title and actions behind an ellipsis. */
+.ant-card .ant-card-head .ant-card-head-wrapper {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.ant-card .ant-card-head .ant-card-head-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Below `sm` the title takes its content's width, so the actions move under it instead of
+   squeezing it to a sliver. */
+@media (max-width: 575.98px) {
+  .ant-card .ant-card-head .ant-card-head-title {
+    flex: 1 1 auto;
+  }
+}
+
+/* A segmented control's options wrap onto a second row rather than running past a narrow pane. */
+.ant-segmented {
+  max-width: 100%;
+}
+.ant-segmented .ant-segmented-group {
+  flex-wrap: wrap;
+}
+
+/* An asset-tree row shrinks to the pane, so a long table name wraps instead of running past it. */
+.dq-asset-tree .ant-tree-treenode,
+.dq-asset-tree .ant-tree-node-content-wrapper {
+  min-width: 0;
+}
+
+/* antd draws a table's no-rows text in the disabled colour (black at 25 %) whenever the text
+   is a plain string: secondary text keeps it readable (WCAG 1.4.3). */
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-placeholder {
+  color: var(--dq-muted);
+}
+
 /* The link inside a click-to-open table row: reads as the row's text until hovered or focused. */
 .dq-row-link {
   color: inherit;
@@ -301,6 +350,45 @@ a:focus-visible,
   )
   a:not(.dq-row-link, .ant-btn, [role='button']) {
   text-decoration: underline !important;
+}
+
+/* The side navigation (components/layout/NavList.tsx): a list of links drawn as antd's inline
+   menu was, the whole row the link. */
+.dq-nav-list {
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.dq-nav-list--footer {
+  padding-block: 8px;
+  border-top: 1px solid var(--dq-border);
+}
+.dq-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  margin: 4px 8px;
+  padding: 0 16px 0 24px;
+  border-radius: 8px;
+  color: var(--dq-nav-text);
+  font-size: 14px;
+  line-height: 38px;
+  text-decoration: none;
+  transition: background-color var(--dq-motion-base) var(--dq-ease);
+}
+.dq-nav-link:hover {
+  color: var(--dq-nav-text);
+  background: var(--dq-nav-hover);
+}
+.dq-nav-link--current,
+.dq-nav-link--current:hover {
+  color: var(--dq-primary);
+  background: var(--dq-selected-bg);
+}
+.dq-nav-icon {
+  display: inline-flex;
+  font-size: 14px;
 }
 
 /* Text for assistive tech only. */
@@ -387,7 +475,7 @@ a:focus-visible,
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--dq-error);
+  background: var(--dq-count-bg);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
@@ -401,6 +489,31 @@ a:focus-visible,
    nested Table) otherwise resolves to an intrinsic width of ~500,000 px. */
 .dq-expanded-row {
   contain: inline-size;
+}
+
+/* A page's h1 takes focus on a page change (useMainNavigation) so readers say its name; it is
+   not a control, so it draws no focus ring. */
+#dq-main h1[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* A card title is a heading (components/shared/Card.tsx): it keeps the head's ellipsis. */
+.dq-card-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* An error page's title is its h1 (ErrorState) and keeps Ant Design's Result type. */
+.dq-result-heading {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+/* A drawer's dialog takes focus when it opens (components/shared/Drawer.tsx); it is a
+   container, not a control, so it draws no focus ring. */
+.ant-drawer-section[tabindex='-1']:focus {
+  outline: none;
 }
 
 /* Results: the switch that pauses the runs tables' refresh, beside Run now. */

@@ -33,7 +33,9 @@ test.describe('Suite triggers panel', () => {
     await env.press('Enter');
 
     await panel.getByRole('button', { name: 'Add' }).click();
-    await expect(page.getByText(`${pipelineId}: trigger added`)).toBeVisible();
+    await expect(
+      page.locator('.ant-message').getByText(`${pipelineId}: trigger added`),
+    ).toBeVisible();
 
     // Listed with its provider label and enabled by default.
     const row = panel.locator('[role="listitem"]').filter({ hasText: pipelineId });
@@ -43,11 +45,11 @@ test.describe('Suite triggers panel', () => {
 
     // Disable (run-on-success stops firing without losing the binding).
     await row.getByRole('switch').click();
-    await expect(page.getByText(`${pipelineId}: disabled`)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(`${pipelineId}: disabled`)).toBeVisible();
 
     // Remove — immediate (no confirm) — and the row disappears.
     await row.getByRole('button', { name: `Remove ${pipelineId}` }).click();
-    await expect(page.getByText(`${pipelineId}: removed`)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(`${pipelineId}: removed`)).toBeVisible();
     await expect(panel.locator('[role="listitem"]').filter({ hasText: pipelineId })).toHaveCount(0);
   });
 
@@ -77,7 +79,9 @@ test.describe('Suite triggers panel', () => {
     // With the list closed, Enter in the field adds.
     await field.focus();
     await field.press('Enter');
-    await expect(page.getByText('daily_orders_load: trigger added')).toBeVisible();
+    await expect(
+      page.locator('.ant-message').getByText('daily_orders_load: trigger added'),
+    ).toBeVisible();
     // One binding: the pick added no "daily" one of its own.
     await expect(panel.locator('[role="listitem"]').filter({ hasText: 'daily' })).toHaveCount(1);
 
