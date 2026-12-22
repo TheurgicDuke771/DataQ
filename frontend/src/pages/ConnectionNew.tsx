@@ -1,5 +1,6 @@
-import { RightOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Typography } from 'antd';
+import { RightOutlined } from '../components/shared/icons';
+import { Button, Flex, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -15,6 +16,7 @@ import {
 import { ConnectionTypeAvatar } from '../components/connections/connectionVisuals';
 import { useFocusFallback } from '../hooks/useFocusFallback';
 import { useStepFocus } from '../hooks/useStepFocus';
+import { PageHeading } from '../components/layout/Headings';
 
 /**
  * Dedicated full-page add-connection flow (GX-Cloud style): step 1 picks a source from the
@@ -30,9 +32,9 @@ export function ConnectionNew() {
     <Page width={type ? 'form' : 'picker'}>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Flex vertical gap={2}>
-          <Typography.Title ref={headingRef} tabIndex={-1} level={3} style={{ margin: 0 }}>
+          <PageHeading ref={headingRef} tabIndex={-1}>
             {type ? `New ${CONNECTION_TYPE_LABELS[type]} connection` : 'New connection'}
-          </Typography.Title>
+          </PageHeading>
           {!type && (
             <Typography.Text type="secondary">
               Select a source or orchestration provider to connect.

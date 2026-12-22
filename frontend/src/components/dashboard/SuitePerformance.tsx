@@ -1,4 +1,5 @@
-import { Card, Empty, Flex, Progress, Typography } from 'antd';
+import { Empty, Flex, Progress, Typography } from 'antd';
+import { Card } from '../shared/Card';
 
 import type { PerformanceState, SuitePerformance as SuitePerf } from '../../api/dashboard';
 import { SEVERITY_SCALE, SEVERITY_TEXT } from '../../theme';

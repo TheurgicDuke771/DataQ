@@ -1,7 +1,8 @@
-import { Tabs, Typography } from 'antd';
+import { Tabs } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { Page } from '../../components/layout/Page';
+import { PageHeading } from '../../components/layout/Headings';
 
 /** The admin sub-pages, in tab order. The key IS the route segment (#1694). */
 const ADMIN_TABS = [
@@ -25,9 +26,7 @@ export function AdminLayout() {
 
   return (
     <Page gap={16}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Admin
-      </Typography.Title>
+      <PageHeading>Admin</PageHeading>
       <Tabs
         activeKey={active}
         onChange={(key) => navigate(`/admin/${key}`)}

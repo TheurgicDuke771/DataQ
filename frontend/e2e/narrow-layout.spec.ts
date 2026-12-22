@@ -77,7 +77,7 @@ test.describe('narrow layout (390px)', () => {
         path = `/results/${runs[0].id}`;
       }
       await page.goto(path);
-      await expect(page.locator('main#dq-main h3, main#dq-main h4').first()).toBeVisible();
+      await expect(page.locator('main#dq-main h1').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
       // The content area scrolls on its own (`main` is overflow: auto), so the document alone
       // never overflows: measure both.
@@ -98,7 +98,7 @@ test.describe('narrow layout (390px)', () => {
     }[];
     await page.goto(`/suites/${suites[0].id}`);
     await expect(page.getByRole('link', { name: 'All suites' })).toBeInViewport();
-    await expect(page.getByRole('heading', { name: suites[0].name, level: 4 })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: suites[0].name, level: 2 })).toBeInViewport();
   });
 });
 

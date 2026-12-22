@@ -1,4 +1,5 @@
-import { Alert, Card, Flex, Spin, Table, Typography } from 'antd';
+import { Alert, Flex, Spin, Table, Typography } from 'antd';
+import { Card } from '../../components/shared/Card';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { ReactNode } from 'react';
 

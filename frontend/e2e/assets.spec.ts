@@ -7,7 +7,7 @@ test.describe('Assets page', () => {
   }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Assets' }).click();
-    await expect(page.getByRole('heading', { name: 'Assets', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Assets', level: 1 })).toBeVisible();
 
     // Default lens = the connection-rooted drill-down (#802): the OL namespace is
     // the datasource root, the table is a leaf under DB → schema.

@@ -1,9 +1,9 @@
-import { Button } from 'antd';
+import { Button, ConfigProvider } from 'antd';
 import { useEffect, type ReactNode } from 'react';
 
 import { BrandMark } from '../components/BrandMark';
 import { RESULT_STATUS_CHART_COLORS } from '../components/charts/chartTheme';
-import { BRAND } from '../theme';
+import { BRAND, getAppTheme } from '../theme';
 
 /** The DataQ sign-in page. */
 export function LoginPage({ onSignIn, signingIn }: { onSignIn: () => void; signingIn: boolean }) {
@@ -47,70 +47,72 @@ export function LoginShell({
     document.title = 'Sign in · DataQ';
   }, []);
   return (
-    <div className="dqlogin-root">
-      <style>{LOGIN_CSS}</style>
+    <ConfigProvider theme={LOGIN_THEME}>
+      <div className="dqlogin-root">
+        <style>{LOGIN_CSS}</style>
 
-      {/* Brand panel — the product's thesis + a live-feeling check ledger. */}
-      <section className="dqlogin-brand" aria-labelledby="dqlogin-thesis">
-        <div className="dqlogin-brand-inner">
-          <div className="dqlogin-wordmark">
-            <BrandMark size={34} />
-            <span className="dqlogin-wordmark-text">DataQ</span>
-          </div>
-
-          <p className="dqlogin-eyebrow">Data quality monitoring</p>
-          <h1 id="dqlogin-thesis" className="dqlogin-thesis">
-            Prove your data
-            <br />
-            is right.
-          </h1>
-          <p className="dqlogin-sub">
-            Expectations across Snowflake, Databricks, and your lakes — every run scored expected
-            against observed, the moment it lands.
-          </p>
-
-          <div className="dqlogin-ledger" aria-hidden="true">
-            <div className="dqlogin-ledger-head">
-              <span>Check</span>
-              <span>Expected</span>
-              <span>Observed</span>
+        {/* Brand panel — the product's thesis + a live-feeling check ledger. */}
+        <section className="dqlogin-brand" aria-labelledby="dqlogin-thesis">
+          <div className="dqlogin-brand-inner">
+            <div className="dqlogin-wordmark">
+              <BrandMark size={34} />
+              <span className="dqlogin-wordmark-text">DataQ</span>
             </div>
-            {LEDGER_ROWS.map((r, i) => (
-              <div
-                key={r.check}
-                className="dqlogin-ledger-row"
-                style={{ animationDelay: `${0.15 + i * 0.12}s` }}
-              >
-                <span className="dqlogin-check">{r.check}</span>
-                <span className="dqlogin-mono dqlogin-expected">{r.expected}</span>
-                <span className="dqlogin-mono dqlogin-observed">
-                  <i
-                    className="dqlogin-dot"
-                    style={{ background: RESULT_STATUS_CHART_COLORS[r.severity] }}
-                  />
-                  {r.observed}
-                </span>
+
+            <p className="dqlogin-eyebrow">Data quality monitoring</p>
+            <h1 id="dqlogin-thesis" className="dqlogin-thesis">
+              Prove your data
+              <br />
+              is right.
+            </h1>
+            <p className="dqlogin-sub">
+              Expectations across Snowflake, Databricks, and your lakes — every run scored expected
+              against observed, the moment it lands.
+            </p>
+
+            <div className="dqlogin-ledger" aria-hidden="true">
+              <div className="dqlogin-ledger-head">
+                <span>Check</span>
+                <span>Expected</span>
+                <span>Observed</span>
               </div>
-            ))}
+              {LEDGER_ROWS.map((r, i) => (
+                <div
+                  key={r.check}
+                  className="dqlogin-ledger-row"
+                  style={{ animationDelay: `${0.15 + i * 0.12}s` }}
+                >
+                  <span className="dqlogin-check">{r.check}</span>
+                  <span className="dqlogin-mono dqlogin-expected">{r.expected}</span>
+                  <span className="dqlogin-mono dqlogin-observed">
+                    <i
+                      className="dqlogin-dot"
+                      style={{ background: RESULT_STATUS_CHART_COLORS[r.severity] }}
+                    />
+                    {r.observed}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Action panel — the one job: sign in. */}
-      <section className="dqlogin-action">
-        <div className="dqlogin-card">
-          <div className="dqlogin-card-mark">
-            <BrandMark size={40} />
+        {/* Action panel — the one job: sign in. */}
+        <section className="dqlogin-action">
+          <div className="dqlogin-card">
+            <div className="dqlogin-card-mark">
+              <BrandMark size={40} />
+            </div>
+            <h2 className="dqlogin-card-title">{title}</h2>
+            <p className="dqlogin-card-sub">{subtitle}</p>
+
+            {children}
+
+            <p className="dqlogin-foot">{footer}</p>
           </div>
-          <h2 className="dqlogin-card-title">{title}</h2>
-          <p className="dqlogin-card-sub">{subtitle}</p>
-
-          {children}
-
-          <p className="dqlogin-foot">{footer}</p>
-        </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </ConfigProvider>
   );
 }
 
@@ -135,6 +137,9 @@ const LEDGER_ROWS: {
 // the app's light/dark setting, same as the marketing site.
 const PANEL_FROM = '#312e81'; // indigo-900
 const PANEL_TO = '#1e1b4b'; // indigo-950
+// The action card is fixed light too, so its form, input and button take the light theme
+// whatever the app's mode: under the dark tokens they turned light-on-white.
+const LOGIN_THEME = getAppTheme('light');
 
 const LOGIN_CSS = `
 .dqlogin-root {
