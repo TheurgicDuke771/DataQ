@@ -116,6 +116,7 @@ section below.
 
 - The side navigation is now a list of links, with the current page marked for screen readers, instead of an application menu whose arrow keys did nothing.
 - Opening a page now moves focus to its title once it appears, so a screen reader says which page opened instead of only "main".
+- Opening a drawer (notifications, a check's history, the run compare picker and the others) now puts focus inside its dialog, so screen readers announce it as a dialog with its name.
 - A table's "no rows" message, such as the run comparison's "No checks match this filter.", is now drawn in readable secondary text instead of a pale grey with too little contrast.
 - The unread-notifications count in the header now has 4.5:1 contrast in the dark theme: its white number sat on a bright orange that gave about 3.3:1.
 - **The sign-in screen is readable in dark mode.** With the dark theme selected, the email sign-in card stayed white, but its form took the dark colours: the *Email address* label was light grey on white, the address field turned black, and the *Send code* button disappeared into the card. The card's form, field and button now use the light colours the card is designed in, whichever theme is selected.
