@@ -1,10 +1,12 @@
-import { Alert, Button, Card, Flex, Spin, Typography } from 'antd';
+import { Alert, Button, Flex, Spin, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import { useNavigate } from 'react-router-dom';
 
 import { CONNECTION_KIND, type Connection, listConnections } from '../api/connections';
 import { Page } from '../components/layout/Page';
 import { SuiteForm } from '../components/suites/SuiteForm';
 import { type AsyncState, useAsyncData } from '../hooks/useAsyncData';
+import { PageHeading } from '../components/layout/Headings';
 
 /**
  * Dedicated full-page new-suite flow (ADR 0022 — replaces the create drawer): name + description,
@@ -18,9 +20,7 @@ export function SuiteNew() {
     <Page width={'form'}>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Flex vertical gap={2}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            New suite
-          </Typography.Title>
+          <PageHeading>New suite</PageHeading>
           <Typography.Text type="secondary">
             Define a validation suite, then add its checks.
           </Typography.Text>

@@ -34,6 +34,7 @@ import { apiFieldError } from '../utils/fieldErrors';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useFocusFallback } from '../hooks/useFocusFallback';
 import { useStepFocus } from '../hooks/useStepFocus';
+import { PageHeading } from '../components/layout/Headings';
 
 /**
  * Dedicated full-page check authoring flow (GX-Cloud style): pick a category → pick an expectation
@@ -333,9 +334,9 @@ function Header({
 }) {
   return (
     <Flex justify="space-between" align="center" gap={12} wrap>
-      <Typography.Title ref={headingRef} tabIndex={-1} level={3} style={{ margin: 0 }}>
+      <PageHeading ref={headingRef} tabIndex={-1}>
         {title}
-      </Typography.Title>
+      </PageHeading>
       <Button onClick={onBack}>{backLabel}</Button>
     </Flex>
   );

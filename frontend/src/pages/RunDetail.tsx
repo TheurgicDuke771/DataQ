@@ -1,8 +1,9 @@
 import { positionKey } from '../utils/positionKey';
 import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Empty, Flex, Spin, Table, Tag, Tooltip, Typography } from 'antd';
+import { ArrowLeftOutlined, DownloadOutlined, SwapOutlined } from '../components/shared/icons';
+import { Alert, Button, Empty, Flex, Spin, Table, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -55,6 +56,7 @@ import { formatSig, fullNumber } from '../utils/formatNumber';
 import { PageError } from '../components/feedback/PageError';
 import { ResultStatusTag, RunStatusTag } from '../components/shared/StatusTag';
 import { ExpandRowNames, NamedExpandIcon } from '../components/shared/namedExpandIcon';
+import { PageHeading } from '../components/layout/Headings';
 
 /** Tiers a result must breach for an incident to exist at all (`db.models.FAILING_TIERS`) — warn
  *  included, not just fail/critical (`incident_service._sync_incidents_for_run` opens/attaches on
@@ -223,9 +225,7 @@ function RunDetailBody({
     <Flex vertical gap={16}>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Flex align="center" gap={10} wrap style={{ minWidth: 0 }}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            {suiteName ?? `Run ${run.suite_id.slice(0, 8)}`}
-          </Typography.Title>
+          <PageHeading>{suiteName ?? `Run ${run.suite_id.slice(0, 8)}`}</PageHeading>
           {/* Links back to the asset this run executed against (#773). */}
           <AssetLink assetId={run.asset_id} />
         </Flex>

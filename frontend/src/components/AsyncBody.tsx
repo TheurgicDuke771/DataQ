@@ -14,6 +14,7 @@ export function AsyncBody<T>({
   errorTitle,
   page = false,
   onRetry,
+  headingLevel,
   children,
 }: {
   state: AsyncState<T>;
@@ -24,6 +25,8 @@ export function AsyncBody<T>({
   page?: boolean;
   /** In-place retry for the page rendering (usually `reload`). */
   onRetry?: () => void;
+  /** The error page's heading level: 2 when the page's own heading is above it. */
+  headingLevel?: 1 | 2;
   children: (data: T) => ReactNode;
 }): ReactNode {
   if (state.status === 'loading') return <Spin description={loadingText} />;
@@ -36,6 +39,7 @@ export function AsyncBody<T>({
           httpStatus={state.httpStatus}
           requestId={state.requestId}
           onRetry={onRetry}
+          headingLevel={headingLevel}
         />
       );
     }

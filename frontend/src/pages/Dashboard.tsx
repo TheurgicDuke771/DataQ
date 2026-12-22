@@ -4,7 +4,7 @@ import {
   FieldTimeOutlined,
   SafetyCertificateOutlined,
   ThunderboltOutlined,
-} from '@ant-design/icons';
+} from '../components/shared/icons';
 import { Alert, Col, Flex, Row, Segmented, Typography } from 'antd';
 import { useState } from 'react';
 
@@ -21,6 +21,7 @@ import { RecentRuns } from '../components/dashboard/RecentRuns';
 import { SuitePerformance } from '../components/dashboard/SuitePerformance';
 import { WINDOW_PRESETS } from '../components/shared/windowPresets';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { PageHeading } from '../components/layout/Headings';
 
 /** Enhanced Monitoring Dashboard (`/dashboard`, ADR 0022) — the post-login landing. */
 
@@ -54,9 +55,7 @@ export function Dashboard() {
     <Page gap={20}>
       <Flex justify="space-between" align="center" gap={12} wrap>
         <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            Monitoring Dashboard
-          </Typography.Title>
+          <PageHeading>Monitoring Dashboard</PageHeading>
           <Typography.Text type="secondary">Your workspace data-quality health.</Typography.Text>
         </div>
         <Segmented<RangeLabel>

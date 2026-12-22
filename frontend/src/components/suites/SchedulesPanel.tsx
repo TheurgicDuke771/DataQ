@@ -1,17 +1,6 @@
-import { DeleteOutlined } from '@ant-design/icons';
-import {
-  App,
-  Button,
-  Card,
-  Empty,
-  Flex,
-  Input,
-  Select,
-  Switch,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { DeleteOutlined } from '../shared/icons';
+import { App, Button, Empty, Flex, Input, Select, Switch, Table, Tag, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
 

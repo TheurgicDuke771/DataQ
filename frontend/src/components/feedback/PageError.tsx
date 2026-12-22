@@ -22,6 +22,7 @@ export function PageError({
   httpStatus,
   requestId,
   onRetry,
+  headingLevel,
 }: {
   /** The normalised failure message (`AsyncState`'s `error`). */
   error: string;
@@ -29,6 +30,8 @@ export function PageError({
   httpStatus?: number;
   requestId?: string;
   onRetry?: () => void;
+  /** 2 when the page's own heading is already on screen above it. */
+  headingLevel?: 1 | 2;
 }) {
   const code = toErrorCode(kind, httpStatus);
   const isServerResponse = kind === 'http' && httpStatus !== undefined && httpStatus >= 500;
@@ -38,6 +41,7 @@ export function PageError({
       message={isServerResponse ? undefined : error}
       requestId={requestId}
       onRetry={onRetry}
+      headingLevel={headingLevel}
     />
   );
 }

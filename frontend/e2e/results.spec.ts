@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 test.describe('Results page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/results');
-    await expect(page.getByRole('heading', { name: 'Results', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Results', level: 1 })).toBeVisible();
   });
 
   test('lists seeded runs and drills into the severity-spread run (pass/warn/fail)', async ({

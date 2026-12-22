@@ -1,4 +1,5 @@
-import { Alert, Button, Drawer, Empty, Flex, Spin, Tag, Typography } from 'antd';
+import { Alert, Button, Empty, Flex, Spin, Tag, Typography } from 'antd';
+import { Drawer } from './shared/Drawer';
 
 import { Popconfirm } from './shared/Popconfirm';
 import type { ReactNode } from 'react';

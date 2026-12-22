@@ -80,6 +80,37 @@ describe('App shell', () => {
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
   });
 
+  it('puts the nav in one navigation landmark and no complementary one', () => {
+    mockIsAdmin.mockReturnValue(true);
+    mockUser.mockReturnValue(devUser);
+    renderAt('/no-such-page');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    for (const item of ['Dashboard', 'Suites', 'Admin', 'Documentation']) {
+      expect(within(nav).getByRole('link', { name: item })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('makes the nav a list of links, not a menu, and marks the current page', () => {
+    mockIsAdmin.mockReturnValue(true);
+    mockUser.mockReturnValue(devUser);
+    renderAt('/suites/00000000-0000-4000-8000-000000000000');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).queryByRole('menu')).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('menuitem')).not.toBeInTheDocument();
+    expect(within(nav).getAllByRole('list').length).toBeGreaterThan(0);
+    expect(within(nav).getByRole('link', { name: 'Suites' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    expect(within(nav).getByRole('link', { name: 'Documentation' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
   it('leads the primary nav with Assets, right after Dashboard (nav inversion, #773)', () => {
     mockIsAdmin.mockReturnValue(false);
     mockUser.mockReturnValue(devUser);
@@ -137,7 +168,7 @@ describe('App shell', () => {
     mockUser.mockReturnValue(devUser);
     renderAt('/suites/123');
     await waitFor(() => {
-      const selected = document.querySelectorAll('.ant-menu-item-selected');
+      const selected = document.querySelectorAll('[aria-current="page"]');
       expect(selected).toHaveLength(1);
       expect(selected[0].textContent).toBe('Suites');
     });
@@ -149,9 +180,7 @@ describe('App shell', () => {
     // '/results-export' starts with '/results' but is NOT under it — plain
     // startsWith would mis-highlight Results; segment-boundary matching must not.
     renderAt('/results-export');
-    await waitFor(() =>
-      expect(document.querySelectorAll('.ant-menu-item-selected')).toHaveLength(0),
-    );
+    await waitFor(() => expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0));
   });
 
   it('opens the account menu: identity, DEV BYPASS tag, disabled sign-out', async () => {
