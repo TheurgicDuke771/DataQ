@@ -54,6 +54,15 @@ describe.each([
   });
 });
 
+describe.each([
+  ['light', light],
+  ['dark', dark],
+])('%s theme count badge', (_name, vars) => {
+  it('white count text on --dq-count-bg is 4.5:1 (WCAG 1.4.3)', () => {
+    expect(contrast('#ffffff', vars['--dq-count-bg'])).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('printing from the dark theme', () => {
   // Paper is white: browsers drop page backgrounds, so dark-theme ink would print faint on it.
   it('declares the dark tokens for the screen only, in one place', () => {

@@ -88,6 +88,17 @@ function defineScans(mode: Theme): void {
       );
     });
 
+    // The header's unread count renders only when something is unread, which CI's seed never
+    // has: a canned count puts the badge in front of the scan.
+    test('header: unread notifications count', async ({ page }) => {
+      await page.route('**/api/v1/notifications/unread_count', (route) =>
+        route.fulfill({ json: { unread: 12 } }),
+      );
+      await page.goto('/connections');
+      await expect(page.locator('.dq-bell-count')).toHaveText('12');
+      await checkRoute(mode, page, 'header:unread-count', page.getByText('snowflake-analytics'));
+    });
+
     test('connections', async ({ page }) => {
       await page.goto('/connections');
       await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
