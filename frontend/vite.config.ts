@@ -99,6 +99,7 @@ export default defineConfig({
       'e2e-docs/**',
       'e2e-live/**',
       'e2e-demo/**',
+      'e2e-sr/**',
       'dist-demo/**',
     ],
     coverage: {

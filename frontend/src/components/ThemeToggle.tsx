@@ -1,4 +1,4 @@
-import { CheckOutlined, DesktopOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons';
+import { CheckOutlined, DesktopOutlined, MoonOutlined, SunOutlined } from './shared/icons';
 import { Button, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ReactNode } from 'react';
@@ -27,7 +27,7 @@ export function ThemeToggle() {
     key: o.key,
     icon: o.icon,
     label: o.label,
-    extra: mode === o.key ? <CheckOutlined /> : undefined,
+    extra: mode === o.key ? <CheckOutlined aria-label="selected" /> : undefined,
   }));
 
   return (

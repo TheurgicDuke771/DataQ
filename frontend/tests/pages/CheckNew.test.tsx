@@ -121,13 +121,14 @@ describe('CheckNew', () => {
     await user.keyboard('{Enter}');
 
     // The picked tile is gone: focus moves to the new step's heading, not to <body>.
-    expect(await screen.findByRole('heading', { name: 'Column values' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'Column values' });
+    await waitFor(() => expect(heading).toHaveFocus());
     const expectation = await screen.findByRole('button', { name: /^Column values in set/ });
     for (let i = 0; i < 40 && document.activeElement !== expectation; i++) await user.tab();
     expect(expectation).toHaveFocus();
     await user.keyboard(' ');
     expect(await screen.findByLabelText('Allowed values')).toBeInTheDocument();
-    expect(document.activeElement).not.toBe(document.body);
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
   it('rejects a delimiter-only value-set instead of saving an empty config', async () => {

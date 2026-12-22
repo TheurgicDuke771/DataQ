@@ -1,4 +1,4 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined } from '../shared/icons';
 import { Button, Flex, Form, Input, Select, Switch, type FormInstance } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 

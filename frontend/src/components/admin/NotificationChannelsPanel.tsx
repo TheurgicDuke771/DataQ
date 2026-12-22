@@ -1,9 +1,8 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '../shared/icons';
 import {
   Alert,
   App,
   Button,
-  Card,
   Checkbox,
   Empty,
   Flex,
@@ -14,6 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { Card } from '../shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 
@@ -172,7 +172,7 @@ function ChannelTable({
         ),
     },
     {
-      title: '',
+      title: <span className="dq-sr-only">Actions</span>,
       key: 'actions',
       width: 80,
       render: (_, c) => (

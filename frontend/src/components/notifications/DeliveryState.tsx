@@ -1,4 +1,4 @@
-import { CheckCircleOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, ExclamationCircleOutlined } from '../shared/icons';
 import { Flex, Tag, Typography } from 'antd';
 
 import type { ChannelDelivery } from '../../api/notificationChannels';

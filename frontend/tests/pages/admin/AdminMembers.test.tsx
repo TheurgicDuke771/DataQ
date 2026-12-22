@@ -95,7 +95,7 @@ describe('AdminMembers', () => {
     await screen.findByText(USER.email);
     await waitFor(() => expect(listWorkspaceMembers).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Offboard' }));
+    fireEvent.click(screen.getByRole('button', { name: `Offboard ${USER.email}` }));
     const dialog = await screen.findByRole('dialog');
     await setupUser().type(within(dialog).getByLabelText('Confirm email address'), USER.email);
     const ok = within(dialog).getByRole('button', { name: /^Offboard/ });

@@ -1,6 +1,8 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
+import { pageFocusMoving } from '../components/shared/pageFocus';
+
 // How long a Back/Forward restore keeps retrying while the page it returns to is still loading
 // its rows (a restore onto a page shorter than the offset is clamped by the browser).
 const RESTORE_MS = 3000;
@@ -11,6 +13,9 @@ const STORE_KEY = 'dq-main-scroll';
 const MAX_ENTRIES = 100;
 // Input that means the user is scrolling: a restore in progress stops for it.
 const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+// How long focus waits on <main> for the new page's h1, which a page loading its data may not
+// render at once.
+const HEADING_MS = 3000;
 
 function loadOffsets(): Map<string, number> {
   try {
@@ -30,6 +35,34 @@ function loadOffsets(): Map<string, number> {
   return new Map();
 }
 
+/** Moves focus from <main> to the page's h1 once it renders, so a screen reader says the page's
+ *  name rather than only "main". Gives up when focus leaves <main> first, or after a while.
+ *  Announcements wait until it has (pageFocus). */
+function focusHeadingWhenReady(main: HTMLElement): { stop: () => void } {
+  const observer = new MutationObserver(() => attempt());
+  const timer = setTimeout(() => stop(), HEADING_MS);
+  const landed = pageFocusMoving();
+  function stop() {
+    observer.disconnect();
+    clearTimeout(timer);
+    landed();
+  }
+  function attempt() {
+    if (document.activeElement !== main) return stop();
+    // The print-only run report keeps an h1 of its own, hidden on screen.
+    const heading = [...main.querySelectorAll<HTMLElement>('h1')].find(
+      (h) => h.checkVisibility?.() ?? true,
+    );
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+    stop();
+  }
+  observer.observe(main, { childList: true, subtree: true });
+  attempt();
+  return { stop };
+}
+
 function saveOffsets(offsets: Map<string, number>): void {
   try {
     sessionStorage.setItem(STORE_KEY, JSON.stringify([...offsets]));
@@ -42,7 +75,8 @@ function saveOffsets(offsets: Map<string, number>): void {
  * What a page change does to the app's one scroll container, `<main>`: focus and scroll.
  *
  * - A new page takes focus, so a screen reader announces it and Tab starts from the page, and it
- *   opens at the top instead of at the scroll offset of the page before it.
+ *   opens at the top instead of at the scroll offset of the page before it. Focus lands on
+ *   <main> at once and moves on to the page's h1 when it renders, so the page's name is said.
  * - Back and Forward return to the offset the entry was left at. The browser restores only the
  *   window's scroll, and the window never scrolls here, so the app records each entry's offset.
  * - A navigation made from a control inside the page that is still there afterwards (an admin
@@ -58,6 +92,7 @@ export function useMainNavigation(mainRef: RefObject<HTMLElement | null>): () =>
   const offsets = useRef<Map<string, number> | null>(null);
   offsets.current ??= loadOffsets();
   const restore = useRef<{ stop: () => void } | null>(null);
+  const heading = useRef<{ stop: () => void } | null>(null);
   // Focus as it was before this navigation's page mounted: render runs before the commit, so a
   // new page focusing something of its own on mount (autoFocus) is not mistaken for the user's
   // control. Read once per path, in the render that first sees it.
@@ -76,6 +111,8 @@ export function useMainNavigation(mainRef: RefObject<HTMLElement | null>): () =>
     if (lastPath.current === location.pathname) return;
     lastPath.current = location.pathname;
     restore.current?.stop();
+    heading.current?.stop();
+    heading.current = null;
     if (offsets.current) saveOffsets(offsets.current);
     const main = mainRef.current;
     if (!main) return;
@@ -86,6 +123,7 @@ export function useMainNavigation(mainRef: RefObject<HTMLElement | null>): () =>
     }
     if (!main.contains(document.activeElement) || document.activeElement === main) {
       main.focus({ preventScroll: true });
+      heading.current = focusHeadingWhenReady(main);
     }
     const target = navigationType === 'POP' ? (offsets.current?.get(location.key) ?? 0) : 0;
     main.scrollTop = target;
@@ -120,6 +158,7 @@ export function useMainNavigation(mainRef: RefObject<HTMLElement | null>): () =>
     return () => {
       window.removeEventListener('pagehide', save);
       restore.current?.stop();
+      heading.current?.stop();
     };
   }, []);
 

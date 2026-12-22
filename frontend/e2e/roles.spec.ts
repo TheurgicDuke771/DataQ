@@ -29,7 +29,7 @@ test.describe('Role perspectives', () => {
 
   test('admin sees every connection control', async ({ page }) => {
     await page.goto('/connections');
-    await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();
 
     await expect(page.getByRole('button', { name: 'Add connection' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Test all' })).toBeVisible();
@@ -51,7 +51,7 @@ test.describe('Role perspectives', () => {
 
     test('cannot mutate connections but can still test and reference them', async ({ page }) => {
       await page.goto('/connections');
-      await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();
 
       // The load-bearing assertion of the whole ADR: no path to delete or
       // re-credential the connection every suite runs on.
@@ -98,7 +98,7 @@ test.describe('Role perspectives', () => {
 
     test('gets a read-only connections page', async ({ page }) => {
       await page.goto('/connections');
-      await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();
 
       await expect(page.getByText(/read-only/i)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Add connection' })).toHaveCount(0);
@@ -118,7 +118,7 @@ test.describe('Role perspectives', () => {
       // The tier has to be USABLE, not merely restricted: a viewer who can see nothing is
       // indistinguishable from a broken account.
       await page.goto('/suites');
-      await expect(page.getByRole('heading', { name: 'Suites', level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Suites', level: 1 })).toBeVisible();
       await expect(page.getByText('probe-snowflake-suite').first()).toBeVisible();
     });
   });
