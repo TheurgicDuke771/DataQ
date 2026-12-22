@@ -1,10 +1,12 @@
 # DataQ Accessibility Conformance Report — WCAG 2.1 edition (draft)
 
 > **Internal draft, not published and not a conformance claim.** It follows the VPAT® 2.5
-> (WCAG edition) layout. Each level below is the level the product reaches **once the fix pull
-> requests listed under *Findings* are merged**; where `main` today falls short, the row says so.
-> Until those merge, the marketing and docs copy keep claiming no conformance level. On publication the report moves to `docs/site/security/compliance/` without
-> the ticket and pull-request references, which published docs never carry.
+> (WCAG edition) layout. Each level below is the level of `main` with the fixes listed under
+> *Findings*, all merged on 2026-12-22; where the product fell short before them, the row's
+> *Before the fixes* note says so. The marketing and docs copy keep claiming no conformance level
+> until the report is published. On publication the report moves to
+> `docs/site/security/compliance/` without the ticket and pull-request references, which
+> published docs never carry.
 
 ## Product information
 
@@ -48,8 +50,8 @@ criterion does not apply.
 
 ## Findings
 
-Every defect this pass found, and what fixes it. Each fix is an open pull request, reviewed and
-green, not yet merged.
+Every defect this pass found, and what fixes it. Every fix was reviewed and merged on
+2026-12-22.
 
 | Issue | Criteria | Found by | What was wrong | Fix |
 |---|---|---|---|---|
@@ -152,11 +154,11 @@ Reader behaviour that is not a product defect:
 
 | Criteria | Conformance Level | Remarks and Explanations |
 |---|---|---|
-| 1.1.1 Non-text Content | Supports | Decorative icons are hidden from assistive technology; an icon that is the only content of a control is named. Charts are named from their title, describe themselves and offer a Table view; decorative background art is hidden. axe `image-alt`, `svg-img-alt`, `role-img-alt` pass. *Main today: Partially Supports — decorative icons are announced as images (#3181).* |
+| 1.1.1 Non-text Content | Supports | Decorative icons are hidden from assistive technology; an icon that is the only content of a control is named. Charts are named from their title, describe themselves and offer a Table view; decorative background art is hidden. axe `image-alt`, `svg-img-alt`, `role-img-alt` pass. *Before the fixes: Partially Supports — decorative icons are announced as images (#3181).* |
 | 1.2.1 Audio-only and Video-only (Prerecorded) | Not Applicable | The app has no audio or video. |
 | 1.2.2 Captions (Prerecorded) | Not Applicable | No video. |
 | 1.2.3 Audio Description or Media Alternative (Prerecorded) | Not Applicable | No video. |
-| 1.3.1 Info and Relationships | Supports | Every page has one `h1` and its sections are `h2`; the side navigation is a navigation landmark holding a list of links; every table column header is named; fields have labels. NVDA, VoiceOver and Orca all read this outline. *Main today: Partially Supports — page titles are `h3` with no `h1`, the 404 has no heading, the navigation is not a landmark, and three tables have an unnamed header (#3181).* |
+| 1.3.1 Info and Relationships | Supports | Every page has one `h1` and its sections are `h2`; the side navigation is a navigation landmark holding a list of links; every table column header is named; fields have labels. NVDA, VoiceOver and Orca all read this outline. *Before the fixes: Partially Supports — page titles are `h3` with no `h1`, the 404 has no heading, the navigation is not a landmark, and three tables have an unnamed header (#3181).* |
 | 1.3.2 Meaningful Sequence | Supports | Reading and Tab order is skip link, banner, navigation, then the page top to bottom, in every reader's landmark walk. |
 | 1.3.3 Sensory Characteristics | Supports | The interface copy was reviewed: no instruction depends on shape, size, position or colour. "Above" and "below" in check settings refer to numeric thresholds. |
 | 1.4.1 Use of Color | Supports | Status and severity carry an icon and text as well as colour; failed bars in charts are hatched; links in running text are underlined (`tests/a11y/tokens.test.ts`). |
@@ -165,12 +167,12 @@ Reader behaviour that is not a product defect:
 | 2.1.2 No Keyboard Trap | Supports | On every route Tab gets back round to the start and Shift+Tab walks back; dialogs, drawers and the command palette close on Escape and return focus. A chart is one Tab stop. A focus loop fails `wcag.spec.ts`. |
 | 2.1.4 Character Key Shortcuts | Supports | The only shortcut is Ctrl/⌘+K, which needs a modifier. |
 | 2.2.1 Timing Adjustable | Supports | A session lasts 24 hours by default (the 20-hour exception). The emailed sign-in code expires after 10 minutes; another can be sent at once and nothing is lost. |
-| 2.2.2 Pause, Stop, Hide | Supports | Nothing moves or blinks. The only content that updates on its own beside other content, the Results page's runs tables, can be paused with "Refresh every 30 s". Not counted: the run-progress dialog (the user starts it, and watching the run is the activity), the sign-in "Resend code in N s" countdown (user-started, on a disabled button, not announced), the unread count (a status, once a minute) and the suite snooze labels. *Main today: Partially Supports — the refresh cannot be paused (#3210).* |
+| 2.2.2 Pause, Stop, Hide | Supports | Nothing moves or blinks. The only content that updates on its own beside other content, the Results page's runs tables, can be paused with "Refresh every 30 s". Not counted: the run-progress dialog (the user starts it, and watching the run is the activity), the sign-in "Resend code in N s" countdown (user-started, on a disabled button, not announced), the unread count (a status, once a minute) and the suite snooze labels. *Before the fixes: Partially Supports — the refresh cannot be paused (#3210).* |
 | 2.3.1 Three Flashes or Below Threshold | Supports | Nothing flashes. |
 | 2.4.1 Bypass Blocks | Supports | The first Tab stop is a skip link to the page content, and the page has banner, navigation and main landmarks. |
 | 2.4.2 Page Titled | Supports | Every route sets a distinct, descriptive title, e.g. "Orders quality · Suite · DataQ", "Not found · DataQ". |
-| 2.4.3 Focus Order | Supports | Tab order follows the visual order. Dialogs open on their first field and return focus to their opener; drawers open with focus inside them; a page change moves focus to the new page's `h1`. *Main today: Partially Supports — drawers open with focus outside their dialog (#3194), and a page change leaves focus on `main` (#3203).* |
-| 2.4.4 Link Purpose (In Context) | Supports | axe `link-name` passes; row links carry the row's name; row actions and expand controls name their row ("Edit order_id not null", "Details for order_id not null"). *Main today: every expand control is "Expand row" (#3187).* |
+| 2.4.3 Focus Order | Supports | Tab order follows the visual order. Dialogs open on their first field and return focus to their opener; drawers open with focus inside them; a page change moves focus to the new page's `h1`. *Before the fixes: Partially Supports — drawers open with focus outside their dialog (#3194), and a page change leaves focus on `main` (#3203).* |
+| 2.4.4 Link Purpose (In Context) | Supports | axe `link-name` passes; row links carry the row's name; row actions and expand controls name their row ("Edit order_id not null", "Details for order_id not null"). *Before the fixes: every expand control is "Expand row" (#3187).* |
 | 2.5.1 Pointer Gestures | Supports | Nothing needs a path or multipoint gesture: the lineage graph has no pan or zoom, and the file drop area also opens a file chooser on click. |
 | 2.5.2 Pointer Cancellation | Supports | Controls act on the up event (click); the app has no pointer-down action (one `mousedown` handler only keeps focus in the command palette). |
 | 2.5.3 Label in Name | Supports | axe `label-content-name-mismatch` finds nothing on any route. |
@@ -181,7 +183,7 @@ Reader behaviour that is not a product defect:
 | 3.3.1 Error Identification | Supports | A form submitted with missing fields marks each one invalid and describes it with its error, and all three readers say it ("Name, edit, required, invalid entry, Please enter Name"). |
 | 3.3.2 Labels or Instructions | Supports | Every field has a visible label (axe `label` passes); required fields are marked. |
 | 4.1.1 Parsing | Supports | For content in HTML this is always met (WCAG 2.1 errata; removed in WCAG 2.2). |
-| 4.1.2 Name, Role, Value | Supports | axe passes for names, roles and states on every route. The side navigation is a list of links with the current page marked; each expand control names its row; a drawer exposes a named dialog with focus in it. *Main today: Partially Supports — the navigation is an ARIA menu that ignores arrow keys (#3206), and every expand control has the same name (#3187).* |
+| 4.1.2 Name, Role, Value | Supports | axe passes for names, roles and states on every route. The side navigation is a list of links with the current page marked; each expand control names its row; a drawer exposes a named dialog with focus in it. *Before the fixes: Partially Supports — the navigation is an ARIA menu that ignores arrow keys (#3206), and every expand control has the same name (#3187).* |
 
 ## Table 2: Success Criteria, Level AA
 
@@ -191,32 +193,28 @@ Reader behaviour that is not a product defect:
 | 1.2.5 Audio Description (Prerecorded) | Not Applicable | No video. |
 | 1.3.4 Orientation | Supports | Nothing locks the orientation; a phone held sideways (844 × 390) gets the app. |
 | 1.3.5 Identify Input Purpose | Supports | The sign-in fields declare `autocomplete="email"` and `"one-time-code"`. Nothing else collects information about the user. |
-| 1.4.3 Contrast (Minimum) | Supports | axe `color-contrast` passes on every route in both themes, including with unread notifications and with a table filtered to no rows. *Main today: Partially Supports — the sign-in form in dark mode (#3185), the unread count (#3189) and a table's no-rows text (#3190) fall short.* |
+| 1.4.3 Contrast (Minimum) | Supports | axe `color-contrast` passes on every route in both themes, including with unread notifications and with a table filtered to no rows. *Before the fixes: Partially Supports — the sign-in form in dark mode (#3185), the unread count (#3189) and a table's no-rows text (#3190) fall short.* |
 | 1.4.4 Resize Text | Supports | At 200 % (640 CSS px) no route scrolls sideways and no text is cut. |
 | 1.4.5 Images of Text | Supports | The only image of text is the DataQ logo. |
-| 1.4.10 Reflow | Supports | At 320 px no route scrolls sideways, and on the nine routes with the widest content nothing that holds text or can be operated runs past the edge (`narrow-layout.spec.ts`). *Main today: Partially Supports — see #3180.* |
-| 1.4.11 Non-text Contrast | Supports | Field borders are at least 3.29 : 1 in both themes; the focus ring is at least 5.76 : 1. *Main today: Does Not Support — field borders are 1.41 : 1 (light) and 1.83 : 1 (dark) (#3179).* |
-| 1.4.12 Text Spacing | Supports | With the criterion's spacing applied, no text is clipped or overlaps at 1280 or 320 px; suite cards wrap instead of cutting their text. *Main today: Partially Supports — suite cards end in an ellipsis (#3180).* |
+| 1.4.10 Reflow | Supports | At 320 px no route scrolls sideways, and on the nine routes with the widest content nothing that holds text or can be operated runs past the edge (`narrow-layout.spec.ts`). *Before the fixes: Partially Supports — see #3180.* |
+| 1.4.11 Non-text Contrast | Supports | Field borders are at least 3.29 : 1 in both themes; the focus ring is at least 5.76 : 1. *Before the fixes: Does Not Support — field borders are 1.41 : 1 (light) and 1.83 : 1 (dark) (#3179).* |
+| 1.4.12 Text Spacing | Supports | With the criterion's spacing applied, no text is clipped or overlaps at 1280 or 320 px; suite cards wrap instead of cutting their text. *Before the fixes: Partially Supports — suite cards end in an ellipsis (#3180).* |
 | 1.4.13 Content on Hover or Focus | Supports | A tooltip stays while the pointer moves onto it and while its trigger has focus, and closes on Escape with focus left in place. Every tooltip is the same component. |
 | 2.4.5 Multiple Ways | Supports | The side navigation, the command palette (search by name), and links between related pages (asset ↔ suite ↔ run). |
-| 2.4.6 Headings and Labels | Supports | Each page's `h1` names it and its `h2`s name its sections; labels describe their fields; a button repeated on each row names its row. *Main today: Partially Supports — heading levels do not follow the outline, the 404 has no heading (#3181), and row buttons share one name (#3212).* |
+| 2.4.6 Headings and Labels | Supports | Each page's `h1` names it and its `h2`s name its sections; labels describe their fields; a button repeated on each row names its row. *Before the fixes: Partially Supports — heading levels do not follow the outline, the 404 has no heading (#3181), and row buttons share one name (#3212).* |
 | 2.4.7 Focus Visible | Supports | Every Tab stop looks different focused than blurred, on 13 routes, and in CI on one route per kind of control. |
 | 3.1.2 Language of Parts | Supports | All text is English; user data (table and column names) is shown as entered. |
 | 3.2.3 Consistent Navigation | Supports | One shell on every route: the same header, side navigation and order. |
 | 3.2.4 Consistent Identification | Supports | Every button and link name on the 26 routes was compared. The shared actions have one name, icon and style wherever they appear: Delete (danger, always confirmed), Edit (a pencil on inline field edits), Run on a suite and Run now on Results (primary, play icon), Share (the suite page only), Download (a download icon, for a run report or a contract file). Export is a different function from Download and named apart: it writes the suite as a document Import reads back. Buttons repeated per row name their row (#3212). |
 | 3.3.3 Error Suggestion | Supports | Field errors say what is needed; API refusals name the field and the reason. |
 | 3.3.4 Error Prevention (Legal, Financial, Data) | Supports | Deleting a connection, suite, check, schedule, member, notification channel or API key asks first, and the confirmation says what goes with it ("Deletes 4 checks, 4 runs and 8 results. This cannot be undone."). Nothing legal or financial is transacted. |
-| 4.1.3 Status Messages | Supports | Saves, warnings and errors are announced without moving focus, through live regions present from the first render: success politely, warnings and errors assertively. Run progress is a polite status region; Orca says "Run queued.". *Main today: Partially Supports — Orca does not announce toasts (#3202).* |
+| 4.1.3 Status Messages | Supports | Saves, warnings and errors are announced without moving focus, through live regions present from the first render: success politely, warnings and errors assertively. Run progress is a polite status region; Orca says "Run queued.". *Before the fixes: Partially Supports — Orca does not announce toasts (#3202).* |
 
 ## Open items before publication
 
-1. **Merge the fixes.** In this order; the conflicts between them are mechanical (import lines,
-   the shared stylesheet, the Results header): #3186, #3188, #3199, #3200, #3191, #3192 → #3207,
-   #3193 → #3205, #3196, #3197 → #3198, #3201, #3204, #3211, #3209 (a test-timing fix), #3213. Then the test pull requests #3183
-   (Virtual Screen Reader) and #3184 (real readers), with their known-failure marks removed now
-   that the fixes are in.
-2. **Re-run the reader lane on `main`** after the merges, and check the transcripts match the
-   "after" column.
+1. **Merge the test pull requests** #3183 (Virtual Screen Reader) and #3184 (real readers),
+   with their known-failure marks removed now that the fixes are on `main`.
+2. **Re-run the reader lane on `main`** and check the transcripts match the "after" column.
 3. **Publish**: under `docs/site/security/compliance/`, add it to the nav, drop the ticket and
    pull-request references, and change the marketing card and docs-landing row to the level the
    report supports.
