@@ -427,30 +427,30 @@ wheels = [
 
 [[package]]
 name = "boto3"
-version = "1.44.23"
+version = "1.45.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "botocore" },
     { name = "jmespath" },
     { name = "s3transfer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/94/f7e2a3f9fa00a4e25d2e7be96ae13748c354713e88646a3d53295d009742/boto3-1.44.23.tar.gz", hash = "sha256:9f0b1f57a34c8d134fd2ad8913c143c9e9ba472cbe32259ae0a19b0fe67b003e", size = 113882, upload-time = "2026-12-10T20:18:23.209Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f7/ae/01dca337a56d8bd987b0c72e44774ab2614f00fb0cbb69f7feacefee9973/boto3-1.45.5.tar.gz", hash = "sha256:f1f254d8a83fcc177244188361172ebfc33a6de4b033523b9a233f8f73a722b8", size = 113997, upload-time = "2026-12-18T23:23:48.185Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/17/22/3ae62a38bd9a4399f3e52ad131548c0c5bf2f93ea1525aa2d5cce0529630/boto3-1.44.23-py3-none-any.whl", hash = "sha256:f26832f5e8cc798122c6933390256bf08c741e3b28ec58054dad1947b0d2364f", size = 140848, upload-time = "2026-12-10T20:18:21.659Z" },
+    { url = "https://files.pythonhosted.org/packages/31/78/143cd0a9182a967fd55ba17441d4d34c681b4060bdab40c5f8d7f7053443/boto3-1.45.5-py3-none-any.whl", hash = "sha256:2c409a88c1da3402fbd6d0db87dc4bd77d0815b4ae95f9dc8a79cd7164900b82", size = 140978, upload-time = "2026-12-18T23:23:45.935Z" },
 ]
 
 [[package]]
 name = "botocore"
-version = "1.44.23"
+version = "1.45.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jmespath" },
     { name = "python-dateutil" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7a/a0/ae8430c1282830e1e8dc23f34f56b15325389fec8ee0e975b44513c1b576/botocore-1.44.23.tar.gz", hash = "sha256:839b05f77d46b7c2fda003c7274ae55bc3751516ad6213b707abf1687c3a6f4b", size = 17889125, upload-time = "2026-12-10T20:18:18.268Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9d/b5/8f02e65d91364f1383e31a19641c7a005c26eaa5ea8d964603109b7dbdb6/botocore-1.45.6.tar.gz", hash = "sha256:9f5d6e7e005b4823eecaf7473332bcf6807c7894f76a69d5c022719c21d7718d", size = 18029391, upload-time = "2026-12-21T20:15:51.748Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/8a/c4f06447ec238413a350937f96ad88bd00f2b820a70a0e5a98f7a6f9f7b5/botocore-1.44.23-py3-none-any.whl", hash = "sha256:881ae605df66fd9e45da8c8147ca20807a553bdf253da7432321db5c51b4bac8", size = 17595107, upload-time = "2026-12-10T20:18:14.812Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/67/b9d2c539eb207be40f02c85bfbf95e4ce1191d4cf1c7b0a8211575c3cfee/botocore-1.45.6-py3-none-any.whl", hash = "sha256:60cb9947081ac55aff1c9a8de6adfb5e54a3684d927719c76ced6a3112d9c846", size = 17720932, upload-time = "2026-12-21T20:15:49.038Z" },
 ]
 
 [[package]]
@@ -908,7 +908,7 @@ requires-dist = [
     { name = "azure-keyvault-secrets", specifier = "==4.12.0" },
     { name = "azure-monitor-opentelemetry-exporter", specifier = "==1.0.0b61" },
     { name = "azure-storage-blob", specifier = "==12.31.1" },
-    { name = "boto3", specifier = "==1.44.23" },
+    { name = "boto3", specifier = "==1.45.5" },
     { name = "celery", extras = ["redis"], specifier = "==5.7.0" },
     { name = "certifi", specifier = "==2026.11.20" },
     { name = "croniter", specifier = "==7.0.0" },
@@ -936,7 +936,7 @@ requires-dist = [
     { name = "pandas", specifier = "==3.1.2" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "pyarrow", specifier = "==26.0.1" },
-    { name = "pyathena", extras = ["sqlalchemy"], specifier = "==4.4.0" },
+    { name = "pyathena", extras = ["sqlalchemy"], specifier = "==4.4.1" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "pyiceberg", extras = ["pyarrow"], specifier = "==0.12.0" },
@@ -955,7 +955,7 @@ requires-dist = [
     { name = "sqlalchemy-redshift", specifier = "==1.0.0" },
     { name = "structlog", specifier = "==26.1.0" },
     { name = "thrift", specifier = "==0.25.0" },
-    { name = "trino", specifier = "==0.340.0" },
+    { name = "trino", specifier = "==0.341.0" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.56.0" },
 ]
 
@@ -2729,7 +2729,7 @@ wheels = [
 
 [[package]]
 name = "pyathena"
-version = "4.4.0"
+version = "4.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -2738,9 +2738,9 @@ dependencies = [
     { name = "tenacity" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/67/f5/77c44ef494a029b1fb23a52ae6d594a49e0824bc337d27a81570ce70f89a/pyathena-4.4.0.tar.gz", hash = "sha256:82468010c7ca6255776c03ab41a0cd422c25913be3eef27f1ca8aef077616f3b", size = 410754, upload-time = "2026-11-30T16:12:03.384Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b2/75/d95f13a08d3297f2572db50ddec885df64a53ece4c70c1efcea9db576e04/pyathena-4.4.1.tar.gz", hash = "sha256:9788e0e340a9e2c44afcbc23dc2ae2ecd24106b0befa05f4473148cd96dcd4b8", size = 420207, upload-time = "2026-12-11T00:53:55.19Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/59/b2/3964916ff18ea76ab548d3ac2cf9397d1ea0db439979e9d4659c2ffcd438/pyathena-4.4.0-py3-none-any.whl", hash = "sha256:16cd9b337cc3dd532e261302a10d62afb3fcc1528d08f814c9142b232055c783", size = 488922, upload-time = "2026-11-30T16:12:01.656Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/06/8c64d7adb3c737d6300a59e03243893c6839b378fd3f37776a2f0fc7121d/pyathena-4.4.1-py3-none-any.whl", hash = "sha256:51d2fe7db8a5ac2c30ab32d78bb95dd548e8e5a70958f36ce0e2405650e8fcc7", size = 499104, upload-time = "2026-12-11T00:53:53.158Z" },
 ]
 
 [package.optional-dependencies]
@@ -3573,19 +3573,19 @@ wheels = [
 
 [[package]]
 name = "trino"
-version = "0.340.0"
+version = "0.341.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "lz4" },
+    { name = "lz4", marker = "platform_python_implementation != 'PyPy'" },
     { name = "python-dateutil" },
     { name = "pytz" },
     { name = "requests" },
     { name = "tzlocal" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cd/81/052f28bb45e90c2344187ee472ef67ffb56ec565fe2e05c3e94a96bde3c2/trino-0.340.0.tar.gz", hash = "sha256:181cf0df1177c54699fe138df09932a95bbb249062375938f2c45c8db0ab39f2", size = 62008, upload-time = "2026-09-23T10:18:30.206Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/c5/9073497d4f16b02b3cad64d1f34c3d79bdd91fac292502b50155683eeb5f/trino-0.341.0.tar.gz", hash = "sha256:01d2698e0778af803c1a4c7d86d93ddc09a2eb6311c276c152fc6967675d035d", size = 62178, upload-time = "2026-12-11T17:29:05.128Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/de/5c2f5b12816c4c88ba4f41299a2cedbc4b3a2f1375ecc8f2229b07afe75d/trino-0.340.0-py3-none-any.whl", hash = "sha256:908aa292d7216e79370581f1fb089e8052d08a5f48e839c6f6713a4fa2998e1c", size = 63877, upload-time = "2026-09-23T10:18:29.111Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/e6/118223cb6fd1f658972eb545393623c41c140ae12742e9253623acb714a9/trino-0.341.0-py3-none-any.whl", hash = "sha256:6948fa42a478e87623f0d4c38026e9ede9f821621377e70b751f3a0288f86d61", size = 64004, upload-time = "2026-12-11T17:29:04.241Z" },
 ]
 
 [[package]]

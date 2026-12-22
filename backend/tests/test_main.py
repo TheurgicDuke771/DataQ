@@ -275,7 +275,7 @@ def _readyz_with_broker(
     br = BrokerReachability(probe)
     br.refresh()
     monkeypatch.setattr(main_module, "_broker_reachability", br)
-    app.dependency_overrides[get_db] = lambda: _OkSession()
+    app.dependency_overrides[get_db] = _OkSession
     try:
         return client.get("/readyz")
     finally:

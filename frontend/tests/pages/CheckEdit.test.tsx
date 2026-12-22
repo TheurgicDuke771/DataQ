@@ -228,11 +228,11 @@ describe('CheckEdit', () => {
       await user.type(screen.getByLabelText('Column'), 'pay');
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
-      expect(
-        await screen.findAllByText(
-          'This value is withheld. Enter the real value to change this check.',
-        ),
-      ).toHaveLength(2);
+      await waitFor(() =>
+        expect(
+          screen.getAllByText('This value is withheld. Enter the real value to change this check.'),
+        ).toHaveLength(2),
+      );
       expect(mockUpdate).not.toHaveBeenCalled();
     });
   });
