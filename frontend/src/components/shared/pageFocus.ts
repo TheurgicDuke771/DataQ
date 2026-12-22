@@ -1,7 +1,8 @@
 // A page change moves focus to the new page's heading (useMainNavigation). A screen reader that
 // hears a live region change while focus moves can drop it (Orca does), so an announcement made
 // meanwhile waits until focus has landed, and a moment more for the reader to say the heading.
-const SETTLE_MS = 150;
+// 150 ms was enough until Firefox 162.0.1, where Orca drops an update that close to the move.
+export const SETTLE_MS = 500;
 
 let moving = 0;
 let settle: ReturnType<typeof setTimeout> | undefined;
