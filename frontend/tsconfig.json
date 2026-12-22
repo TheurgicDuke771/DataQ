@@ -25,6 +25,7 @@
     "tests",
     "e2e",
     "e2e-demo",
+    "e2e-sr",
     "scripts",
     "vite.config.ts",
     "playwright.config.ts"

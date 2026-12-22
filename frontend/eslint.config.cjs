@@ -89,6 +89,7 @@ module.exports = tseslint.config(
       'e2e-live/**/*.ts',
       'e2e-docs/**/*.ts',
       'e2e-demo/**/*.ts',
+      'e2e-sr/**/*.ts',
     ],
     languageOptions: {
       globals: globals.node,
