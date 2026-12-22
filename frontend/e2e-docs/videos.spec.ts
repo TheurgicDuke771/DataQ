@@ -25,7 +25,7 @@ test('tour', async ({ page }) => {
 
 test('add-connection', async ({ page }) => {
   await page.goto('/connections');
-  await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();
   await beat();
   await page.getByRole('button', { name: 'Add connection' }).click();
   await expect(page.getByRole('heading', { name: 'New connection' })).toBeVisible();
@@ -45,7 +45,7 @@ test('add-connection', async ({ page }) => {
 test('author-check', async ({ page }) => {
   await page.goto('/suites');
   await page.getByText('Orders quality').click();
-  await expect(page.getByRole('heading', { name: 'Orders quality', level: 4 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Orders quality', level: 2 })).toBeVisible();
   await beat(1200);
   await page.getByRole('button', { name: 'Add check' }).click();
   await expect(page.getByText('Column values', { exact: true })).toBeVisible();
@@ -64,7 +64,7 @@ test('author-check', async ({ page }) => {
 
 test('read-results', async ({ page }) => {
   await page.goto('/results');
-  await expect(page.getByRole('heading', { name: 'Results', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Results', level: 1 })).toBeVisible();
   await beat(1500);
   await page.getByText('Orders quality').first().click();
   const detail = page.getByTestId('rd-screen');
@@ -80,7 +80,7 @@ test('read-results', async ({ page }) => {
 test('wire-alert', async ({ page }) => {
   await page.goto('/suites');
   await page.getByText('Orders quality').click();
-  await expect(page.getByRole('heading', { name: 'Orders quality', level: 4 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Orders quality', level: 2 })).toBeVisible();
   await beat(800);
   await scrollCard(page, 'Alerting');
   await beat(1500);
@@ -115,10 +115,10 @@ test('configure-llm', async ({ page }) => {
 // Needs the capture stack's PostgreSQL warehouse (a live table to introspect).
 test('generate-sql', async ({ page }) => {
   await page.goto('/suites');
-  await expect(page.getByRole('heading', { name: 'Suites', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Suites', level: 1 })).toBeVisible();
   await beat();
   await page.getByText('Shop orders (demo)').click();
-  await expect(page.getByRole('heading', { name: 'Shop orders (demo)', level: 4 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop orders (demo)', level: 2 })).toBeVisible();
   await beat(1000);
   await page.getByRole('button', { name: 'Add check' }).click();
   await beat(800);
@@ -141,10 +141,10 @@ test('generate-sql', async ({ page }) => {
 // Needs the capture stack's PostgreSQL warehouse (a live table to introspect).
 test('suggest-checks', async ({ page }) => {
   await page.goto('/suites');
-  await expect(page.getByRole('heading', { name: 'Suites', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Suites', level: 1 })).toBeVisible();
   await beat();
   await page.getByText('Shop orders (demo)').click();
-  await expect(page.getByRole('heading', { name: 'Shop orders (demo)', level: 4 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop orders (demo)', level: 2 })).toBeVisible();
   await beat(1000);
   await page.getByRole('button', { name: 'Suggest checks' }).click();
   await expect(page.getByText(/suggestion.+passed validation/)).toBeVisible({ timeout: 60_000 });

@@ -4,7 +4,7 @@ import {
   FolderOpenOutlined,
   FolderOutlined,
   TableOutlined,
-} from '@ant-design/icons';
+} from '../shared/icons';
 import { Alert, Breadcrumb, Button, Empty, Flex, Spin, Tag, Typography } from 'antd';
 import axios from 'axios';
 import { type ReactNode, useEffect, useState } from 'react';

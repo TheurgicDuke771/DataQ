@@ -28,7 +28,7 @@ test.describe('Keyboard navigation', () => {
     await expect(page).toHaveURL(/\/results\/[0-9a-f-]+$/);
     await expect(page.getByTestId('rd-screen')).toBeVisible();
     // Focus followed the navigation instead of staying on a link that no longer exists.
-    await expect(page.locator('main#dq-main')).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 
   test('clicking a row still opens the run, once — Back returns to the list', async ({ page }) => {
@@ -53,7 +53,7 @@ test.describe('Keyboard navigation', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/results\/[0-9a-f-]+\/compare\/[0-9a-f-]+$/);
     await expect(page.getByTestId('rc-screen')).toBeVisible();
-    await expect(page.locator('main#dq-main')).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     // The filter chips are a radio group: arrow keys move between them and the count is re-announced.
     const all = page.getByRole('radio', { name: 'All' });
     await all.focus();
@@ -113,7 +113,7 @@ test.describe('Keyboard navigation', () => {
     const other = page.locator('.dq-suite-row a.dq-row-link', { hasText: 'Orders volume' });
     await other.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Orders volume', level: 4 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Orders volume', level: 2 })).toBeVisible();
     // Selecting a suite navigates without going anywhere: the list is still there, so focus
     // must not be taken off it.
     await expect(other).toBeFocused();
@@ -492,7 +492,7 @@ test.describe('Keyboard: dialogs and saves keep focus', () => {
     await expect(page).toHaveURL(/\/suites\/[0-9a-f-]+$/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // Focus moved to the destination page, not back to the header button.
-    await expect(page.locator('main#dq-main')).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 
   test('Escape closes the command palette and returns focus to the button that opened it', async ({

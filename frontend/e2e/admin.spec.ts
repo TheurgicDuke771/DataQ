@@ -15,7 +15,7 @@ async function gotoMembers(page: Page) {
 test.describe('Admin control centre', () => {
   test('lands on the overview tab with the workspace counts', async ({ page }) => {
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Admin', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible();
     // /admin redirects to /admin/overview.
     await expect(page).toHaveURL(/\/admin\/overview$/);
 
@@ -312,7 +312,7 @@ test.describe('Admin control centre', () => {
     // Reload proves it PERSISTED, and — the point of this spec — that writing the
     // first managed member did not lock this dev-bypass lane out of its own app.
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Admin', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible();
     const reloaded = membershipTable(page).locator('tr').filter({ hasText: email }).first();
     await expect(reloaded).toBeVisible();
 
