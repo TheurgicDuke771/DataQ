@@ -80,6 +80,17 @@ describe('App shell', () => {
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
   });
 
+  it('puts the nav in one navigation landmark and no complementary one', () => {
+    mockIsAdmin.mockReturnValue(true);
+    mockUser.mockReturnValue(devUser);
+    renderAt('/no-such-page');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    for (const item of ['Dashboard', 'Suites', 'Admin', 'Documentation']) {
+      expect(within(nav).getByRole('link', { name: item })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
   it('leads the primary nav with Assets, right after Dashboard (nav inversion, #773)', () => {
     mockIsAdmin.mockReturnValue(false);
     mockUser.mockReturnValue(devUser);

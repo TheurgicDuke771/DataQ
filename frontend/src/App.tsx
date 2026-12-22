@@ -214,6 +214,8 @@ export function App() {
               setDrawerOpen(false);
             }}
             style={{ borderInlineEnd: `1px solid var(--dq-border)`, height: '100%' }}
+            // The nav inside is the landmark; an <aside> around it would add a second one.
+            role="none"
           >
             {/* Desktop: the Sider *is* the nav. Narrow: it collapses to zero width
                 and the nav lives in the overlay Drawer below, so it never squeezes
@@ -409,7 +411,7 @@ function SideNav({
   onNavigate: () => void;
 }) {
   return (
-    <Flex vertical style={{ height: '100%' }}>
+    <Flex vertical component="nav" aria-label="Main" style={{ height: '100%' }}>
       <Menu
         mode="inline"
         selectedKeys={selectedKeys}
