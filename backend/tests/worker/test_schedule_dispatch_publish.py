@@ -5,10 +5,12 @@ local Redis, because a deadlock in concurrent `send_task` (#2111) only showed ag
 """
 
 import gc
+import itertools
 import threading
 import time
 import uuid
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -96,9 +98,18 @@ def test_a_fast_broker_batch_stays_on_the_calling_thread(
 def test_a_cpu_bound_publish_stays_serial_however_long_it_takes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A slow publish is not a slow broker: threads overlap a wait, not CPU the GIL serialises."""
+    """A slow publish is not a slow broker: threads overlap a wait, not CPU the GIL serialises.
+
+    The wall clock is the thread's CPU clock plus a 50 µs broker wait per publish: on a busy
+    runner a preempted burn reads as wait, and the test would measure the runner's load."""
     stub, seen = _tracking(lambda: _burn(0.003))
     monkeypatch.setattr(run_dispatch, "dispatch_run", stub)
+    ticks = itertools.count()
+    clock = SimpleNamespace(
+        perf_counter=lambda: time.thread_time() + next(ticks) * 0.00005,
+        thread_time=time.thread_time,
+    )
+    monkeypatch.setattr(schedule_dispatch, "time", clock)
 
     with capture_logs() as logs:
         _publish(_queued(20))
