@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 15 (2026-12-22): the weekly milestones: 0 · v1.5: 4 ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227) Orca + Firefox save announcement, and the unscheduled #717, #1689, #1690) · Parked (blocked on cloud infrastructure): 11. |
+| **Open issues** | 14 (2026-12-22): the weekly milestones: 0 · v1.5: 3 (the unscheduled #717, #1689, #1690) · Parked (blocked on cloud infrastructure): 11. |
 
 ## Before kickoff (2026-12-10)
 
@@ -235,8 +235,9 @@ passed; Orca passed everything but saving a check, where the move to the suite p
 the polite save message race and Orca can drop the message. Filed
 [#3215](https://github.com/TheurgicDuke771/DataQ/issues/3215) and fixed by [#3216](https://github.com/TheurgicDuke771/DataQ/pull/3216): an announcement
 made as the page changes waits until focus has landed on the new `h1`. All seven reader jobs
-then passed. After the 2026-12-22 dependency bumps, Orca in Firefox drops the message again
-([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227), being bisected).
+then passed. Firefox 162.0.1 (Playwright 1.66.1, 2026-12-22) needed a longer wait after focus
+lands, 500 ms instead of 150 ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227),
+fixed by [#3230](https://github.com/TheurgicDuke771/DataQ/pull/3230)).
 
 ## v1.5 — dependency and CodeQL triage, docs audit (2026-12-22)
 
@@ -248,7 +249,7 @@ then passed. After the 2026-12-22 dependency bumps, Orca in Firefox drops the me
 | ✅ | Two flaky tests the bumps exposed: the CPU-bound publish test read runner preemption as broker wait ([#3222](https://github.com/TheurgicDuke771/DataQ/issues/3222)); CheckEdit counted two errors before both rendered ([#3223](https://github.com/TheurgicDuke771/DataQ/issues/3223)) | [#3224](https://github.com/TheurgicDuke771/DataQ/pull/3224), [#3225](https://github.com/TheurgicDuke771/DataQ/pull/3225) |
 | ✅ | Docs checked against the code (paths, routes, settings, counts, ADR index, versions, CLI): CLAUDE.md's check kinds and status, the overview's webhook routes, a stale engine comment, README's dbt-import line | [#3228](https://github.com/TheurgicDuke771/DataQ/pull/3228) |
 | ✅ | A configuration reference generated from `Settings`: every setting gets a docstring, the page is checked in CI, and an undocumented setting fails the build. The review also corrected `EMAIL_TO`, which is only the workspace fallback list ([#3226](https://github.com/TheurgicDuke771/DataQ/issues/3226)) | [#3229](https://github.com/TheurgicDuke771/DataQ/pull/3229) |
-| 🟡 | Orca + Firefox save announcement regressed after the bumps ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227)) | |
+| ✅ | Orca + Firefox save announcement regressed after the bumps ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227)): bisected to Firefox 162.0.1 (Playwright 1.66.1), not antd. Orca dropped a toast written 150 ms after page focus landed; 500 ms passes in Firefox and Chromium, 1500 ms ran past the test's window | [#3230](https://github.com/TheurgicDuke771/DataQ/pull/3230) |
 
 ## Updating this file
 
