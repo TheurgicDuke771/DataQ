@@ -48,10 +48,6 @@
 - **Governance**
   Workspace roles plus per-suite sharing (RBAC), PII-redacted failing samples and a tamper-evident audit log.
 
-- **Accessible**
-  Meets WCAG 2.1 Level AA, checked with axe, keyboard walks and NVDA, VoiceOver and Orca.
-  [Conformance report →](https://theurgicduke771.github.io/DataQ/docs/latest/security/compliance/accessibility-conformance-report/)
-
 - **Optional LLM assist** (off by default)
   SQL generation, check suggestions and root-cause narratives.
   [AI features →](https://theurgicduke771.github.io/DataQ/docs/latest/guides/ai-features/)
