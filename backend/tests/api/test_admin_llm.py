@@ -183,7 +183,8 @@ def test_llm_test_passes_a_reasoning_model_that_answers_only_with_thinking(
 
 def test_posture_llm_row_flips_with_config(client: TestClient) -> None:
     def _llm_row(payload: dict[str, Any]) -> dict[str, Any]:
-        return next(t for t in payload["external_transfers"] if t["name"] == "llm_intelligence")
+        transfers: list[dict[str, Any]] = payload["external_transfers"]
+        return next(t for t in transfers if t["name"] == "llm_intelligence")
 
     before = _llm_row(client.get("/api/v1/admin/deployment").json())
     assert before["enabled"] is False
