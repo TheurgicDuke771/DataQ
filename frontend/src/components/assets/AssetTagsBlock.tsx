@@ -1,4 +1,4 @@
-import { EditOutlined } from '@ant-design/icons';
+import { EditOutlined } from '../shared/icons';
 import { App, Button, Flex, Typography } from 'antd';
 import { useState } from 'react';
 

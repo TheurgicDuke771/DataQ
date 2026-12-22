@@ -1,4 +1,4 @@
-import { UploadOutlined } from '@ant-design/icons';
+import { UploadOutlined } from '../components/shared/icons';
 import { App, Button, Checkbox, Flex, Form, Input, Select, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
@@ -21,6 +21,7 @@ import { RowLink } from '../components/shared/RowLink';
 import { useAppModal } from '../hooks/useAppModal';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { errorMessage } from '../utils/errors';
+import { PageHeading } from '../components/layout/Headings';
 
 /**
  * Data contracts (`/contracts`, ADR 0052): the ODCS contracts DataQ enforces, one row per
@@ -35,9 +36,7 @@ export function Contracts() {
   return (
     <Page>
       <Flex justify="space-between" align="center" wrap gap={12}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Data contracts
-        </Typography.Title>
+        <PageHeading>Data contracts</PageHeading>
         {canImport && (
           <Button icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>
             Import contract

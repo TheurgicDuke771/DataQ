@@ -1,5 +1,6 @@
-import { MoreOutlined } from '@ant-design/icons';
-import { App, Badge, Button, Card, Divider, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
+import { MoreOutlined } from '../components/shared/icons';
+import { App, Badge, Button, Divider, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -28,6 +29,7 @@ import { type AsyncState, useAsyncData } from '../hooks/useAsyncData';
 import { useConfirmDelete } from '../hooks/useConfirmDelete';
 import { TagChips } from '../components/shared/TagChips';
 import { PageError } from '../components/feedback/PageError';
+import { PageHeading, SectionHeading } from '../components/layout/Headings';
 
 /** Live connectivity state for a card — the health-page badge. */
 type HealthState = 'idle' | 'testing' | 'ok' | 'failed';
@@ -111,9 +113,7 @@ export function Connections() {
   return (
     <Page>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Connections
-        </Typography.Title>
+        <PageHeading>Connections</PageHeading>
         <Flex gap={8} align="center">
           {/* Read-only hint, not a scolding: a Member landing here needs to know
               the page is intentionally view-only for them, or the missing
@@ -167,6 +167,7 @@ function ConnectionsBody({
   if (state.status === 'error') {
     return (
       <PageError
+        headingLevel={2}
         error={state.error}
         kind={state.kind}
         httpStatus={state.httpStatus}
@@ -203,13 +204,11 @@ function ConnectionsBody({
       {sections.map(({ kind, ofKind }, i) => (
         <Flex key={kind} vertical gap={16}>
           {i > 0 && <Divider style={{ margin: '0 0 4px' }} />}
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            {CONNECTION_KIND_LABELS[kind]}
-          </Typography.Title>
+          <SectionHeading>{CONNECTION_KIND_LABELS[kind]}</SectionHeading>
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))',
               gap: 16,
             }}
           >
@@ -328,7 +327,7 @@ function ConnectionCard({
                   size="small"
                   type="text"
                   icon={<MoreOutlined />}
-                  aria-label={`${connection.name} actions`}
+                  aria-label={`${connection.name} (${connection.env}) actions`}
                 />
               </Dropdown>
             )}
@@ -337,7 +336,7 @@ function ConnectionCard({
 
         {/* Identity: name + type (· Orchestration for providers). */}
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
-          <Typography.Text strong ellipsis style={{ fontSize: 15 }}>
+          <Typography.Text strong className="dq-wrap" style={{ fontSize: 15 }}>
             {connection.name}
           </Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>
@@ -494,6 +493,7 @@ function ConnectionCard({
             <Button
               size="small"
               loading={health === 'testing'}
+              aria-label={`Test ${connection.name} (${connection.env})`}
               onClick={() => actions.onTest(connection)}
             >
               Test

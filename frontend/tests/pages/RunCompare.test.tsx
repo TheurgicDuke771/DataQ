@@ -208,7 +208,7 @@ describe('RunCompare page', () => {
     renderAt('r0', 'r1');
 
     expect(
-      await screen.findByRole('heading', { name: 'Compare runs — Orders quality', level: 3 }),
+      await screen.findByRole('heading', { name: 'Compare runs — Orders quality', level: 1 }),
     ).toBeInTheDocument();
     expect(mockCompareRuns).toHaveBeenCalledWith('r0', 'r1');
     const r = region();

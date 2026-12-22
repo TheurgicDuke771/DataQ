@@ -24,7 +24,7 @@ test.describe('Suite schedules panel', () => {
     await panel.getByRole('button', { name: 'Add' }).click();
 
     // Server-side validation (422) surfaces as the panel's error toast.
-    await expect(page.getByText(/Add failed/)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(/Add failed/)).toBeVisible();
     await expect(panel.locator('tr.ant-table-row').filter({ hasText: 'not a cron' })).toHaveCount(
       0,
     );
@@ -43,7 +43,7 @@ test.describe('Suite schedules panel', () => {
 
     // Pause via the status switch — toast carries the cron (timezone) label.
     await row.getByRole('switch').click();
-    await expect(page.getByText(`${CRON} (UTC): paused`)).toBeVisible();
+    await expect(page.locator('.ant-message').getByText(`${CRON} (UTC): paused`)).toBeVisible();
 
     // Delete → confirm modal → the row disappears.
     await row.getByRole('button', { name: `Remove ${CRON} (UTC)` }).click();

@@ -68,10 +68,16 @@ const suiteColumns = (
     key: 'actions',
     render: (_, s) => (
       <Space size={4}>
-        <Button size="small" onClick={() => onTransfer(s)}>
+        <Button size="small" aria-label={`Transfer ${s.name}`} onClick={() => onTransfer(s)}>
           Transfer
         </Button>
-        <Button size="small" danger type="text" onClick={() => onDelete(s)}>
+        <Button
+          size="small"
+          danger
+          type="text"
+          aria-label={`Delete ${s.name}`}
+          onClick={() => onDelete(s)}
+        >
           Delete
         </Button>
       </Space>

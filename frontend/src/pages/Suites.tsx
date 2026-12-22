@@ -1,20 +1,9 @@
 import { Dropdown } from '../components/shared/Dropdown';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { ArrowLeftOutlined, PlayCircleOutlined } from '@ant-design/icons';
-import {
-  App,
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Flex,
-  Grid,
-  Spin,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { ArrowLeftOutlined, PlayCircleOutlined } from '../components/shared/icons';
+import { App, Alert, Button, Checkbox, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import { EmptyState } from '../components/shared/EmptyState';
 import SimpleList from '../components/SimpleList';
 import { useEffect, useState } from 'react';
@@ -85,6 +74,7 @@ import { RowLink } from '../components/shared/RowLink';
 import { TagChips } from '../components/shared/TagChips';
 import { TagFilter } from '../components/shared/TagFilter';
 import { useAppModal } from '../hooks/useAppModal';
+import { PageHeading, SectionHeading } from '../components/layout/Headings';
 
 /** What the re-baseline confirm says is dropped, and what the next run does about it. */
 function rebaselineCopy(kind: string): string {
@@ -191,9 +181,7 @@ export function Suites() {
   return (
     <Page>
       <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Suites
-        </Typography.Title>
+        <PageHeading>Suites</PageHeading>
         <Flex gap={8} align="center">
           {/* Viewers cannot create or import a suite (ADR 0033) — both would
               make them an owner, which the capability matrix forbids. Hidden
@@ -301,6 +289,7 @@ function SuitesBody({
   if (state.status === 'error') {
     return (
       <PageError
+        headingLevel={2}
         error={state.error}
         kind={state.kind}
         httpStatus={state.httpStatus}
@@ -438,7 +427,7 @@ function SuiteGrid({
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
         gap: 16,
       }}
     >
@@ -485,18 +474,18 @@ function SuiteBrowseCard({
         </Flex>
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
           <RowLink to={`/suites/${suite.id}`} block>
-            <Typography.Text strong ellipsis style={{ fontSize: 15 }}>
+            <Typography.Text strong className="dq-wrap" style={{ fontSize: 15 }}>
               {suite.name}
             </Typography.Text>
           </RowLink>
-          <Typography.Text type="secondary" style={{ fontSize: 13 }} ellipsis>
+          <Typography.Text type="secondary" className="dq-wrap" style={{ fontSize: 13 }}>
             {conn ? `${conn.name} · ${CONNECTION_TYPE_LABELS[conn.type]}` : 'No connection'}
           </Typography.Text>
         </Flex>
         {suite.description && (
           <Typography.Paragraph
             type="secondary"
-            ellipsis={{ rows: 2 }}
+            className="dq-wrap"
             style={{ margin: 0, fontSize: 13 }}
           >
             {suite.description}
@@ -576,9 +565,7 @@ function SuiteDetail({
           their own line instead of squeezing the title to char-per-line (#617). */}
       <Flex justify="space-between" align="flex-start" gap={12} wrap>
         <Flex vertical gap={6} style={{ minWidth: 200 }}>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            {suite.name}
-          </Typography.Title>
+          <SectionHeading>{suite.name}</SectionHeading>
           {connection ? (
             <Flex gap={8} align="center" wrap>
               <Typography.Text type="secondary">

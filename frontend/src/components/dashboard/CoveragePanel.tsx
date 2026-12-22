@@ -1,4 +1,5 @@
-import { Card, Col, Row, Spin, Statistic, Table, Typography } from 'antd';
+import { Col, Row, Spin, Statistic, Table, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 

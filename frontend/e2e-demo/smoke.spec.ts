@@ -53,7 +53,7 @@ test('every recorded route renders from the recording alone', async ({ page }) =
 test('the dashboard shows the seeded workspace and says it is a demo', async ({ page }) => {
   await page.goto('');
   await expect(page).toHaveURL(/\/demo\/dashboard$/);
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   await expect(page.getByText('Read-only demo · sample data')).toBeVisible();
 });
 
@@ -79,7 +79,7 @@ test('a deep link survives the static host answering 404', async ({ page }) => {
   const response = await page.goto(suite.slice(1));
   expect(response?.status()).toBe(404);
   await expect(page).toHaveURL(new RegExp(`/demo${suite}$`));
-  await expect(page.getByRole('heading', { level: 4 }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(new RegExp(`/demo${suite}$`));
 });
@@ -102,5 +102,5 @@ test('a write is refused with a pointer to the install guide', async ({ page }) 
 test('the marketing page links to the demo', async ({ page }) => {
   await page.goto('../');
   await page.getByRole('link', { name: 'Explore the live demo' }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 });

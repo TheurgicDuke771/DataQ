@@ -1,4 +1,4 @@
-import { RobotOutlined } from '@ant-design/icons';
+import { RobotOutlined } from '../shared/icons';
 import { Tag, Tooltip } from 'antd';
 
 /** Marks a suite or check that automatic coverage created and maintains (ADR 0047). */
