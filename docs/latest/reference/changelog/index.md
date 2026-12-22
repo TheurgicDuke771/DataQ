@@ -18,6 +18,7 @@ section below.
 
 ### Added
 
+- **A configuration reference.** The docs now list every backend setting, with its environment variable, type, default, allowed range and what it does, grouped by area. The page is generated from the code and checked in CI, so a new setting cannot ship without a description.
 - **The Triggers panel suggests pipeline ids.** The *Pipeline / DAG id* field lists the pipelines DataQ has already seen run for the chosen provider, and environment once one is picked, each with the environments it ran in. A typo there used to give a trigger that never fired, with nothing to report it. An id DataQ has not seen yet can still be typed in full.
 - **The freshness check editor suggests a threshold from the pipeline's cadence.** In a suite a pipeline triggers, a freshness check shows how often that pipeline lands and its longest gap between successful runs, and offers that gap plus 25% as the fail threshold in one click. With too few runs yet, it says so.
 - **Run detail shows how a comparison's schemas lined up.** A comparison check's Reconciliation panel now has a **Columns** section: the columns it compared, those only in the source or only in the target, and those on both sides that its column list left out. Before, these were only in the raw result.

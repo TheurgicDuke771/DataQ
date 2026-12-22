@@ -43,6 +43,7 @@ lists which).
 - [API compatibility](https://theurgicduke771.github.io/DataQ/docs/latest/reference/api-compatibility/index.md): What DataQ promises to keep working when you upgrade, and how it tells you when something has
 - [Changelog](https://theurgicduke771.github.io/DataQ/docs/latest/reference/changelog/index.md): Notable, user-facing changes. Dates are the release/merge date. This is a curated summary —
 - [Check types](https://theurgicduke771.github.io/DataQ/docs/latest/reference/check-types/index.md): Every kind of check DataQ can author, generated from the check editor's catalog and the
+- [Configuration](https://theurgicduke771.github.io/DataQ/docs/latest/reference/configuration/index.md): Every setting the backend reads (api, worker and beat), generated from the code. Set each
 - [Feature matrix](https://theurgicduke771.github.io/DataQ/docs/latest/reference/feature-matrix/index.md): What runs where, on one page. For the tour of everything DataQ offers see
 - [Glossary](https://theurgicduke771.github.io/DataQ/docs/latest/reference/glossary/index.md): Maintainer & docs owner: **@TheurgicDuke771**. File issues / PRs on
 - [MCP tools](https://theurgicduke771.github.io/DataQ/docs/latest/reference/mcp-tools/index.md): Every tool DataQ's MCP server exposes at `/mcp`, generated from the server itself — the

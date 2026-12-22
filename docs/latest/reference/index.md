@@ -10,6 +10,7 @@ Look-up pages. Complete rather than narrative.
 | [Suite document](suite-document.md) | You want to write a suite as a JSON or YAML file, validate it and import it — every field, the YAML rules and what the file does not carry. |
 | [API compatibility](api-compatibility.md) | You build against the REST API, MCP or the export document and want to know what stays stable across upgrades, and how a breaking change is announced. |
 | [MCP tools](mcp-tools.md) | You want every tool an AI assistant gets, with who can call it — generated from the server. |
+| [Configuration](configuration.md) | You deploy DataQ and want every backend setting, with its type, default and what it does — generated from the code. |
 | [Glossary](glossary.md) | A term in the UI or docs is unfamiliar. |
 | [Changelog](changelog.md) | You want to know what changed in a release. |
 
