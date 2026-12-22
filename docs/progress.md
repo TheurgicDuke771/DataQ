@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 15 (2026-12-21): the weekly milestones: 0 · v1.5: 4 (the unscheduled ones) · Parked (blocked on cloud infrastructure): 11. |
+| **Open issues** | 15 (2026-12-22): the weekly milestones: 0 · v1.5: 4 (#2520, the conformance report, waiting on the owner's edits before publication, and the unscheduled ones) · Parked (blocked on cloud infrastructure): 11. |
 
 ## Before kickoff (2026-12-10)
 
@@ -200,6 +200,39 @@ project.
 Building #3123 found [#3143](https://github.com/TheurgicDuke771/DataQ/issues/3143) (four routes overflow at 390 px), now fixed. All are
 fixed except #3120's tap targets (meets AA; 44 px is an app-wide choice, filed for a decision on
 the issue).
+
+## v1.5 — WCAG 2.1 conformance pass [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) (2026-12-21 → 12-22)
+
+The conformance report (VPAT 2.5, WCAG edition) is an internal draft at
+`docs/accessibility-conformance-report.md` ([#3182](https://github.com/TheurgicDuke771/DataQ/pull/3182)); it moves to the published docs once the
+owner has edited it. Evidence: axe on every route, the browser walk in `e2e/wcag.spec.ts`, the
+Virtual Screen Reader spec ([#3183](https://github.com/TheurgicDuke771/DataQ/pull/3183)), and NVDA, VoiceOver and Orca driven by Guidepup in a
+weekly CI lane ([#3184](https://github.com/TheurgicDuke771/DataQ/pull/3184)). Every finding below is fixed and merged:
+
+| | Item | PR |
+|---|---|---|
+| ✅ | Sign-in card stays readable in dark mode ([#3185](https://github.com/TheurgicDuke771/DataQ/issues/3185)) | [#3186](https://github.com/TheurgicDuke771/DataQ/pull/3186) |
+| ✅ | Text fields, selects and date pickers have a border with 3:1 contrast in both themes ([#3179](https://github.com/TheurgicDuke771/DataQ/issues/3179)) | [#3188](https://github.com/TheurgicDuke771/DataQ/pull/3188) |
+| ✅ | Status badges and the empty-table text meet 4.5:1 ([#3189](https://github.com/TheurgicDuke771/DataQ/issues/3189), [#3190](https://github.com/TheurgicDuke771/DataQ/issues/3190)) | [#3199](https://github.com/TheurgicDuke771/DataQ/pull/3199), [#3200](https://github.com/TheurgicDuke771/DataQ/pull/3200) |
+| ✅ | Decorative icons are hidden from readers; the side navigation is a navigation landmark holding a list of links; every page has one `h1`; every table column header is named ([#3181](https://github.com/TheurgicDuke771/DataQ/issues/3181)) | [#3191](https://github.com/TheurgicDuke771/DataQ/pull/3191), [#3192](https://github.com/TheurgicDuke771/DataQ/pull/3192), [#3193](https://github.com/TheurgicDuke771/DataQ/pull/3193), [#3197](https://github.com/TheurgicDuke771/DataQ/pull/3197) |
+| ✅ | The nav is a list of links with the current page marked, not a menu ([#3206](https://github.com/TheurgicDuke771/DataQ/issues/3206)) | [#3207](https://github.com/TheurgicDuke771/DataQ/pull/3207) |
+| ✅ | A route change moves focus to the page's `h1` ([#3203](https://github.com/TheurgicDuke771/DataQ/issues/3203)) | [#3205](https://github.com/TheurgicDuke771/DataQ/pull/3205) |
+| ✅ | A drawer moves focus into itself when it opens ([#3194](https://github.com/TheurgicDuke771/DataQ/issues/3194)) | [#3196](https://github.com/TheurgicDuke771/DataQ/pull/3196) |
+| ✅ | A row's expand button names its row ([#3187](https://github.com/TheurgicDuke771/DataQ/issues/3187)) | [#3198](https://github.com/TheurgicDuke771/DataQ/pull/3198) |
+| ✅ | Pages reflow at 320 px and keep their text under WCAG text spacing ([#3180](https://github.com/TheurgicDuke771/DataQ/issues/3180)) | [#3201](https://github.com/TheurgicDuke771/DataQ/pull/3201) |
+| ✅ | Toasts are announced once, politely, through one live region ([#3202](https://github.com/TheurgicDuke771/DataQ/issues/3202)) | [#3204](https://github.com/TheurgicDuke771/DataQ/pull/3204) |
+| ✅ | The Results runs tables' 30-second refresh can be paused ([#3210](https://github.com/TheurgicDuke771/DataQ/issues/3210)) | [#3211](https://github.com/TheurgicDuke771/DataQ/pull/3211) |
+| ✅ | A step-focus test no longer races the render ([#3208](https://github.com/TheurgicDuke771/DataQ/issues/3208)) | [#3209](https://github.com/TheurgicDuke771/DataQ/pull/3209) |
+| ✅ | Buttons repeated on every row name their row (found by the 3.2.4 comparison) ([#3212](https://github.com/TheurgicDuke771/DataQ/issues/3212)) | [#3213](https://github.com/TheurgicDuke771/DataQ/pull/3213) |
+
+[#3195](https://github.com/TheurgicDuke771/DataQ/issues/3195) closed (charts are named, have a table view and are one Tab stop). The reader lane's
+`@guidepup/guidepup` pulled `plist` below 5.0.1 (GHSA-rwwr-mcmf-whxp); `plist` is floored at
+5.0.1 in `pnpm-overrides.json`.
+
+The reader lane on `main` after the merges (2026-12-22): NVDA and VoiceOver, every browser,
+passed; Orca passed everything but saving a check, where the move to the suite page's `h1` and
+the polite save message race and Orca can drop the message. Filed
+[#3215](https://github.com/TheurgicDuke771/DataQ/issues/3215); the report's 4.1.3 row needs a note until it is fixed.
 
 ## Updating this file
 
