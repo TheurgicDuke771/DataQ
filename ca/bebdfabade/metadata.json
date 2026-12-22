@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "cabebdfabade",
+  "strategy": "manual-commit",
+  "branch": "fix/3232-backup-test-tmp-leak",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "backend/tests/scripts/test_backup_local_script.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/ca/bebdfabade/0/metadata.json",
+      "transcript": "/ca/bebdfabade/0/full.jsonl",
+      "compact_transcript": "/ca/bebdfabade/0/transcript.jsonl",
+      "content_hash": "/ca/bebdfabade/0/content_hash.txt",
+      "prompt": "/ca/bebdfabade/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 15597,
+    "cache_read_tokens": 2151659,
+    "output_tokens": 4608,
+    "api_call_count": 7,
+    "subagent_tokens": {
+      "input_tokens": 36,
+      "cache_creation_tokens": 276892,
+      "cache_read_tokens": 889610,
+      "output_tokens": 7654,
+      "api_call_count": 18
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 131,
+    "layers": {
+      "betterleaks": 42,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 47,
+      "entropy": 14,
+      "key_context": 31,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

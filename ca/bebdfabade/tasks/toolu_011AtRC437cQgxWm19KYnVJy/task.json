@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_011AtRC437cQgxWm19KYnVJy",
+  "agent_id": "a9b41b10d484b6da6",
+  "subagent_type": "general-purpose",
+  "task_description": "Bug scan of PR 3233 diff",
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 68801,
+    "cache_read_tokens": 184665,
+    "output_tokens": 2138,
+    "api_call_count": 4
+  },
+  "started_at": "2026-12-22T23:04:18.083443+05:30",
+  "completed_at": "2026-12-22T23:04:47.705602+05:30"
+}
