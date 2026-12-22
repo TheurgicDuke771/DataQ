@@ -98,7 +98,6 @@ test("a run's results table", async ({ page, screenReader }) => {
 });
 
 test('saving a check', async ({ page, screenReader }) => {
-  test.fail(true, 'antd inserts the save toast as a new alert, which Orca does not read (#3202)');
   const suite = await suitePath(page, 'Orders quality');
   await open(page, suite);
   await enter(page, screenReader);
