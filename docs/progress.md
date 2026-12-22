@@ -203,9 +203,10 @@ the issue).
 
 ## v1.5 — WCAG 2.1 conformance pass [#2520](https://github.com/TheurgicDuke771/DataQ/issues/2520) (2026-12-21 → 12-22)
 
-The conformance report (VPAT 2.5, WCAG edition) is an internal draft at
-`docs/accessibility-conformance-report.md` ([#3182](https://github.com/TheurgicDuke771/DataQ/pull/3182)); it moves to the published docs once the
-owner has edited it. Evidence: axe on every route, the browser walk in `e2e/wcag.spec.ts`, the
+The conformance report (VPAT 2.5, WCAG edition) was drafted under `docs/`
+([#3182](https://github.com/TheurgicDuke771/DataQ/pull/3182)) and, after the owner's edits, published
+at `docs/site/security/compliance/accessibility-conformance-report.md` on 2026-12-22
+([#3217](https://github.com/TheurgicDuke771/DataQ/pull/3217)). Evidence: axe on every route, the browser walk in `e2e/wcag.spec.ts`, the
 Virtual Screen Reader spec ([#3183](https://github.com/TheurgicDuke771/DataQ/pull/3183)), and NVDA, VoiceOver and Orca driven by Guidepup in a
 weekly CI lane ([#3184](https://github.com/TheurgicDuke771/DataQ/pull/3184)). Every finding below is fixed and merged:
 
