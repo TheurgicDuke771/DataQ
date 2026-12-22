@@ -30,7 +30,7 @@
 
 - **Run anywhere**
   Run now, on a cron schedule (DST-aware), from a **pipeline trigger** in ADF, Airflow or dbt, or when another suite finishes.
-  A pipeline stage can also ask DataQ for a pass/fail verdict through the **pipeline gate**.
+  A pipeline stage can also ask DataQ for a pass/fail verdict through the **pipeline gate**, and the results of the tests dbt already ran can be imported beside DataQ's own.
   [Orchestration →](https://theurgicduke771.github.io/DataQ/docs/latest/guides/orchestration/)
 
 - **Alerting**
@@ -47,6 +47,10 @@
 
 - **Governance**
   Workspace roles plus per-suite sharing (RBAC), PII-redacted failing samples and a tamper-evident audit log.
+
+- **Accessible**
+  Meets WCAG 2.1 Level AA, checked with axe, keyboard walks and NVDA, VoiceOver and Orca.
+  [Conformance report →](https://theurgicduke771.github.io/DataQ/docs/latest/security/compliance/accessibility-conformance-report/)
 
 - **Optional LLM assist** (off by default)
   SQL generation, check suggestions and root-cause narratives.

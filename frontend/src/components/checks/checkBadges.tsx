@@ -16,8 +16,7 @@ interface EngineVisual {
 
 /**
  * Engine visual (ADR 0036) — label + Tag color for each engine DataQ currently offers. The
- * backend's `CHECK_ENGINES` also reserves `dqx`/`dataplex` (trigger-gated, not yet offered by any
- * connection); an engine outside this map falls back to a neutral color and its raw name below,
+ * backend's `CHECK_ENGINES` also reserves `dataplex` (not yet offered by any connection); an engine outside this map falls back to a neutral color and its raw name below,
  * rather than silently matching gx or dmf's color.
  */
 const ENGINE_VISUAL: Record<string, EngineVisual> = {
