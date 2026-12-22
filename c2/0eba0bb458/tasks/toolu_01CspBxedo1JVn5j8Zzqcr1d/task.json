@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01CspBxedo1JVn5j8Zzqcr1d",
+  "agent_id": "a3c3647785e966c46",
+  "subagent_type": "orchestration-abstraction-guard",
+  "task_description": "Orchestration abstraction review of PR 3163",
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 62031,
+    "cache_read_tokens": 574278,
+    "output_tokens": 6207,
+    "api_call_count": 13
+  },
+  "started_at": "2026-12-20T23:21:10.038347+05:30",
+  "completed_at": "2026-12-20T23:22:05.098176+05:30"
+}
