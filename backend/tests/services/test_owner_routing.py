@@ -132,7 +132,8 @@ def world(db_session: Any) -> _World:
 def test_the_sync_returns_only_the_incidents_it_opened(world: _World) -> None:
     opened = world.open()
     assert len(opened) == 1
-    assert world.open() == []  # the second breach attaches
+    reopened = world.open()
+    assert reopened == []  # the second breach attaches
 
 
 def test_the_owner_and_a_downstream_owner_are_told_what_each_may_see(world: _World) -> None:
