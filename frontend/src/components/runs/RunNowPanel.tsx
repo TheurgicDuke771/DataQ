@@ -1,4 +1,4 @@
-import { PlayCircleOutlined } from '@ant-design/icons';
+import { PlayCircleOutlined } from '../shared/icons';
 import { Alert, Button, Descriptions, Empty, Flex, Select, Spin, Tag, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 

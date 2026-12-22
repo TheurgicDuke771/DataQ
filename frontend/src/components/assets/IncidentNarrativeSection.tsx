@@ -1,4 +1,4 @@
-import { InfoCircleOutlined } from '@ant-design/icons';
+import { InfoCircleOutlined } from '../shared/icons';
 import { Alert, Button, Flex, Tag, Tooltip, Typography } from 'antd';
 import { Card } from '../shared/Card';
 import { useEffect, useRef, useState } from 'react';

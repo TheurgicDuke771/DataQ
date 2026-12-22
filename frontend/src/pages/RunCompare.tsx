@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, SwapOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, SwapOutlined } from '../components/shared/icons';
 import { Alert, Button, Flex, Radio, Spin, Table, Tag, Typography } from 'antd';
 import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';

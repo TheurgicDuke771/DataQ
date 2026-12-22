@@ -1,4 +1,4 @@
-import { RightOutlined } from '@ant-design/icons';
+import { RightOutlined } from '../components/shared/icons';
 import { Button, Flex, Typography } from 'antd';
 import { Card } from '../components/shared/Card';
 import { useState } from 'react';

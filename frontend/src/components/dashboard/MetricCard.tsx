@@ -1,4 +1,4 @@
-import { FallOutlined, RiseOutlined } from '@ant-design/icons';
+import { FallOutlined, RiseOutlined } from '../shared/icons';
 import { Flex, Progress, Skeleton, Typography } from 'antd';
 import { Card } from '../shared/Card';
 import type { ReactNode } from 'react';
