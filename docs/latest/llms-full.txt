@@ -5489,6 +5489,7 @@ section below.
 
 ### Fixed
 
+- A table's "no rows" message, such as the run comparison's "No checks match this filter.", is now drawn in readable secondary text instead of a pale grey with too little contrast.
 - The unread-notifications count in the header now has 4.5:1 contrast in the dark theme: its white number sat on a bright orange that gave about 3.3:1.
 - **The sign-in screen is readable in dark mode.** With the dark theme selected, the email sign-in card stayed white, but its form took the dark colours: the *Email address* label was light grey on white, the address field turned black, and the *Send code* button disappeared into the card. The card's form, field and button now use the light colours the card is designed in, whichever theme is selected.
 - **Text fields, selects and date pickers have a border you can see.** Their outline was Ant Design's default light grey, 1.4:1 against a white page and 1.8:1 in dark mode, though the border is all that shows where a field is. It is now at least 3:1 against the field and the page around it, in both themes.
