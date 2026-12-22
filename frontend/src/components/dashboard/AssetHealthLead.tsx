@@ -1,5 +1,6 @@
-import { ArrowRightOutlined, DatabaseOutlined } from '@ant-design/icons';
-import { Card, Empty, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
+import { ArrowRightOutlined, DatabaseOutlined } from '../shared/icons';
+import { Empty, Flex, Grid, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useNavigate } from 'react-router-dom';
 
 import { type AssetSummary, listAssets } from '../../api/assets';
@@ -186,11 +187,11 @@ function AssetHealthBody({
               style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: 6 }}
             >
               <Flex vertical gap={0} style={{ minWidth: 0 }}>
-                <Typography.Text strong ellipsis style={{ maxWidth: 360 }}>
+                <Typography.Text strong className="dq-wrap" style={{ maxWidth: 360 }}>
                   {a.name}
                 </Typography.Text>
                 <Tooltip title={a.namespace}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+                  <Typography.Text type="secondary" className="dq-wrap" style={{ fontSize: 12 }}>
                     {namespaceLabel(a.namespace)}
                   </Typography.Text>
                 </Tooltip>

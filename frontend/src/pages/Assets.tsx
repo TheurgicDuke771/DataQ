@@ -4,7 +4,7 @@ import {
   FileOutlined,
   GoldOutlined,
   ThunderboltOutlined,
-} from '@ant-design/icons';
+} from '../components/shared/icons';
 import { Alert, Flex, Segmented, Select, Table, Tag, Tooltip, Tree, Typography } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { DataNode } from 'antd/es/tree';
@@ -29,6 +29,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { RowLink } from '../components/shared/RowLink';
 import { TagChips } from '../components/shared/TagChips';
 import { TagFilter } from '../components/shared/TagFilter';
+import { PageHeading } from '../components/layout/Headings';
 
 /**
  * Assets list (`/assets`, ADR 0034 gap G-d phase 2, #760; hierarchical browse #802; server-side
@@ -56,9 +57,7 @@ export function Assets() {
 
   return (
     <Page>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Assets
-      </Typography.Title>
+      <PageHeading>Assets</PageHeading>
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
         The tables and files DataQ knows about. Health is rolled up across every suite that targets
         the asset.
@@ -169,6 +168,7 @@ function AssetsTreeView({
   });
   return (
     <AsyncBody
+      headingLevel={2}
       state={state}
       loadingText="Loading assets…"
       errorTitle="Failed to load assets"
@@ -247,6 +247,7 @@ function AssetsTableView({
 
   return (
     <AsyncBody
+      headingLevel={2}
       state={state}
       loadingText="Loading assets…"
       errorTitle="Failed to load assets"
@@ -338,6 +339,7 @@ function AssetsTree({ assets, onOpen }: { assets: AssetSummary[]; onOpen: (id: s
 
   return (
     <Tree
+      className="dq-asset-tree"
       showLine
       showIcon
       defaultExpandedKeys={defaultExpandedKeys}
@@ -355,8 +357,8 @@ function AssetsTree({ assets, onOpen }: { assets: AssetSummary[]; onOpen: (id: s
 function toDataNode(node: AssetTreeNode): DataNode {
   const icon = node.kind ? KIND_ICON[node.kind] : undefined;
   const title = node.asset ? (
-    <Flex align="center" gap={8} style={{ minWidth: 0 }}>
-      <span>{node.label}</span>
+    <Flex align="center" gap={8} wrap style={{ minWidth: 0 }}>
+      <span className="dq-wrap">{node.label}</span>
       {node.asset.env && <Tag style={{ marginInlineEnd: 0 }}>{node.asset.env}</Tag>}
       <AssetHealthTag summary={node.asset} />
     </Flex>

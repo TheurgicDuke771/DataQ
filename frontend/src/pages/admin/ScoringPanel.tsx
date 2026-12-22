@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Flex, InputNumber, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, InputNumber, Space, Tag, Typography } from 'antd';
+import { Card } from '../../components/shared/Card';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 

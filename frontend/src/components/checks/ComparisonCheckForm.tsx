@@ -1,4 +1,5 @@
-import { Card, Col, Form, Input, InputNumber, Radio, Row, Select, Tag, Typography } from 'antd';
+import { Col, Form, Input, InputNumber, Radio, Row, Select, Tag, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useEffect, useMemo, useRef } from 'react';
 
 import {

@@ -1,4 +1,5 @@
-import { App, Button, Card, Empty, Flex, Segmented, Select, Table, Tag, Typography } from 'antd';
+import { App, Button, Empty, Flex, Segmented, Select, Table, Tag, Typography } from 'antd';
+import { Card } from '../shared/Card';
 
 import { Popconfirm } from '../shared/Popconfirm';
 import type { ColumnsType } from 'antd/es/table';

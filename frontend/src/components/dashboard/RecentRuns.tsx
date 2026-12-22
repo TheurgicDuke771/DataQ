@@ -1,4 +1,5 @@
-import { Alert, Card, Empty, Flex, Spin, Table, Typography } from 'antd';
+import { Alert, Empty, Flex, Spin, Table, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';

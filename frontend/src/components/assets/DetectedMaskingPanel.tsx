@@ -1,4 +1,5 @@
-import { Alert, App, Button, Card, Table, Tag, Tooltip, Typography } from 'antd';
+import { Alert, App, Button, Table, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../shared/Card';
 
 import { Popconfirm } from '../shared/Popconfirm';
 import type { ColumnsType } from 'antd/es/table';
