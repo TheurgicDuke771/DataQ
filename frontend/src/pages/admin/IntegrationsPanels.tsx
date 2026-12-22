@@ -72,13 +72,19 @@ export function RegenerateSecretButton({ webhook }: { webhook: AdminWebhook }) {
         {result && (
           <Flex vertical gap={12}>
             <Typography.Text strong>This value is shown once and never again.</Typography.Text>
-            <Typography.Text code copyable={{ text: result.value }}>
+            <Typography.Text
+              code
+              copyable={{ text: result.value, tooltips: ['Copy the value', 'Copied'] }}
+            >
               {result.value}
             </Typography.Text>
             {result.inbound_url && (
               <Typography.Text type="secondary">
                 Full URL:{' '}
-                <Typography.Text code copyable={{ text: result.inbound_url }}>
+                <Typography.Text
+                  code
+                  copyable={{ text: result.inbound_url, tooltips: ['Copy the full URL', 'Copied'] }}
+                >
                   {result.inbound_url}
                 </Typography.Text>
               </Typography.Text>
@@ -216,7 +222,7 @@ export function InventorySyncSection() {
                   size="small"
                   checked={enabled}
                   loading={busy === row.connection_id}
-                  aria-label={`Inventory sync for ${row.name}`}
+                  aria-label={`Inventory sync for ${row.name} (${row.env})`}
                   onChange={(next) =>
                     void act(row.connection_id, async () => {
                       await setInventorySync(row.connection_id, next);
@@ -262,6 +268,7 @@ export function InventorySyncSection() {
                   size="small"
                   disabled={!row.enabled}
                   loading={busy === row.connection_id}
+                  aria-label={`Run now ${row.name} (${row.env})`}
                   onClick={() =>
                     void act(row.connection_id, async () => {
                       await runInventorySync(row.connection_id);

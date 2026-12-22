@@ -139,7 +139,7 @@ test.describe('Keyboard navigation', () => {
   test("a dialog opened from a menu returns focus to the menu's button", async ({ page }) => {
     // The menu item that opened it is hidden with its menu, so it cannot take focus back.
     await page.goto('/connections');
-    const trigger = page.getByRole('button', { name: 'snowflake-analytics actions' }).first();
+    const trigger = page.getByRole('button', { name: 'snowflake-analytics (dev) actions' });
     await trigger.focus();
     await page.keyboard.press('Enter');
     const item = page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Re-authenticate' });
@@ -157,7 +157,7 @@ test.describe('Keyboard navigation', () => {
     page,
   }) => {
     await page.goto('/connections');
-    const trigger = page.getByRole('button', { name: 'snowflake-analytics actions' }).first();
+    const trigger = page.getByRole('button', { name: 'snowflake-analytics (dev) actions' });
     await trigger.focus();
     await page.keyboard.press('Enter');
     const item = page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Delete' });

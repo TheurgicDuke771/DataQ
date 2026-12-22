@@ -327,7 +327,7 @@ function ConnectionCard({
                   size="small"
                   type="text"
                   icon={<MoreOutlined />}
-                  aria-label={`${connection.name} actions`}
+                  aria-label={`${connection.name} (${connection.env}) actions`}
                 />
               </Dropdown>
             )}
@@ -493,6 +493,7 @@ function ConnectionCard({
             <Button
               size="small"
               loading={health === 'testing'}
+              aria-label={`Test ${connection.name} (${connection.env})`}
               onClick={() => actions.onTest(connection)}
             >
               Test

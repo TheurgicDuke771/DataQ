@@ -516,11 +516,11 @@ test.describe('Admin offboarding', () => {
       const row = page
         .getByRole('main')
         .locator('tr')
-        .filter({ has: page.getByRole('button', { name: 'Offboard', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: /^Offboard \S+@/ }) })
         .filter({ hasText: TARGET })
         .first();
       await expect(row).toBeVisible();
-      await row.getByRole('button', { name: 'Offboard', exact: true }).click();
+      await row.getByRole('button', { name: /^Offboard \S+@/ }).click();
 
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText(suiteName)).toBeVisible();
