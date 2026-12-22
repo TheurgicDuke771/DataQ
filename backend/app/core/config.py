@@ -685,11 +685,12 @@ class Settings(BaseSettings):
     slack_webhook_allowed_hosts: str = "hooks.slack.com"
     """Comma-separated host suffixes a Slack webhook URL may point at."""
 
-    # ── Email (SMTP) alerting ──────────────────────────────────────────────── Active only when
-    # email_to + email_username + email_password_secret_name are all set (else a quiet no-op).
+    # ── Email (SMTP) alerting ──────────────────────────────────────────────── The transport needs
+    # email_username + email_password_secret_name; email_to is only the workspace fallback list.
     email_smtp_host: str = "smtp.gmail.com"
-    """SMTP relay for alert email. Alert email is on only when `EMAIL_TO`, `EMAIL_USERNAME` and
-    `EMAIL_PASSWORD_SECRET_NAME` are all set.
+    """SMTP relay for alert email. The mailer sends once `EMAIL_USERNAME` and
+    `EMAIL_PASSWORD_SECRET_NAME` are set; a suite's recipients come from the suite, a linked email
+    channel or `EMAIL_TO`.
     """
     email_smtp_port: int = 587
     """SMTP port for alert email."""
@@ -697,8 +698,11 @@ class Settings(BaseSettings):
     """SMTP user for alert email."""
     email_from: str | None = None  # defaults to email_username when unset
     """Sender address for alert email. Unset uses `EMAIL_USERNAME`."""
-    email_to: str = ""  # comma-separated recipients; empty → no email alerting
-    """Comma-separated recipients of alert email. Empty turns alert email off."""
+    email_to: str = ""
+    """Comma-separated workspace recipients: alert email for a suite with no recipients of its own,
+    and connection-health email, which goes only here. Empty, a suite needs its own recipients or a
+    linked email channel.
+    """
     email_password_secret_name: str | None = None
     """Secret-store key of the alert mailer's SMTP password."""
 

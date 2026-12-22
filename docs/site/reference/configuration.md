@@ -4,10 +4,10 @@ Every setting the backend reads (api, worker and beat), generated from the code.
 as an environment variable, or in the `.env.app` file the backend reads from its working
 directory. Names are not case-sensitive. An unknown name in `.env.app` refuses to boot.
 
-Settings that depend on each other are checked at startup: a half-configured sign-in
-mode, secret store, tamper anchor or telemetry sink stops the boot with a message naming
-what is missing. Values marked as secrets belong in your platform's secret manager, never
-in a file you commit.
+Settings that depend on each other are checked at startup: a half-configured generic
+OIDC or email OTP sign-in, secret store, tamper anchor or telemetry sink stops the boot
+with a message naming what is missing. Values marked as secrets belong in your platform's
+secret manager, never in a file you commit.
 
 160 settings in 29 groups.
 
@@ -268,11 +268,11 @@ in a file you commit.
 
 | Variable | Type | Default | What it does |
 |---|---|---|---|
-| `EMAIL_SMTP_HOST` | string | `smtp.gmail.com` | SMTP relay for alert email. Alert email is on only when `EMAIL_TO`, `EMAIL_USERNAME` and `EMAIL_PASSWORD_SECRET_NAME` are all set. |
+| `EMAIL_SMTP_HOST` | string | `smtp.gmail.com` | SMTP relay for alert email. The mailer sends once `EMAIL_USERNAME` and `EMAIL_PASSWORD_SECRET_NAME` are set; a suite's recipients come from the suite, a linked email channel or `EMAIL_TO`. |
 | `EMAIL_SMTP_PORT` | integer | `587` | SMTP port for alert email. |
 | `EMAIL_USERNAME` | string | *unset* | SMTP user for alert email. |
 | `EMAIL_FROM` | string | *unset* | Sender address for alert email. Unset uses `EMAIL_USERNAME`. |
-| `EMAIL_TO` | string | *empty* | Comma-separated recipients of alert email. Empty turns alert email off. |
+| `EMAIL_TO` | string | *empty* | Comma-separated workspace recipients: alert email for a suite with no recipients of its own, and connection-health email, which goes only here. Empty, a suite needs its own recipients or a linked email channel. |
 | `EMAIL_PASSWORD_SECRET_NAME` | string | *unset* | Secret-store key of the alert mailer's SMTP password. |
 
 ## Sign-in: email OTP
