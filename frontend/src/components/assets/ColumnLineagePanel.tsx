@@ -1,4 +1,5 @@
-import { Alert, AutoComplete, Button, Card, Empty, Flex, Segmented, Tag, Typography } from 'antd';
+import { Alert, AutoComplete, Button, Empty, Flex, Segmented, Tag, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useState } from 'react';
 
 import {

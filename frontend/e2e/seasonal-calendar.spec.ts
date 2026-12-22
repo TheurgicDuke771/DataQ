@@ -286,7 +286,9 @@ test.describe('Seasonal calendar', () => {
       await promoteDialog.getByRole('textbox', { name: /Name/ }).fill('kb promoted');
       await promoteDialog.getByRole('button', { name: 'Add to calendar' }).focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('alert').filter({ hasText: 'kb promoted added' })).toBeVisible();
+      await expect(
+        page.locator('.dq-announcer').filter({ hasText: 'kb promoted added' }),
+      ).toBeVisible();
       await expect(promote).toHaveCount(0);
       await expect(drawer.getByTestId('detected-periods')).toBeFocused();
 

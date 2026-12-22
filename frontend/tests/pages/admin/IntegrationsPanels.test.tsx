@@ -97,9 +97,11 @@ describe('InventorySyncSection', () => {
     vi.mocked(setInventorySync).mockResolvedValue({ ...SYNC[0], enabled: true });
     renderSubPage(<InventorySyncSection />);
     expect(await screen.findByText('Never synced')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Run now conn-snowflake-orders (qa)' }),
+    ).toBeDisabled();
     fireEvent.click(
-      screen.getByRole('switch', { name: 'Inventory sync for conn-snowflake-orders' }),
+      screen.getByRole('switch', { name: 'Inventory sync for conn-snowflake-orders (qa)' }),
     );
     await waitFor(() => expect(setInventorySync).toHaveBeenCalledWith('w1', true));
     expect(runInventorySync).not.toHaveBeenCalled();

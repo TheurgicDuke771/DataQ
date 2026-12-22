@@ -1,5 +1,6 @@
-import { BellOutlined } from '@ant-design/icons';
-import { Alert, Badge, Button, Drawer, Empty, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
+import { BellOutlined } from '../shared/icons';
+import { Alert, Badge, Button, Empty, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Drawer } from '../shared/Drawer';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 

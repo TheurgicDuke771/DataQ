@@ -1,4 +1,4 @@
-import { DownloadOutlined } from '@ant-design/icons';
+import { DownloadOutlined } from '../shared/icons';
 import { App, Button, Descriptions, Flex, Table, Typography } from 'antd';
 import { useState } from 'react';
 
