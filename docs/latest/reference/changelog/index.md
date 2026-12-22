@@ -114,6 +114,7 @@ section below.
 
 ### Fixed
 
+- **The Results page's 30-second refresh can be paused.** Once the Pipeline runs tab has started refreshing the runs tables, a "Refresh every 30 s" switch beside Run now stops and restarts it.
 - The side navigation is now a list of links, with the current page marked for screen readers, instead of an application menu whose arrow keys did nothing.
 - Opening a page now moves focus to its title once it appears, so a screen reader says which page opened instead of only "main".
 - Save confirmations and error messages shown as toasts are now read by every screen reader, Orca included: their text is repeated through live regions that are on the page from the start.
