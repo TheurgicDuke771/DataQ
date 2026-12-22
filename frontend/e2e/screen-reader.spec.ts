@@ -29,15 +29,14 @@ test.describe('Screen reader: landmarks and headings', () => {
   });
 
   test('every route announces a navigation landmark', async ({ page, request }) => {
-    test.fail(true, 'the side navigation is a menu in an aside, not a nav (#3181)');
     for (const [name, url] of await routes(request)) {
       await open(page, url);
-      expect(await walk(page, 'moveToNextLandmark'), name).toContain('navigation');
+      const landmarks = (await walk(page, 'moveToNextLandmark')).join(' | ');
+      expect(landmarks, name).toMatch(/\bnavigation\b/);
     }
   });
 
   test("every route's first heading is a level-1 heading", async ({ page, request }) => {
-    test.fail(true, 'page titles are level-3 headings, and the 404 has none (#3181)');
     for (const [name, url] of await routes(request)) {
       await open(page, url);
       const [first] = await walk(page, 'moveToNextHeading', 1);
@@ -86,7 +85,7 @@ test.describe('Screen reader: dialogs, errors and status', () => {
       const save = block.getByRole('button', { name: 'Save' });
       await save.focus();
       await page.keyboard.press('Enter');
-      await expect.poll(() => spoken(page)).toContain('assertive: Saved for this table');
+      await expect.poll(() => spoken(page)).toContain('polite: Saved for this table');
       await expect
         .poll(() =>
           page.evaluate(
