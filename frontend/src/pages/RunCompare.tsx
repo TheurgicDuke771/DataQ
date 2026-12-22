@@ -377,6 +377,7 @@ function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
       scroll={{ x: 'max-content' }}
       locale={{ emptyText: 'No checks match this filter.' }}
       expandable={{
+        columnTitle: <span className="dq-sr-only">Details</span>,
         rowExpandable: (row) => Boolean(row.base?.observed_value || row.target?.observed_value),
         expandedRowRender: (row) => (
           <div

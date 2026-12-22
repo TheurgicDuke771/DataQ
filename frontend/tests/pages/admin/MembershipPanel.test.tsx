@@ -67,6 +67,8 @@ describe('MembershipPanel', () => {
     expect(await screen.findByText('ada@x.io')).toBeInTheDocument();
     expect(screen.getByText('active')).toBeInTheDocument();
     expect(screen.getByText('pending first sign-in')).toBeInTheDocument();
+    // The actions column has a name for screen readers, though it shows none.
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
   });
 
   it('says enforcement is off rather than letting an empty list read as "nobody"', async () => {

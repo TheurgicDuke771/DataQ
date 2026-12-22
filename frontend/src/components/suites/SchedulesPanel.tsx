@@ -176,7 +176,7 @@ function ScheduleTable({
     ...(canManage
       ? [
           {
-            title: '',
+            title: <span className="dq-sr-only">Actions</span>,
             key: 'actions',
             width: 48,
             fixed: 'right' as const,

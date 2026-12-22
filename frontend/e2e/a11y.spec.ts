@@ -59,6 +59,20 @@ async function checkRoute(theme: Theme, page: Page, route: string, loaded: Loade
   // One h1 per page: the outline a screen-reader user moves through starts there.
   // (The print-only run report's own h1 is hidden, so the role query leaves it out.)
   await expect(page.getByRole('heading', { level: 1 }), `${route}: one h1`).toHaveCount(1);
+  // Every column header has a name, if only a visually hidden one ("Actions", "Details").
+  const unnamed = await page
+    .locator('th')
+    .evaluateAll(
+      (cells) =>
+        cells.filter(
+          (th) =>
+            th.checkVisibility() &&
+            !th.textContent?.trim() &&
+            !th.getAttribute('aria-label') &&
+            !th.querySelector('input, [aria-label]'),
+        ).length,
+    );
+  expect(unnamed, `${route}: table header cells with no name`).toBe(0);
   // A dark scan that silently rendered light would pass for the wrong reason.
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   // The phone project's scans are their own surfaces: its layout is not the desktop one.

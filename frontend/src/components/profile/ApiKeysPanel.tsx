@@ -159,7 +159,7 @@ function ApiKeyTable({ keys, onChanged }: { keys: ApiKey[]; onChanged: () => voi
       },
     },
     {
-      title: '',
+      title: <span className="dq-sr-only">Actions</span>,
       key: 'actions',
       width: 48,
       render: (_: unknown, key) =>

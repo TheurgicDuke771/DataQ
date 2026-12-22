@@ -781,6 +781,7 @@ function ResultsTable({
       dataSource={results}
       pagination={false}
       expandable={{
+        columnTitle: <span className="dq-sr-only">Details</span>,
         // Lazily fetch a check's metric trend only when its row is expanded — keyed by check_id so
         // each row's chart fetches its own history.
         expandedRowRender: (record) => {
