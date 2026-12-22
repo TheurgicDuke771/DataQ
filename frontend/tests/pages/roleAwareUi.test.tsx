@@ -86,13 +86,17 @@ describe('Connections — role-aware controls', () => {
     await screen.findByText('finance-dev');
     // Rendered as nothing rather than an empty dropdown: every entry in that
     // menu mutates, so a trigger that opens to nothing would read as broken.
-    expect(screen.queryByRole('button', { name: /finance-dev actions/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /finance-dev \(dev\) actions/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the per-connection actions menu to an admin', async () => {
     role = 'admin';
     renderPage(<Connections />);
-    expect(await screen.findByRole('button', { name: /finance-dev actions/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /finance-dev \(dev\) actions/i }),
+    ).toBeInTheDocument();
   });
 
   it('offers Test to a member but not to a viewer', async () => {
@@ -104,7 +108,9 @@ describe('Connections — role-aware controls', () => {
         </MemoryRouter>
       </App>,
     );
-    expect(await screen.findByRole('button', { name: 'Test' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Test finance-dev (dev)' }),
+    ).toBeInTheDocument();
     unmount();
 
     role = 'viewer';
@@ -112,7 +118,9 @@ describe('Connections — role-aware controls', () => {
     await screen.findByText('finance-dev');
     // A viewer's probe would open an outbound connection with stored
     // credentials — Member+ on the server, so hidden here.
-    expect(screen.queryByRole('button', { name: 'Test' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Test finance-dev (dev)' }),
+    ).not.toBeInTheDocument();
   });
 
   it('renders nothing role-dependent while /me is still loading', async () => {

@@ -400,7 +400,7 @@ describe('Connections', () => {
 
     renderPage();
     await screen.findByText('sf-dev');
-    await setupUser().click(screen.getByRole('button', { name: 'Test' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Test sf-dev (dev)' }));
 
     expect(mockTest).toHaveBeenCalledWith('c1');
     expect(await screen.findByText('healthy')).toBeInTheDocument();
@@ -436,7 +436,7 @@ describe('Connections', () => {
     await screen.findByText('sf-dev');
 
     // Fail a test → unreachable badge + inline re-auth link.
-    await user.click(screen.getByRole('button', { name: 'Test' }));
+    await user.click(screen.getByRole('button', { name: 'Test sf-dev (dev)' }));
     expect(await screen.findByText('unreachable')).toBeInTheDocument();
 
     // Re-auth via the inline link, rotate the credential successfully.
@@ -469,7 +469,7 @@ describe('Connections', () => {
     await screen.findByText('sf-dev');
 
     // Open the card's actions menu and choose Delete.
-    await user.click(screen.getByRole('button', { name: 'sf-dev actions' }));
+    await user.click(screen.getByRole('button', { name: 'sf-dev (dev) actions' }));
     await user.click(await screen.findByText('Delete'));
 
     // Confirm in the modal (its OK button is also labelled "Delete").

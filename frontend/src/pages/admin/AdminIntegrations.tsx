@@ -98,7 +98,16 @@ function WebhookRow({ webhook }: { webhook: AdminWebhook }) {
               aria-label={revealed ? 'Hide token' : 'Reveal token'}
             />
           )}
-          <Typography.Text copyable={{ text: webhook.inbound_url }} />
+          <Typography.Text
+            copyable={{
+              text: webhook.inbound_url,
+              // The tooltip is the button's name: one per provider, not "Copy" for each.
+              tooltips: [
+                `Copy the ${PROVIDER_LABELS[webhook.provider]} inbound webhook URL`,
+                'Copied',
+              ],
+            }}
+          />
         </Flex>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {webhook.auth}

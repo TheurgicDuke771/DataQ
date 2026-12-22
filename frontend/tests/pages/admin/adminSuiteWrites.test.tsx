@@ -175,7 +175,7 @@ describe('AdminSuites actions', () => {
   it('opens the transfer modal for the row it was clicked on', async () => {
     const user = setupUser();
     renderSubPage(<AdminSuites />);
-    await user.click(await screen.findByRole('button', { name: 'Transfer' }));
+    await user.click(await screen.findByRole('button', { name: 'Transfer Finance DQ' }));
     expect(await screen.findByText('Transfer “Finance DQ”')).toBeInTheDocument();
   });
 
