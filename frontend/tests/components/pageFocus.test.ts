@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { afterPageFocus, pageFocusMoving } from '../../src/components/shared/pageFocus';
+import { SETTLE_MS, afterPageFocus, pageFocusMoving } from '../../src/components/shared/pageFocus';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -25,9 +25,9 @@ describe('pageFocus', () => {
     vi.advanceTimersByTime(1000);
     expect(run).not.toHaveBeenCalled();
     landed();
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(SETTLE_MS - 1);
     expect(run).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(1);
     expect(run).toHaveBeenCalledOnce();
   });
 
@@ -36,13 +36,13 @@ describe('pageFocus', () => {
     const run = vi.fn();
     afterPageFocus(run);
     first();
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(SETTLE_MS - 1);
     const second = pageFocusMoving();
     vi.advanceTimersByTime(1000);
     expect(run).not.toHaveBeenCalled();
     second();
     second();
-    vi.advanceTimersByTime(200);
+    vi.advanceTimersByTime(SETTLE_MS);
     expect(run).toHaveBeenCalledOnce();
   });
 
@@ -52,7 +52,7 @@ describe('pageFocus', () => {
     const cancel = afterPageFocus(run);
     cancel();
     landed();
-    vi.advanceTimersByTime(200);
+    vi.advanceTimersByTime(SETTLE_MS);
     expect(run).not.toHaveBeenCalled();
   });
 });
