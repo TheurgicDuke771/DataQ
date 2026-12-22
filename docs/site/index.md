@@ -71,7 +71,7 @@ watches what you point it at, plus every table of a warehouse connection you swi
 | **Alert the right people, once** | Teams, Slack, email and webhooks, routed by severity, de-duplicated so a broken check reports when it breaks, not on every run. |
 | **Run it where the data lives** | Reference deployments on Azure Container Apps and AWS ECS, the recommended way to run DataQ for production and enterprise teams; a Helm chart for your own Kubernetes; a single-host Docker stack for evaluation; bring your own identity provider or none at all. |
 | **Let assistants do the work** | Fifty-nine MCP tools expose the same actions to Claude, Copilot and Cursor, every one honest about what it cannot see. |
-| **Built with accessibility in mind** | Every screen of the app is scanned for serious accessibility violations in light and dark themes on every change, colour contrast is held to WCAG ratios, severity and run status carry a text label or pattern as well as colour, and core navigation works from the keyboard. A full WCAG conformance review is planned, so this describes the checks, not a conformance claim. |
+| **Meets WCAG 2.1 Level AA** | The [accessibility conformance report](security/compliance/accessibility-conformance-report.md) (VPAT® 2.5) rates every Level A and AA criterion as supported or not applicable, with keyboard, browser and screen-reader evidence: NVDA, VoiceOver and Orca read the app in CI. Every screen is scanned for accessibility violations in light and dark themes on every change. |
 
 ## Who it is for
 

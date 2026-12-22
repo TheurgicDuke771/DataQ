@@ -192,6 +192,7 @@ nav:
           - Breach-notification runbook: security/compliance/breach-notification-runbook.md
           - DPA / BAA templates (counsel-gated): security/compliance/dpa-baa-templates.md
           - Third-party notices & SBOM: security/compliance/third-party-notices.md
+          - Accessibility conformance report (WCAG 2.1): security/compliance/accessibility-conformance-report.md
   - Operate:
       - operate/index.md
       - Deployment: operate/deployment.md
