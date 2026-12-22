@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import uuid
@@ -213,7 +214,7 @@ def test_an_unreadable_opt_in_reads_as_off(monkeypatch: pytest.MonkeyPatch) -> N
     def _boom(_session: Any) -> bool:
         raise RuntimeError("db down")
 
-    monkeypatch.setattr(svc, "stored_enabled", _boom)
+    monkeypatch.setattr(usage_telemetry, "stored_opt_in", _boom)
     assert svc.opt_in(object()) is False  # type: ignore[arg-type]
 
 
@@ -364,3 +365,15 @@ def test_settings_refuse_a_sink_that_cannot_deliver() -> None:
     with pytest.raises(ValidationError, match="OTEL_EXPORTER_OTLP_ENDPOINT"):
         _settings(telemetry_sink="otlp")
     assert get_settings().telemetry_sink == "off"
+
+
+def test_the_emitter_imports_nothing_from_services() -> None:
+    """core reads the opt-in itself; a services import here would restore the import cycle."""
+    tree = ast.parse(Path(usage_telemetry.__file__).read_text())
+    imported = [
+        node.module if isinstance(node, ast.ImportFrom) else alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in node.names
+    ]
+    assert not [m for m in imported if m and m.startswith("backend.app.services")]

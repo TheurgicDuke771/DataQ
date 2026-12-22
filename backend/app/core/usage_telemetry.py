@@ -2,9 +2,10 @@
 OpenTelemetry signals — one counter and one log event per occurrence — through the same
 exporter seam as spans and logs (ADR 0010), or to a JSONL file when no collector exists.
 
-Off unless BOTH gates are on: the operator's `TELEMETRY_SINK` (this module) and the admin's
-stored opt-in (`telemetry_settings_service`). An attribute value is accepted only from its
-event's allowlist, so no table name, SQL, suite name, email or free text can ride an event.
+Off unless BOTH gates are on: the operator's `TELEMETRY_SINK` and the admin's stored opt-in,
+both read here (`telemetry_settings_service` writes the opt-in). An attribute value is
+accepted only from its event's allowlist, so no table name, SQL, suite name, email or free
+text can ride an event.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from backend.app.db.models import (
     LLM_INVOCATION_KINDS,
     ORCHESTRATION_PROVIDERS,
     SUITE_TRIGGER_PROVIDER,
+    TelemetrySetting,
 )
 
 if TYPE_CHECKING:
@@ -340,6 +342,52 @@ SIGN_IN_WINDOW_S: Final = 8 * 3600
 _seen: dict[str, float] = {}
 _seen_lock = threading.Lock()
 
+SETTINGS_ROW_ID: Final = 1
+OPT_IN_CACHE_TTL_S: Final = 30.0
+_opt_in_cached: tuple[bool, float] | None = None
+
+
+def settings_row(session: Session) -> TelemetrySetting | None:
+    return session.get(TelemetrySetting, SETTINGS_ROW_ID)
+
+
+def stored_opt_in(session: Session) -> bool:
+    """The admin's stored opt-in — NOT the effective value, which also needs a sink."""
+    row = settings_row(session)
+    return bool(row is not None and row.enabled)
+
+
+def invalidate_opt_in() -> None:
+    global _opt_in_cached
+    _opt_in_cached = None
+
+
+def opt_in(session: Session | None = None) -> bool:
+    """The stored opt-in, cached for `OPT_IN_CACHE_TTL_S` so a worker task or MCP call pays no
+    query per event. Reads through `session` when the caller has one (so a toggle in the same
+    transaction is seen), otherwise through a session of its own. A read that fails is `False`
+    for this window: never emit on doubt."""
+    global _opt_in_cached
+    now = time.monotonic()
+    if _opt_in_cached is not None and _opt_in_cached[1] > now:
+        return _opt_in_cached[0]
+    try:
+        if session is not None:
+            value = stored_opt_in(session)
+        else:
+            from backend.app.db.session import get_session
+
+            own = get_session()
+            try:
+                value = stored_opt_in(own)
+            finally:
+                own.close()
+    except Exception:
+        log.warning("usage_telemetry_opt_in_unreadable", exc_info=True)
+        value = False
+    _opt_in_cached = (value, now + OPT_IN_CACHE_TTL_S)
+    return value
+
 
 def first_in_window(key: str, window_s: float = SIGN_IN_WINDOW_S) -> bool:
     """True the first time `key` is seen in this process within `window_s`. The key stays in
@@ -482,9 +530,7 @@ def emit(event: UsageEvent, *, session: Session | None = None, **attributes: Any
             log.warning("usage_telemetry_event_rejected", usage_event=event.value, reason=str(exc))
         return False
     try:
-        from backend.app.services import telemetry_settings_service
-
-        if not telemetry_settings_service.opt_in(session):
+        if not opt_in(session):
             return False
         exported = {"event": event.value, **attrs}
         state.counter.add(1, attributes=exported)
