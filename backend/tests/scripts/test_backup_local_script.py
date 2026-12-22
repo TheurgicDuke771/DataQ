@@ -170,8 +170,9 @@ def test_a_backup_is_private_and_rotates_to_keep(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("thin", ["", "1"])
 def test_a_backup_leaves_nothing_in_the_temp_directory(tmp_path: Path, thin: str) -> None:
-    _run(_BACKUP, tmp_path, "-d", str(tmp_path / "b"), FAKE_THIN_ARCHIVE=thin)
+    _, calls = _run(_BACKUP, tmp_path, "-d", str(tmp_path / "b"), FAKE_THIN_ARCHIVE=thin)
 
+    assert sum("--volumes-from" in c and ":/out" in c for c in calls) == 2, "both archives built"
     assert list((tmp_path / "tmp").iterdir()) == []
 
 
