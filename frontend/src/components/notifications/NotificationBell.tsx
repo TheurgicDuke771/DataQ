@@ -1,4 +1,4 @@
-import { BellOutlined } from '@ant-design/icons';
+import { BellOutlined } from '../shared/icons';
 import { Alert, Badge, Button, Empty, Flex, Spin, Tag, Tooltip, Typography } from 'antd';
 import { Drawer } from '../shared/Drawer';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';

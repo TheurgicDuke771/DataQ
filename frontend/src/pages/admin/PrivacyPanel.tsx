@@ -1,4 +1,5 @@
-import { Alert, Card, Flex, Switch, Tag, Typography } from 'antd';
+import { Alert, Flex, Switch, Tag, Typography } from 'antd';
+import { Card } from '../../components/shared/Card';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 

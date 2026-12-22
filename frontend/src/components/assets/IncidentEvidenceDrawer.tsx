@@ -25,6 +25,7 @@ import { AssetLink } from './AssetLink';
 import { AssigneeText } from './AssigneeText';
 import { IncidentNarrativeSection } from './IncidentNarrativeSection';
 import { ResultStatusTag } from '../shared/StatusTag';
+import { SectionHeading } from '../layout/Headings';
 
 /**
  * The layer-1 evidence card (`services/incident_evidence.py`, ADR 0034 decision 4; #1634 —
@@ -138,9 +139,9 @@ function OwnershipSection({ detail }: { detail: IncidentDetail }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <Typography.Title level={5} style={{ marginTop: 0, marginBottom: 8 }}>
+      <SectionHeading size={5} style={{ marginTop: 0, marginBottom: 8 }}>
         {title}
-      </Typography.Title>
+      </SectionHeading>
       {children}
     </div>
   );

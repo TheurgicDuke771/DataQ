@@ -1,4 +1,4 @@
-import { InboxOutlined } from '@ant-design/icons';
+import { InboxOutlined } from '../shared/icons';
 import { Alert, App, Button, Descriptions, Flex, Form, Select, Typography, Upload } from 'antd';
 import { Drawer } from '../shared/Drawer';
 import type { UploadFile } from 'antd';

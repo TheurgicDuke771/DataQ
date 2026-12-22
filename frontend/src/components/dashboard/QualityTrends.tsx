@@ -1,4 +1,5 @@
-import { Card, Flex, Table, Typography } from 'antd';
+import { Flex, Table, Typography } from 'antd';
+import { Card } from '../shared/Card';
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'recharts';
 

@@ -128,7 +128,9 @@ module.exports = tseslint.config(
       'src/components/shared/Dropdown.tsx',
       'src/components/shared/Drawer.tsx',
       'src/components/shared/Modal.tsx',
+      'src/components/shared/Card.tsx',
       'src/components/shared/Popconfirm.tsx',
+      'src/components/shared/icons.tsx',
       'src/hooks/useAppModal.ts',
     ],
     rules: {
@@ -136,6 +138,11 @@ module.exports = tseslint.config(
         'error',
         {
           paths: [
+            {
+              name: '@ant-design/icons',
+              message:
+                "Use icons from 'components/shared/icons' (hidden from screen readers unless named).",
+            },
             {
               name: 'antd',
               importNames: ['Modal'],
@@ -156,12 +163,22 @@ module.exports = tseslint.config(
             },
             {
               name: 'antd',
+              importNames: ['Card'],
+              message: "Use Card from 'components/shared/Card' (its title is a heading).",
+            },
+            {
+              name: 'antd',
               importNames: ['Popconfirm'],
               message:
                 "Use Popconfirm from 'components/shared/Popconfirm' (keyboard focus, #1672).",
             },
           ],
           patterns: [
+            {
+              group: ['@ant-design/icons/*'],
+              message:
+                "Use icons from 'components/shared/icons' (hidden from screen readers unless named).",
+            },
             {
               group: ['antd/es/modal', 'antd/es/modal/*', 'antd/lib/modal', 'antd/lib/modal/*'],
               message:

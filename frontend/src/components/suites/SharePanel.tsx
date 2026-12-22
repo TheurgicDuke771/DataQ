@@ -1,4 +1,4 @@
-import { DeleteOutlined } from '@ant-design/icons';
+import { DeleteOutlined } from '../shared/icons';
 import { App, Button, Empty, Flex, Select, Tag, Tooltip } from 'antd';
 import { Drawer } from '../shared/Drawer';
 import SimpleList from '../SimpleList';

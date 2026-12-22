@@ -1,7 +1,8 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { DownloadOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Flex, Table, Tag, Tooltip, Typography } from 'antd';
+import { DownloadOutlined } from '../components/shared/icons';
+import { Alert, App, Button, Flex, Table, Tag, Tooltip, Typography } from 'antd';
+import { Card } from '../components/shared/Card';
 import type { ColumnsType } from 'antd/es/table';
 
 import { useParams } from 'react-router-dom';
@@ -21,6 +22,7 @@ import { RowLink } from '../components/shared/RowLink';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { downloadText, toFilenameStem } from '../utils/download';
 import { errorMessage } from '../utils/errors';
+import { Figure, PageHeading } from '../components/layout/Headings';
 
 const STATE_LABEL: Record<ClauseState, { label: string; color?: string; help: string }> = {
   pass: { label: 'Pass', color: 'green', help: 'The check passed in the latest run.' },
@@ -147,12 +149,12 @@ function ContractBody({ contract }: { contract: ContractDetailData }) {
     <Flex vertical gap={16}>
       <Flex justify="space-between" align="center" wrap gap={12}>
         <Flex vertical gap={4}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
+          <PageHeading>
             {contract.name}{' '}
             <Typography.Text type="secondary" style={{ fontSize: 16 }}>
               {contract.version}
             </Typography.Text>
-          </Typography.Title>
+          </PageHeading>
           <Flex gap={6} wrap>
             {contract.latest_version ? <Tag color="blue">Latest</Tag> : <Tag>Superseded</Tag>}
             {contract.status && <Tag>{contract.status}</Tag>}
@@ -199,16 +201,12 @@ function ContractBody({ contract }: { contract: ContractDetailData }) {
         ).map((key) => (
           <Card key={key} size="small" role="listitem">
             <Typography.Text type="secondary">{STATE_LABEL[key].label}</Typography.Text>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              {compliance.counts[key] ?? 0}
-            </Typography.Title>
+            <Figure size={4}>{compliance.counts[key] ?? 0}</Figure>
           </Card>
         ))}
         <Card size="small" role="listitem">
           <Typography.Text type="secondary">Not enforced</Typography.Text>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            {compliance.not_enforced}
-          </Typography.Title>
+          <Figure size={4}>{compliance.not_enforced}</Figure>
         </Card>
       </Flex>
       {unenforced > 0 && (
