@@ -8,6 +8,8 @@
   --dq-primary: #4f46e5; /* indigo-600 — accents, focus ring */
   --dq-primary-soft: #c7d2fe;
   --dq-selected-bg: #eef0fe; /* the "selected" fill (nav / active row) */
+  --dq-nav-text: rgba(0, 0, 0, 0.88);
+  --dq-nav-hover: rgba(0, 0, 0, 0.06);
   --dq-row-hover: rgba(79, 70, 229, 0.04); /* a fainter hover tint, distinct from selected */
   --dq-canvas: #f4f5f7;
   --dq-border: #e6e8eb;
@@ -54,6 +56,8 @@
     --dq-primary: #818cf8;
     --dq-primary-soft: #3730a3;
     --dq-selected-bg: rgba(129, 140, 248, 0.16);
+    --dq-nav-text: rgba(255, 255, 255, 0.85);
+    --dq-nav-hover: rgba(255, 255, 255, 0.12);
     --dq-row-hover: rgba(129, 140, 248, 0.08);
     --dq-canvas: #0d1117;
     --dq-border: #30363d;
@@ -310,6 +314,45 @@ a:focus-visible,
   )
   a:not(.dq-row-link, .ant-btn, [role='button']) {
   text-decoration: underline !important;
+}
+
+/* The side navigation (components/layout/NavList.tsx): a list of links drawn as antd's inline
+   menu was, the whole row the link. */
+.dq-nav-list {
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.dq-nav-list--footer {
+  padding-block: 8px;
+  border-top: 1px solid var(--dq-border);
+}
+.dq-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  margin: 4px 8px;
+  padding: 0 16px 0 24px;
+  border-radius: 8px;
+  color: var(--dq-nav-text);
+  font-size: 14px;
+  line-height: 38px;
+  text-decoration: none;
+  transition: background-color var(--dq-motion-base) var(--dq-ease);
+}
+.dq-nav-link:hover {
+  color: var(--dq-nav-text);
+  background: var(--dq-nav-hover);
+}
+.dq-nav-link--current,
+.dq-nav-link--current:hover {
+  color: var(--dq-primary);
+  background: var(--dq-selected-bg);
+}
+.dq-nav-icon {
+  display: inline-flex;
+  font-size: 14px;
 }
 
 /* Text for assistive tech only. */
