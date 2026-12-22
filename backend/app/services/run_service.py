@@ -565,7 +565,7 @@ def _mark_succeeded(session: Session, run: Run) -> bool:
         .where(Run.id == run.id, Run.status == "running")
         .values(status="succeeded", finished_at=finished, failure_reason=None, **recorded)
     )
-    won = cast("CursorResult[Any]", result).rowcount == 1
+    won = cast(CursorResult[Any], result).rowcount == 1
     if won:
         # With the status, in one transaction: the run is never visible as succeeded with its
         # results counted neither from the summary nor, as an un-added run, from `results`.
