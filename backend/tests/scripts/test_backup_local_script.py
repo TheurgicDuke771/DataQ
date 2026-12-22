@@ -34,6 +34,7 @@ done
 # Writes an archive holding the members a restore needs, unless FAKE_THIN_ARCHIVE is set.
 archive() {
   local w; w="$(mktemp -d "${TMPDIR:-/tmp}/dataq-fake-archive.XXXXXX")"
+  echo "${w}" >> "${FAKE_LOG}.dirs"
   if [ -z "${FAKE_THIN_ARCHIVE:-}" ]; then
     mkdir -p "${w}/file/raft" "${w}/certs" "${w}/ca-key"
     for f in file/seal.key file/root.json certs/ca.pem ca-key/ca.key; do : >"${w}/${f}"; done
@@ -170,9 +171,13 @@ def test_a_backup_is_private_and_rotates_to_keep(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("thin", ["", "1"])
 def test_a_backup_leaves_nothing_in_the_temp_directory(tmp_path: Path, thin: str) -> None:
-    _, calls = _run(_BACKUP, tmp_path, "-d", str(tmp_path / "b"), FAKE_THIN_ARCHIVE=thin)
+    _run(_BACKUP, tmp_path, "-d", str(tmp_path / "b"), FAKE_THIN_ARCHIVE=thin)
 
-    assert sum("--volumes-from" in c and ":/out" in c for c in calls) == 2, "both archives built"
+    built = [Path(d) for d in (tmp_path / "docker.log.dirs").read_text().split()]
+    assert len(built) == 2, "both archives built"
+    # Under the test's TMPDIR, not the system one: macOS `mktemp -d` ignores TMPDIR without
+    # a template, so only the path proves the leak would land where this test looks.
+    assert all(d.parent == tmp_path / "tmp" and not d.exists() for d in built), built
     assert list((tmp_path / "tmp").iterdir()) == []
 
 
