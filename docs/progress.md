@@ -22,7 +22,7 @@ history: v1.4's (Week 0 to the retro) is the last version of this file before 20
 |---|---|
 | **Cycle** | v1.5 — research, then build, 2027-01-04 → 2027-02-27 ([context/roadmap-v1.5.md](../context/roadmap-v1.5.md)). **Week 5 pulled forward on 2026-12-10** (owner): its no-cloud build items started before kickoff. **The whole cycle started on 2026-12-11** (owner): the per-week milestones are cut with the roadmap's due dates and the work runs ahead of them. The GCP window stays parked with the cloud credits. |
 | **Environment** | No cloud deployment of our own (the test estate was retired 2026-10-03). Live lanes: a BigQuery **sandbox** project (no billing; tables expire after 60 days) and a Databricks **Free Edition** workspace (warehouse stopped by default; it refused to start on 2026-12-10 until the owner signed in again, and has started since 2026-12-11). Snowflake, Azure and AWS still wait on [#2224](https://github.com/TheurgicDuke771/DataQ/issues/2224). |
-| **Open issues** | 16 (2026-12-22): the weekly milestones: 0 · v1.5: 5 ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227) Orca + Firefox save announcement, [#3226](https://github.com/TheurgicDuke771/DataQ/issues/3226) configuration reference, and the unscheduled #717, #1689, #1690) · Parked (blocked on cloud infrastructure): 11. |
+| **Open issues** | 15 (2026-12-22): the weekly milestones: 0 · v1.5: 4 ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227) Orca + Firefox save announcement, and the unscheduled #717, #1689, #1690) · Parked (blocked on cloud infrastructure): 11. |
 
 ## Before kickoff (2026-12-10)
 
@@ -246,8 +246,8 @@ then passed. After the 2026-12-22 dependency bumps, Orca in Firefox drops the me
 | ✅ | CodeQL: a side effect in an assert, an import read only through a string `cast`, a needless lambda ([#3218](https://github.com/TheurgicDuke771/DataQ/issues/3218)) | [#3220](https://github.com/TheurgicDuke771/DataQ/pull/3220) |
 | ✅ | CodeQL: the `usage_telemetry` ↔ `telemetry_settings_service` import cycle; the stored opt-in is read in core ([#3219](https://github.com/TheurgicDuke771/DataQ/issues/3219)). The moved cache re-raised the "unused global" false positive, dismissed as #210 was | [#3221](https://github.com/TheurgicDuke771/DataQ/pull/3221) |
 | ✅ | Two flaky tests the bumps exposed: the CPU-bound publish test read runner preemption as broker wait ([#3222](https://github.com/TheurgicDuke771/DataQ/issues/3222)); CheckEdit counted two errors before both rendered ([#3223](https://github.com/TheurgicDuke771/DataQ/issues/3223)) | [#3224](https://github.com/TheurgicDuke771/DataQ/pull/3224), [#3225](https://github.com/TheurgicDuke771/DataQ/pull/3225) |
-| ✅ | Docs checked against the code (paths, routes, settings, counts, ADR index, versions, CLI): CLAUDE.md's check kinds and status, the overview's webhook routes, a stale engine comment, README's dbt-import line | this PR |
-| ⬜ | A configuration reference generated from `Settings`: 40 settings are documented only in the env templates ([#3226](https://github.com/TheurgicDuke771/DataQ/issues/3226)) | |
+| ✅ | Docs checked against the code (paths, routes, settings, counts, ADR index, versions, CLI): CLAUDE.md's check kinds and status, the overview's webhook routes, a stale engine comment, README's dbt-import line | [#3228](https://github.com/TheurgicDuke771/DataQ/pull/3228) |
+| ✅ | A configuration reference generated from `Settings`: every setting gets a docstring, the page is checked in CI, and an undocumented setting fails the build. The review also corrected `EMAIL_TO`, which is only the workspace fallback list ([#3226](https://github.com/TheurgicDuke771/DataQ/issues/3226)) | [#3229](https://github.com/TheurgicDuke771/DataQ/pull/3229) |
 | 🟡 | Orca + Firefox save announcement regressed after the bumps ([#3227](https://github.com/TheurgicDuke771/DataQ/issues/3227)) | |
 
 ## Updating this file
