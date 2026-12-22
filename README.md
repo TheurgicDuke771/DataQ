@@ -30,7 +30,7 @@
 
 - **Run anywhere**
   Run now, on a cron schedule (DST-aware), from a **pipeline trigger** in ADF, Airflow or dbt, or when another suite finishes.
-  A pipeline stage can also ask DataQ for a pass/fail verdict through the **pipeline gate**.
+  A pipeline stage can also ask DataQ for a pass/fail verdict through the **pipeline gate**, and the results of the tests dbt already ran can be imported beside DataQ's own.
   [Orchestration →](https://theurgicduke771.github.io/DataQ/docs/latest/guides/orchestration/)
 
 - **Alerting**

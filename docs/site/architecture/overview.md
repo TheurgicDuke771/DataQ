@@ -697,7 +697,7 @@ sequenceDiagram
     participant BR as Redis broker
 
     Note over ORC: pipeline / DAG / dbt build ends
-    ORC->>FE: POST /api/v1/orchestration/events/{provider}<br/>(ADF via Azure Monitor alert · Airflow and dbt via callback)
+    ORC->>FE: POST /api/v1/orchestration/events/{adf, airflow, dbt}<br/>(ADF via Azure Monitor alert · Airflow and dbt via callback)
     FE->>API: same-origin proxy
     API->>KV: load receiver secret
     API->>API: authenticate — ADF: URL token, constant-time (ADR 0006)<br/>Airflow / dbt: HMAC-SHA256 over the raw body (ADR 0007 / 0029)
