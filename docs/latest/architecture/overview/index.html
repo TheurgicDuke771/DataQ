@@ -3516,7 +3516,7 @@ goes through the <code>OrchestrationProvider</code> seam (ADR <a href="../../adr
     participant BR as Redis broker
 
     Note over ORC: pipeline / DAG / dbt build ends
-    ORC-&gt;&gt;FE: POST /api/v1/orchestration/events/{provider}&lt;br/&gt;(ADF via Azure Monitor alert · Airflow and dbt via callback)
+    ORC-&gt;&gt;FE: POST /api/v1/orchestration/events/{adf, airflow, dbt}&lt;br/&gt;(ADF via Azure Monitor alert · Airflow and dbt via callback)
     FE-&gt;&gt;API: same-origin proxy
     API-&gt;&gt;KV: load receiver secret
     API-&gt;&gt;API: authenticate — ADF: URL token, constant-time (ADR 0006)&lt;br/&gt;Airflow / dbt: HMAC-SHA256 over the raw body (ADR 0007 / 0029)
