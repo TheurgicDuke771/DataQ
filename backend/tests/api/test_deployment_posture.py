@@ -199,7 +199,8 @@ def _names(detail: str, text: str) -> bool:
 
 
 def _transfer(client: TestClient, name: str) -> dict[str, Any]:
-    transfers = client.get("/api/v1/admin/deployment").json()["external_transfers"]
+    payload: dict[str, Any] = client.get("/api/v1/admin/deployment").json()
+    transfers: list[dict[str, Any]] = payload["external_transfers"]
     return next(t for t in transfers if t["name"] == name)
 
 
