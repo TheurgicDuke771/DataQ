@@ -1,4 +1,4 @@
-import { SearchOutlined } from '@ant-design/icons';
+import { SearchOutlined } from './icons';
 import { Button, Input, type InputRef, Typography } from 'antd';
 import {
   type CSSProperties,

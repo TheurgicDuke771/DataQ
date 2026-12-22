@@ -1,6 +1,6 @@
 import { usePageTitle } from '../hooks/usePageTitle';
 import { namedPageTitle } from '../utils/pageTitle';
-import { HistoryOutlined, LineChartOutlined } from '@ant-design/icons';
+import { HistoryOutlined, LineChartOutlined } from '../components/shared/icons';
 import {
   Alert,
   App,

@@ -4,7 +4,7 @@ import {
   FileOutlined,
   GoldOutlined,
   ThunderboltOutlined,
-} from '@ant-design/icons';
+} from '../components/shared/icons';
 import { Alert, Flex, Segmented, Select, Table, Tag, Tooltip, Tree, Typography } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { DataNode } from 'antd/es/tree';

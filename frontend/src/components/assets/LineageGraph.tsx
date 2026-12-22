@@ -1,4 +1,4 @@
-import { ApartmentOutlined } from '@ant-design/icons';
+import { ApartmentOutlined } from '../shared/icons';
 import { Alert, Card, Flex, Tag, Typography } from 'antd';
 import { useId, useMemo } from 'react';
 
