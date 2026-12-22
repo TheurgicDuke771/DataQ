@@ -114,6 +114,7 @@ section below.
 
 ### Fixed
 
+- **Buttons repeated on every row now say which row they act on.** A screen reader listing the buttons on Connections or the admin Suites, Members and Integrations pages heard a column of identical names (Test, Transfer, Delete, Offboard, Run now, Copy). Each now names its row, with the environment where two connections share a name, for example "Test snowflake-analytics (qa)" and "Offboard ana@example.com".
 - **The Results page's 30-second refresh can be paused.** Once the Pipeline runs tab has started refreshing the runs tables, a "Refresh every 30 s" switch beside Run now stops and restarts it.
 - The side navigation is now a list of links, with the current page marked for screen readers, instead of an application menu whose arrow keys did nothing.
 - Opening a page now moves focus to its title once it appears, so a screen reader says which page opened instead of only "main".
