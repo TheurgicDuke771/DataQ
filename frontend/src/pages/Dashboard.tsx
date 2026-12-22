@@ -4,7 +4,7 @@ import {
   FieldTimeOutlined,
   SafetyCertificateOutlined,
   ThunderboltOutlined,
-} from '@ant-design/icons';
+} from '../components/shared/icons';
 import { Alert, Col, Flex, Row, Segmented, Typography } from 'antd';
 import { useState } from 'react';
 

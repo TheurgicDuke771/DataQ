@@ -11,7 +11,7 @@ import {
   ReadOutlined,
   SafetyOutlined,
   UserOutlined,
-} from '@ant-design/icons';
+} from './components/shared/icons';
 import { Avatar, Button, Drawer, Flex, Grid, Layout, Spin, Tag, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import { lazy, Suspense, useRef, useState } from 'react';

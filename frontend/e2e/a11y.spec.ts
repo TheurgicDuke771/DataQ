@@ -88,6 +88,17 @@ function defineScans(mode: Theme): void {
       );
     });
 
+    // The header's unread count renders only when something is unread, which CI's seed never
+    // has: a canned count puts the badge in front of the scan.
+    test('header: unread notifications count', async ({ page }) => {
+      await page.route('**/api/v1/notifications/unread_count', (route) =>
+        route.fulfill({ json: { unread: 12 } }),
+      );
+      await page.goto('/connections');
+      await expect(page.locator('.dq-bell-count')).toHaveText('12');
+      await checkRoute(mode, page, 'header:unread-count', page.getByText('snowflake-analytics'));
+    });
+
     test('connections', async ({ page }) => {
       await page.goto('/connections');
       await expect(page.getByRole('heading', { name: 'Connections', level: 3 })).toBeVisible();
@@ -324,6 +335,20 @@ function defineScans(mode: Theme): void {
           await checkRoute(mode, page, surface, loaded(page));
         });
       }
+
+      // A table's no-rows text: the seed's tables all have rows, so a compare filter that
+      // matches none of the two runs' checks puts one in front of the scan.
+      test('table: no rows match', async ({ page }) => {
+        await page.goto(compareUrl);
+        await expect(page.getByText(/Showing \d+ of \d+ checks/)).toBeVisible();
+        const empty = page.getByText('No checks match this filter.');
+        const filters = page.getByRole('radiogroup', { name: 'Filter comparison rows' });
+        for (const name of ['Added', 'Removed', 'Improved', 'Regressed']) {
+          await filters.getByText(name, { exact: true }).click();
+          if (await page.getByText(/Showing 0 of \d+ checks/).isVisible()) break;
+        }
+        await checkRoute(mode, page, 'table:/results/:id/compare/:id/empty', empty);
+      });
     });
   });
 }

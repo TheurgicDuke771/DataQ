@@ -33,6 +33,9 @@
   --dq-delta-bad: #cf1322;
   --dq-critical: #eb2f96; /* chart severities beyond the good/warning/bad/neutral scale */
   --dq-error: #d4380d;
+  /* Behind white count text (the header's unread badge): 4.5:1 in both themes, so the dark
+     theme keeps this one rather than its brighter --dq-error. */
+  --dq-count-bg: #d4380d;
 
   /* Elevation — resting + interactive-hover (depth without heavy borders). */
   --dq-shadow-rest: 0 1px 3px rgba(16, 24, 40, 0.06);
@@ -264,6 +267,12 @@ a:focus-visible,
   transform: translateY(0);
 }
 
+/* antd draws a table's no-rows text in the disabled colour (black at 25 %) whenever the text
+   is a plain string: secondary text keeps it readable (WCAG 1.4.3). */
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-placeholder {
+  color: var(--dq-muted);
+}
+
 /* The link inside a click-to-open table row: reads as the row's text until hovered or focused. */
 .dq-row-link {
   color: inherit;
@@ -430,7 +439,7 @@ a:focus-visible,
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--dq-error);
+  background: var(--dq-count-bg);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
