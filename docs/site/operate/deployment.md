@@ -43,7 +43,8 @@ the origin-secret header CloudFront adds, so another distribution cannot point a
   the SPA), or email OTP with an SMTP relay.
 - Optionally, an **OTLP** endpoint or Application Insights for telemetry.
 
-Every setting the app reads, with its default, is in
+Every setting the backend reads, with its type, default and what it does, is in the
+[configuration reference](../reference/configuration.md); the annotated template is
 [`.env.app.example`](https://github.com/TheurgicDuke771/DataQ/blob/main/.env.app.example).
 Never ship the evaluation defaults.
 

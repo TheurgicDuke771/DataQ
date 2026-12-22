@@ -171,6 +171,7 @@ nav:
       - Suite document: reference/suite-document.md
       - API compatibility: reference/api-compatibility.md
       - MCP tools: reference/mcp-tools.md
+      - Configuration: reference/configuration.md
       - Glossary: reference/glossary.md
       - Changelog: reference/changelog.md
   - Architecture:
