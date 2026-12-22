@@ -1,0 +1,1 @@
+function e(e,t=``){let n=new Map;return e.forEach((e,r)=>{n.has(e)||n.set(e,`${t}${r}`)}),e=>n.get(e)??``}export{e as t};

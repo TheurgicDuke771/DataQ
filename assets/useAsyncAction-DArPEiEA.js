@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{V as t,cn as n}from"./antd-BLZZPkYd.js";import{b as r}from"./index-CJ8b1PjF.js";var i=e(n(),1);function a(e=`Action failed`){let{message:n}=t.useApp(),[a,o]=i.useState(!1);return{run:i.useCallback(async t=>{o(!0);try{await t()}catch(t){n.error(`${e}: ${r(t)}`)}finally{o(!1)}},[n,e]),loading:a}}export{a as t};

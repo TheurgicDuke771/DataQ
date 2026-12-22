@@ -1,0 +1,1 @@
+import{n as e}from"./antd-BLZZPkYd.js";import{g as t}from"./index-CJ8b1PjF.js";import{t as n}from"./react-BoCH9yfe.js";var r=n();function i({value:n}){return n==null?r.jsx(r.Fragment,{children:`—`}):r.jsx(e.Text,{code:!0,children:t(n)})}export{i as t};

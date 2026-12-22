@@ -1,0 +1,1 @@
+import{i as e}from"./antd-BLZZPkYd.js";import{t}from"./health-VKBjpy_M.js";import{t as n}from"./react-BoCH9yfe.js";var r=n();function i({summary:n}){let{label:i,color:a}=t(n);return r.jsx(e,{color:a,children:i})}export{i as t};
