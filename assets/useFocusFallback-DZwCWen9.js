@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime-BLXQ4ufn.js";import{cn as t}from"./antd-DZ3eGPdo.js";var n=r(t(),1);function e(){let r=n.useRef(null);return{ref:r,restore:n.useCallback(()=>{requestAnimationFrame(()=>{let t=document.activeElement;t&&t!==document.body&&t.isConnected||r.current?.focus()})},[])}}export{e as t};

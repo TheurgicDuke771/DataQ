@@ -1,0 +1,1 @@
+import{n}from"./antd-DZ3eGPdo.js";import{g as e}from"./index-CEn9wiXb.js";import{t}from"./react-BMIBNJ-s.js";var r=t();function i({value:t}){return t==null?r.jsx(r.Fragment,{children:`—`}):r.jsx(n.Text,{code:!0,children:e(t)})}export{i as t};

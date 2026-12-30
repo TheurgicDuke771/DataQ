@@ -1,0 +1,1 @@
+import{ct as e}from"./index-CEn9wiXb.js";import{i}from"./antd-DZ3eGPdo.js";import{t,u as r}from"./react-BMIBNJ-s.js";var n=t();function a({assetId:t}){let a=r();return t?n.jsx(i,{icon:n.jsx(e,{}),color:`blue`,onClick:()=>a(`/assets/${t}`),style:{cursor:`pointer`,marginInlineEnd:0},children:`Asset`}):null}export{a as t};

@@ -1,0 +1,1 @@
+import{r,t}from"./react-BMIBNJ-s.js";var n=t();function e({to:t,children:e,block:i=!1,current:a=!1}){return n.jsx(r,{to:t,className:i?`dq-row-link dq-row-link--block`:`dq-row-link`,"aria-current":a?`page`:void 0,onClick:r=>r.stopPropagation(),children:e})}export{e as t};

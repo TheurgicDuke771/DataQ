@@ -1,0 +1,1 @@
+import{n}from"./antd-DZ3eGPdo.js";import{t}from"./react-BMIBNJ-s.js";var e=t();function r(){return e.jsx(n.Text,{type:`secondary`,style:{fontSize:12,display:`block`},children:`AI-generated — it can be wrong. Review before you rely on it.`})}export{r as t};
