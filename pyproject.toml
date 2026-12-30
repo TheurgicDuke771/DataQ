@@ -113,7 +113,7 @@ test = [
 ]
 dev = [{ include-group = "typecheck" }, { include-group = "tooling" }, { include-group = "test" }]
 docs = [
-    "mkdocs-material==9.8.2",
+    "mkdocs-material==9.8.3",
     "mkdocs-glightbox==0.5.3",
     "mkdocs-redirects==1.2.3",
     "mike==2.2.0",
